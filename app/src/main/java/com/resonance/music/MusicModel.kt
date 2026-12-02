@@ -61,7 +61,7 @@ class MusicModel(application: Application) : AndroidViewModel(application), Play
     private val preferences = application.getSharedPreferences("library", 0)
     private val _saved = MutableStateFlow(
         preferences.getStringSet("saved", setOf("horizonte", "mostarda", "artist-acustico", "neon-0")).orEmpty()
-            .map { typedLibraryKey(it, catalog.records.map(Record::id).toSet()) }.toSet()
+            .map { typedLibraryKey(it, catalog.records) }.toSet()
     )
     val saved = _saved.asStateFlow()
     private val _recent = MutableStateFlow(preferences.getString("searches", "Cidade à Meia-Noite\nLucas Veloso\nMostarda & Vinil").orEmpty().lines().filter(String::isNotBlank))
@@ -93,10 +93,16 @@ class MusicModel(application: Application) : AndroidViewModel(application), Play
     }
 }
 
-// Migrates the legacy untyped favorites set (release ids, track ids and "artist-" ids mixed together).
-internal fun typedLibraryKey(stored: String, releaseIds: Set<String>) = when {
-    ':' in stored -> stored
-    stored.startsWith("artist-") -> libraryKey(LibraryKind.Artist, stored.removePrefix("artist-"))
-    stored in releaseIds -> libraryKey(LibraryKind.Release, stored)
-    else -> libraryKey(LibraryKind.Track, stored)
+// Migrates persisted favorites to track:/album:/artist: keys without dropping any entry: legacy untyped ids,
+// "release:" keys and artist keys that carried a Record id ("artist-<id>" or "artist:<id>") become artist-name keys.
+internal fun typedLibraryKey(stored: String, records: List<Record>): String {
+    val artistOf = { id: String -> records.find { it.id == id }?.artist }
+    return when {
+        stored.startsWith("release:") -> libraryKey(LibraryKind.Album, stored.removePrefix("release:"))
+        stored.startsWith("artist:") -> libraryKey(LibraryKind.Artist, stored.removePrefix("artist:").let { artistOf(it) ?: it })
+        ':' in stored -> stored
+        stored.startsWith("artist-") -> libraryKey(LibraryKind.Artist, stored.removePrefix("artist-").let { artistOf(it) ?: it })
+        records.any { it.id == stored } -> libraryKey(LibraryKind.Album, stored)
+        else -> libraryKey(LibraryKind.Track, stored)
+    }
 }

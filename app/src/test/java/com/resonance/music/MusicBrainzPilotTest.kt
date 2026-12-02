@@ -60,7 +60,7 @@ class MusicBrainzPilotTest {
         assertEquals("Artista Exemplo", detail.record.artist)
         assertEquals("2026-03-14", detail.date)
         assertEquals("Album", detail.type)
-        assertEquals(Record("art-1", "", "Artista Exemplo", "", R.drawable.jade), detail.artist)
+        assertEquals(Record("art-1", "", "Artista Exemplo", "", ArtKey.Jade), detail.artist)
         assertEquals(listOf("Faixa Um" to 215, "Faixa Dois" to 0), detail.entries.map { it.track.title to it.track.seconds })
         assertTrue(detail.entries.all { it.track.artwork == null })
         val url = transport.urls.single()

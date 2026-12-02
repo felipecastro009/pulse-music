@@ -27,6 +27,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
@@ -92,13 +93,21 @@ internal fun TrackArtwork(
 ) {
     val modifier = Modifier.size(size).clip(RoundedCornerShape(8.dp))
     val artwork = track.artwork
-    if (artwork != null) CatalogArtwork(artwork,
+    val unavailable = stringResource(R.string.artwork_unavailable)
+    if (artwork != null) CatalogArtwork(artDrawable(artwork),
         if (description == null) modifier else modifier.semantics { contentDescription = description })
-    else Box(modifier.background(colors.container).semantics { contentDescription = "Capa indisponível" },
+    else Box(modifier.background(colors.container).semantics { contentDescription = unavailable },
         contentAlignment = Alignment.Center) {
         Icon(Icons.Default.MusicNote, null, Modifier.size(21.dp), colors.trackSecondary)
     }
 }
+
+// Returns the credited artists, or the given fallback when the track has none.
+internal fun artistOrFallback(track: Track, fallback: String) = track.artistLabel.ifBlank { fallback }
+
+// Artist text shown in the UI, with the localized "unknown artist" fallback.
+@Composable
+internal fun displayArtist(track: Track) = artistOrFallback(track, stringResource(R.string.unknown_artist))
 
 @Composable
 internal fun TrackLabel(
@@ -108,10 +117,11 @@ internal fun TrackLabel(
     Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
         TrackText(track.title, MaterialTheme.typography.titleMedium.copy(fontSize = 16.sp),
             if (active) colors.accent else colors.ink, titleLines)
+        val artist = displayArtist(track)
         val subtitle = when {
-            !track.available -> "${track.artistLabel} · Indisponível"
-            showDuration -> "${track.artistLabel} · ${track.durationLabel}"
-            else -> track.artistLabel
+            !track.available -> stringResource(R.string.track_unavailable, artist)
+            showDuration -> "$artist · ${track.durationLabel}"
+            else -> artist
         }
         TrackText(subtitle, MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp), colors.trackSecondary)
     }

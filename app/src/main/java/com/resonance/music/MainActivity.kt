@@ -445,8 +445,8 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                         Crossfade(playback.track.artwork, Modifier.placeAt(artwork.translate(-rootOffset)).clip(
                             RoundedCornerShape(FloatingTokens.miniArtworkRadius + 9.dp * p)
                         ).then(gesture).testTag("player-shared-cover"),
-                            animationSpec = tween(MotionSystem.color), label = "arte compartilhada") { drawable ->
-                            PlaybackArtwork(drawable, Modifier.fillMaxSize(), 0.dp, playerTones)
+                            animationSpec = tween(MotionSystem.color), label = "arte compartilhada") { art ->
+                            PlaybackArtwork(art,Modifier.fillMaxSize(), 0.dp, playerTones)
                         }
                     }
                 }

@@ -14,6 +14,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.delay
@@ -29,7 +30,7 @@ internal class DemoFixtures(private val catalog: CatalogRepository) {
     )
     val missingArtwork = longTitle.copy(id = "fixture-no-art", title = "Maré sem retrato", artwork = null)
     val blue = longTitle.copy(id = "fixture-blue", title = "Luz azul do cais",
-        record = catalog.records[2], artwork = R.drawable.destaque_foco, seconds = 225)
+        record = catalog.records[2], artwork = ArtKey.Focus, seconds = 225)
     val short = longTitle.copy(id = "fixture-short", title = "Intervalo breve · 3 segundos", seconds = 3)
 
     fun tracks(size: Int) = List(size) { index ->
@@ -51,7 +52,7 @@ internal fun ContentNotice(title: String, message: String, retry: (() -> Unit)? 
         verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(title, style = MaterialTheme.typography.titleLarge)
         Text(message, color = NeutralMuted, style = MaterialTheme.typography.bodyMedium)
-        if (retry != null) TextButton(onClick = retry) { Text("Tentar novamente") }
+        if (retry != null) TextButton(onClick = retry) { Text(stringResource(R.string.retry)) }
     }
 }
 
@@ -143,7 +144,7 @@ internal fun DataReadinessScreen(kind: String, model: MusicModel, playback: Play
                 if (page < total) item("pagination") {
                     if (pendingPage) TrackSkeleton()
                     else TextButton(onClick = { pendingPage = true }, Modifier.padding(16.dp)) {
-                        Text("Carregar mais · $page de $total")
+                        Text(stringResource(R.string.load_more_progress, page, total))
                     }
                 }
             }
