@@ -127,3 +127,11 @@ Consulte [Contratos](PROVIDER_CONTRACTS.md), [Internacionalização](INTERNATION
 - Início ("Ouvir novamente") e Biblioteca (modo grade) usam `gridColumns`; abaixo de 600 dp o resultado é o mesmo das 2 colunas aprovadas, inclusive o espaçador da última linha incompleta.
 - Álbum e playlist em largura >= 600 dp põem capa e informações lado a lado no primeiro item (painel lateral); o cabeçalho recolhível passa a ancorar o título no item 0. O perfil de artista não muda. Componentes e tokens são os mesmos.
 - Liberar rotação ou paisagem exige nova decisão de Felipe. Validação visual em tela larga fica para tarefa de dispositivo e para a Lens (FM-007).
+
+- **DEC-RAES-015 (Felipe, 2026-12-02; respostas ao item 3 da lista de pendências).**
+  1. **Licença:** o Resonance é GPLv3. `LICENSE` (texto oficial, gnu.org) adicionado à raiz; cada arquivo incorporado do Prism ou do BitChord leva `SPDX-License-Identifier`, atribuição, repositório, SHA e caminho (DEC-RAES-006).
+  2. **Login:** autorizado, porque o caminho de stream do Prism e do BitChord exige sessão Google. Limites: apenas no build de debug, atrás de flag desligada em release; Felipe faz o login manualmente no aparelho; credenciais e tokens ficam só no armazenamento do app, nunca no repositório, em logs, em evidências, no ai-memory nem em sessões de agentes. Emenda DEC-RAES-002, 006 (item 4) e 013 (limite "sem login").
+  3. **Métrica de jank (decisão delegada ao operador):** vale "Janky frames" do `gfxinfo` (prazo por quadro, correto em 60/90/120 Hz) com limite de 10%, que é o que o gate já mede. "Janky frames (legacy)" (limiar fixo de 16,67 ms, penaliza aparelhos de alta taxa) e o percentil 95 do tempo de quadro entram no relatório como informação, sem reprovar. Complementa DEC-RAES-009.
+  4. **Media3:** dependência autorizada (versão fixada, a mesma 1.11.1 do Prism e do BitChord).
+  5. **DEC-RAES-004 atualizada:** a implementação pode rodar em Codex ou em Claude; a revisão continua em sessão distinta da implementação.
+  6. **Plano da V16 descartado:** as tarefas V16-01 a V16-08 duplicavam a V15 e não tratavam de catálogo real nem áudio. Removidas do banco (cópia em backup); o Atlas replaneja a V16 quando a V15 fechar, com estas decisões e o roadmap.
