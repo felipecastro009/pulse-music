@@ -81,19 +81,22 @@ internal const val PartialHeroProtection = .86f
 internal fun collapsingProtection(docking: Float, scroll: Float): Float =
     maxOf(docking, PartialHeroProtection * scroll).coerceIn(0f, 1f)
 
+/** Returns whether the lower localized backdrop applies: content must continue under a floating footer or under in-flow controls (Fila, Letras). */
+internal fun lowerBackdropActive(lowerHeightPx: Float, canScrollForward: Boolean, floatingHeight: Dp, lowerControls: Dp): Boolean =
+    lowerHeightPx > 0f && canScrollForward && (floatingHeight > 0.dp || lowerControls > 0.dp)
+
 @Composable
 internal fun Modifier.scrollAwareContinuity(
     state: LazyListState,
     elevatedHeader: Dp = 0.dp,
     lowerControls: Dp = 0.dp,
-    tonalOnly: Boolean = false,
     collapsingHeader: CollapsingHeaderState? = null
 ): Modifier {
     val edge = LocalSurfaceContinuity.current
     if (!edge.enabled && collapsingHeader == null) return this
     val context = LocalContext.current
     val manager = remember(context) { context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager }
-    val blur = edge.mode == ContinuityMode.Hybrid && !edge.keyboard && !tonalOnly &&
+    val blur = edge.mode == ContinuityMode.Hybrid && !edge.keyboard &&
         Build.VERSION.SDK_INT >= 31 && manager?.isLowRamDevice == false && ValueAnimator.areAnimatorsEnabled()
     val density = LocalDensity.current
     val effects = if (blur) remember(density) {
@@ -113,7 +116,7 @@ internal fun Modifier.scrollAwareContinuity(
         val lowerHeight = if (!edge.enabled || edge.keyboard) 0f else (edge.navigationInset + edge.floatingHeight * edge.floatingProtection + lowerControls + 22.dp).toPx()
             .coerceAtMost(size.height * .32f)
         val upperBlur = progress >= .10f
-        val lowerBlur = lowerHeight > 0f && state.canScrollForward && (edge.floatingHeight > 0.dp)
+        val lowerBlur = lowerBackdropActive(lowerHeight, state.canScrollForward, edge.floatingHeight, lowerControls)
         if (source != null && stripe != null && feather != null && (upperBlur || lowerBlur)) {
             val drawScope = this
             source.record { drawScope.drawContent() }

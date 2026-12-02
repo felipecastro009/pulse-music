@@ -112,3 +112,10 @@ Consulte [Contratos](PROVIDER_CONTRACTS.md), [Internacionalização](INTERNATION
 - **DEC-RAES-012 (Felipe, 2026-12-02).** Piloto MusicBrainz desacoplado do Design Freeze: V15-09 liga a fonte apenas no build de debug (INTERNET só em `app/src/debug`, flag `MB_PILOT`, User-Agent de `RESONANCE_MB_USER_AGENT` em tempo de build, sem contato literal no repositório). É a primeira chamada de rede real do app e ocorre só pelo app no aparelho; testes e gates usam transporte falso. YouTube Music e outros provedores continuam dependendo de decisão própria.
 
 - **DEC-RAES-013 (Felipe, 2026-12-02).** Autorizado reusar o acesso não oficial do Prism e do BitChord (InnerTube e resolução de stream), sob GPLv3 (DEC-RAES-006), no protótipo. Riscos aceitos por Felipe: violação dos termos de uso do YouTube e bloqueio. Limites: só no build de debug, atrás de flag desligada em release; sem login nem credenciais; sem contorno de DRM; cada incorporação exige inventário por arquivo com cabeçalho de licença; o `AGENTS.md` foi emendado nesse ponto. Dependências de reprodução novas (Media3) continuam pendentes de decisão. Objetivo: a V16 entra sem pendências herdadas de V9 a V15 (ver `validation/raes/COBERTURA_V9_V15.md`).
+
+## V15 · backdrop localizado da Opção F em Fila e Letras (V15-12, KI-003)
+
+- Fila e Letras deixam de forçar proteção tonal: o parâmetro `tonalOnly` de `scrollAwareContinuity` foi removido e as duas telas usam o mesmo desfoque localizado das demais, com os mesmos raios, máscaras e tons do `SurfaceContinuity`. Composição e paleta não mudam.
+- A faixa inferior antes exigia rodapé flutuante. Fila e Letras não têm rodapé flutuante; o conteúdo rola sob controles em fluxo. A regra passa a ser `lowerBackdropActive`: altura inferior positiva, conteúdo restante e rodapé flutuante ou `lowerControls > 0`. Coberta por `LowerBackdropTest`.
+- Fallback inalterado: modo Tonal, teclado aberto, API < 31, dispositivo low-RAM ou animações desativadas recuam para proteção tonal; no modo Off, Letras mantém seus gradientes locais.
+- Validação visual fica com o tour da V15-06 e a Lens (FM-007), sem capturas nesta tarefa.
