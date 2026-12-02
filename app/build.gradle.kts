@@ -17,6 +17,7 @@ android {
         buildConfigField("boolean", "MB_PILOT", "false")
         buildConfigField("String", "MB_USER_AGENT", "\"\"")
         buildConfigField("boolean", "REAL_PLAYBACK", "false")
+        buildConfigField("boolean", "YTM_PILOT", "false")
     }
     buildFeatures { buildConfig = true }
     buildTypes {
@@ -28,6 +29,9 @@ android {
             // Real Media3 engine (DEC-RAES-015), debug only and opt-in; the simulated engine stays the default.
             val realPlayback = providers.environmentVariable("RESONANCE_REAL_PLAYBACK").orElse("").get() == "1"
             buildConfigField("boolean", "REAL_PLAYBACK", realPlayback.toString())
+            // YouTube Music provider, anonymous path only (DEC-RAES-016/017): debug only and opt-in, false in release.
+            val ytmPilot = providers.environmentVariable("RESONANCE_YTM_PILOT").orElse("").get() == "1"
+            buildConfigField("boolean", "YTM_PILOT", ytmPilot.toString())
         }
     }
 }
@@ -41,6 +45,8 @@ dependencies {
     implementation(libs.lifecycle)
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.session)
+    implementation(libs.newpipe.extractor)
+    implementation(libs.okhttp)
     implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.10.0")
     implementation("androidx.compose.ui:ui-tooling-preview")
     debugImplementation("androidx.compose.ui:ui-tooling")

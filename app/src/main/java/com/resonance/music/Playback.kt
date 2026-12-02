@@ -214,12 +214,13 @@ internal class TransportPlaybackEngine(
     private val scope: CoroutineScope,
     private val queue: SimulatedPlaybackEngine,
     private val transport: AudioTransport,
-    private val uriFor: (Track) -> String?
+    private val uriFor: suspend (Track) -> String?
 ) : PlaybackController by queue {
     private val _progress = MutableStateFlow(0f)
     override val progress = _progress.asStateFlow()
     private var loaded: String? = null
     private var clock: Job? = null
+    private var resolving: Job? = null
 
     init {
         transport.onEnded = { queue.complete(); restart() }
@@ -264,16 +265,19 @@ internal class TransportPlaybackEngine(
 
     // Loads the current track's URI (or rewinds it when it is already loaded) and applies the phase.
     // Entry ids repeat across queues (e.g. "play:0"), so the loaded URI is the identity.
+    // Resolution may hit the network, so a newer restart cancels a pending one.
     private fun restart() {
+        resolving?.cancel()
         val current = queue.playback.value
-        if (current.phase != PlaybackPhase.Ended) {
+        if (current.phase == PlaybackPhase.Ended) return apply()
+        resolving = scope.launch {
             val uri = uriFor(current.track)
             if (uri != null && uri == loaded) transport.seekTo(0) else {
                 loaded = uri
                 if (uri == null) queue.fail() else transport.load(uri)
             }
+            apply()
         }
-        apply()
     }
 
     private fun apply() {
