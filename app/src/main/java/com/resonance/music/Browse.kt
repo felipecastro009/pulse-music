@@ -249,9 +249,10 @@ internal fun TrackMenu(
         DropdownMenu(expanded, onDismissRequest = { expanded = false },
             shape = RoundedCornerShape(18.dp), containerColor = colors.elevated) {
             val options = MenuDefaults.itemColors(textColor = colors.ink, leadingIconColor = colors.ink)
-            DropdownMenuItem(text = { Text(if (track.id in saved) "Remover dos favoritos" else "Adicionar aos favoritos") },
+            val key = libraryKey(LibraryKind.Track, track.id)
+            DropdownMenuItem(text = { Text(if (key in saved) "Remover dos favoritos" else "Adicionar aos favoritos") },
                 leadingIcon = { Icon(Icons.Default.FavoriteBorder, null) }, colors = options,
-                onClick = { model.save(track.id); expanded = false })
+                onClick = { model.save(key); expanded = false })
             if (downloaded != null && track.available) DropdownMenuItem(
                 text = { Text(if (downloaded) "Remover download simulado" else "Simular download") },
                 leadingIcon = { Icon(Icons.Default.Download, null) }, colors = options,
@@ -469,7 +470,7 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
     var alphabetical by rememberSaveable { mutableStateOf(false) }
     val downloaded by model.downloaded.collectAsStateWithLifecycle()
     val records = model.catalog.records.filter {
-        it.id in saved && when (filter) {
+        libraryKey(LibraryKind.Release, it.id) in saved && when (filter) {
             "Playlists" -> it.id == "mostarda"
             "Álbuns" -> it.id != "mostarda"
             "Artistas", "Favoritas", "Downloads" -> false
@@ -477,7 +478,7 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
         }
     }
     val visibleRecords = if (alphabetical) records.sortedBy { it.name } else records
-    val favorites = model.catalog.tracks.filter { it.id in saved }.let { tracks ->
+    val favorites = model.catalog.tracks.filter { libraryKey(LibraryKind.Track, it.id) in saved }.let { tracks ->
         if (alphabetical) tracks.sortedBy { it.title } else tracks
     }
     val visibleTracks = when (filter) {
@@ -487,7 +488,7 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
         }
         else -> emptyList()
     }
-    val artists = model.catalog.records.filter { "artist-${it.id}" in saved }.let { entries ->
+    val artists = model.catalog.records.filter { libraryKey(LibraryKind.Artist, it.id) in saved }.let { entries ->
         if (alphabetical) entries.sortedBy { it.artist } else entries
     }
     val edge = LocalSurfaceContinuity.current
@@ -603,7 +604,7 @@ internal fun Detail(
     val state = rememberLazyListState()
     val haptics = LocalHapticFeedback.current
     val header = rememberCollapsingHeader(state, titleItemIndex = if (artist) 0 else 1)
-    val saveId = if (artist) "artist-${record.id}" else record.id
+    val saveId = libraryKey(if (artist) LibraryKind.Artist else LibraryKind.Release, record.id)
     var menu by remember { mutableStateOf(false) }
     val downloaded by model.downloaded.collectAsStateWithLifecycle()
     var filter by rememberSaveable { mutableIntStateOf(0) }
@@ -615,7 +616,7 @@ internal fun Detail(
     val shown = remember(entries, filter, saved, downloaded) {
         entries.withIndex().filter { (_, entry) ->
             when (filter) {
-                1 -> entry.track.id in saved
+                1 -> libraryKey(LibraryKind.Track, entry.track.id) in saved
                 2 -> entry.track.id in downloaded
                 else -> true
             }
@@ -768,13 +769,14 @@ internal fun Detail(
                     val more: @Composable () -> Unit = {
                         TrackMenu(track, model, saved, colors, open, downloaded = (track.id in downloaded).takeIf { playlist })
                     }
+                    val key = libraryKey(LibraryKind.Track, track.id)
                     when {
-                        artist -> ArtistPopularTrackItem(track, index + 1, active, playback.playing, track.id in saved,
-                            colors, onClick, { model.save(track.id) }, more)
+                        artist -> ArtistPopularTrackItem(track, index + 1, active, playback.playing, key in saved,
+                            colors, onClick, { model.save(key) }, more)
                         playlist -> PlaylistTrackItem(track, index + 1, active, playback.playing, track.id in downloaded,
                             select, colors, onClick, more)
-                        else -> AlbumTrackItem(track, index + 1, active, playback.playing, track.id in saved,
-                            track.id in downloaded, select, colors, onClick, { model.save(track.id) },
+                        else -> AlbumTrackItem(track, index + 1, active, playback.playing, key in saved,
+                            track.id in downloaded, select, colors, onClick, { model.save(key) },
                             { model.toggleSimulatedDownload(track.id) }, more)
                     }
                 }
@@ -816,8 +818,9 @@ internal fun ArtistTracks(
             itemsIndexed(entries, key = { _, entry -> entry.id }) { index, entry ->
                 val track = entry.track
                 val active = entry.id == activeId
-                ArtistPopularTrackItem(track, index + 1, active, playback.playing, track.id in saved, colors,
-                    { if (active) model.toggle() else model.playEntries(entries, entry.id) }, { model.save(track.id) }) {
+                val key = libraryKey(LibraryKind.Track, track.id)
+                ArtistPopularTrackItem(track, index + 1, active, playback.playing, key in saved, colors,
+                    { if (active) model.toggle() else model.playEntries(entries, entry.id) }, { model.save(key) }) {
                     TrackMenu(track, model, saved, colors, open)
                 }
             }

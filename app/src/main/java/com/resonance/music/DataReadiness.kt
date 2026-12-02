@@ -22,14 +22,14 @@ internal enum class ContentState { Loading, Skeleton, Content, Empty, Error, Par
 internal enum class LyricsPresentation { Synced, Plain, Unavailable }
 internal enum class HomeSection { Recent, Releases, Mixes, Artists, Tracks, Genres }
 
-internal object DemoFixtures {
-    val longTitle = Catalog.tracks.first().copy(
+internal class DemoFixtures(private val catalog: CatalogRepository) {
+    val longTitle = catalog.tracks.first().copy(
         id = "fixture-long", title = "Uma travessia pela costa ao amanhecer (edição estendida, sessão instrumental e gravação ao vivo)",
         artists = listOf("Céu", "Silva Norte", "Lucas Veloso", "Coletivo Aurora"), seconds = 0
     )
     val missingArtwork = longTitle.copy(id = "fixture-no-art", title = "Maré sem retrato", artwork = null)
     val blue = longTitle.copy(id = "fixture-blue", title = "Luz azul do cais",
-        record = Catalog.records[2], artwork = R.drawable.destaque_foco, seconds = 225)
+        record = catalog.records[2], artwork = R.drawable.destaque_foco, seconds = 225)
     val short = longTitle.copy(id = "fixture-short", title = "Intervalo breve · 3 segundos", seconds = 3)
 
     fun tracks(size: Int) = List(size) { index ->
@@ -37,8 +37,8 @@ internal object DemoFixtures {
             0 -> longTitle
             1 -> missingArtwork
             2 -> blue
-            3 -> Catalog.tracks.first { !it.available }
-            else -> Catalog.tracks[index % Catalog.tracks.size]
+            3 -> catalog.tracks.first { !it.available }
+            else -> catalog.tracks[index % catalog.tracks.size]
         }
         TrackEntry("fixture-row-$index", track)
     }
@@ -76,7 +76,7 @@ private fun TrackSkeleton() {
 internal fun DataReadinessScreen(kind: String, model: MusicModel, playback: Playback, back: () -> Unit) {
     val playlist = kind == "playlist" || kind == "playlist-paged"
     val total = if (playlist) 500 else if (kind == "album") 120 else 8
-    val entries = remember(total) { DemoFixtures.tracks(total) }
+    val entries = remember(total) { DemoFixtures(model.catalog).tracks(total) }
     var page by rememberSaveable(kind) { mutableIntStateOf(if (kind == "playlist-paged") 50 else total) }
     val initial = when (kind) {
         "loading" -> ContentState.Loading
@@ -131,7 +131,8 @@ internal fun DataReadinessScreen(kind: String, model: MusicModel, playback: Play
                     }
                     when (kind) {
                         "album" -> AlbumTrackItem(row, index + 1, selected, playback.playing,
-                            row.id in saved, row.id in download, null, Neutral, play, { model.save(row.id) },
+                            libraryKey(LibraryKind.Track, row.id) in saved, row.id in download, null, Neutral, play,
+                            { model.save(libraryKey(LibraryKind.Track, row.id)) },
                             { model.toggleSimulatedDownload(row.id) }, controls)
                         "playlist", "playlist-paged" -> PlaylistTrackItem(row, index + 1, selected,
                             playback.playing, row.id in download, null, Neutral, play, controls)

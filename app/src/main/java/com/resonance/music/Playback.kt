@@ -71,8 +71,12 @@ internal class SimulatedPlaybackEngine(
     private val nowMs: () -> Long = SystemClock::elapsedRealtime,
     private val publishProgress: () -> Boolean = PlaybackProbe::updateProgress
 ) : PlaybackController {
-    private val initialQueue = (catalog.tracks.drop(16) + catalog.tracks.take(16)).filter { it.available }
+    // Starts at the last release's first track, whatever the catalog size.
+    private val initialStart = catalog.tracks.indexOfFirst { it.record == catalog.records.lastOrNull() }.coerceAtLeast(0)
+    private val initialQueue = (catalog.tracks.drop(initialStart) + catalog.tracks.take(initialStart)).filter { it.available }
     private val _playback = MutableStateFlow(Playback(initialQueue))
+    // Entry order before shuffling, restored when shuffle is turned off.
+    private var originalOrder = _playback.value.entryIds
     override val playback = _playback.asStateFlow()
     private val _progress = MutableStateFlow(0f)
     override val progress = _progress.asStateFlow()
@@ -114,6 +118,7 @@ internal class SimulatedPlaybackEngine(
         val selected = if (entryId == null) playable.firstOrNull() else playable.find { it.id == entryId }
         if (selected == null) return
         val current = _playback.value
+        originalOrder = playable.map { it.id }
         val queue = if (current.shuffled) listOf(selected) + playable.filter { it.id != selected.id }.shuffled() else playable
         _playback.value = current.copy(
             queue = queue.map { it.track }, entryIds = queue.map { it.id },
@@ -162,7 +167,7 @@ internal class SimulatedPlaybackEngine(
 
     override fun shuffle() = _playback.update {
         val upcoming = (it.index + 1)..it.queue.lastIndex
-        val ordered = if (it.shuffled) upcoming.sortedBy { index -> catalog.tracks.indexOf(it.queue[index]) }
+        val ordered = if (it.shuffled) upcoming.sortedBy { index -> originalOrder.indexOf(it.entryIds[index]) }
             else upcoming.shuffled()
         val order = (0..it.index).toList() + ordered
         it.copy(queue = order.map(it.queue::get), entryIds = order.map(it.entryIds::get), shuffled = !it.shuffled)
@@ -175,6 +180,7 @@ internal class SimulatedPlaybackEngine(
     override fun enqueue(track: Track) {
         if (!track.available) return
         val id = UUID.randomUUID().toString()
+        originalOrder = originalOrder + id
         _playback.update { it.copy(queue = it.queue + track, entryIds = it.entryIds + id) }
     }
     override fun remove(index: Int) = _playback.update {

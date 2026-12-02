@@ -1,0 +1,77 @@
+package com.resonance.music
+
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.job
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class CatalogContractTest {
+    private val catalog: CatalogRepository = Catalog
+
+    @Test fun searchCursorWalksEveryMatchExactlyOnce() = runBlocking {
+        val collected = mutableListOf<Track>()
+        var cursor: CatalogCursor? = null
+        do {
+            val page = catalog.searchTracks("mare", cursor, limit = 1) as CatalogResult.Success<Track>
+            collected += page.items
+            cursor = page.next
+        } while (cursor != null)
+        assertEquals(catalog.search("mare"), collected)
+    }
+
+    @Test fun resultTypesDistinguishEmptyAndFailure() = runBlocking {
+        assertEquals(CatalogResult.Empty, catalog.searchTracks("trompete sideral"))
+        assertEquals(CatalogResult.Empty, catalog.releaseEntries("inexistente"))
+        assertTrue(catalog.searchTracks("mare", CatalogCursor("x")) is CatalogResult.Failure)
+    }
+
+    @Test fun artistAndReleaseQueriesUseTheRepository() = runBlocking {
+        val releases = catalog.artistReleases("Lucas Veloso") as CatalogResult.Success<Record>
+        assertEquals(listOf("acustico"), releases.items.map { it.id })
+        val entries = catalog.releaseEntries("mostarda") as CatalogResult.Success<TrackEntry>
+        assertEquals("mostarda:1", entries.items.first().id)
+        assertEquals(null, entries.next)
+    }
+
+    @Test fun queriesCooperateWithCancellation() = runBlocking {
+        var finished = false
+        launch {
+            coroutineContext.job.cancel()
+            catalog.searchTracks("")
+            finished = true
+        }.join()
+        assertFalse(finished)
+    }
+
+    @Test fun libraryKeysSeparateIdSpacesAndMigrateLegacyValues() {
+        assertNotEquals(libraryKey(LibraryKind.Track, "x"), libraryKey(LibraryKind.Release, "x"))
+        assertNotEquals(libraryKey(LibraryKind.Release, "x"), libraryKey(LibraryKind.Artist, "x"))
+        val releases = setOf("horizonte")
+        assertEquals("release:horizonte", typedLibraryKey("horizonte", releases))
+        assertEquals("artist:acustico", typedLibraryKey("artist-acustico", releases))
+        assertEquals("track:neon-0", typedLibraryKey("neon-0", releases))
+        assertEquals("track:neon-0", typedLibraryKey("track:neon-0", releases))
+    }
+
+    @Test fun engineDoesNotDependOnCatalogSizeOrOrder() {
+        val small = object : CatalogRepository by Catalog {
+            val a = Record("a", "A", "Artista A", "G", 0)
+            val b = Record("b", "B", "Artista B", "G", 0)
+            override val records = listOf(a, b)
+            override val tracks = listOf(Track("a-0", "A0", a, 10), Track("b-0", "B0", b, 10), Track("b-1", "B1", b, 10))
+        }
+        val engine = SimulatedPlaybackEngine(CoroutineScope(Dispatchers.Unconfined), small, { 0L }, { false })
+        assertEquals(listOf("b-0", "b-1", "a-0"), engine.playback.value.queue.map { it.id })
+        val entries = small.tracks.reversed().map { TrackEntry(it.id, it) }
+        engine.playEntries(entries)
+        engine.shuffle()
+        engine.shuffle()
+        assertEquals(entries.map { it.id }, engine.playback.value.entryIds)
+    }
+}
