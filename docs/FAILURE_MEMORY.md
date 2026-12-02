@@ -19,3 +19,6 @@ Abordagens que não funcionaram. Não repetir sem uma razão nova.
 - **Sintoma:** V12-04 e V12-09 bloquearam com falha idêntica 3x (`Can't reach the API server (ENOTFOUND)`); V12-02 e V12-03 perderam tentativas.
 - **Causa:** DNS/internet indisponível na máquina; o erro não casava com o padrão de falha transitória.
 - **Mitigação:** `ENOTFOUND`, `EAI_AGAIN`, `ETIMEDOUT`, `ECONNRESET` e `Can't reach the API server` entram em `RATE_RE` (agents.py): pausa com backoff, sem gastar tentativa.
+
+## V12: abordagens que não funcionaram
+- **V12-08** (3 tentativas, assinatura `f2184690cb4c9f52`): tentativas esgotadas (3). Não repetir a mesma abordagem; replanejar com abordagem diferente.
