@@ -9,6 +9,8 @@
     <string name="liked">Titres aimés</string>
     <string name="downloads">Téléchargements</string>
     <string name="simulation">Lecture simulée · sans audio</string>
+    <string name="lyrics_simulation">Paroles fictives · lecture simulée</string>
+    <string name="seek_to_verse">Aller à ce vers</string>
     <string name="play">Lire</string>
     <string name="pause">Mettre en pause</string>
     <string name="search_hint">Titres, albums, artistes</string>

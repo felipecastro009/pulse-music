@@ -9,6 +9,8 @@
     <string name="liked">Brani preferiti</string>
     <string name="downloads">Download</string>
     <string name="simulation">Riproduzione simulata · senza audio</string>
+    <string name="lyrics_simulation">Testo fittizio · riproduzione simulata</string>
+    <string name="seek_to_verse">Vai a questo verso</string>
     <string name="play">Riproduci</string>
     <string name="pause">Metti in pausa</string>
     <string name="search_hint">Brani, album, artisti</string>

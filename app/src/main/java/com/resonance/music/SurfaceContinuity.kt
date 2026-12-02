@@ -75,6 +75,12 @@ internal fun contextualEdge(base: Color, music: Color?, hasMedia: Boolean) =
 internal fun continuityProgress(first: Int, offset: Int, thresholdPx: Float): Float =
     if (first > 0) 1f else (offset / thresholdPx.coerceAtLeast(1f)).coerceIn(0f, 1f)
 
+internal const val PartialHeroProtection = .86f
+
+/** Returns the top protection of a collapsing header: the scroll already tints the bar before the title docks, and docking makes it solid. */
+internal fun collapsingProtection(docking: Float, scroll: Float): Float =
+    maxOf(docking, PartialHeroProtection * scroll).coerceIn(0f, 1f)
+
 @Composable
 internal fun Modifier.scrollAwareContinuity(
     state: LazyListState,
@@ -100,8 +106,8 @@ internal fun Modifier.scrollAwareContinuity(
     val bottomFeather = if (blur) rememberGraphicsLayer() else null
 
     return drawWithContent {
-        val progress = collapsingHeader?.protection
-            ?: continuityProgress(state.firstVisibleItemIndex, state.firstVisibleItemScrollOffset, 42.dp.toPx())
+        val scroll = continuityProgress(state.firstVisibleItemIndex, state.firstVisibleItemScrollOffset, 42.dp.toPx())
+        val progress = collapsingHeader?.let { collapsingProtection(it.protection, scroll) } ?: scroll
         val topHeight = (edge.top + elevatedHeader + if (edge.hero) 25.dp else 22.dp).toPx()
             .coerceAtMost(size.height * .25f)
         val lowerHeight = if (!edge.enabled || edge.keyboard) 0f else (edge.navigationInset + edge.floatingHeight * edge.floatingProtection + lowerControls + 22.dp).toPx()
