@@ -122,12 +122,13 @@ internal fun Home(open: (String) -> Unit, play: (Record) -> Unit,
         item {
             LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 items(records.reversed().take(3), key = { "release-${it.id}" }) { record ->
-                    Column(Modifier.width(126.dp).clickable { open("record/${record.id}") }) {
+                    Column(Modifier.width(126.dp)) {
+                        val artwork = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(14.dp))
+                            .clearAndSetSemantics {}.clickable { open("record/${record.id}") }
                         if (record.id == "neon") {
-                            Image(painterResource(R.drawable.destaque_noite), null,
-                                Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(14.dp)),
+                            Image(painterResource(R.drawable.destaque_noite), null, artwork,
                                 contentScale = ContentScale.Crop)
-                        } else Cover(record, Modifier.fillMaxWidth().aspectRatio(1f))
+                        } else Cover(record, artwork)
                         RecordCaption(record, "record/${record.id}", open)
                     }
                 }
@@ -647,11 +648,10 @@ internal fun Detail(
                         Box(Modifier.width(size).aspectRatio(if (artist) 1.18f else 1f)) {
                             Cover(record, Modifier.fillMaxSize(), if (artist) 0 else 20,
                                 sharedKey = if (artist) null else "record-${record.id}")
-                            if (!playlist) Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
-                                0f to if (artist) colors.surface.copy(alpha = .22f) else Color.Transparent,
-                                .25f to Color.Transparent, .50f to Color.Transparent,
-                                1f to if (artist) colors.container else colors.surface)))
                             if (artist) {
+                                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
+                                    0f to colors.surface.copy(alpha = .22f),
+                                    .25f to Color.Transparent, .50f to Color.Transparent, 1f to colors.container)))
                                 Column(Modifier.align(Alignment.BottomStart).padding(start = 18.dp, end = 18.dp, bottom = 20.dp)) {
                                     Text(record.artist, header.heroAnchor(), color = colors.ink,
                                         style = MaterialTheme.typography.headlineLarge)
@@ -665,7 +665,7 @@ internal fun Detail(
                     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         if (playlist) Text("Playlist editorial", Modifier.padding(top = heroLabelGap(playlist)),
                             color = colors.ink, style = MaterialTheme.typography.labelMedium)
-                        Text(record.name, header.heroAnchor(), color = colors.ink,
+                        Text(record.name, header.heroAnchor().padding(top = heroTitleGap(playlist)), color = colors.ink,
                             style = MaterialTheme.typography.headlineLarge)
                         Text(record.artist, color = colors.accent, style = MaterialTheme.typography.bodyMedium,
                             modifier = Modifier.clickable { open("artist/${record.id}") }

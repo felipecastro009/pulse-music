@@ -136,7 +136,8 @@ internal fun DataReadinessScreen(kind: String, model: MusicModel, playback: Play
                             { model.toggleSimulatedDownload(row.id) }, controls)
                         "playlist", "playlist-paged" -> PlaylistTrackItem(row, index + 1, selected,
                             playback.playing, row.id in download, null, Neutral, play, controls)
-                        else -> SearchTrackItem(row, selected, playback.playing, row.id in download, Neutral, play, controls)
+                        else -> SearchTrackItem(row, selected, playback.playing, row.id in download,
+                            if (selected) activeTrackTones(Neutral, tones(row.record)) else Neutral, play, controls)
                     }
                 }
                 if (page < total) item("pagination") {
