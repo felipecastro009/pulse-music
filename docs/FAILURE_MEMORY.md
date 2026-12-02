@@ -40,3 +40,6 @@ O ID FM-006 já está atribuído pelo operador a este caso; o texto abaixo repro
 - **Sintoma:** V12-08 (archivist) ficou BLOCKED após 3 tentativas, com assinatura `f2184690cb4c9f52`; DIAGNOSIS.md, LENS.md e FM-006 não foram gravados e o REPORT.md da V12 ficou defasado.
 - **Causa:** parcialmente conhecida. Uma tentativa foi perdida pela retomada após pausa (FM-009); a causa das demais falhas não foi determinada a partir dos relatórios.
 - **Mitigação adotada na V13-08:** escopo restrito a quatro arquivos de `docs/`, sem leitura de evidência bruta, sem regenerar relatórios do RAES, usando só os relatórios de `validation/raes/V12` e `V13`. A defasagem do REPORT.md da V12 fica registrada em [KNOWN_ISSUES](KNOWN_ISSUES.md) (V12-07-F08).
+
+## V13: abordagens que não funcionaram
+- **V13-FIX-e898c6** (3 tentativas, assinatura `43c98e1fc067cc79`): sem progresso: falha idêntica 3x (assinatura 43c98e1fc067cc79). Não repetir a mesma abordagem; replanejar com abordagem diferente.

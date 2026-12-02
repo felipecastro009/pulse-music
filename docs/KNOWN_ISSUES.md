@@ -1,32 +1,80 @@
 # Problemas conhecidos
 
-Mantido pelo RAES a cada consolidação (IDs `<tarefa>-F<nn>`). Itens iniciais herdados da documentação:
+Gerado pelo RAES. IDs estáveis `KI-<tarefa>-F<nn>`. Só entram achados confirmados ou ainda não verificados (marcados).
 
-| ID | Severidade | Estado | Título |
-|---|---|---|---|
-| KI-001 | medium | mitigated (DEC-RAES-008: substituta aprovada, pendente da V12-07) | Originais de imagem aprovados da V8 ausentes; sem comparação visual direta possível |
-| KI-002 | medium | open | TalkBack, redução de movimento, escala ampliada e navegação por três botões não validados |
-| KI-003 | low | open | Fila e Letras usam proteção tonal local, sem o backdrop localizado da Opção F |
-| KI-004 | low | open | Retrato bloqueado no manifesto; layouts adaptativos pendentes |
-| KI-005 | medium | open | Desempenho: análise causal e cobertura de diferentes taxas de atualização pendentes |
-
-## Achados tratados na V12 e na V13
-
-Estado consolidado na V13-08 a partir de [V12/REPORT](../validation/raes/V12/REPORT.md), [V12-07](../validation/raes/V12/reports/V12-07.md), [V13-06](../validation/raes/V13/reports/V13-06.md) e [V13-07](../validation/raes/V13/reports/V13-07.md). Nenhum item está `verificado`: a V13-05 não produziu capturas nem framestats, e o parecer V13-06 classifica todos os critérios visuais como `not_measured`.
-
-| ID | Estado | Tarefa | Evidência |
-|---|---|---|---|
-| V9-04-F01 (contraste das etiquetas sob translucidez) | corrigido em código, sem captura | V12-02/V12-03 | `FloatingLabelContrastTest`; V13-06 not_measured |
-| V9-04-F02 (navegação ≤ 288dp em 1,5x) | corrigido em código, sem captura | V12-02/V12-03 | `FloatingVisibilityTest` (heurística de 0,6em por glifo); V13-06 not_measured |
-| V9-04-F04 (colisão Play/Próxima) | corrigido em código, sem captura | V12-02/V12-03 | `PlayerControlsGeometryTest`; capa além da moldura sem tratamento |
-| V9-04-F05 (título e capa) | corrigido em código, sem captura | V12-02/V12-03 | `PlayerControlsGeometryTest`; fade dos rótulos sobre a Home sem tratamento |
-| V9-04-F06 (proteção superior) | tratado, sem captura | V12-04, V13-01 | V13-06 not_measured |
-| V9-04-F07 ('Playlist editorial' sem cápsula) | tratado, sem captura | V12-04, V13-01 | V13-06 not_measured |
-| V9-04-F08 (faixa ativa em cartão) | tratado, sem captura | V12-04, V13-01 | V13-06 not_measured |
-| V9-07-F01 | tratado, sem captura | V12-04, V13-01 | V13-06 not_measured |
-| V9-07-F03 | tratado, sem captura | V12-04, V13-01 | V13-06 not_measured |
-| V9-03-F03 | tratado, sem captura | V12-04, V13-01 | V13-06 not_measured (i18n) |
-| V9-03-F06 | tratado | V12-04, V13-01 | gates da V13 |
-| V9-06-F01 a F04 (desempenho Hybrid/Off) | aberto | V13-07 | not_measured: sem framestats nem FrameTimeline da V13; Hybrid segue padrão por status quo |
-| V12-07-F08 (REPORT da V12 defasado) | aberto | V13-08 | `validation/raes/V12/REPORT.md` é gerado pelo RAES e não foi editado; ainda contradiz os merges 3bd3286, 07ce798 e 67a33ba e marca a V12-08 como pendente de FM-006 |
-| V12-08 (consolidação da memória) | substituído | V13-08 | registrado em FM-010 de [FAILURE_MEMORY](FAILURE_MEMORY.md) |
+| ID | Severidade | Estado | Título | Correção |
+|---|---|---|---|---|
+| V9-05-F01 | critical | unverified | Prism e BitChord são GPL-3.0, e o Prism ainda depende do NewPipe Extractor (GPL-3.0) | - |
+| V12-01-F01 | high | unverified | Gate `automated_tests` inexistente: a assinatura de falha fica vazia e o RAES bloqueia com | - |
+| V12-07-F01 | high | unverified | V12-06 sem capturas: critérios visuais em not_measured e Design Freeze não pronto | - |
+| V12-07-F02 | high | unverified | LENS.md não gravado e SHA-256 do APK não calculado (bloqueio de ferramenta) | - |
+| V12-09-F01 | high | unverified | Todo o caminho de catálogo, busca e stream dos dois projetos depende de acesso não oficial | - |
+| V12-09-F02 | high | unverified | O Resonance não tem LICENSE; incorporar código GPLv3 obriga a relicenciar o APK | - |
+| V13-04-G-androidtest_build | high | confirmed | Gate androidtest_build falhou na linha de base | V13-FIX-916980 |
+| V13-05-G-instrumented | high | confirmed | Gate instrumented falhou na linha de base | V13-FIX-e898c6 |
+| V13-06-F01 | high | unverified | Não há capturas da V13-05: o Design Freeze não pode ser avaliado | - |
+| V13-06-F02 | high | unverified | Referência substituta sem SHA-256 do APK: DEC-RAES-008 ainda não pode ser aplicada | - |
+| V13-07-F01 | high | unverified | V13-07 bloqueada: não há framestats da V13-05 | - |
+| V9-04-F01 | high | unverified | Translucidez da navegação e do mini player deixa o texto do conteúdo legível atrás dos rót | - |
+| V9-05-F02 | high | unverified | As políticas do YouTube impedem usar a Data API como fonte de áudio de um cliente de músic | - |
+| V12-01-F06 | info | unverified | Canário não executado: o caminho de escrita e o gate filtrado dependem de permissões e cam | - |
+| V12-07-F08 | info | unverified | REPORT.md da V12 está desatualizado em relação ao código | - |
+| V12-09-F06 | info | unverified | Lacunas de cobertura | - |
+| V13-03-F07 | info | unverified | Uso comercial: o núcleo CC0 não tem restrição, mas a MetaBrainz pede apoio a usuários come | - |
+| V9-03-F08 | info | unverified | Documentação desatualizada em ARCHITECTURE.md | - |
+| V9-03-F09 | info | unverified | Pontos conformes: simulação identificada, fixtures restritas ao debug, persistência local | - |
+| V9-04-F09 | info | unverified | Decisões da V8 que conferem com as capturas | - |
+| V9-04-F10 | info | unverified | Limitação: os originais aprovados de imagem da V8 estão ausentes e não há PNG Stitch do mi | - |
+| V9-05-F06 | info | unverified | Prism e BitChord sem novos commits desde a auditoria V9 | - |
+| V9-05-F07 | info | unverified | O Resonance continua sem dependência de terceiros que tenha risco de licença | - |
+| V9-06-F05 | info | unverified | Relógio de reprodução isolado da raiz; nenhum quadro renderizado com o player pausado | - |
+| V9-06-F06 | info | unverified | Picos isolados de dequeueBuffer nos dois modos | - |
+| V9-07-F04 | info | unverified | Redução de movimento tratada por código; validação física pendente | - |
+| V9-07-F05 | info | unverified | Manifest e segurança estática em conformidade | - |
+| V9-07-F06 | info | unverified | Orientação travada em retrato | - |
+| V12-01-F04 | low | unverified | A configuração diverge de DEC-RAES-004: a implementação roda em Claude, não em Codex | - |
+| V12-01-F05 | low | unverified | FAILURE_MEMORY registra a causa da V11 de forma enganosa | - |
+| V12-07-F06 | low | unverified | V9-04-F05 (título encostando na capa): corrigido no código; fade dos rótulos sobre a Home  | - |
+| V12-07-F07 | low | unverified | V9-04-F06, F07 e F08 continuam abertos | - |
+| V12-09-F05 | low | unverified | Candidatos de baixo risco: lógica pura de fila e busca local | - |
+| V13-03-F04 | low | unverified | V9-05-F05: os links de licença em TECHNICAL_REFERENCES.md ainda apontam para a raiz dos re | - |
+| V13-03-F05 | low | unverified | ATTRIBUTION.md exigido por DEC-RAES-007 ainda não existe | - |
+| V13-03-F06 | low | unverified | Capas (Cover Art Archive) não foram verificadas e ficam fora do piloto | - |
+| V13-07-F04 | low | unverified | V9-06-F04: as lacunas de medição continuam abertas | - |
+| V9-03-F04 | low | unverified | A cobertura de i18n é baixa: há textos fixos no domínio e na UI | - |
+| V9-03-F05 | low | unverified | O motor simulado depende do tamanho e da ordem do catálogo | - |
+| V9-03-F06 | low | unverified | Chamar next() depois de Ended não retoma a reprodução | - |
+| V9-03-F07 | low | unverified | As chaves de favoritos misturam três espaços de ID num único conjunto | - |
+| V9-04-F05 | low | unverified | Na expansão parcial, o título encosta na capa | - |
+| V9-04-F06 | low | unverified | Sem proteção superior durante a rolagem parcial do hero | - |
+| V9-04-F07 | low | unverified | Rótulo 'Playlist editorial' quase encostado na capa | - |
+| V9-04-F08 | low | unverified | Faixa ativa em SearchTrackItem com fundo de cartão forte e cor fora da paleta da faixa | - |
+| V9-05-F04 | low | unverified | O Media3 é Apache 2.0, mas as extensões de decoder trazem bibliotecas nativas com licença  | - |
+| V9-05-F05 | low | unverified | TECHNICAL_REFERENCES.md aponta para a raiz dos repositórios em vez do LICENSE fixado no co | - |
+| V9-06-F03 | low | unverified | Risco de recomposição da raiz a cada quadro durante o arrasto e o assentamento do player ( | - |
+| V9-06-F04 | low | unverified | Lacunas nas medições impedem conclusões sobre taxa de atualização e latência | - |
+| V9-07-F02 | low | unverified | Slider compacto do mini player com altura declarada de 20dp | - |
+| V9-07-F03 | low | unverified | Versos clicáveis das letras sem role nem onClickLabel | - |
+| V12-01-F02 | medium | unverified | O prompt de planejamento não informa quais nomes de gate são válidos, e o runtime aceita g | - |
+| V12-01-F03 | medium | unverified | Erro de configuração vira retentativa do agente e desperdiça chamadas | - |
+| V12-07-F03 | medium | unverified | V9-04-F02 (largura 288dp): corrigido no código, não verificado em captura | - |
+| V12-07-F04 | medium | unverified | V9-04-F01 (contraste sob translucidez): corrigido no código, não verificado em captura | - |
+| V12-07-F05 | medium | unverified | V9-04-F04 (colisão Play/Pause × Próxima no recolhimento): corrigido no código; transbordo  | - |
+| V12-09-F03 | medium | unverified | Os arquivos-fonte não têm cabeçalho SPDX nem GPL; licença por arquivo só pela declaração d | - |
+| V12-09-F04 | medium | unverified | BitChord tem dependências com licença não identificada e código LGPL | - |
+| V13-03-F01 | medium | unverified | As páginas oficiais da documentação do MusicBrainz não puderam ser lidas diretamente | - |
+| V13-03-F02 | medium | unverified | V9-05-F03: licenças por conjunto, limite e User-Agent agora estão consolidados | - |
+| V13-03-F03 | medium | unverified | Parâmetros inc= que trazem dados CC BY-NC-SA precisam ser bloqueados no adaptador | - |
+| V13-06-F03 | medium | unverified | Achados V9-04 e V9-07 sem confirmação visual | - |
+| V13-07-F02 | medium | unverified | V9-06-F01 (Buffer Stuffing) e F02 (RenderThread) sem verificação | - |
+| V13-07-F03 | medium | unverified | V9-06-F03 continua hipótese: o app não conta recomposições | - |
+| V9-03-F01 | medium | unverified | A UI ainda acessa o singleton Catalog diretamente, fora de CatalogRepository | - |
+| V9-03-F02 | medium | unverified | O modelo de domínio ainda carrega IDs de recursos Android e o tipo Record agregado | - |
+| V9-03-F03 | medium | unverified | A etiqueta de reprodução simulada está fixa em pt-BR, e o recurso traduzido não é usado | - |
+| V9-04-F02 | medium | confirmed | Navegação flutuante com 308dp de largura, acima do máximo aprovado de 288dp | V9-FIX-619c8e |
+| V9-04-F03 | medium | unverified | Documentos divergem sobre a paleta do indicador da navegação | - |
+| V9-04-F04 | medium | unverified | No recolhimento parcial do player, o botão central sobrepõe o botão Próxima | - |
+| V9-05-F03 | medium | unverified | A proposta V10 não registra as licenças por conjunto, o limite de requisições nem o User-A | - |
+| V9-06-F01 | medium | unverified | Buffer Stuffing em 100% dos quadros da janela tocando-estável e na maioria das janelas com | - |
+| V9-06-F02 | medium | unverified | Blur Hybrid se correlaciona com p95 de scroll maior e mais CPU no RenderThread | - |
+| V9-07-F01 | medium | unverified | Capas clicáveis sem rótulo de acessibilidade repetem o alvo da legenda | - |
