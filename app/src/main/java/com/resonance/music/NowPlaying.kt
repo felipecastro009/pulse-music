@@ -38,6 +38,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.TransformOrigin
@@ -58,12 +59,51 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.sp
 import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.floor
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.cos
 
 internal fun miniPlayerBase(colors: Tones) = lerp(colors.container, colors.surface, .38f)
+
+/** Retângulos de Play/Pause e Próxima, em coordenadas da raiz, numa fração do gesto Orbital → Sculpted. */
+internal data class OrbitalControls(val primary: Rect, val next: Rect)
+
+/**
+ * Interpola a face principal como a camada compartilhada e afasta Próxima o mínimo necessário para manter
+ * [gap] até a face. Próxima desliza até a borda de [area] e, sem folga, é comprimida pela borda interna,
+ * como num grupo de botões conectado; nunca sai de [area]. Em 1,0 Sculpted fica intacto.
+ */
+internal fun orbitalControls(progress: Float, primaryFrom: Rect, primaryTo: Rect, nextTo: Rect, gap: Float, area: Rect): OrbitalControls {
+    val primary = interpolateBounds(primaryFrom, primaryTo, progress.coerceIn(0f, 1f))
+    val next = if (nextTo.left >= primaryTo.right) {
+        val left = maxOf(nextTo.left, primary.right + gap)
+        val shift = minOf(left - nextTo.left, (area.right - nextTo.right).coerceAtLeast(0f))
+        Rect(left, nextTo.top, maxOf(left, nextTo.right + shift), nextTo.bottom)
+    } else {
+        val right = minOf(nextTo.right, primary.left - gap)
+        val shift = maxOf(right - nextTo.right, (area.left - nextTo.left).coerceAtMost(0f))
+        Rect(minOf(right, nextTo.left + shift), nextTo.top, right, nextTo.bottom)
+    }
+    return OrbitalControls(primary, next)
+}
+
+/**
+ * Origem do título durante a expansão. Primeiro desce ao lado da capa e só depois desliza para a esquerda,
+ * de modo que o título nunca fica a menos de [gap] da capa em movimento.
+ */
+internal fun titleOrigin(progress: Float, start: Rect, cover: Rect?, gap: Float): Offset {
+    val descend = FastOutSlowInEasing.transform(((progress - .19f) / .20f).coerceIn(0f, 1f))
+    val slide = FastOutSlowInEasing.transform(((progress - .39f) / .11f).coerceIn(0f, 1f))
+    val sideX = maxOf(start.left, (cover?.right ?: start.left) + gap)
+    val belowY = maxOf(start.top, (cover?.bottom ?: start.top) + gap)
+    return Offset(sideX + (start.left - sideX) * slide, start.top + (belowY - start.top) * descend)
+}
+
+/** Última face Orbital medida; origem da geometria compartilhada no player expandido. */
+private var orbitalFaceBounds by mutableStateOf<Rect?>(null)
 
 @Composable
 internal fun MiniPlayer(
@@ -107,7 +147,7 @@ internal fun MiniPlayer(
                     .semantics { contentDescription = if (playback.playing) "Pausar" else "Reproduzir" }) {
                     PlaybackFace(playback.playing, colors, CircleShape, 22.dp,
                         Modifier.size(FloatingTokens.orbitalFace).testTag("orbital-face")
-                            .onGloballyPositioned { primaryBounds(it.resonanceBounds()) }
+                            .onGloballyPositioned { it.resonanceBounds().let { r -> orbitalFaceBounds = r; primaryBounds(r) } }
                             .graphicsLayer { alpha = if (sharedPrimary) 0f else 1f })
                 }
                 TrackAction(Icons.Default.SkipNext, "Próxima faixa", colors.ink, model::next)
@@ -197,13 +237,9 @@ internal fun Player(
                             val to = expandedTitle
                             val from = compactTitle
                             if (from != null && to != null) {
-                                val start = interpolateBounds(from, to, progress)
-                                val below = FastOutSlowInEasing.transform(((progress - .19f) / .31f).coerceIn(0f, 1f))
-                                val gap = 8.dp.toPx()
-                                val sideX = maxOf(start.left, (movingCover?.right ?: start.left) + gap)
-                                val belowY = maxOf(start.top, (movingCover?.bottom ?: start.top) + gap)
-                                translationX = sideX + (start.left - sideX) * below - to.left
-                                translationY = start.top + (belowY - start.top) * below - to.top
+                                val origin = titleOrigin(progress, interpolateBounds(from, to, progress), movingCover, 8.dp.toPx())
+                                translationX = origin.x - to.left
+                                translationY = origin.y - to.top
                                 transformOrigin = TransformOrigin(0f, 0f)
                                 scaleX = .62f + progress * .38f
                                 scaleY = scaleX
@@ -251,7 +287,7 @@ internal fun Player(
                 }
                 Column(Modifier.fillMaxWidth().then(chromeLayer)) {
                     ExpressiveProgress(model, playback, colors, motionVisible = progress > .28f)
-                    PlayerControls(model, playback.playing, colors, primaryBounds, sharedPrimary)
+                    PlayerControls(model, playback.playing, colors, primaryBounds, sharedPrimary, progress)
                 }
             }
         }
@@ -319,11 +355,16 @@ internal fun PlaybackFace(playing: Boolean, colors: Tones, shape: androidx.compo
 
 @Composable
 private fun PlayerControls(model: MusicModel, playing: Boolean, colors: Tones,
-    primaryBounds: ((Rect) -> Unit)? = null, sharedPrimary: Boolean = false
+    primaryBounds: ((Rect) -> Unit)? = null, sharedPrimary: Boolean = false, progress: Float = 1f
 ) {
     val corner by animateDpAsState(if (playing) 19.dp else 34.dp, MotionSystem.spatial(), label = "Sculpted")
-    BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+    var primaryTo by remember { mutableStateOf<Rect?>(null) }
+    var nextTo by remember { mutableStateOf<Rect?>(null) }
+    var area by remember { mutableStateOf<Rect?>(null) }
+    BoxWithConstraints(Modifier.fillMaxWidth().onGloballyPositioned { area = it.resonanceBounds() },
+        contentAlignment = Alignment.Center) {
         val gap = 4.dp
+        val gapPx = with(LocalDensity.current) { gap.toPx() }
         val width = ((maxWidth - gap * 2) / 3).coerceAtMost(112.dp)
         val height = (width * .71f).coerceAtLeast(60.dp)
         val side = (width * .57f).coerceAtLeast(48.dp)
@@ -334,20 +375,38 @@ private fun PlayerControls(model: MusicModel, playing: Boolean, colors: Tones,
                 .semantics { contentDescription = if (playing) "Pausar" else "Reproduzir" },
                 contentAlignment = Alignment.Center) {
                 PlaybackFace(playing, colors, RoundedCornerShape(corner), 31.dp,
-                    Modifier.fillMaxSize().onGloballyPositioned { primaryBounds?.invoke(it.resonanceBounds()) }
-                        .graphicsLayer { alpha = if (sharedPrimary) 0f else 1f })
+                    Modifier.fillMaxSize().onGloballyPositioned {
+                        it.resonanceBounds().let { r -> primaryTo = r; primaryBounds?.invoke(r) }
+                    }.graphicsLayer { alpha = if (sharedPrimary) 0f else 1f })
             }
-            SidePlaybackButton(width, side, false, colors, model::next)
+            SidePlaybackButton(width, side, false, colors, model::next,
+                Modifier.onGloballyPositioned { nextTo = it.resonanceBounds() }.layout { measurable, constraints ->
+                    val from = orbitalFaceBounds
+                    val to = primaryTo
+                    val natural = nextTo
+                    val bounds = area
+                    val full = width.roundToPx()
+                    // Bordas arredondadas para dentro: a área de interseção continua nula após o snap de pixel.
+                    val (dx, w) = if (progress >= 1f || from == null || to == null || natural == null || bounds == null) 0 to full else {
+                        val next = orbitalControls(progress, from, to, natural, gapPx, bounds).next
+                        val left = ceil(next.left - natural.left).toInt()
+                        left to (floor(next.right - natural.left).toInt() - left).coerceIn(0, full)
+                    }
+                    val placeable = measurable.measure(constraints.copy(minWidth = w, maxWidth = w))
+                    layout(full, placeable.height) { placeable.place(dx, 0) }
+                })
         }
     }
 }
 
 @Composable
-private fun SidePlaybackButton(width: Dp, height: Dp, previous: Boolean, colors: Tones, onClick: () -> Unit) {
+private fun SidePlaybackButton(width: Dp, height: Dp, previous: Boolean, colors: Tones, onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
     val shape = if (previous) RoundedCornerShape(topStart = 28.dp, bottomStart = 28.dp, topEnd = 15.dp, bottomEnd = 15.dp)
         else RoundedCornerShape(topStart = 15.dp, bottomStart = 15.dp, topEnd = 28.dp, bottomEnd = 28.dp)
     val fill = FloatingTokens.sideControl(colors)
-    Box(Modifier.width(width).height(height).clip(shape).background(fill)
+    Box(modifier.width(width).height(height).clip(shape).background(fill)
         .clickable(role = Role.Button, onClick = onClick), contentAlignment = Alignment.Center) {
         Icon(if (previous) Icons.Default.SkipPrevious else Icons.Default.SkipNext,
             if (previous) "Faixa anterior" else "Próxima faixa", Modifier.size(23.dp), tint = readableOn(fill))
