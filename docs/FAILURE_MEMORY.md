@@ -46,3 +46,10 @@ CONFLICT (content): Merge conflict in docs/DECISIONS.md
 Automatic merge failed; fix conflicts and then commit the result.
 . Não repetir a mesma abordagem; replanejar com abordagem diferente.
 - **V15-13** (0 tentativas, assinatura `None`): dependência bloqueada. Não repetir a mesma abordagem; replanejar com abordagem diferente.
+
+## V16: abordagens que não funcionaram
+- **V16-05** (0 tentativas, assinatura `None`): dependência bloqueada. Não repetir a mesma abordagem; replanejar com abordagem diferente.
+- **V16-06** (0 tentativas, assinatura `None`): dependência bloqueada. Não repetir a mesma abordagem; replanejar com abordagem diferente.
+- **V16-07** (0 tentativas, assinatura `None`): dependência bloqueada. Não repetir a mesma abordagem; replanejar com abordagem diferente.
+- **V16-08** (0 tentativas, assinatura `None`): dependência bloqueada. Não repetir a mesma abordagem; replanejar com abordagem diferente.
+- **V16-10** (3 tentativas, assinatura `4eb3e8a8b9dc9062`): tentativas esgotadas (3). Não repetir a mesma abordagem; replanejar com abordagem diferente.
