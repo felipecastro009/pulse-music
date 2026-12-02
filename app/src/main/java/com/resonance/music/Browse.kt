@@ -68,6 +68,7 @@ internal fun Home(open: (String) -> Unit, play: (Record) -> Unit,
     }
     val edge = LocalSurfaceContinuity.current
     val list = rememberLazyListState()
+    val columns = gridColumns(windowWidthDp())
     LazyColumn(
         Modifier.fillMaxSize().scrollAwareContinuity(list), state = list,
         contentPadding = edge.padding(top = edge.top + 8.dp, bottom = edge.bottom + 16.dp),
@@ -95,7 +96,7 @@ internal fun Home(open: (String) -> Unit, play: (Record) -> Unit,
         sections.forEach { section -> when (section) {
             HomeSection.Recent -> {
         item { SectionTitle("Ouvir novamente") }
-        items(picks.chunked(2), key = { row -> row.joinToString { it.id } }) { row ->
+        items(picks.chunked(columns), key = { row -> row.joinToString { it.id } }) { row ->
             Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 row.forEach { record ->
                     Column(Modifier.weight(1f)) {
@@ -112,7 +113,7 @@ internal fun Home(open: (String) -> Unit, play: (Record) -> Unit,
                         RecordCaption(record, "record/${record.id}", open)
                     }
                 }
-                if (row.size == 1) Spacer(Modifier.weight(1f))
+                if (row.size < columns) Spacer(Modifier.weight((columns - row.size).toFloat()))
             }
         }
             }
@@ -565,6 +566,7 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
     }
     val edge = LocalSurfaceContinuity.current
     val list = rememberLazyListState()
+    val columns = gridColumns(windowWidthDp())
     LazyColumn(Modifier.fillMaxSize().scrollAwareContinuity(list), state = list, contentPadding = edge.padding(bottom = edge.bottom + 8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
@@ -624,7 +626,7 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
                     CompositionLocalProvider(LocalArtworkTransition provides ArtworkTransition(shared, this)) {
                         Column {
                             if (showGrid) {
-                                visibleRecords.chunked(2).forEach { pair ->
+                                visibleRecords.chunked(columns).forEach { pair ->
                                     Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         pair.forEach { record ->
                                             Column(Modifier.weight(1f)) {
@@ -633,7 +635,7 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
                                                 RecordCaption(record, "record/${record.id}", open)
                                             }
                                         }
-                                        if (pair.size == 1) Spacer(Modifier.weight(1f))
+                                        if (pair.size < columns) Spacer(Modifier.weight((columns - pair.size).toFloat()))
                                     }
                                 }
                             } else visibleRecords.forEach { record ->
@@ -675,7 +677,9 @@ internal fun Detail(
     val tracks = remember(entries) { entries.map { it.track } }
     val state = rememberLazyListState()
     val haptics = LocalHapticFeedback.current
-    val header = rememberCollapsingHeader(state, titleItemIndex = if (artist) 0 else 1)
+    // Wide album: cover and info share the first item as a side pane, so the title lives in item 0.
+    val sidePane = !artist && usesSidePane(windowWidthDp())
+    val header = rememberCollapsingHeader(state, titleItemIndex = if (artist || sidePane) 0 else 1)
     val saveId = libraryKey(if (artist) LibraryKind.Artist else LibraryKind.Release, record.id)
     var menu by remember { mutableStateOf(false) }
     val downloaded by model.downloaded.collectAsStateWithLifecycle()
@@ -708,8 +712,30 @@ internal fun Detail(
         Column(Modifier.fillMaxSize()) {
             LazyColumn(Modifier.fillMaxSize().scrollAwareContinuity(state, elevatedHeader = DetailHeaderHeight, collapsingHeader = header),
                 state = state, contentPadding = edge.padding(top = headerInset, bottom = edge.bottom + 8.dp)) {
-                item {
-                    BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = if (artist) 0.dp else 16.dp),
+                val info: @Composable (Modifier) -> Unit = { modifier ->
+                    Column(modifier.padding(horizontal = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        if (playlist) Text("Playlist editorial", Modifier.padding(top = heroLabelGap(playlist)),
+                            color = colors.ink, style = MaterialTheme.typography.labelMedium)
+                        Text(record.name, header.heroAnchor().padding(top = heroTitleGap(playlist)), color = colors.ink,
+                            style = MaterialTheme.typography.headlineLarge)
+                        Text(record.artist, color = colors.accent, style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.clickable { open("artist/${record.id}") }
+                                .heightIn(min = 48.dp).wrapContentHeight(Alignment.CenterVertically))
+                        Text("2025 · ${record.genre} · ${tracks.size} faixas · ${tracks.sumOf { it.seconds } / 60} min",
+                            color = colors.ink, style = MaterialTheme.typography.bodySmall)
+                        Spacer(Modifier.height(5.dp))
+                        Text(when (record.id) {
+                            "horizonte" -> "Sintetizadores e violões tropicais evocam a brisa do litoral."
+                            "mostarda" -> "Uma seleção de MPB que passeia entre samba, violão e soul."
+                            "acustico" -> "Violão e voz conduzem arranjos intimistas de folk brasileiro."
+                            else -> "Batidas eletrônicas e sintetizadores acompanham uma cidade à meia-noite."
+                        }, color = colors.ink, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                            style = MaterialTheme.typography.bodySmall)
+
+                    }
+                }
+                item { Row(verticalAlignment = Alignment.CenterVertically) {
+                    BoxWithConstraints(Modifier.weight(1f).padding(horizontal = if (artist) 0.dp else 16.dp),
                         contentAlignment = Alignment.Center) {
                         val size = when {
                             artist -> minOf(maxWidth, 520.dp)
@@ -731,29 +757,9 @@ internal fun Detail(
                             }
                         }
                     }
-                }
-                if (!artist) item {
-                    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        if (playlist) Text("Playlist editorial", Modifier.padding(top = heroLabelGap(playlist)),
-                            color = colors.ink, style = MaterialTheme.typography.labelMedium)
-                        Text(record.name, header.heroAnchor().padding(top = heroTitleGap(playlist)), color = colors.ink,
-                            style = MaterialTheme.typography.headlineLarge)
-                        Text(record.artist, color = colors.accent, style = MaterialTheme.typography.bodyMedium,
-                            modifier = Modifier.clickable { open("artist/${record.id}") }
-                                .heightIn(min = 48.dp).wrapContentHeight(Alignment.CenterVertically))
-                        Text("2025 · ${record.genre} · ${tracks.size} faixas · ${tracks.sumOf { it.seconds } / 60} min",
-                            color = colors.ink, style = MaterialTheme.typography.bodySmall)
-                        Spacer(Modifier.height(5.dp))
-                        Text(when (record.id) {
-                            "horizonte" -> "Sintetizadores e violões tropicais evocam a brisa do litoral."
-                            "mostarda" -> "Uma seleção de MPB que passeia entre samba, violão e soul."
-                            "acustico" -> "Violão e voz conduzem arranjos intimistas de folk brasileiro."
-                            else -> "Batidas eletrônicas e sintetizadores acompanham uma cidade à meia-noite."
-                        }, color = colors.ink, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                            style = MaterialTheme.typography.bodySmall)
-
-                    }
-                }
+                    if (sidePane) info(Modifier.weight(1f))
+                } }
+                if (!artist && !sidePane) item { info(Modifier.fillMaxWidth()) }
                 item {
                     Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
                         val save = {
