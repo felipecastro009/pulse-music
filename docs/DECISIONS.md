@@ -127,3 +127,11 @@ Consulte [Contratos](PROVIDER_CONTRACTS.md), [Internacionalização](INTERNATION
 - Início ("Ouvir novamente") e Biblioteca (modo grade) usam `gridColumns`; abaixo de 600 dp o resultado é o mesmo das 2 colunas aprovadas, inclusive o espaçador da última linha incompleta.
 - Álbum e playlist em largura >= 600 dp põem capa e informações lado a lado no primeiro item (painel lateral); o cabeçalho recolhível passa a ancorar o título no item 0. O perfil de artista não muda. Componentes e tokens são os mesmos.
 - Liberar rotação ou paisagem exige nova decisão de Felipe. Validação visual em tela larga fica para tarefa de dispositivo e para a Lens (FM-007).
+
+## V16 · rastreabilidade (V16-03)
+
+- KNOWN_ISSUES.md passa a ter a coluna "Triagem V16": cada achado aponta para uma tarefa da V16, ou fica `resolvido` com evidência, `aceito` com motivo, ou `aguarda Felipe`. Pendências de Felipe: DEC-RAES-009 (métrica de jank), Media3, LICENSE do Resonance, ATTRIBUTION.md, promoção dos relatórios subjetivos na matriz e ajustes em `raes/` (protegida).
+- Os achados dados como corrigidos pela V15 (V14-07-F06, V14-07-F07 como artefato de teste, V9-07-F03, V9-04-F08 no Álbum, V9-04-F03) referenciam o APK `f596c3ff` do commit `1a4d12b99a40`, verificado na V15-07.
+- As definições de V9-04-F03..F08, V9-07-F01..F03 e V12-07-F03..F07 foram reconstruídas dos títulos e da tabela de critérios da V15-07, porque os relatórios originais não estão no repositório.
+- Os links de licença em TECHNICAL_REFERENCES.md apontam para o LICENSE nos commits auditados do Prism (`38b926d082`) e do BitChord (`a085ac6fa7`).
+- ARCHITECTURE.md descreve a arquitetura-alvo da V16-01 marcada como "em implementação na V16-01".

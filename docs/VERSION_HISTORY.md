@@ -11,6 +11,8 @@ Entradas V1 a V9 resumidas a partir de [HANDOFF](../HANDOFF.md). Entradas poster
 - V8. Orbital, Proposta A, Sculpted, Opção F, política central de visibilidade, cabeçalho adaptativo.
 - V9. Fronteiras e preparação: contratos, i18n, cache, licenças, Data-Ready; sem carimbo de aprovação visual da V8.
 
+Ressalvas sobre relatórios antigos (V16-03): o [REPORT da V12](../validation/raes/V12/REPORT.md) está desatualizado em relação ao código e diverge da matriz sobre a V12-06 (V12-07-F08). A avaliação do [REPORT da V14](../validation/raes/V14/REPORT.md) cita V14-02 e V14-05 a V14-08 como BLOCKED, mas a tabela de tarefas do mesmo relatório registra V14-06 como DONE com evidência (V14-07-F02). Em caso de divergência, valem a tabela de tarefas e a evidência em `validation/raes/<versão>/evidence`.
+
 ## V15 · Design Freeze com APK identificado, dívida visual e de acessibilidade, e auditoria dos critérios subjetivos · passed_with_blocked
 
 Fechada em 2026-12-02T16:24:54+00:00. 7/13 tarefas concluídas. Relatório: [REPORT](../validation/raes/V15/REPORT.md).
