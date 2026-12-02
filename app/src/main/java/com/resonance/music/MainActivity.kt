@@ -93,6 +93,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge(SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
             SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
         if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
+        RecomposeCounter.enabled = applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0
         val fixture = if (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0)
             intent.getStringExtra("resonance.fixture") else null
         val continuityMode = if (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0)
@@ -135,6 +136,10 @@ private val tabIcons = listOf(Icons.Default.Home, Icons.Default.Search, Icons.De
 @Composable
 private fun MusicApp(model: MusicModel, window: Window, fixture: String?, continuityMode: ContinuityMode) {
     if (PlaybackProbe.enabled) SideEffect { PlaybackProbe.recordComposition("root") }
+    if (RecomposeCounter.enabled) {
+        SideEffect { RecomposeCounter.root++ }
+        LaunchedEffect(Unit) { RecomposeCounter.report() }
+    }
     WarmCatalogArtwork(model.catalog.records)
     val nav = rememberNavController()
     val playback by model.playback.collectAsStateWithLifecycle()
