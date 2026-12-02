@@ -10,6 +10,8 @@ class PlayerControlsGeometryTest {
     private val sculptedFace = Rect(150f, 820f, 262f, 899.5f)
     private val sculptedNext = Rect(266f, 828f, 378f, 891.8f)
     private val gap = 4f
+    // Área dos controles: largura da tela menos o padding horizontal de 20 do player.
+    private val area = Rect(20f, 0f, 392f, 915f)
 
     private fun overlapArea(a: Rect, b: Rect): Float =
         maxOf(0f, minOf(a.right, b.right) - maxOf(a.left, b.left)) *
@@ -19,14 +21,14 @@ class PlayerControlsGeometryTest {
 
     @Test fun playPauseAndNextNeverIntersectAtKeyFractions() {
         for (p in listOf(0f, .25f, .5f, .75f, 1f)) {
-            val c = orbitalControls(p, orbitalFace, sculptedFace, sculptedNext, gap)
+            val c = orbitalControls(p, orbitalFace, sculptedFace, sculptedNext, gap, area)
             assertEquals("área em $p", 0f, overlapArea(c.primary, c.next), 0f)
         }
     }
 
     @Test fun playPauseAndNextNeverIntersectAcrossTheSweep() {
         for (p in sweep) {
-            val c = orbitalControls(p, orbitalFace, sculptedFace, sculptedNext, gap)
+            val c = orbitalControls(p, orbitalFace, sculptedFace, sculptedNext, gap, area)
             assertEquals("área em $p", 0f, overlapArea(c.primary, c.next), 0f)
             assertTrue("distância mínima em $p", c.next.left - c.primary.right >= gap - 1e-3f)
         }
@@ -36,23 +38,31 @@ class PlayerControlsGeometryTest {
         val width = 412f
         fun Rect.mirror() = Rect(width - right, top, width - left, bottom)
         for (p in sweep) {
-            val c = orbitalControls(p, orbitalFace.mirror(), sculptedFace.mirror(), sculptedNext.mirror(), gap)
+            val c = orbitalControls(p, orbitalFace.mirror(), sculptedFace.mirror(), sculptedNext.mirror(), gap, area.mirror())
             assertEquals("área RTL em $p", 0f, overlapArea(c.primary, c.next), 0f)
         }
     }
 
+    @Test fun nextNeverLeavesTheControlsArea() {
+        for (p in sweep) {
+            val next = orbitalControls(p, orbitalFace, sculptedFace, sculptedNext, gap, area).next
+            assertTrue("Próxima sai da área em $p", next.right <= area.right + 1e-3f)
+            assertTrue("largura negativa em $p", next.width >= 0f)
+        }
+    }
+
     @Test fun endpointsPreserveOrbitalAndSculpted() {
-        val start = orbitalControls(0f, orbitalFace, sculptedFace, sculptedNext, gap)
-        val end = orbitalControls(1f, orbitalFace, sculptedFace, sculptedNext, gap)
+        val start = orbitalControls(0f, orbitalFace, sculptedFace, sculptedNext, gap, area)
+        val end = orbitalControls(1f, orbitalFace, sculptedFace, sculptedNext, gap, area)
         assertEquals(orbitalFace, start.primary)
         assertEquals(sculptedFace, end.primary)
         assertEquals(sculptedNext, end.next)
     }
 
     @Test fun nextMovesContinuously() {
-        var previous = orbitalControls(0f, orbitalFace, sculptedFace, sculptedNext, gap).next.left
+        var previous = orbitalControls(0f, orbitalFace, sculptedFace, sculptedNext, gap, area).next.left
         for (p in sweep.drop(1)) {
-            val left = orbitalControls(p, orbitalFace, sculptedFace, sculptedNext, gap).next.left
+            val left = orbitalControls(p, orbitalFace, sculptedFace, sculptedNext, gap, area).next.left
             assertTrue("salto em $p", kotlin.math.abs(left - previous) <= 3f)
             previous = left
         }

@@ -38,6 +38,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.TransformOrigin
@@ -71,14 +72,22 @@ internal fun miniPlayerBase(colors: Tones) = lerp(colors.container, colors.surfa
 internal data class OrbitalControls(val primary: Rect, val next: Rect)
 
 /**
- * Interpola a face principal como a camada compartilhada e desloca Próxima horizontalmente o mínimo
- * necessário para manter [gap] até a face. Em 1,0 o deslocamento é nulo e Sculpted fica intacto.
+ * Interpola a face principal como a camada compartilhada e afasta Próxima o mínimo necessário para manter
+ * [gap] até a face. Próxima desliza até a borda de [area] e, sem folga, é comprimida pela borda interna,
+ * como num grupo de botões conectado; nunca sai de [area]. Em 1,0 Sculpted fica intacto.
  */
-internal fun orbitalControls(progress: Float, primaryFrom: Rect, primaryTo: Rect, nextTo: Rect, gap: Float): OrbitalControls {
+internal fun orbitalControls(progress: Float, primaryFrom: Rect, primaryTo: Rect, nextTo: Rect, gap: Float, area: Rect): OrbitalControls {
     val primary = interpolateBounds(primaryFrom, primaryTo, progress.coerceIn(0f, 1f))
-    val push = if (nextTo.left >= primaryTo.right) (primary.right + gap - nextTo.left).coerceAtLeast(0f)
-        else (primary.left - gap - nextTo.right).coerceAtMost(0f)
-    return OrbitalControls(primary, nextTo.translate(push, 0f))
+    val next = if (nextTo.left >= primaryTo.right) {
+        val left = maxOf(nextTo.left, primary.right + gap)
+        val shift = minOf(left - nextTo.left, (area.right - nextTo.right).coerceAtLeast(0f))
+        Rect(left, nextTo.top, maxOf(left, nextTo.right + shift), nextTo.bottom)
+    } else {
+        val right = minOf(nextTo.right, primary.left - gap)
+        val shift = maxOf(right - nextTo.right, (area.left - nextTo.left).coerceAtMost(0f))
+        Rect(minOf(right, nextTo.left + shift), nextTo.top, right, nextTo.bottom)
+    }
+    return OrbitalControls(primary, next)
 }
 
 /**
@@ -351,7 +360,9 @@ private fun PlayerControls(model: MusicModel, playing: Boolean, colors: Tones,
     val corner by animateDpAsState(if (playing) 19.dp else 34.dp, MotionSystem.spatial(), label = "Sculpted")
     var primaryTo by remember { mutableStateOf<Rect?>(null) }
     var nextTo by remember { mutableStateOf<Rect?>(null) }
-    BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+    var area by remember { mutableStateOf<Rect?>(null) }
+    BoxWithConstraints(Modifier.fillMaxWidth().onGloballyPositioned { area = it.resonanceBounds() },
+        contentAlignment = Alignment.Center) {
         val gap = 4.dp
         val gapPx = with(LocalDensity.current) { gap.toPx() }
         val width = ((maxWidth - gap * 2) / 3).coerceAtMost(112.dp)
@@ -369,14 +380,20 @@ private fun PlayerControls(model: MusicModel, playing: Boolean, colors: Tones,
                     }.graphicsLayer { alpha = if (sharedPrimary) 0f else 1f })
             }
             SidePlaybackButton(width, side, false, colors, model::next,
-                Modifier.onGloballyPositioned { nextTo = it.resonanceBounds() }.offset {
+                Modifier.onGloballyPositioned { nextTo = it.resonanceBounds() }.layout { measurable, constraints ->
                     val from = orbitalFaceBounds
                     val to = primaryTo
                     val natural = nextTo
-                    if (progress >= 1f || from == null || to == null || natural == null) IntOffset.Zero else {
-                        val dx = orbitalControls(progress, from, to, natural, gapPx).next.left - natural.left
-                        IntOffset(if (dx > 0) ceil(dx).toInt() else floor(dx).toInt(), 0)
+                    val bounds = area
+                    val full = width.roundToPx()
+                    // Bordas arredondadas para dentro: a área de interseção continua nula após o snap de pixel.
+                    val (dx, w) = if (progress >= 1f || from == null || to == null || natural == null || bounds == null) 0 to full else {
+                        val next = orbitalControls(progress, from, to, natural, gapPx, bounds).next
+                        val left = ceil(next.left - natural.left).toInt()
+                        left to (floor(next.right - natural.left).toInt() - left).coerceIn(0, full)
                     }
+                    val placeable = measurable.measure(constraints.copy(minWidth = w, maxWidth = w))
+                    layout(full, placeable.height) { placeable.place(dx, 0) }
                 })
         }
     }
