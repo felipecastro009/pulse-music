@@ -1,0 +1,7 @@
+values 15 IDs; plural one/other
+values-de 15 IDs; plural one/other
+values-es 15 IDs; plural one/other
+values-fr 15 IDs; plural one/other
+values-it 15 IDs; plural one/other
+values-pt 15 IDs; plural one/other
+values-pt-rPT 15 IDs; plural one/other

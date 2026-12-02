@@ -1,0 +1,20 @@
+<resources>
+    <string name="nav_home">Accueil</string>
+    <string name="nav_search">Rechercher</string>
+    <string name="nav_library">Bibliothèque</string>
+    <string name="settings">Paramètres</string>
+    <string name="language">Langue de l’application</string>
+    <string name="system_language">Langue du système</string>
+    <string name="back">Retour</string>
+    <string name="liked">Titres aimés</string>
+    <string name="downloads">Téléchargements</string>
+    <string name="simulation">Lecture simulée · sans audio</string>
+    <string name="play">Lire</string>
+    <string name="pause">Mettre en pause</string>
+    <string name="search_hint">Titres, albums, artistes</string>
+    <string name="no_results">Aucun résultat</string>
+    <plurals name="track_count">
+        <item quantity="one">%d titre</item>
+        <item quantity="other">%d titres</item>
+    </plurals>
+</resources>

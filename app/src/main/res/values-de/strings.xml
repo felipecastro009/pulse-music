@@ -1,0 +1,20 @@
+<resources>
+    <string name="nav_home">Start</string>
+    <string name="nav_search">Suchen</string>
+    <string name="nav_library">Mediathek</string>
+    <string name="settings">Einstellungen</string>
+    <string name="language">App-Sprache</string>
+    <string name="system_language">Systemsprache</string>
+    <string name="back">Zurück</string>
+    <string name="liked">Lieblingssongs</string>
+    <string name="downloads">Downloads</string>
+    <string name="simulation">Simulierte Wiedergabe · ohne Ton</string>
+    <string name="play">Abspielen</string>
+    <string name="pause">Pausieren</string>
+    <string name="search_hint">Songs, Alben, Interpreten</string>
+    <string name="no_results">Keine Ergebnisse</string>
+    <plurals name="track_count">
+        <item quantity="one">%d Titel</item>
+        <item quantity="other">%d Titel</item>
+    </plurals>
+</resources>

@@ -1,0 +1,822 @@
+package com.resonance.music
+
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.foundation.Image
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Sort
+import androidx.compose.material.icons.automirrored.filled.ViewList
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.activity.compose.BackHandler
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.delay
+
+@Composable
+internal fun Home(open: (String) -> Unit, play: (Record) -> Unit,
+    sections: List<HomeSection> = listOf(HomeSection.Recent, HomeSection.Releases, HomeSection.Mixes, HomeSection.Artists),
+    catalog: CatalogRepository, records: List<Record> = catalog.records, recommendations: List<Track> = emptyList(),
+    playTrack: (Track) -> Unit = {}
+) {
+    var mood by rememberSaveable { mutableStateOf("Tudo") }
+    val picks = when (mood) {
+        "Relaxar" -> records.take(3)
+        "Energia" -> records.reversed()
+        "Foco" -> records.drop(1)
+        else -> records.sortedBy { listOf("neon", "acustico", "horizonte", "mostarda").indexOf(it.id) }
+    }
+    val edge = LocalSurfaceContinuity.current
+    val list = rememberLazyListState()
+    LazyColumn(
+        Modifier.fillMaxSize().scrollAwareContinuity(list), state = list,
+        contentPadding = edge.padding(top = edge.top + 8.dp, bottom = edge.bottom + 16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        item {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text("Boa noite", Modifier.weight(1f), style = MaterialTheme.typography.headlineLarge)
+                FilledTonalButton(
+                    onClick = { picks.randomOrNull()?.let(play) },
+                    enabled = picks.isNotEmpty(),
+                    contentPadding = PaddingValues(horizontal = 10.dp)
+                ) {
+                    Icon(Icons.Default.Radio, null, Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Rádio rápida", style = MaterialTheme.typography.labelMedium)
+                }
+            }
+        }
+        item { Filters(listOf("Tudo", "Relaxar", "Energia", "Foco"), mood) { mood = it } }
+        sections.forEach { section -> when (section) {
+            HomeSection.Recent -> {
+        item { SectionTitle("Ouvir novamente") }
+        items(picks.chunked(2), key = { row -> row.joinToString { it.id } }) { row ->
+            Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                row.forEach { record ->
+                    Column(Modifier.weight(1f)) {
+                        Box {
+                            Cover(record, Modifier.fillMaxWidth().aspectRatio(1f)
+                                .clickable { open("record/${record.id}") }, sharedKey = "record-${record.id}")
+                            TonalPlayButton(
+                                colors = tones(record),
+                                onClick = { play(record) },
+                                label = "Reproduzir ${record.name}",
+                                modifier = Modifier.align(Alignment.BottomEnd).padding(2.dp)
+                            )
+                        }
+                        RecordCaption(record, "record/${record.id}", open)
+                    }
+                }
+                if (row.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
+            }
+            HomeSection.Releases -> {
+        item {
+            Row(Modifier.fillMaxWidth().padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) { SectionTitle("Lançamentos em alta") }
+                TextButton(onClick = { open("tab/1") }) { Text("Explorar") }
+            }
+        }
+        item {
+            LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                items(records.reversed().take(3), key = { "release-${it.id}" }) { record ->
+                    Column(Modifier.width(126.dp).clickable { open("record/${record.id}") }) {
+                        if (record.id == "neon") {
+                            Image(painterResource(R.drawable.destaque_noite), null,
+                                Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(14.dp)),
+                                contentScale = ContentScale.Crop)
+                        } else Cover(record, Modifier.fillMaxWidth().aspectRatio(1f))
+                        RecordCaption(record, "record/${record.id}", open)
+                    }
+                }
+            }
+        }
+            }
+            HomeSection.Mixes -> {
+        item { SectionTitle("Mixes para você") }
+        item {
+            Row(
+                Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp))
+                    .background(Neutral.container).clickable { open("record/mostarda") }.padding(10.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Image(painterResource(R.drawable.destaque_foco), null,
+                    Modifier.size(68.dp).clip(RoundedCornerShape(12.dp)), contentScale = ContentScale.Crop)
+                Column(Modifier.weight(1f)) {
+                    Text("Mostarda & Vinil", style = MaterialTheme.typography.titleMedium)
+                    Text("Mix editorial · MPB e soul", color = NeutralMuted, style = MaterialTheme.typography.bodySmall)
+                }
+                TonalPlayButton(tones(catalog.records[1]), { play(catalog.records[1]) }, "Tocar mix Mostarda & Vinil")
+            }
+        }
+            }
+            HomeSection.Artists -> if (records.any { it.id == "acustico" }) {
+                item { SectionTitle("Artistas") }
+                item { RecordRow(catalog.records[2], "artist/acustico", open, "Artista · Folk", catalog.records[2].artist) }
+            }
+            HomeSection.Tracks -> {
+                item { SectionTitle("Recomendações de músicas") }
+                if (recommendations.isEmpty()) item {
+                    ContentNotice("Sem recomendações", "Novas recomendações aparecerão aqui.")
+                }
+                items(recommendations, key = { "home-${it.id}" }) { track ->
+                    SearchTrackItem(track, false, false, false, Neutral, { playTrack(track) }) {}
+                }
+            }
+            HomeSection.Genres -> item {
+                SectionTitle("Gêneros e humores")
+                Filters(records.map { it.genre }.distinct(), "", onChange = { genre ->
+                    records.firstOrNull { it.genre == genre }?.let { open("record/${it.id}") }
+                })
+            }
+        } }
+
+    }
+}
+
+@Composable
+internal fun ScreenTitle(title: String) {
+    Text(title, Modifier.padding(start = 16.dp, top = 10.dp, bottom = 2.dp),
+        style = MaterialTheme.typography.headlineSmall)
+}
+
+@Composable
+internal fun SectionTitle(title: String, colors: Tones = Neutral) {
+    Text(title, Modifier.padding(horizontal = 16.dp), color = colors.ink, style = MaterialTheme.typography.titleLarge)
+}
+
+@Composable
+internal fun Filters(labels: List<String>, selected: String, tones: Tones = Neutral, onChange: (String) -> Unit) {
+    val selectedTone = lerp(tones.container, tones.accent, .18f)
+    val labelTone = if (contrast(tones.ink, selectedTone) >= 4.5f) tones.ink else tones.onAccent
+    LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        items(labels, key = { it }) { title ->
+            FilterChip(
+                selected = title == selected,
+                onClick = { onChange(title) },
+                label = { Text(title, style = MaterialTheme.typography.labelMedium) },
+                shapes = FilterChipDefaults.shapes(
+                    shape = RoundedCornerShape(12.dp),
+                    selectedShape = CircleShape,
+                    pressedShape = RoundedCornerShape(8.dp)
+                ),
+                colors = FilterChipDefaults.filterChipColors(
+                    labelColor = tones.ink,
+                    selectedContainerColor = selectedTone,
+                    selectedLabelColor = labelTone
+                ),
+                border = FilterChipDefaults.filterChipBorder(
+                    enabled = true, selected = title == selected,
+                    borderColor = tones.ink.copy(alpha = .25f)
+                )
+            )
+        }
+    }
+}
+
+@Composable
+private fun RecordCaption(record: Record, route: String, open: (String) -> Unit) {
+    Column(Modifier.fillMaxWidth().clickable { open(route) }.padding(vertical = 4.dp)) {
+        Text(record.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(record.artist, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, maxLines = 1,
+            overflow = TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
+private fun RecordRow(
+    record: Record, route: String, open: (String) -> Unit, subtitle: String,
+    title: String = record.name, artworkKey: String? = null
+) {
+    ListItem(
+        supportingContent = { Text(subtitle, style = MaterialTheme.typography.bodySmall) },
+        leadingContent = { Cover(record, Modifier.size(52.dp), 9, sharedKey = artworkKey) },
+        modifier = Modifier.clickable { open(route) },
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent)
+    ) { Text(title, style = MaterialTheme.typography.titleMedium) }
+}
+
+@Composable
+internal fun TrackMenu(
+    track: Track, model: MusicModel, saved: Set<String>, colors: Tones, open: ((String) -> Unit)?,
+    downloaded: Boolean? = null
+) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        TrackAction(Icons.Default.MoreVert, "Opções de ${track.title}", colors.ink) { expanded = true }
+        DropdownMenu(expanded, onDismissRequest = { expanded = false },
+            shape = RoundedCornerShape(18.dp), containerColor = colors.elevated) {
+            val options = MenuDefaults.itemColors(textColor = colors.ink, leadingIconColor = colors.ink)
+            DropdownMenuItem(text = { Text(if (track.id in saved) "Remover dos favoritos" else "Adicionar aos favoritos") },
+                leadingIcon = { Icon(Icons.Default.FavoriteBorder, null) }, colors = options,
+                onClick = { model.save(track.id); expanded = false })
+            if (downloaded != null && track.available) DropdownMenuItem(
+                text = { Text(if (downloaded) "Remover download simulado" else "Simular download") },
+                leadingIcon = { Icon(Icons.Default.Download, null) }, colors = options,
+                onClick = { model.toggleSimulatedDownload(track.id); expanded = false }
+            )
+            if (track.available) DropdownMenuItem(text = { Text("Adicionar à fila") },
+                leadingIcon = { Icon(Icons.Default.Add, null) }, colors = options,
+                onClick = { model.enqueue(track); expanded = false })
+            if (open != null) {
+                DropdownMenuItem(text = { Text("Abrir coleção") },
+                    leadingIcon = { Icon(Icons.Default.Album, null) }, colors = options,
+                    onClick = { expanded = false; open("record/${track.record.id}") })
+                DropdownMenuItem(text = { Text("Ver artista") },
+                    leadingIcon = { Icon(Icons.Default.Person, null) }, colors = options,
+                    onClick = { expanded = false; open("artist/${track.record.id}") })
+            }
+        }
+    }
+}
+
+private enum class SearchFilter(val label: String) {
+    All("Tudo"), Tracks("Músicas"), Albums("Álbuns"), Artists("Artistas"), Playlists("Playlists");
+
+    fun includes(category: SearchFilter) = this == All || this == category
+}
+
+@Composable
+internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, open: (String) -> Unit) {
+    var input by rememberSaveable { mutableStateOf("") }
+    var query by rememberSaveable { mutableStateOf("") }
+    var filter by rememberSaveable { mutableStateOf(SearchFilter.All) }
+    var focus by remember { mutableStateOf(false) }
+    val inset by animateDpAsState(if (focus) 8.dp else 16.dp, MotionSystem.spatial(), label = "campo de busca")
+    val focusManager = LocalFocusManager.current
+    val recent by model.recent.collectAsStateWithLifecycle()
+    val downloaded by model.downloaded.collectAsStateWithLifecycle()
+    val suggestions = remember(input, recent, focus) {
+        val term = input.trim()
+        if (!focus) emptyList() else model.catalog.suggestions(term, recent, limit = 2)
+    }
+    LaunchedEffect(input) {
+        if (input.isNotBlank()) delay(MotionSystem.state.toLong())
+        else filter = SearchFilter.All
+        query = input.trim()
+    }
+    val edge = LocalSurfaceContinuity.current
+    val density = LocalDensity.current
+    var headerHeight by remember { mutableIntStateOf(0) }
+    val header = with(density) { headerHeight.toDp() }
+    Box(Modifier.fillMaxSize()) {
+        AnimatedContent(query.isNotBlank(), modifier = Modifier.fillMaxSize(), transitionSpec = {
+            (fadeIn(tween(MotionSystem.state)) togetherWith fadeOut(tween(MotionSystem.feedback)))
+                .using(SizeTransform(clip = false))
+        }, label = "resultados") { results ->
+            if (results) {
+                val found = remember(query, model.catalog) { model.catalog.results(query) }
+                val tracksShown = if (filter.includes(SearchFilter.Tracks)) found.tracks else emptyList()
+                val albumsShown = if (filter.includes(SearchFilter.Albums)) found.collections.filter { it.id != "mostarda" } else emptyList()
+                val playlistsShown = if (filter.includes(SearchFilter.Playlists)) found.collections.filter { it.id == "mostarda" } else emptyList()
+                val artistsShown = if (filter.includes(SearchFilter.Artists)) found.artists else emptyList()
+                val sectionTracks = tracksShown.isNotEmpty()
+                val onOpen: (String) -> Unit = { route ->
+                    model.rememberSearch(query)
+                    focusManager.clearFocus()
+                    open(route)
+                }
+                val list = rememberLazyListState()
+                LazyColumn(Modifier.fillMaxSize().scrollAwareContinuity(list, elevatedHeader = header),
+                    state = list, contentPadding = edge.padding(top = edge.top + header)) {
+                    item("filtros de busca") {
+                        Filters(SearchFilter.entries.map { it.label }, filter.label) { label ->
+                            filter = SearchFilter.entries.first { it.label == label }
+                        }
+                    }
+                    if (suggestions.isNotEmpty()) {
+                        item { SectionTitle("Sugestões") }
+                        items(suggestions, key = { "sugestão-$it" }) { suggestion ->
+                            ListItem(
+                                leadingContent = { Icon(Icons.Default.Search, null) },
+                                trailingContent = { Icon(Icons.Default.NorthWest, null) },
+                                modifier = Modifier.clickable {
+                                    input = suggestion
+                                    query = suggestion
+                                    model.rememberSearch(suggestion)
+                                    focusManager.clearFocus()
+                                },
+                                colors = ListItemDefaults.colors(containerColor = Color.Transparent)
+                            ) { Text(suggestion, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                        }
+                    }
+                    if (!sectionTracks && albumsShown.isEmpty() && playlistsShown.isEmpty() && artistsShown.isEmpty()) {
+                        item { SectionTitle(stringResource(R.string.no_results)) }
+                    }
+                    if (sectionTracks) item { SectionTitle("Músicas") }
+                    items(tracksShown, key = { "faixa-${it.id}" }) { track ->
+                        val active = playback.hasStarted && playback.track == track
+                        val isDownloaded = track.id in downloaded
+                        SearchTrackItem(track, active, playback.playing, isDownloaded, Neutral, onClick = {
+                            model.rememberSearch(query)
+                            if (active) model.toggle() else model.play(model.catalog.tracksFor(track.record), track)
+                            focusManager.clearFocus()
+                        }) { TrackMenu(track, model, saved, Neutral, open, isDownloaded) }
+                    }
+                    if (albumsShown.isNotEmpty()) item { SectionTitle("Álbuns") }
+                    items(albumsShown, key = { "álbum-${it.id}" }) { record ->
+                        RecordRow(record, "record/${record.id}", onOpen, "Álbum · ${record.artist}")
+                    }
+                    if (artistsShown.isNotEmpty()) item { SectionTitle("Artistas") }
+                    items(artistsShown, key = { "artista-${it.id}" }) { record ->
+                        RecordRow(record, "artist/${record.id}", onOpen, "Artista · ${record.genre}", record.artist)
+                    }
+                    if (playlistsShown.isNotEmpty()) item { SectionTitle("Playlists") }
+                    items(playlistsShown, key = { "playlist-${it.id}" }) { record ->
+                        RecordRow(record, "record/${record.id}", onOpen, "Playlist · ${model.catalog.tracksFor(record).size} faixas")
+                    }
+                }
+            } else {
+                val list = rememberLazyListState()
+                LazyColumn(Modifier.fillMaxSize().scrollAwareContinuity(list, elevatedHeader = header),
+                    state = list, contentPadding = edge.padding(top = edge.top + header),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (recent.isNotEmpty()) {
+                        item {
+                            Row(Modifier.fillMaxWidth().padding(end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Box(Modifier.weight(1f)) { SectionTitle("Buscas recentes") }
+                                TextButton(onClick = model::clearSearches) { Text("Limpar") }
+                            }
+                        }
+                        items(recent) { value ->
+                            val track = model.catalog.search(value).firstOrNull()
+                            ListItem(
+                                leadingContent = {
+                                    if (track != null) TrackArtwork(track, Neutral, 36.dp)
+                                    else Icon(Icons.Default.History, null)
+                                },
+                                supportingContent = track?.let { { Text(it.artistLabel) } },
+                                trailingContent = { Icon(Icons.Default.NorthWest, null) },
+                                modifier = Modifier.clickable { input = value },
+                                colors = ListItemDefaults.colors(containerColor = Color.Transparent)
+                            ) { Text(value, style = MaterialTheme.typography.titleMedium) }
+                        }
+                    }
+                    item { SectionTitle("Explorar gêneros e humores") }
+                    val picks = listOf(3, 1, 0, 4, 2, 5)
+                    items(picks.chunked(2), key = { it.first() }) { pair ->
+                        Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            pair.forEach { index ->
+                                val record = model.catalog.records[when (index) { 4 -> 0; 5 -> 3; else -> index }]
+                                val colors = tones(record)
+                                val label = when (index) { 4 -> "Foco"; 5 -> "Energia"; else -> record.genre }
+                                val subtitle = when (index) {
+                                    0 -> "Indie e tropical"
+                                    1 -> "Clássicos e nova cena"
+                                    2 -> "Violão e voz"
+                                    3 -> "Batidas e club"
+                                    4 -> "Instrumental"
+                                    else -> "Ritmo e movimento"
+                                }
+                                val tile = when (index) {
+                                    1 -> colors.surface
+                                    4 -> Color(0xFFBCD7E9)
+                                    5 -> Color(0xFF3C304D)
+                                    else -> colors.accent
+                                }
+                                Box(
+                                    Modifier.weight(1f).heightIn(min = 100.dp).clip(RoundedCornerShape(14.dp))
+                                        .background(tile)
+                                        .clickable { input = record.genre }
+                                ) {
+                                    val ink = if (contrast(Color.Black, tile) >= contrast(Color.White, tile)) Neutral.surface else Color.White
+                                    if (index >= 4) {
+                                        Image(painterResource(if (index == 4) R.drawable.destaque_foco else R.drawable.destaque_noite),
+                                            null, Modifier.align(Alignment.BottomEnd).padding(5.dp).size(48.dp)
+                                                .clip(RoundedCornerShape(8.dp)), contentScale = ContentScale.Crop)
+                                    } else Cover(record, Modifier.align(Alignment.BottomEnd).padding(5.dp).size(48.dp), 8)
+                                    Column(Modifier.padding(12.dp).padding(end = 34.dp)) {
+                                        Text(label, color = ink, style = MaterialTheme.typography.titleLarge)
+                                        Text(subtitle, color = ink, style = MaterialTheme.typography.bodySmall)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        Column(Modifier.fillMaxWidth().padding(top = edge.top)
+            .onSizeChanged { headerHeight = it.height }
+            .background(Brush.verticalGradient(listOf(edge.upper.copy(alpha = .94f),
+                edge.upper.copy(alpha = .84f), Color.Transparent)))) {
+            ScreenTitle("Buscar")
+            TextField(
+                input, { input = it }, placeholder = { Text(stringResource(R.string.search_hint)) },
+                leadingIcon = { Icon(Icons.Default.Search, null) },
+                trailingIcon = { if (input.isNotBlank()) Glyph(Icons.Default.Close, "Limpar busca", Neutral.ink) { input = "" } },
+                modifier = Modifier.fillMaxWidth().padding(horizontal = inset, vertical = 8.dp).testTag("campo-busca").onFocusChanged { focus = it.hasFocus },
+                singleLine = true, shape = RoundedCornerShape(28.dp),
+                colors = TextFieldDefaults.colors(
+                    focusedContainerColor = NeutralSelection, unfocusedContainerColor = Neutral.container,
+                    focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent
+                ),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = { query = input.trim(); model.rememberSearch(query); focusManager.clearFocus() })
+            )
+        }
+
+    }
+}
+
+@Composable
+internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, open: (String) -> Unit) {
+    var filter by rememberSaveable { mutableStateOf("Tudo") }
+    var grid by rememberSaveable { mutableStateOf(false) }
+    var alphabetical by rememberSaveable { mutableStateOf(false) }
+    val downloaded by model.downloaded.collectAsStateWithLifecycle()
+    val records = model.catalog.records.filter {
+        it.id in saved && when (filter) {
+            "Playlists" -> it.id == "mostarda"
+            "Álbuns" -> it.id != "mostarda"
+            "Artistas", "Favoritas", "Downloads" -> false
+            else -> true
+        }
+    }
+    val visibleRecords = if (alphabetical) records.sortedBy { it.name } else records
+    val favorites = model.catalog.tracks.filter { it.id in saved }.let { tracks ->
+        if (alphabetical) tracks.sortedBy { it.title } else tracks
+    }
+    val visibleTracks = when (filter) {
+        "Tudo", "Favoritas" -> favorites
+        "Downloads" -> model.catalog.tracks.filter { it.id in downloaded }.let { tracks ->
+            if (alphabetical) tracks.sortedBy { it.title } else tracks
+        }
+        else -> emptyList()
+    }
+    val artists = model.catalog.records.filter { "artist-${it.id}" in saved }.let { entries ->
+        if (alphabetical) entries.sortedBy { it.artist } else entries
+    }
+    val edge = LocalSurfaceContinuity.current
+    val list = rememberLazyListState()
+    LazyColumn(Modifier.fillMaxSize().scrollAwareContinuity(list), state = list, contentPadding = edge.padding(bottom = edge.bottom + 8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) { ScreenTitle(stringResource(R.string.nav_library)) }
+                Glyph(Icons.Default.Settings, stringResource(R.string.settings), Neutral.ink) { open("settings") }
+                Glyph(if (grid) Icons.AutoMirrored.Filled.ViewList else Icons.Default.GridView,
+                    if (grid) "Exibir lista" else "Exibir grade", Neutral.ink) { grid = !grid }
+            }
+        }
+        item { Filters(listOf("Tudo", "Playlists", "Álbuns", "Artistas", "Favoritas", "Downloads"), filter) { filter = it } }
+        item {
+            val shape = RoundedCornerShape(16.dp)
+            Row(
+                Modifier.padding(horizontal = 16.dp).fillMaxWidth()
+                    .background(Brush.horizontalGradient(listOf(Color(0xFFA1D5EF), Color(0xFFC6BCEB))), shape)
+                    .padding(12.dp), verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(Modifier.weight(1f).clickable { filter = "Favoritas" }.heightIn(min = 48.dp),
+                    verticalArrangement = Arrangement.Center) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Icon(Icons.Default.FavoriteBorder, null, Modifier.size(17.dp), Neutral.onAccent)
+                        Text(stringResource(R.string.liked), color = Neutral.onAccent, style = MaterialTheme.typography.titleMedium)
+                    }
+                    Text(pluralStringResource(R.plurals.track_count, favorites.size, favorites.size), color = Neutral.onAccent, style = MaterialTheme.typography.bodySmall)
+                }
+                FilledTonalButton(onClick = {
+                    val order = favorites.shuffled()
+                    if (order.isNotEmpty()) model.play(order)
+                }, enabled = favorites.isNotEmpty()) {
+                    Icon(Icons.Default.Shuffle, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Embaralhar")
+                }
+            }
+        }
+        item {
+            Row(Modifier.fillMaxWidth().padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) {
+                    SectionTitle(if (filter == "Downloads") "Downloads simulados" else "Itens salvos")
+                }
+                TextButton(onClick = { alphabetical = !alphabetical }) {
+                    Icon(Icons.AutoMirrored.Filled.Sort, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text(if (alphabetical) "A–Z" else "Catálogo")
+                }
+            }
+        }
+        if (visibleRecords.isNotEmpty()) item("coleções salvas") {
+            SharedTransitionLayout {
+                val shared = this
+                AnimatedContent(
+                    grid,
+                    transitionSpec = { fadeIn(tween(MotionSystem.state)) togetherWith fadeOut(tween(MotionSystem.feedback)) },
+                    label = "layout das coleções"
+                ) { showGrid ->
+                    CompositionLocalProvider(LocalArtworkTransition provides ArtworkTransition(shared, this)) {
+                        Column {
+                            if (showGrid) {
+                                visibleRecords.chunked(2).forEach { pair ->
+                                    Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        pair.forEach { record ->
+                                            Column(Modifier.weight(1f)) {
+                                                Cover(record, Modifier.fillMaxWidth().aspectRatio(1f)
+                                                    .clickable { open("record/${record.id}") }, sharedKey = "coleção-${record.id}")
+                                                RecordCaption(record, "record/${record.id}", open)
+                                            }
+                                        }
+                                        if (pair.size == 1) Spacer(Modifier.weight(1f))
+                                    }
+                                }
+                            } else visibleRecords.forEach { record ->
+                                RecordRow(record, "record/${record.id}", open, record.artist, artworkKey = "coleção-${record.id}")
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if (filter == "Tudo" || filter == "Artistas") {
+            items(artists, key = { "artist-${it.id}" }) { RecordRow(it, "artist/${it.id}", open, "Artista", it.artist) }
+        }
+        items(visibleTracks, key = { "faixa-${it.id}" }) { track ->
+            val active = playback.hasStarted && playback.track == track
+            val isDownloaded = track.id in downloaded
+            SearchTrackItem(track, active, playback.playing, isDownloaded, Neutral,
+                { if (active) model.toggle() else model.play(visibleTracks, track) }) {
+                TrackMenu(track, model, saved, Neutral, open, isDownloaded)
+            }
+        }
+        val empty = records.isEmpty() && (filter !in listOf("Tudo", "Artistas") || artists.isEmpty()) &&
+            visibleTracks.isEmpty()
+        if (empty) item {
+            Text(if (filter == "Downloads") "Nenhuma faixa marcada para download simulado."
+                else "Os itens que você salvar aparecem aqui.", Modifier.padding(16.dp),
+                color = NeutralMuted, style = MaterialTheme.typography.bodyMedium)
+        }
+    }
+}
+
+@Composable
+internal fun Detail(
+    record: Record, artist: Boolean, model: MusicModel, playback: Playback, saved: Set<String>,
+    back: () -> Unit, open: (String) -> Unit, colors: Tones
+) {
+    val entries = remember(record) { model.catalog.entriesFor(record) }
+    val tracks = remember(entries) { entries.map { it.track } }
+    val state = rememberLazyListState()
+    val haptics = LocalHapticFeedback.current
+    val header = rememberCollapsingHeader(state, titleItemIndex = if (artist) 0 else 1)
+    val saveId = if (artist) "artist-${record.id}" else record.id
+    var menu by remember { mutableStateOf(false) }
+    val downloaded by model.downloaded.collectAsStateWithLifecycle()
+    var filter by rememberSaveable { mutableIntStateOf(0) }
+    var selecting by rememberSaveable { mutableStateOf(false) }
+    var selectedIds by rememberSaveable(stateSaver = listSaver<List<String>, String>(
+        save = { it }, restore = { it }
+    )) { mutableStateOf(emptyList()) }
+    val playlist = record.id == "mostarda" && !artist
+    val shown = remember(entries, filter, saved, downloaded) {
+        entries.withIndex().filter { (_, entry) ->
+            when (filter) {
+                1 -> entry.track.id in saved
+                2 -> entry.track.id in downloaded
+                else -> true
+            }
+        }
+    }
+    val currentId = currentEntryId(entries, playback)
+    fun endSelection() {
+        selecting = false
+        selectedIds = emptyList()
+    }
+    BackHandler(enabled = selecting) { endSelection() }
+    val edge = LocalSurfaceContinuity.current
+    val headerInset = if (artist) 0.dp else edge.top + DetailHeaderHeight
+    Box(Modifier.fillMaxSize().background(
+        Brush.verticalGradient(0f to colors.surface, .54f to colors.container, 1f to colors.surface)
+    )) {
+        Column(Modifier.fillMaxSize()) {
+            LazyColumn(Modifier.fillMaxSize().scrollAwareContinuity(state, elevatedHeader = DetailHeaderHeight, collapsingHeader = header),
+                state = state, contentPadding = edge.padding(top = headerInset, bottom = edge.bottom + 8.dp)) {
+                item {
+                    BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = if (artist) 0.dp else 16.dp),
+                        contentAlignment = Alignment.Center) {
+                        val size = when {
+                            artist -> minOf(maxWidth, 520.dp)
+                            playlist -> minOf(maxWidth * .62f, 254.dp)
+                            else -> minOf(maxWidth * .79f, 328.dp)
+                        }
+                        Box(Modifier.width(size).aspectRatio(if (artist) 1.18f else 1f)) {
+                            Cover(record, Modifier.fillMaxSize(), if (artist) 0 else 20,
+                                sharedKey = if (artist) null else "record-${record.id}")
+                            if (!playlist) Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
+                                0f to if (artist) colors.surface.copy(alpha = .22f) else Color.Transparent,
+                                .25f to Color.Transparent, .50f to Color.Transparent,
+                                1f to if (artist) colors.container else colors.surface)))
+                            if (artist) {
+                                Column(Modifier.align(Alignment.BottomStart).padding(start = 18.dp, end = 18.dp, bottom = 20.dp)) {
+                                    Text(record.artist, header.heroAnchor(), color = colors.ink,
+                                        style = MaterialTheme.typography.headlineLarge)
+                                    Text("${record.genre} · Perfil fictício", color = colors.ink, style = MaterialTheme.typography.bodySmall)
+                                }
+                            }
+                        }
+                    }
+                }
+                if (!artist) item {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        if (playlist) Text("Playlist editorial", color = colors.ink, style = MaterialTheme.typography.labelMedium)
+                        Text(record.name, header.heroAnchor(), color = colors.ink,
+                            style = MaterialTheme.typography.headlineLarge)
+                        Text(record.artist, color = colors.accent, style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.clickable { open("artist/${record.id}") }
+                                .heightIn(min = 48.dp).wrapContentHeight(Alignment.CenterVertically))
+                        Text("2025 · ${record.genre} · ${tracks.size} faixas · ${tracks.sumOf { it.seconds } / 60} min",
+                            color = colors.ink, style = MaterialTheme.typography.bodySmall)
+                        Spacer(Modifier.height(5.dp))
+                        Text(when (record.id) {
+                            "horizonte" -> "Sintetizadores e violões tropicais evocam a brisa do litoral."
+                            "mostarda" -> "Uma seleção de MPB que passeia entre samba, violão e soul."
+                            "acustico" -> "Violão e voz conduzem arranjos intimistas de folk brasileiro."
+                            else -> "Batidas eletrônicas e sintetizadores acompanham uma cidade à meia-noite."
+                        }, color = colors.ink, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                            style = MaterialTheme.typography.bodySmall)
+
+                    }
+                }
+                item {
+                    Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                        val save = {
+                            model.save(saveId)
+                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        }
+                        val shuffle = { model.playEntries(entries.shuffled()) }
+                        if (artist) {
+                            Row(
+                                Modifier.fillMaxWidth().clip(CircleShape).background(colors.container).padding(4.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Button(save, Modifier.weight(1f), colors = ButtonDefaults.buttonColors(
+                                    containerColor = colors.accent, contentColor = colors.onAccent
+                                )) {
+                                    Text(if (saveId in saved) "Seguindo" else "Seguir")
+                                }
+                                Glyph(Icons.Default.Radio, "Rádio", colors.ink) { model.play(tracks) }
+                                Glyph(Icons.Default.Shuffle, "Embaralhar", colors.ink, shuffle)
+                            }
+                        } else MusicActionGroup(colors, saveId in saved, { model.playEntries(entries) }, save, shuffle) { compactActions ->
+                            Box {
+                                Glyph(Icons.Default.MoreVert, "Mais opções", colors.ink) { menu = true }
+                                DropdownMenu(menu, onDismissRequest = { menu = false }) {
+                                    if (compactActions) {
+                                        DropdownMenuItem(text = { Text("Reproduzir em ordem aleatória") },
+                                            onClick = { menu = false; shuffle() })
+                                        DropdownMenuItem(
+                                            text = { Text(if (saveId in saved) "Remover da biblioteca" else "Salvar na biblioteca") },
+                                            onClick = { menu = false; save() }
+                                        )
+                                    }
+                                    DropdownMenuItem(text = { Text("Adicionar à fila") },
+                                        onClick = { tracks.forEach(model::enqueue); menu = false })
+                                    DropdownMenuItem(text = { Text(if (artist) "Ver álbum" else "Ver artista") },
+                                        onClick = { menu = false; open(if (artist) "record/${record.id}" else "artist/${record.id}") })
+                                }
+                            }
+                        }
+                    }
+                }
+                if (playlist) item {
+                    val filters = listOf("Todas (${tracks.size})", "Curtidas", "Baixadas")
+                    Filters(filters, filters[filter], colors) {
+                        filter = filters.indexOf(it)
+                        endSelection()
+                    }
+                }
+                item {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            if (artist) "Músicas populares" else if (selecting) "${selectedIds.size} selecionadas"
+                            else if (playlist) "Músicas" else "MÚSICAS",
+                            Modifier.weight(1f), color = colors.ink,
+                            style = if (artist) MaterialTheme.typography.titleLarge else MaterialTheme.typography.labelLarge
+                        )
+                        if (artist) TextButton(onClick = { open("popular/${record.id}") }) {
+                            Text("Ver tudo", color = colors.accent)
+                        } else if (selecting) {
+                            TextButton(enabled = selectedIds.isNotEmpty(), onClick = {
+                                model.playEntries(shown.map { it.value }.filter { it.id in selectedIds })
+                                endSelection()
+                            }) {
+                                Text("Reproduzir", color = if (selectedIds.isEmpty()) colors.ink.copy(alpha = .5f) else colors.accent)
+                            }
+                            TextButton(onClick = ::endSelection) { Text("Cancelar", color = colors.accent) }
+                        } else TextButton(onClick = { selecting = true }) { Text("Selecionar", color = colors.accent) }
+                    }
+                }
+                if (shown.isEmpty()) item {
+                    Text(if (filter == 2) "Nenhum download simulado." else "Nenhuma faixa curtida.",
+                        Modifier.padding(16.dp), color = colors.ink)
+                }
+                items(shown, key = { it.value.id }) { (index, entry) ->
+                    val track = entry.track
+                    val active = entry.id == currentId
+                    val select = if (selecting) entry.id in selectedIds else null
+                    val onClick = {
+                        if (selecting) {
+                            selectedIds = if (entry.id in selectedIds) selectedIds - entry.id else selectedIds + entry.id
+                        } else if (active) model.toggle()
+                        else model.playEntries(shown.map { it.value }, entry.id)
+                    }
+                    val more: @Composable () -> Unit = {
+                        TrackMenu(track, model, saved, colors, open, downloaded = (track.id in downloaded).takeIf { playlist })
+                    }
+                    when {
+                        artist -> ArtistPopularTrackItem(track, index + 1, active, playback.playing, track.id in saved,
+                            colors, onClick, { model.save(track.id) }, more)
+                        playlist -> PlaylistTrackItem(track, index + 1, active, playback.playing, track.id in downloaded,
+                            select, colors, onClick, more)
+                        else -> AlbumTrackItem(track, index + 1, active, playback.playing, track.id in saved,
+                            track.id in downloaded, select, colors, onClick, { model.save(track.id) },
+                            { model.toggleSimulatedDownload(track.id) }, more)
+                    }
+                }
+                if (artist) {
+                    item { SectionTitle("Álbuns e singles", colors) }
+                    item {
+                        Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            model.catalog.records.filter { it.artist == record.artist }.forEach { release ->
+                                Column(Modifier.fillMaxWidth(.48f)) {
+                                    Cover(release, Modifier.fillMaxWidth().aspectRatio(1f).clickable { open("record/${release.id}") })
+                                    RecordCaption(release, "record/${release.id}", open)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        AdaptiveCollapsingHeader(if (artist) record.artist else record.name, colors, back, header)
+    }
+}
+
+private fun currentEntryId(entries: List<TrackEntry>, playback: Playback): String? =
+    if (!playback.hasStarted) null else entries.firstOrNull { it.id == playback.entryId && it.track == playback.track }?.id
+        ?: entries.firstOrNull { it.track == playback.track }?.id
+
+@Composable
+internal fun ArtistTracks(
+    record: Record, model: MusicModel, playback: Playback, saved: Set<String>, colors: Tones,
+    back: () -> Unit, open: (String) -> Unit
+) {
+    val entries = remember(record) { model.catalog.entriesFor(record) }
+    val activeId = currentEntryId(entries, playback)
+    val edge = LocalSurfaceContinuity.current
+    val list = rememberLazyListState()
+    Column(Modifier.fillMaxSize().background(colors.surface).padding(top = edge.top)) {
+        ContentTopBar("Músicas populares", colors, back)
+        LazyColumn(Modifier.scrollAwareContinuity(list), state = list, contentPadding = edge.padding(top = 0.dp)) {
+            itemsIndexed(entries, key = { _, entry -> entry.id }) { index, entry ->
+                val track = entry.track
+                val active = entry.id == activeId
+                ArtistPopularTrackItem(track, index + 1, active, playback.playing, track.id in saved, colors,
+                    { if (active) model.toggle() else model.playEntries(entries, entry.id) }, { model.save(track.id) }) {
+                    TrackMenu(track, model, saved, colors, open)
+                }
+            }
+        }
+    }
+}

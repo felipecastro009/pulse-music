@@ -1,0 +1,92 @@
+# Decisões e conflitos
+Consolidado: última exportação (3) é fonte visual; álbum é referência para MusicActionGroup e ContentTopBar. Três DESIGN.md históricos divergem em fontes, margens e paletas; adotamos Outfit e tokens da versão M3 mais recente como base, com prioridade aos PNGs e acessibilidade. Corrigimos alvos visuais de 40/44dp para áreas de toque de 48dp. 50–55% de largura do botão primário é meta condicional, não obrigação que comprometa ícones. Blur/refração discreta apenas se performática, sem Liquid Glass. MinSdk, applicationId, estrutura de packages e durações são propostas de implementação, não decisões explicitamente aprovadas. Sem capturas de letras/mini player, usar HTML e documentar decisões. Não há integração real de YouTube Music no MVP. Registrar mudanças futuras aqui.
+
+## Implementação inicial
+
+- SDK de compilação 37, alvo 36 e mínimo 26. AGP 9.2.0, Gradle 9.4.1, Kotlin integrado ao AGP e JDK 21 encontrado via Homebrew. A combinação usa como referência a [tabela de compatibilidade do AGP](https://developer.android.com/build/releases/agp-9-2-0-release-notes). Build completo pendente.
+- O catálogo usa 20 faixas fictícias e 4 coleções. A reprodução é uma simulação silenciosa em primeiro plano, indicada na interface. Favoritos e buscas recentes são persistidos localmente.
+- As quatro capas são originais, geradas para o protótipo em uma imagem 2×2 e recortadas individualmente. Direções de arte usadas: floresta submersa editorial em verde jade com feixes de luz, disco solar dourado com folhagem em papel marfim, retrato de músico fictício brasileiro com violão em teatro âmbar e cidade synthwave violeta com reflexos magenta. Nenhuma tela de referência virou uma capa.
+- A paleta vem de amostras da capa, com cache, fallback neutro e superfície clara para a playlist.
+- Letras e mini player seguem seus HTMLs. Letras têm versos fictícios com intervalos derivados da duração da faixa. A fila é uma rota, como no PNG. Cast, áudio espacial e downloads foram omitidos porque o protótipo simula áudio localmente. A busca é textual.
+- As capas têm transições compartilhadas. O mini player acompanha o arrasto em seu próprio deslocamento e navega ao soltar após o limiar. A expansão de todo o player interpolada pelo arrasto e a reordenação da fila enquanto o dedo cruza cada posição continuam pendentes. A fila reordena na soltura e oferece as ações acessíveis para mover.
+
+## Outfit Variable
+
+Outfit Variable é adotada em todos os papéis tipográficos do Material 3, incluindo os metadados antes associados a Plus Jakarta Sans nas referências históricas. O arquivo original, blob Git `466d6245f9582df39bf73da91a8b3c938fd061cd`, e a licença OFL 1.1 foram recuperados do diretório `ofl/outfit` do repositório Google Fonts.
+
+## Refinamento no OPPO
+
+- Material 3 foi fixado em 1.5.0 porque o BOM de setembro resolvia 1.4.0, onde as APIs Expressive usadas pelo tema eram internas. O SDK mínimo continua 26. A configuração de barras usa `enableEdgeToEdge`. A verificação instrumentada usa Espresso 3.7.0 porque a versão transitiva falhava ao localizar `InputManager.getInstance` no SDK 37.
+- O refinamento solicitado remove o segundo título da Home e ajusta a navegação para 56dp, com largura máxima de 288dp. A seleção usa azul acinzentado da paleta global. O mini player mantém 60dp de altura mínima e acompanha o alinhamento central. Seu botão e os da Home compartilham a mesma geometria tonal, com 38dp visuais e alvo de 48dp.
+- Preservados os papéis tipográficos Outfit Variable, agora com pesos 400–500 predominantes. Os títulos de detalhe e o verso ativo seguem expressivos. As capas editoriais quadradas usam o mesmo raio. A foto imersiva do artista conserva a geometria própria do hero.
+- A extração cromática passou a favorecer amostras saturadas, a superfície mostarda continua clara e o contraste ajusta o primeiro plano. O slider une trilho e polegar no componente acessível. O cabeçalho compacto responde continuamente à posição da capa. A fila altera a ordem ao cruzar uma posição e mantém ações acessíveis de movimento.
+
+[Versões Material 3](https://developer.android.com/jetpack/androidx/releases/compose-material3) · [Versões AndroidX Test](https://developer.android.com/jetpack/androidx/releases/test) · [Auditoria do OPPO](UI_UX_AUDIT.md)
+
+## Fidelidade visual V2
+
+- O AppScaffold desenha a superfície contextual por trás das barras e aplica insets do sistema, cutout e IME uma única vez. A aparência dos ícones do sistema acompanha as cores animadas da rota.
+- O player utiliza capa com moldura tonal e controles conectados. Player, Mini player, Letras e Fila compartilham o slider interativo. A expansão desenha o painel durante o arrasto. A interpolação dos limites da capa durante todo o gesto permanece pendente.
+- O catálogo e a reprodução simulada foram preservados. Transmissão e Downloads comunicam indisponibilidade.
+- Letras e Mini player foram comparados com os HTMLs originais renderizados em Chromium. [Relatório V2](../validation/ui-review-v2/REPORT.md)
+
+## Orientação temporária em retrato
+
+A MainActivity declara a orientação retrato no AndroidManifest.xml. A política vale para toda a navegação, inclusive o player maximizado, e mantém a configuração de rotação do Android sob controle do usuário. O AppScaffold continua responsável por Edge-to-Edge e insets. O bloqueio fica no manifesto para poder ser removido quando os layouts adaptativos forem validados.
+
+## Fidelidade de movimento V3
+
+O player é uma apresentação vinculada à entrada de origem. A origem fica montada enquanto o player expande e recolhe. O progresso de 0 a 1 interpola os limites medidos da capa, do container e dos metadados e controla a opacidade da navegação e as cores do AppScaffold. A mola usa a velocidade da soltura. Cancelar retorna à âncora de origem.
+
+O slider compartilhado ganha onda mais alta e traço mais espesso. Ao pausar, a fase para e a amplitude diminui. O player e a miniatura suspendem a onda decorativa quando seus controles estão ocultos.
+
+As novas artes fictícias foram produzidas para lançamentos, mixes e gêneros. Elas preservam as capas do catálogo e os estados de reprodução. Retrato temporário e targetSdk 36 foram mantidos. [Relatório V3](../validation/ui-review-v3/REPORT.md) · [Handoff](../HANDOFF.md)
+
+## Direção técnica após o refinamento da V3
+
+- **Aprovado.** Brink orienta a direção artística e a expressividade, Stitch orienta as telas e Material 3 Expressive fundamenta o DesignSystem. Prism e BitChord são referências técnicas de estudo conforme os respectivos escopos documentados. [Referências técnicas](TECHNICAL_REFERENCES.md)
+- **Aprovado para fases futuras.** Separar as responsabilidades do domínio e preservar a independência da interface em relação aos provedores musicais. As implementações de repositórios devem permitir a substituição dos dados simulados sem reconstruir as telas. Os mocks permanecem no desenvolvimento e nos testes. Os contratos concretos e limites de módulos seguem em aberto. [Arquitetura](ARCHITECTURE.md) · [Roadmap](ROADMAP.md)
+- **Implementado na V3.** O protótipo mantém catálogo e reprodução simulados, persistência local de favoritos e buscas recentes e os refinamentos visuais e de movimento registrados no relatório. [Evidências da V3](../validation/ui-review-v3/REPORT.md)
+- **Escopo atual.** A fase ativa permanece em UI/UX e Motion Design. Integração com YouTube Music, autenticação, dependências de reprodução e refatoração estrutural ficam para depois. A inclusão de código de Prism ou BitChord depende de revisão de licenciamento e de aprovação explícita.
+
+## Acabamento V4
+
+A V4 refina caixa tonal e proporções do player, slider compartilhado, tipografia de Letras, densidade de álbum e playlist e fotografia sob o inset de status no perfil do artista. O gesto mantém o progresso único da V3 e passa a congelar a acomodação ao detectar novo toque na área interativa.
+
+Os recursos locais e as paletas são preparados fora da thread principal. O caminho do slider é reaproveitado. O tamanho de verso muda por faixa de hierarquia, com ênfase cromática ainda animada. A revisão de desempenho foi feita sem gravação de tela no roteiro comparativo. [Relatório V4](../validation/ui-review-v4/REPORT.md)
+
+## V5 · listas e identidade
+
+- O álbum, a playlist, o artista e a fila usam variantes explícitas. As imagens Stitch das listas são a referência de estrutura e o Brink continua como referência tonal.
+- `Track` guarda os artistas, a arte opcional, a duração e a disponibilidade de catálogo. `TrackEntry` distingue a ocorrência da faixa em uma playlist. O modelo mantém as identidades da fila durante reordenação, embaralhamento e remoção.
+- Favoritos e marcações de download operam por faixa. A seleção e a reprodução operam por ocorrência. A preferência de download é uma simulação local que não cria arquivos de áudio.
+- A playlist fictícia demonstra título longo, faixa indisponível, metadados opcionais e arte ausente. Nenhum provedor, biblioteca de reprodução ou serviço foi adicionado.
+
+## V6 · independência cromática
+
+- O realce da navegação deriva da superfície do destino. A faixa em reprodução governa a cor do Mini player e do player, além dos detalhes da fila.
+- A capa do player mantém a geometria externa aprovada da V5. O recuo interno recupera a moldura do Stitch. A referência mostra o favorito no grupo secundário, enquanto o protótipo mantém a ação dedicada junto ao título.
+- A comparação de desempenho separa FrameTimeline de gfxinfo. Os APKs debug são alternados no mesmo aparelho, sem gravação de tela durante a medição. Os resultados descrevem as amostras e a repetibilidade observada.
+
+## V7 · referência dos componentes flutuantes
+
+A especificação mais recente tem precedência. A composição ícone acima do rótulo e o destaque musical prevalecem sobre a variante horizontal temática da implementação intermediária. A confirmação de encerramento das execuções precedeu a correção do trecho de navegação. A imagem anexada citada no pedido não estava disponível no workspace para uma comparação direta.
+
+## V8 · controles e prévia de dados
+
+Orbital concentra Play/Pause e próxima faixa. O player maximizado mantém o favorito e usa Sculpted. Antes de carregar mídia ou após seu término natural, a navegação retorna ao grafite e o mini player deixa de ocupar espaço. Uma faixa pausada continua carregada.
+
+A preparação da V9 usa cenários determinísticos no APK debug. Os estados, listas extensas, fontes de apresentação e modo de letras são fixtures locais. O app normal preserva a identidade da Home e o catálogo atual.
+
+
+## V8 consolidada e continuidade das superfícies
+
+Aprovada a Adaptive Hybrid Edge-to-Edge Continuity, Opção F. A superfície externa da navegação recebe translucidez discreta. O mini player mantém presença cromática e maior opacidade. O desfoque localizado pode recuar para proteção tonal. Na exploração, áudio pausado preserva mini player e paleta. Com o teclado aberto, os flutuantes liberam a área de entrada.
+
+### Cabeçalho adaptativo nas superfícies de detalhe
+
+O título editorial se transforma no título compacto ao se aproximar da linha do botão voltar. O título compartilhado fica em uma camada acima da proteção tonal, com um único elemento acessível. A decisão substitui a troca entre dois títulos e preserva a composição do hero.
+
+## V9 · fronteiras e preparação
+
+Consulte [Contratos](PROVIDER_CONTRACTS.md), [Internacionalização](INTERNATIONALIZATION.md), [Cache](CACHE_STRATEGY.md), [Licenciamento](LICENSE_REVIEW.md), [Prism](PRISM_AUDIT.md), [BitChord](BITCHORD_AUDIT.md) e [Proposta V10](V10_PROPOSAL.md). A aprovação externa da V8 e o primeiro provedor permanecem pendentes.

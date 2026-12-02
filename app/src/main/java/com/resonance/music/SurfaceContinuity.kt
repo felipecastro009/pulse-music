@@ -1,0 +1,174 @@
+package com.resonance.music
+
+import android.animation.ValueAnimator
+import android.app.ActivityManager
+import android.content.Context
+import android.os.Build
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.BlurEffect
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.layer.CompositingStrategy
+import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
+
+internal enum class ContinuityMode { Off, Tonal, Hybrid }
+
+@Immutable
+internal data class SurfaceContinuity(
+    val mode: ContinuityMode,
+    val top: Dp,
+    val navigationInset: Dp,
+    val floatingHeight: Dp,
+    val upper: Color,
+    val lower: Color,
+    val hero: Boolean = false,
+    val keyboard: Boolean = false,
+    val floatingProtection: Float = 1f
+) {
+    val enabled get() = mode != ContinuityMode.Off
+    val bottom get() = if (keyboard) 0.dp else navigationInset + floatingHeight
+    val miniOpacity get() = if (enabled) .965f else 1f
+    val navigationOpacity get() = if (enabled) .89f else 1f
+
+    fun padding(top: Dp = this.top, bottom: Dp = this.bottom,
+        start: Dp = 0.dp, end: Dp = 0.dp) =
+        PaddingValues(start = start, top = top, end = end, bottom = bottom)
+}
+
+internal val LocalSurfaceContinuity = staticCompositionLocalOf {
+    SurfaceContinuity(ContinuityMode.Off, 0.dp, 0.dp, 0.dp, Color.Black, Color.Black)
+}
+
+@Composable
+internal fun continuityInsets(insets: WindowInsets, lifted: Boolean): Pair<Dp, Dp> {
+    val density = LocalDensity.current
+    return if (!lifted) 0.dp to 0.dp else with(density) {
+        insets.getTop(this).toDp() to insets.getBottom(this).toDp()
+    }
+}
+
+internal fun contextualEdge(base: Color, music: Color?, hasMedia: Boolean) =
+    if (music != null && hasMedia) lerp(base, music, .10f) else base
+
+internal fun continuityProgress(first: Int, offset: Int, thresholdPx: Float): Float =
+    if (first > 0) 1f else (offset / thresholdPx.coerceAtLeast(1f)).coerceIn(0f, 1f)
+
+@Composable
+internal fun Modifier.scrollAwareContinuity(
+    state: LazyListState,
+    elevatedHeader: Dp = 0.dp,
+    lowerControls: Dp = 0.dp,
+    tonalOnly: Boolean = false,
+    collapsingHeader: CollapsingHeaderState? = null
+): Modifier {
+    val edge = LocalSurfaceContinuity.current
+    if (!edge.enabled && collapsingHeader == null) return this
+    val context = LocalContext.current
+    val manager = remember(context) { context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager }
+    val blur = edge.mode == ContinuityMode.Hybrid && !edge.keyboard && !tonalOnly &&
+        Build.VERSION.SDK_INT >= 31 && manager?.isLowRamDevice == false && ValueAnimator.areAnimatorsEnabled()
+    val density = LocalDensity.current
+    val effects = if (blur) remember(density) {
+        with(density) { listOf(2.dp, 4.dp, 6.dp).map { BlurEffect(it.toPx(), it.toPx(), TileMode.Clamp) } }
+    } else emptyList()
+    val source = if (blur) rememberGraphicsLayer() else null
+    val stripe = if (blur) rememberGraphicsLayer() else null
+    val feather = if (blur) rememberGraphicsLayer() else null
+    val bottomStripe = if (blur) rememberGraphicsLayer() else null
+    val bottomFeather = if (blur) rememberGraphicsLayer() else null
+
+    return drawWithContent {
+        val progress = collapsingHeader?.protection
+            ?: continuityProgress(state.firstVisibleItemIndex, state.firstVisibleItemScrollOffset, 42.dp.toPx())
+        val topHeight = (edge.top + elevatedHeader + if (edge.hero) 25.dp else 22.dp).toPx()
+            .coerceAtMost(size.height * .25f)
+        val lowerHeight = if (!edge.enabled || edge.keyboard) 0f else (edge.navigationInset + edge.floatingHeight * edge.floatingProtection + lowerControls + 22.dp).toPx()
+            .coerceAtMost(size.height * .32f)
+        val upperBlur = progress >= .10f
+        val lowerBlur = lowerHeight > 0f && state.canScrollForward && (edge.floatingHeight > 0.dp)
+        if (source != null && stripe != null && feather != null && (upperBlur || lowerBlur)) {
+            val drawScope = this
+            source.record { drawScope.drawContent() }
+            drawLayer(source)
+            fun strip(y: Float, height: Float, top: Boolean, strength: Float,
+                stripLayer: androidx.compose.ui.graphics.layer.GraphicsLayer,
+                maskLayer: androidx.compose.ui.graphics.layer.GraphicsLayer) {
+                val w = size.width.roundToInt()
+                val h = height.roundToInt()
+                if (w <= 0 || h <= 0) return
+                val extent = IntSize(w, h)
+                stripLayer.record(drawScope, layoutDirection, extent) { translate(top = -y) { drawLayer(source) } }
+                stripLayer.renderEffect = effects[(strength * (effects.size - 1)).roundToInt()]
+                stripLayer.clip = true
+                maskLayer.compositingStrategy = CompositingStrategy.Offscreen
+                maskLayer.record(drawScope, layoutDirection, extent) {
+                    drawLayer(stripLayer)
+                    val solid = Color.White.copy(alpha = (.15f + strength * .33f))
+                    drawRect(Brush.verticalGradient(
+                        if (top) listOf(solid, Color.Transparent) else listOf(Color.Transparent, solid)
+                    ), blendMode = BlendMode.DstIn)
+                }
+                translate(top = y) { drawLayer(maskLayer) }
+            }
+            if (upperBlur) {
+                val blurHeight = if (collapsingHeader == null) topHeight
+                    else (edge.top + elevatedHeader).toPx().coerceAtMost(topHeight)
+                strip(0f, blurHeight, true, progress, stripe, feather)
+            }
+            if (lowerBlur && bottomStripe != null && bottomFeather != null) {
+                strip(size.height - lowerHeight, lowerHeight, false, .46f, bottomStripe, bottomFeather)
+            }
+        } else drawContent()
+
+        if (topHeight > 0f && (edge.hero || (collapsingHeader == null && progress > 0f))) {
+            val alpha = if (edge.hero) .57f + .30f * progress else .86f * progress
+            val safeStop = (edge.top.toPx() / topHeight).coerceIn(0f, .78f)
+            val tint = if (edge.hero && progress < 1f) lerp(Color.Black, edge.upper, progress) else edge.upper
+            drawRect(
+                Brush.verticalGradient(0f to tint.copy(alpha = alpha),
+                    safeStop to tint.copy(alpha = alpha * .83f), 1f to Color.Transparent, endY = topHeight),
+                size = Size(size.width, topHeight)
+            )
+        }
+        if (topHeight > 0f && collapsingHeader != null && progress > 0f) {
+            val controlsEnd = (edge.top + elevatedHeader - 10.dp).toPx().coerceAtMost(topHeight)
+            val solid = edge.upper.copy(alpha = progress)
+            drawRect(Brush.verticalGradient(
+                0f to solid, (controlsEnd / topHeight).coerceIn(0f, 1f) to solid,
+                1f to Color.Transparent, endY = topHeight
+            ), size = Size(size.width, topHeight))
+        }
+        if (lowerHeight > 0f) {
+            val start = size.height - lowerHeight
+            val alpha = if (state.canScrollForward) .78f else .48f
+            drawRect(Brush.verticalGradient(.02f to Color.Transparent, .62f to edge.lower.copy(alpha = alpha * .44f),
+                1f to edge.lower.copy(alpha = alpha), startY = start, endY = size.height),
+                topLeft = Offset(0f, start), size = Size(size.width, lowerHeight))
+        }
+    }
+}
+
+internal fun Modifier.tonalTranslucency(top: Color, bottom: Color, opacity: Float) =
+    background(Brush.verticalGradient(listOf(top.copy(alpha = opacity), bottom.copy(alpha = opacity))))

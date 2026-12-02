@@ -1,0 +1,15 @@
+02-mini-player
+02a-orbital-meio
+02b-orbital-75
+02c-orbital-pausa
+ERROR: could not get idle state.
+Traceback (most recent call last):
+  File "/tmp/resonance-v9/v9routes.py", line 155, in <module>
+    globals()[sys.argv[1]]()
+    ~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/tmp/resonance-v9/v9routes.py", line 46, in controls
+    shot('08-player','Reprodução simulada · sem áudio')
+    ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/resonance_ui.py", line 23, in shot
+    raise RuntimeError('Resonance is not foreground')
+RuntimeError: Resonance is not foreground

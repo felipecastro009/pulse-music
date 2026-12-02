@@ -1,0 +1,20 @@
+<resources>
+    <string name="nav_home">Início</string>
+    <string name="nav_search">Buscar</string>
+    <string name="nav_library">Biblioteca</string>
+    <string name="settings">Configurações</string>
+    <string name="language">Idioma do aplicativo</string>
+    <string name="system_language">Idioma do sistema</string>
+    <string name="back">Voltar</string>
+    <string name="liked">Músicas curtidas</string>
+    <string name="downloads">Downloads</string>
+    <string name="simulation">Reprodução simulada · sem áudio</string>
+    <string name="play">Reproduzir</string>
+    <string name="pause">Pausar</string>
+    <string name="search_hint">Músicas, álbuns, artistas</string>
+    <string name="no_results">Nenhum resultado</string>
+    <plurals name="track_count">
+        <item quantity="one">%d faixa</item>
+        <item quantity="other">%d faixas</item>
+    </plurals>
+</resources>

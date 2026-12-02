@@ -1,0 +1,17 @@
+f-01-inicio
+f-02-inicio-carregada
+f-03-inicio-scroll
+f-04-biblioteca-scroll
+f-05-album-topo
+f-06-album-parcial
+f-07-album-ultimo-item
+f-08-busca-teclado
+f-09-busca-scroll
+f-10-artista-topo
+f-11-artista-parcial
+f-12-artista-recolhido
+f-13-pilha-biblioteca
+f-14-playlist-topo
+f-15-playlist-parcial
+f-16-playlist-recolhida
+f-17-pilha-buscar

@@ -1,0 +1,232 @@
+package com.resonance.music
+
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.DownloadDone
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.FileDownload
+import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+private val TrackShape = RoundedCornerShape(15.dp)
+
+@Composable
+private fun TrackSurface(
+    track: Track, colors: Tones, active: Boolean, playing: Boolean, height: Dp,
+    onClick: () -> Unit, selection: Boolean? = null, divide: Boolean = true,
+    body: @Composable RowScope.() -> Unit
+) {
+    val fill by animateColorAsState(
+        if (active || selection == true) colors.selected else Color.Transparent,
+        tween(MotionSystem.state), label = "superfície da faixa"
+    )
+    val interaction = if (selection != null) Modifier.toggleable(
+        value = selection, enabled = track.available, role = Role.Checkbox, onValueChange = { onClick() }
+    ) else Modifier.clickable(enabled = track.available, role = Role.Button, onClick = onClick)
+    Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = height).clip(TrackShape).background(fill)
+                .then(interaction).semantics {
+                    if (!track.available) stateDescription = "Indisponível"
+                    else if (active) stateDescription = if (playing) "Em reprodução" else "Pausada"
+                }.padding(horizontal = 4.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            content = body
+        )
+        if (divide) HorizontalDivider(
+            Modifier.padding(horizontal = 8.dp), thickness = Dp.Hairline,
+            color = if (active || selection == true) Color.Transparent else colors.ink.copy(alpha = .16f)
+        )
+    }
+}
+
+@Composable
+private fun TrackIndex(
+    number: Int, padded: Boolean, active: Boolean, playing: Boolean, colors: Tones, selection: Boolean? = null
+) {
+    Box(Modifier.width(30.dp), contentAlignment = Alignment.Center) {
+        when {
+            selection == true -> Icon(Icons.Default.Check, null, Modifier.size(19.dp), colors.accent)
+            active && selection == null -> Equalizer(playing, colors.accent)
+            else -> Text(
+                if (padded) number.toString().padStart(2, '0') else number.toString(),
+                color = colors.trackSecondary, style = MaterialTheme.typography.bodySmall,
+                maxLines = 1, overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+private val Tones.trackSecondary get() = lerp(ink, surface, .20f)
+
+@Composable
+internal fun TrackArtwork(
+    track: Track, colors: Tones, size: Dp = 44.dp, description: String? = null
+) {
+    val modifier = Modifier.size(size).clip(RoundedCornerShape(8.dp))
+    val artwork = track.artwork
+    if (artwork != null) CatalogArtwork(artwork,
+        if (description == null) modifier else modifier.semantics { contentDescription = description })
+    else Box(modifier.background(colors.container).semantics { contentDescription = "Capa indisponível" },
+        contentAlignment = Alignment.Center) {
+        Icon(Icons.Default.MusicNote, null, Modifier.size(21.dp), colors.trackSecondary)
+    }
+}
+
+@Composable
+internal fun TrackLabel(
+    track: Track, colors: Tones, modifier: Modifier = Modifier,
+    active: Boolean = false, showDuration: Boolean = false, titleLines: Int = 1
+) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        TrackText(track.title, MaterialTheme.typography.titleMedium.copy(fontSize = 16.sp),
+            if (active) colors.accent else colors.ink, titleLines)
+        val subtitle = when {
+            !track.available -> "${track.artistLabel} · Indisponível"
+            showDuration -> "${track.artistLabel} · ${track.durationLabel}"
+            else -> track.artistLabel
+        }
+        TrackText(subtitle, MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp), colors.trackSecondary)
+    }
+}
+
+@Composable
+private fun TrackText(text: String, style: TextStyle, color: Color, maxLines: Int = 1) {
+    Text(text, color = color, style = style, maxLines = maxLines, overflow = TextOverflow.Ellipsis)
+}
+
+@Composable
+internal fun TrackAction(icon: ImageVector, label: String, color: Color, onClick: () -> Unit) {
+    IconButton(onClick, modifier = Modifier.size(48.dp)) {
+        Icon(icon, label, tint = color, modifier = Modifier.size(20.dp))
+    }
+}
+
+@Composable
+private fun TrackFavorite(track: Track, saved: Boolean, colors: Tones, onClick: () -> Unit) {
+    TrackAction(
+        if (saved) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+        if (saved) "Desfavoritar ${track.title}" else "Favoritar ${track.title}",
+        if (saved) colors.accent else colors.trackSecondary, onClick
+    )
+}
+
+@Composable
+internal fun SearchTrackItem(
+    track: Track, active: Boolean, playing: Boolean, downloaded: Boolean, colors: Tones,
+    onClick: () -> Unit, menu: @Composable () -> Unit
+) {
+    TrackSurface(track, colors, active, playing, 64.dp, onClick) {
+        TrackArtwork(track, colors, description = "Capa de ${track.title}")
+        TrackLabel(track, colors, Modifier.weight(1f).padding(horizontal = 9.dp), active, titleLines = 2)
+        if (active) Equalizer(playing, colors.accent)
+        TrackDownloadBadge(downloaded, colors)
+        TrackDuration(track.durationLabel.takeIf { track.seconds > 0 }.orEmpty(), colors)
+        menu()
+    }
+}
+
+@Composable
+private fun TrackDownloadBadge(downloaded: Boolean, colors: Tones) {
+    Box(Modifier.width(20.dp), contentAlignment = Alignment.Center) {
+        if (downloaded) Icon(Icons.Default.DownloadDone, "Download simulado", Modifier.size(17.dp), colors.accent)
+    }
+}
+
+@Composable
+private fun TrackDuration(duration: String, colors: Tones) {
+    Text(duration, Modifier.padding(start = 2.dp).widthIn(min = 34.dp),
+        color = colors.trackSecondary, style = MaterialTheme.typography.bodySmall.copy(
+            fontFeatureSettings = "tnum", textAlign = TextAlign.End
+        ), maxLines = 1)
+}
+
+@Composable
+internal fun AlbumTrackItem(
+    track: Track, position: Int, active: Boolean, playing: Boolean, saved: Boolean,
+    downloaded: Boolean, selection: Boolean?, colors: Tones, onClick: () -> Unit,
+    onFavorite: () -> Unit, onDownload: () -> Unit, menu: @Composable () -> Unit
+) {
+    TrackSurface(track, colors, active, playing, 64.dp, onClick, selection) {
+        TrackIndex(position, true, active, playing, colors, selection)
+        TrackLabel(track, colors, Modifier.weight(1f).padding(start = 6.dp), active, showDuration = true)
+        if (selection == null) {
+            if (track.available) TrackAction(
+                if (downloaded) Icons.Default.DownloadDone else Icons.Default.FileDownload,
+                if (downloaded) "Remover download simulado de ${track.title}" else "Simular download de ${track.title}",
+                if (downloaded) colors.accent else colors.trackSecondary, onDownload
+            ) else Spacer(Modifier.width(48.dp))
+            TrackFavorite(track, saved, colors, onFavorite)
+            menu()
+        }
+    }
+}
+
+@Composable
+internal fun PlaylistTrackItem(
+    track: Track, position: Int, active: Boolean, playing: Boolean, downloaded: Boolean,
+    selection: Boolean?, colors: Tones, onClick: () -> Unit, menu: @Composable () -> Unit
+) {
+    TrackSurface(track, colors, active, playing, 70.dp, onClick, selection) {
+        TrackIndex(position, false, active, playing, colors, selection)
+        TrackArtwork(track, colors)
+        TrackLabel(track, colors, Modifier.weight(1f).padding(horizontal = 9.dp), active)
+        TrackDownloadBadge(downloaded, colors)
+        TrackDuration(track.durationLabel, colors)
+        if (selection == null) menu()
+    }
+}
+
+@Composable
+internal fun ArtistPopularTrackItem(
+    track: Track, position: Int, active: Boolean, playing: Boolean, saved: Boolean,
+    colors: Tones, onClick: () -> Unit, onFavorite: () -> Unit, menu: @Composable () -> Unit
+) {
+    TrackSurface(track, colors, active, playing, 68.dp, onClick) {
+        TrackIndex(position, false, active, playing, colors)
+        TrackArtwork(track, colors)
+        TrackLabel(track, colors, Modifier.weight(1f).padding(start = 9.dp), active, showDuration = true)
+        TrackFavorite(track, saved, colors, onFavorite)
+        menu()
+    }
+}
+
+@Composable
+internal fun QueueTrackItem(
+    track: Track, colors: Tones, active: Boolean = false, playing: Boolean = false,
+    onClick: () -> Unit, leading: @Composable () -> Unit = {}, trailing: @Composable () -> Unit
+) {
+    TrackSurface(track, colors, active, playing, 64.dp, onClick, divide = !active) {
+        leading()
+        TrackArtwork(track, colors, if (active) 48.dp else 44.dp)
+        TrackLabel(track, colors, Modifier.weight(1f).padding(start = 10.dp), active, showDuration = true)
+        trailing()
+    }
+}

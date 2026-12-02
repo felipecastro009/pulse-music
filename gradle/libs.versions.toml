@@ -1,0 +1,17 @@
+[versions]
+agp = "9.2.0"
+kotlin = "2.3.10"
+compose = "2026.09.00"
+
+[plugins]
+android = { id = "com.android.application", version.ref = "agp" }
+compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
+
+[libraries]
+bom = { module = "androidx.compose:compose-bom", version.ref = "compose" }
+activity = "androidx.activity:activity-compose:1.13.0"
+material = { module = "androidx.compose.material3:material3", version = "1.5.0" }
+icons = "androidx.compose.material:material-icons-extended:1.7.8"
+navigation = "androidx.navigation:navigation-compose:2.9.5"
+lifecycle = "androidx.lifecycle:lifecycle-runtime-compose:2.10.0"
+junit = "junit:junit:4.13.2"

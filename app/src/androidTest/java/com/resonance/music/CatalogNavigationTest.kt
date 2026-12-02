@@ -1,0 +1,52 @@
+package com.resonance.music
+
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelected
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performTextInput
+import org.junit.Rule
+import org.junit.Test
+
+class CatalogNavigationTest {
+    @get:Rule val compose = createAndroidComposeRule<MainActivity>()
+
+    @Test fun detailKeepsItsOwningTabAndBothStacksRestore() {
+        compose.onNodeWithText("Buscar").performClick()
+        val query = compose.onNodeWithTag("campo-busca")
+        query.performTextInput("lucas veloso")
+        query.performImeAction()
+        compose.onNode(hasText("Lucas Veloso") and hasText("Artista · Folk")).performClick()
+        compose.onNode(hasText("Buscar") and isSelected()).assertIsDisplayed()
+        compose.onNodeWithText("Músicas populares").assertExists()
+
+        compose.onNodeWithText("Biblioteca").performClick()
+        compose.onNodeWithText("Horizonte Submerso").performClick()
+        compose.onNode(hasText("Biblioteca") and isSelected()).assertIsDisplayed()
+        compose.onNodeWithText("Horizonte Submerso").assertExists()
+
+        compose.onNodeWithText("Buscar").performClick()
+        compose.onNodeWithText("Músicas populares").assertExists()
+        compose.onNodeWithText("Biblioteca").performClick()
+        compose.onNodeWithText("Horizonte Submerso").assertExists()
+    }
+
+    @Test fun onlyLoadedMediaReservesMiniPlayerAndImmersiveDestinationsHideTabs() {
+        compose.onNodeWithTag("orbital-capsule", useUnmergedTree = true).assertDoesNotExist()
+        compose.onNodeWithText("Início").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Reproduzir Maré de Neon").performClick()
+        compose.onNodeWithContentDescription("Pausar").performClick()
+        compose.onNodeWithTag("orbital-capsule", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithText("Cidade à Meia-Noite").performClick()
+        compose.onNodeWithText("Início").assertDoesNotExist()
+        compose.onNodeWithText("A seguir").performClick()
+        compose.onNodeWithText("Fila").assertIsDisplayed()
+        compose.onNodeWithText("Início").assertDoesNotExist()
+        compose.onNodeWithTag("orbital-capsule", useUnmergedTree = true).assertDoesNotExist()
+    }
+}

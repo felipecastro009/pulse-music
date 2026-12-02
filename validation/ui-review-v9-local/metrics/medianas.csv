@@ -1,0 +1,7 @@
+apk,cenario,repeticoes,quadros,jank,mediana_p95_ms
+hybrid,estavel,2,542,0,12.22
+hybrid,pausada,2,0,0,
+hybrid,scroll,2,447,7,15.11
+off,estavel,2,545,1,12.36
+off,pausada,2,0,0,
+off,scroll,2,489,6,12.88

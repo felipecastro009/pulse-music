@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="pt-BR"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" name="viewport"/><meta content="mobile_tab" name="shell-type"/><link href="https://fonts.googleapis.com" rel="preconnect"/><link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/><link href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700&amp;family=Plus+Jakarta+Sans:wght@400;500;600&amp;display=swap" rel="stylesheet"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/><style>@layer base{html,body{width:100vw;margin:0;padding:0;}body{overscroll-behavior:none;}.pb-safe{padding-bottom:env(safe-area-inset-bottom,0px);}.pt-safe{padding-top:env(safe-area-inset-top,0px);}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config={darkMode:"class",theme:{extend:{"colors":{"surface-dim":"#111318","primary-fixed-dim":"#a9c8fb","surface-container-low":"#1a1b21","on-tertiary-container":"#684478","primary-container":"#a8c7fa","inverse-on-surface":"#2e3036","on-surface":"#e2e2e9","on-tertiary":"#442254","error-container":"#93000a","outline":"#8d9199","on-tertiary-fixed":"#2d0b3e","surface-tint":"#a9c8fb","tertiary-fixed-dim":"#e3b7f4","on-primary":"#0a315b","primary-fixed":"#d5e3ff","secondary-fixed":"#c5e7ff","on-primary-fixed":"#001c3b","on-error-container":"#ffdad6","surface-container":"#1e2025","on-secondary-fixed":"#001e2d","on-secondary-container":"#daefff","on-tertiary-fixed-variant":"#5c396c","error":"#ffb4ab","tertiary-fixed":"#f6d9ff","on-primary-container":"#33537f","on-error":"#690005","surface-container-lowest":"#0c0e13","secondary-container":"#00729e","inverse-primary":"#405f8c","surface-bright":"#37393f","on-secondary":"#00344b","tertiary-container":"#e2b6f3","surface-container-highest":"#33353a","surface-container-high":"#282a2f","on-surface-variant":"#c3c6d0","secondary":"#80cfff","surface-variant":"#33353a","surface":"#111318","outline-variant":"#43474f","tertiary":"#f6d7ff","on-background":"#e2e2e9","secondary-fixed-dim":"#80cfff","background":"#111318","inverse-surface":"#e2e2e9","primary":"#d3e2ff","on-secondary-fixed-variant":"#004c6b","on-primary-fixed-variant":"#274773"},"borderRadius":{"DEFAULT":"0.25rem","lg":"0.5rem","xl":"0.75rem","full":"9999px"},"spacing":{"space-md":"1rem","margin":"1.25rem","space-xs":"0.25rem","space-sm":"0.5rem","space-lg":"1.5rem","gutter":"0.75rem","space-xl":"2rem"},"fontFamily":{"title-lg":["Plus Jakarta Sans"],"display-lg":["Outfit"],"body-lg":["Plus Jakarta Sans"],"body-sm":["Plus Jakarta Sans"],"display-lg-mobile":["Outfit"],"body-md":["Plus Jakarta Sans"],"label-sm":["Plus Jakarta Sans"],"headline-md":["Outfit"],"title-md":["Plus Jakarta Sans"],"label-lg":["Plus Jakarta Sans"],"label-md":["Plus Jakarta Sans"],"headline-lg":["Outfit"]},"fontSize":{"title-lg":["18px",{"lineHeight":"24px","fontWeight":"600"}],"display-lg":["44px",{"lineHeight":"50px","letterSpacing":"-0.02em","fontWeight":"700"}],"body-lg":["16px",{"lineHeight":"24px","fontWeight":"400"}],"body-sm":["12px",{"lineHeight":"16px","fontWeight":"400"}],"display-lg-mobile":["32px",{"lineHeight":"38px","letterSpacing":"-0.02em","fontWeight":"700"}],"body-md":["14px",{"lineHeight":"20px","fontWeight":"400"}],"label-sm":["11px",{"lineHeight":"14px","letterSpacing":"0.03em","fontWeight":"500"}],"headline-md":["22px",{"lineHeight":"28px","letterSpacing":"-0.01em","fontWeight":"600"}],"title-md":["16px",{"lineHeight":"22px","fontWeight":"600"}],"label-lg":["14px",{"lineHeight":"20px","letterSpacing":"0.01em","fontWeight":"600"}],"label-md":["12px",{"lineHeight":"16px","letterSpacing":"0.02em","fontWeight":"600"}],"headline-lg":["28px",{"lineHeight":"34px","letterSpacing":"-0.015em","fontWeight":"600"}]}}}}</script></head><body class="bg-surface text-on-surface font-body-md text-body-md flex flex-col"><header class="fixed top-0 w-full z-50 bg-surface/80 backdrop-blur-xl pt-safe"><div class="h-16 px-margin flex items-center justify-between"><span class="font-headline-md text-headline-md text-on-surface">Buscar</span><div class="flex items-center gap-space-xs"><button aria-label="Notificações" class="w-11 h-11 rounded-full flex items-center justify-center text-on-surface-variant hover:text-on-surface transition-colors"><span class="material-symbols-outlined">notifications</span></button><div class="w-8 h-8 rounded-full bg-primary flex items-center justify-center"><span class="material-symbols-outlined text-on-primary text-[18px]">person</span></div></div></div></header><main class="flex flex-col relative w-full px-margin pt-16 pb-24 bg-surface min-h-screen"><div class="flex flex-col w-full gap-space-lg">
+<section class="flex flex-col gap-space-sm">
+<div class="flex items-center gap-1 w-full">
+<div class="flex-1 min-w-0 h-14 bg-surface-container-highest rounded-l-full rounded-r-[6px] px-4 flex items-center gap-3 shadow-sm">
+<span class="material-symbols-outlined text-on-surface-variant text-[22px] shrink-0">search</span>
+<input class="w-full min-w-0 bg-transparent text-on-surface placeholder:text-on-surface-variant font-body-lg text-body-lg focus:outline-none" id="search-input" placeholder="Músicas, álbuns, artistas..." type="text"/>
+<button aria-label="Limpar busca" class="hidden w-8 h-8 rounded-full items-center justify-center text-on-surface-variant hover:text-on-surface transition-colors shrink-0" id="clear-search-btn" type="button">
+<span class="material-symbols-outlined text-[20px]">close</span>
+</button>
+</div>
+<button aria-label="Busca por voz" class="h-14 w-12 bg-surface-container-highest hover:bg-surface-bright text-on-surface rounded-[6px] flex items-center justify-center transition-colors shrink-0 shadow-sm" id="voice-search-btn" type="button">
+<span class="material-symbols-outlined text-[22px]">mic</span>
+</button>
+<button aria-label="Reconhecimento de música" class="h-14 w-14 bg-primary text-on-primary hover:bg-primary-fixed rounded-r-full rounded-l-[6px] flex items-center justify-center transition-colors shrink-0 shadow-sm" id="song-rec-btn" type="button">
+<span class="material-symbols-outlined text-[22px]">graphic_eq</span>
+</button>
+</div>
+<div class="hidden items-center justify-between bg-secondary-container text-on-secondary-container px-4 py-3 rounded-xl shadow-md" id="listening-banner">
+<div class="flex items-center gap-3 min-w-0">
+<svg class="w-6 h-6 shrink-0 text-on-secondary-container" fill="none" viewbox="0 0 24 24">
+<rect fill="currentColor" height="8" rx="1.5" width="3" x="3" y="8">
+<animate attributename="height" dur="0.8s" repeatcount="indefinite" values="8;18;8"></animate>
+<animate attributename="y" dur="0.8s" repeatcount="indefinite" values="8;3;8"></animate>
+</rect>
+<rect fill="currentColor" height="16" rx="1.5" width="3" x="10.5" y="4">
+<animate attributename="height" dur="0.7s" repeatcount="indefinite" values="16;6;16"></animate>
+<animate attributename="y" dur="0.7s" repeatcount="indefinite" values="4;9;4"></animate>
+</rect>
+<rect fill="currentColor" height="10" rx="1.5" width="3" x="18" y="7">
+<animate attributename="height" dur="0.9s" repeatcount="indefinite" values="10;18;10"></animate>
+<animate attributename="y" dur="0.9s" repeatcount="indefinite" values="7;3;7"></animate>
+</rect>
+</svg>
+<span class="font-label-lg text-label-lg truncate" id="listening-text">Ouvindo... Cante ou aproxime o som</span>
+</div>
+<button aria-label="Cancelar" class="w-8 h-8 rounded-full flex items-center justify-center text-on-secondary-container hover:bg-surface/20 transition-colors shrink-0" id="close-listening-btn" type="button">
+<span class="material-symbols-outlined text-[18px]">close</span>
+</button>
+</div>
+<div class="flex items-center gap-space-sm overflow-x-auto py-1">
+<button class="px-4 py-2 rounded-full bg-secondary-container text-on-secondary-container font-label-md text-label-md shrink-0 transition-transform active:scale-95" type="button">Para você</button>
+<button class="px-4 py-2 rounded-full bg-surface-container-high text-on-surface-variant hover:text-on-surface font-label-md text-label-md shrink-0 transition-transform active:scale-95" type="button">Relaxar</button>
+<button class="px-4 py-2 rounded-full bg-surface-container-high text-on-surface-variant hover:text-on-surface font-label-md text-label-md shrink-0 transition-transform active:scale-95" type="button">Treino</button>
+<button class="px-4 py-2 rounded-full bg-surface-container-high text-on-surface-variant hover:text-on-surface font-label-md text-label-md shrink-0 transition-transform active:scale-95" type="button">Foco</button>
+<button class="px-4 py-2 rounded-full bg-surface-container-high text-on-surface-variant hover:text-on-surface font-label-md text-label-md shrink-0 transition-transform active:scale-95" type="button">Energia</button>
+</div>
+</section>
+<section class="flex flex-col gap-space-sm">
+<div class="flex items-center justify-between">
+<h2 class="font-title-lg text-title-lg text-on-surface">Buscas recentes</h2>
+<button class="font-label-md text-label-md text-primary hover:text-primary-fixed px-2 py-1 rounded-full transition-colors" id="clear-history-btn" type="button">Limpar</button>
+</div>
+<div class="flex flex-col gap-space-xs" id="recent-list">
+<div class="flex items-center justify-between gap-3 py-1.5 rounded-xl hover:bg-surface-container-low transition-colors">
+<div class="flex items-center gap-3 min-w-0">
+<img class="w-12 h-12 rounded-lg object-cover shrink-0" data-alt="Minimalist Brazilian MPB album cover featuring warm golden sunset light over Rio de Janeiro coastline, soft analog film grain, deep navy and pastel sky blue tones, clean editorial photography aesthetic." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBbKQ8vcL6-wfeuD1nxrBBTk2vkDl8OjkrDAKvljQPh80UTnJrnAX7cfhX6NohqZ0wOBR9vcOG_2hi6L9ZaiD99PlKLKha3QdSyS2O8FHayY7Asma3wAkrLE5n1QwgTXtAxZLgGg4gLk8FKm8waF8W1P5VK_HZ6WbFiq-AgZequQG7eX24TgXXZvFAutij3POzYfJTJ9AW69HukePnoch91Xa9Sn61bxYUnROgg0A"/>
+<div class="flex flex-col min-w-0">
+<span class="font-title-md text-title-md text-on-surface truncate">Construção</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant truncate">Chico Buarque • Música</span>
+</div>
+</div>
+<button aria-label="Remover do histórico" class="w-10 h-10 rounded-full flex items-center justify-center text-on-surface-variant hover:text-on-surface shrink-0" type="button">
+<span class="material-symbols-outlined text-[20px]">north_west</span>
+</button>
+</div>
+<div class="flex items-center justify-between gap-3 py-1.5 rounded-xl hover:bg-surface-container-low transition-colors">
+<div class="flex items-center gap-3 min-w-0">
+<img class="w-12 h-12 rounded-lg object-cover shrink-0" data-alt="Atmospheric electronic music album artwork with glowing cyan and deep indigo light trails in a dark studio, sleek modern geometric reflections, vibrant Material dark mode palette." src="https://lh3.googleusercontent.com/aida-public/AB6AXuAV9Hr1H5dLMCoeYHubDprBNFFu_4MwzNdn5EVOWcxbKdiXrtWVfbo2_soJHroSnsfTVgbXvYqIHj_XZjLpoRZT4R8Rgk096fIYSDP5hiIJVVh3BW4bRFF0JXndJuS1QHH-kYpJ_AtWZP3qN8DqX0tizGV2MxkinNvcoNLex4RrRVDDpfi5X6fFjqgwWNYkKotkEVxblijwnKOXuZbOHfox22B_eoZqJTbhiKwWvg"/>
+<div class="flex flex-col min-w-0">
+<span class="font-title-md text-title-md text-on-surface truncate">Alok • Set Ao Vivo</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant truncate">Artista • Eletrônica</span>
+</div>
+</div>
+<button aria-label="Remover do histórico" class="w-10 h-10 rounded-full flex items-center justify-center text-on-surface-variant hover:text-on-surface shrink-0" type="button">
+<span class="material-symbols-outlined text-[20px]">north_west</span>
+</button>
+</div>
+<div class="flex items-center justify-between gap-3 py-1.5 rounded-xl hover:bg-surface-container-low transition-colors">
+<div class="flex items-center gap-3 min-w-0">
+<img class="w-12 h-12 rounded-lg object-cover shrink-0" data-alt="Cozy lo-fi hip hop illustration of a rainy night window in São Paulo with warm desk lamp glow, vinyl records, and soft purple and sky blue ambient lighting." src="https://lh3.googleusercontent.com/aida-public/AB6AXuD94MC6jMNB7uSLzh4qyjNrWwoWrAUbvyFdwyQZ_xibnt_-K-bp9zDYsxlW3_90o4LtFisLudqXPvgHQnnRNL-UA_Yywx2tPnrW5xnY5yb6fETMySRJlPAyB-FGgcls7QhkjVqgBWy14-JJlz_pB3CLspYUzPiMQw4yISruoKeHulNZ3cq0wZoycW47_efHhXOJkxOmNoHuJWkmB3b4SjTTnOQO8DNfq5WYONLAHA"/>
+<div class="flex flex-col min-w-0">
+<span class="font-title-md text-title-md text-on-surface truncate">Lo-Fi Brasil: Chuva &amp; Café</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant truncate">Playlist • 48 faixas</span>
+</div>
+</div>
+<button aria-label="Remover do histórico" class="w-10 h-10 rounded-full flex items-center justify-center text-on-surface-variant hover:text-on-surface shrink-0" type="button">
+<span class="material-symbols-outlined text-[20px]">north_west</span>
+</button>
+</div>
+</div>
+<div class="hidden flex-col items-center justify-center py-6 px-4 bg-surface-container-low rounded-2xl text-center gap-1" id="empty-history">
+<span class="material-symbols-outlined text-primary text-[28px]">history_toggle_off</span>
+<p class="font-title-md text-title-md text-on-surface">Tudo limpo por aqui!</p>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Explore os gêneros abaixo para descobrir sua próxima faixa favorita.</p>
+</div>
+</section>
+<section class="flex flex-col gap-space-sm">
+<h2 class="font-title-lg text-title-lg text-on-surface">Explorar gêneros e humores</h2>
+<div class="grid grid-cols-2 gap-gutter">
+<button class="relative overflow-hidden h-28 w-full rounded-2xl bg-primary-container text-on-primary-container p-4 flex flex-col justify-between text-left transition-transform active:scale-95 shadow-sm" type="button">
+<span class="font-title-lg text-title-lg leading-tight z-10">Eletrônica</span>
+<span class="font-label-sm text-label-sm opacity-80 z-10">Batidas &amp; Club</span>
+<img class="absolute -right-3 -bottom-3 w-16 h-16 rounded-lg object-cover rotate-12 opacity-90 shadow-md" data-alt="Abstract neon synthesizer waves in electric blue and deep charcoal, glossy futuristic texture, minimal album art style." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBAnPfXplSKR5xSTQTuG1p4tRTEGCqEsyJqEQaL-b-I40_6lrr-LcogElk6XJ19k6-Mk8h3nKwacR8JHpdTkwk4Eo21HdsD4Qnr40rjUrlD86Yq0Pbhqm6SGiBklHuqxyhPu4G4vUuLNzjOG7eXYrd2_pOLDVjHI_2U17pxtDyvJ-SaEN3j-hk8j6ASBhzc_NiOKHFjaS6w9NhGENuTPR2nIAu8JWgjsXGa4Y6Xag"/>
+</button>
+<button class="relative overflow-hidden h-28 w-full rounded-2xl bg-tertiary-container text-on-tertiary-container p-4 flex flex-col justify-between text-left transition-transform active:scale-95 shadow-sm" type="button">
+<span class="font-title-lg text-title-lg leading-tight z-10">MPB</span>
+<span class="font-label-sm text-label-sm opacity-80 z-10">Clássicos &amp; Nova Cena</span>
+<img class="absolute -right-3 -bottom-3 w-16 h-16 rounded-lg object-cover -rotate-12 opacity-90 shadow-md" data-alt="Warm acoustic guitar closeup bathed in golden hour sunlight with soft lavender shadows, Brazilian music editorial photography." src="https://lh3.googleusercontent.com/aida-public/AB6AXuAnG3BvG6rZdXT2hbog7fS5IaS6vA44BzReKZ2yiarnOoW6G8NHojTuKu2SFbpYwPP5QefKjjCeTBY-BFQ0vmUb0c7JkfOVhNWwqQDVUJBMGxEO09MriP_uBDJCwdB5KNFoYPWg_WLc_dHB38ZBUIbAW9Mvjl3z4LVE9AaT8ytC4A1lDSck1BZr9RftRNw5aU3SIhphtSt-qEX1NQ59c-SDajCukSUC4jp2aKLMtA"/>
+</button>
+<button class="relative overflow-hidden h-28 w-full rounded-2xl bg-error-container text-on-error-container p-4 flex flex-col justify-between text-left transition-transform active:scale-95 shadow-sm" type="button">
+<span class="font-title-lg text-title-lg leading-tight z-10">Rock Alternativo</span>
+<span class="font-label-sm text-label-sm opacity-80 z-10">Indie &amp; Guitarras</span>
+<img class="absolute -right-3 -bottom-3 w-16 h-16 rounded-lg object-cover rotate-12 opacity-90 shadow-md" data-alt="High contrast vintage electric guitar amplifier in a moody red-lit rehearsal room, grainy analog indie rock album cover." src="https://lh3.googleusercontent.com/aida-public/AB6AXuA-RVMUQm8slMns0Euk91QaCLf38-FP9jJ6YO0Vgf2aUqav6b76YTYDRRuCtwWPc0_QIOzjVKn-AocxtjUN8wV-FdOFTE5-O_C-jTklASHUMyzBWtREGs9CAis5rn_qckC33svFSrzGoBdZPxJZLU4_kBSokzRgjk9r5oJ1oKbaeMC-U1uJBOOIDJarsDmQVX1Iz7IYwxuTrgdwnWmJHXL3d5XNe7ltibPEK2sdUw"/>
+</button>
+<button class="relative overflow-hidden h-28 w-full rounded-2xl bg-secondary-container text-on-secondary-container p-4 flex flex-col justify-between text-left transition-transform active:scale-95 shadow-sm" type="button">
+<span class="font-title-lg text-title-lg leading-tight z-10">Lo-Fi</span>
+<span class="font-label-sm text-label-sm opacity-80 z-10">Foco &amp; Relaxar</span>
+<img class="absolute -right-3 -bottom-3 w-16 h-16 rounded-lg object-cover -rotate-12 opacity-90 shadow-md" data-alt="Minimalist steaming coffee cup next to headphones on a wooden desk, soft cyan twilight glow, calm lo-fi aesthetic." src="https://lh3.googleusercontent.com/aida-public/AB6AXuDT6qnbdWNc4XYZCBx7Sl5NnsswOjRRpKrI6B8xMkyXhdPM7v7fNEjZo2Dqz8q2SgjNobZIN3V1u_YAt1dZpectZRX0WagNF6eYGx5U7rverEnHma-gwf_1Q8TNhkomzVfm720ahHMOKl5HiNuHQFMqzFQuASNQQS2Jlzcs-4-Lca-MFJLgQ_ei4paV5TnsCcyGjKqMhN6zccyYtQoi-I8EylAJUGnRZxjlq5tcJQ"/>
+</button>
+<button class="relative overflow-hidden h-28 w-full rounded-2xl bg-primary text-on-primary p-4 flex flex-col justify-between text-left transition-transform active:scale-95 shadow-sm" type="button">
+<span class="font-title-lg text-title-lg leading-tight z-10">Hip-Hop</span>
+<span class="font-label-sm text-label-sm opacity-80 z-10">Trap &amp; Rimas</span>
+<img class="absolute -right-3 -bottom-3 w-16 h-16 rounded-lg object-cover rotate-12 opacity-90 shadow-md" data-alt="Urban concrete basketball court at dusk under cool blue streetlights, bold modern hip-hop album cover photography." src="https://lh3.googleusercontent.com/aida-public/AB6AXuA1Y_hr1-AbfhrqXuDBue-_GCXAbt5fFfLSWYnzHkX0jMbIXrPWbBJ7dnovIUgBTPZdcPguUHdYj1Q3zqX8S7SYYtO3zqqWfyVUrb7RtCXal-5nJW0P9yQhQ63Ms38bbLc1_BTiLMBHzadTea2BShTYm-_zOMcSbN20u4L8X9NMqIR-2tKtXSWzryARkyY8K-awAy50KPcVOWT6k6LeRKDCe4UgN2hPUAlyh2rgKA"/>
+</button>
+<button class="relative overflow-hidden h-28 w-full rounded-2xl bg-surface-container-highest text-on-surface p-4 flex flex-col justify-between text-left transition-transform active:scale-95 shadow-sm" type="button">
+<span class="font-title-lg text-title-lg leading-tight z-10">Jazz</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant z-10">Instrumental &amp; Soul</span>
+<img class="absolute -right-3 -bottom-3 w-16 h-16 rounded-lg object-cover -rotate-12 opacity-90 shadow-md" data-alt="Brass saxophone silhouette in a dimly lit jazz lounge with warm amber bokeh and deep slate shadows, timeless editorial style." src="https://lh3.googleusercontent.com/aida-public/AB6AXuCHLMZrx5KHrrr2oY5Cx8IX41khoRTR-xfqGO1Onvg_ABZ68Ejn9n-KJ4qZk51z-SOZQkwVWY4sT18gdVG0J0HOri4x-UB9SK9rSe2mwXv4snY6qe_zK9Mv-7J_oFdIVINUBVD31NbWpyCKdyvR4Wi5BAvPRWrI8r-suW0uU-Zm1dRTRS6cH2UeoHDcMp8ECFd6_ZypqCrROt4UXKIABcjA-9bNMFdDEYg1mz3YRQ"/>
+</button>
+</div>
+</section>
+<section class="mt-space-xs">
+<div class="relative overflow-hidden bg-surface-container-high/95 backdrop-blur-xl rounded-2xl p-2.5 shadow-xl flex items-center justify-between gap-3">
+<div class="flex items-center gap-3 min-w-0">
+<img class="w-11 h-11 rounded-lg object-cover shrink-0" data-alt="Vibrant tropical Brazilian album cover with lush green foliage, warm sunlight, and classic 70s vinyl typography aesthetic." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBJPLPROp8xHUW2-JgajDynFQZhOHN4RAQJG2UIicGAL-hpopQF5SnKjpk4x9KVI87TYYGbFwFow7mgdlc_2bNYqHKZDTSAWCPSroGt7yY_wP83Z-CETFTr2Yt4TEZdWr9rw6qJpjq8g_YNd5AMqt31aH8ol7oiox_pjMeVzsAF1qBZ9XXGoVfh7pJPlzeet8elfiruL2G3aNW_eYNA4o0031f-iIOcMYyoin3i6g"/>
+<div class="flex flex-col min-w-0">
+<span class="font-title-md text-title-md text-on-surface truncate">Aquarela do Brasil</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant truncate">Gal Costa</span>
+</div>
+</div>
+<div class="flex items-center gap-1 shrink-0">
+<button aria-label="Reproduzir ou pausar" class="w-10 h-10 rounded-l-full rounded-r-[6px] bg-primary text-on-primary flex items-center justify-center transition-transform active:scale-90" id="mini-play-btn" type="button">
+<span class="material-symbols-outlined text-[22px]" id="mini-play-icon" style="font-variation-settings: 'FILL' 1;">pause</span>
+</button>
+<button aria-label="Próxima faixa" class="w-10 h-10 rounded-r-full rounded-l-[6px] bg-surface-container-highest text-on-surface flex items-center justify-center transition-transform active:scale-90" type="button">
+<span class="material-symbols-outlined text-[22px]">skip_next</span>
+</button>
+</div>
+<svg class="absolute bottom-0 left-0 w-full h-1.5 pointer-events-none" preserveaspectratio="none" viewbox="0 0 320 6">
+<path class="text-on-surface-variant/30" d="M0 3 Q 10 0, 20 3 T 40 3 T 60 3 T 80 3 T 100 3 T 120 3 T 140 3 T 160 3 T 180 3 T 200 3 T 220 3 T 240 3 T 260 3 T 280 3 T 300 3 T 320 3" fill="none" stroke="currentColor" stroke-width="1.5"></path>
+<path class="text-primary" d="M0 3 Q 10 0, 20 3 T 40 3 T 60 3 T 80 3 T 100 3 T 120 3 T 140 3 T 160 3 T 180 3" fill="none" stroke="currentColor" stroke-width="2.5"></path>
+</svg>
+</div>
+</section>
+</div>
+<script>
+  (function () {
+    const searchInput = document.getElementById('search-input');
+    const clearSearchBtn = document.getElementById('clear-search-btn');
+    const voiceBtn = document.getElementById('voice-search-btn');
+    const songRecBtn = document.getElementById('song-rec-btn');
+    const listeningBanner = document.getElementById('listening-banner');
+    const listeningText = document.getElementById('listening-text');
+    const closeListeningBtn = document.getElementById('close-listening-btn');
+    const clearHistoryBtn = document.getElementById('clear-history-btn');
+    const recentList = document.getElementById('recent-list');
+    const emptyHistory = document.getElementById('empty-history');
+    const miniPlayBtn = document.getElementById('mini-play-btn');
+    const miniPlayIcon = document.getElementById('mini-play-icon');
+
+    if (searchInput && clearSearchBtn) {
+      searchInput.addEventListener('input', function () {
+        if (searchInput.value.trim().length > 0) {
+          clearSearchBtn.classList.remove('hidden');
+          clearSearchBtn.classList.add('flex');
+        } else {
+          clearSearchBtn.classList.add('hidden');
+          clearSearchBtn.classList.remove('flex');
+        }
+      });
+
+      clearSearchBtn.addEventListener('click', function () {
+        searchInput.value = '';
+        clearSearchBtn.classList.add('hidden');
+        clearSearchBtn.classList.remove('flex');
+        searchInput.focus();
+      });
+    }
+
+    function showListening(message) {
+      if (!listeningBanner || !listeningText) return;
+      listeningText.textContent = message;
+      listeningBanner.classList.remove('hidden');
+      listeningBanner.classList.add('flex');
+    }
+
+    if (voiceBtn) {
+      voiceBtn.addEventListener('click', function () {
+        showListening('Ouvindo sua voz... Diga o nome da música');
+      });
+    }
+
+    if (songRecBtn) {
+      songRecBtn.addEventListener('click', function () {
+        showListening('Identificando música... Cante ou aproxime o som');
+      });
+    }
+
+    if (closeListeningBtn && listeningBanner) {
+      closeListeningBtn.addEventListener('click', function () {
+        listeningBanner.classList.add('hidden');
+        listeningBanner.classList.remove('flex');
+      });
+    }
+
+    if (clearHistoryBtn && recentList && emptyHistory) {
+      clearHistoryBtn.addEventListener('click', function () {
+        recentList.classList.add('hidden');
+        emptyHistory.classList.remove('hidden');
+        emptyHistory.classList.add('flex');
+        clearHistoryBtn.classList.add('hidden');
+      });
+    }
+
+    if (miniPlayBtn && miniPlayIcon) {
+      miniPlayBtn.addEventListener('click', function () {
+        const isPlaying = miniPlayIcon.textContent.trim() === 'pause';
+        miniPlayIcon.textContent = isPlaying ? 'play_arrow' : 'pause';
+      });
+    }
+  })();
+</script></main><nav class="fixed bottom-0 w-full z-50 pb-safe flex justify-center pointer-events-none" data-active-classes="bg-secondary-container text-on-secondary-container"><div class="pointer-events-auto mb-space-md px-space-sm py-1.5 rounded-full bg-surface-container-high/90 backdrop-blur-xl shadow-[0_8px_24px_rgba(0,0,0,0.28)] flex items-center gap-space-xs"><a class="min-h-[44px] min-w-[44px] px-4 py-2 rounded-full flex items-center justify-center gap-space-sm text-on-surface-variant hover:text-on-surface transition-all" data-path="inicio" href="#"><span class="material-symbols-outlined text-[22px]">home</span><span class="font-label-md text-label-md">Início</span></a><a aria-current="page" class="min-h-[44px] min-w-[44px] px-4 py-2 rounded-full flex items-center justify-center gap-space-sm transition-all bg-secondary-container text-on-secondary-container" data-path="buscar" href="#"><span class="material-symbols-outlined text-[22px]">search</span><span class="font-label-md text-label-md">Buscar</span></a><a class="min-h-[44px] min-w-[44px] px-4 py-2 rounded-full flex items-center justify-center gap-space-sm text-on-surface-variant hover:text-on-surface transition-all" data-path="biblioteca" href="#"><span class="material-symbols-outlined text-[22px]">library_music</span><span class="font-label-md text-label-md">Biblioteca</span></a></div></nav></body></html>

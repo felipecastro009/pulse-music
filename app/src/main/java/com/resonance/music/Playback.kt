@@ -1,0 +1,185 @@
+package com.resonance.music
+
+import android.os.SystemClock
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import java.util.UUID
+
+enum class PlaybackPhase { Idle, Preparing, Buffering, Playing, Paused, Ended, Failed }
+
+enum class RepeatMode { Off, All, One }
+data class Playback(
+    val queue: List<Track>,
+    val index: Int = 0,
+    val phase: PlaybackPhase = PlaybackPhase.Idle,
+    val shuffled: Boolean = false,
+    val repeat: RepeatMode = RepeatMode.Off,
+    val history: List<Track> = emptyList(),
+    val entryIds: List<String> = queue.indices.map { "queue:$it" }
+) {
+    val playing get() = phase == PlaybackPhase.Playing
+    val hasStarted get() = phase != PlaybackPhase.Idle && phase != PlaybackPhase.Ended
+    val track get() = queue[index]
+    val entryId get() = entryIds[index]
+
+    fun moveUpcoming(from: Int, to: Int): Playback {
+        if (from <= index || to <= index || from !in queue.indices || to !in queue.indices) return this
+        return copy(
+            queue = queue.toMutableList().apply { add(to, removeAt(from)) },
+            entryIds = entryIds.toMutableList().apply { add(to, removeAt(from)) }
+        )
+    }
+
+    fun clearUpcoming(): Playback = copy(queue = queue.take(index + 1), entryIds = entryIds.take(index + 1))
+
+    fun advance(automatic: Boolean): Playback = when {
+        automatic && repeat == RepeatMode.One -> this
+        index < queue.lastIndex -> copy(index = index + 1, history = listOf(track) + history)
+        repeat == RepeatMode.All || !automatic -> copy(index = 0, history = listOf(track) + history)
+        else -> copy(phase = PlaybackPhase.Ended, history = listOf(track) + history)
+    }
+}
+
+interface PlaybackController {
+    val playback: StateFlow<Playback>
+    val progress: StateFlow<Float>
+    fun foreground(active: Boolean)
+    fun play(tracks: List<Track>, track: Track? = null)
+    fun playEntries(entries: List<TrackEntry>, entryId: String? = null)
+    fun playQueued(entryId: String)
+    fun toggle()
+    fun next()
+    fun previous()
+    fun seek(fraction: Float)
+    fun shuffle()
+    fun repeat()
+    fun move(from: Int, to: Int)
+    fun clearUpcoming()
+    fun enqueue(track: Track)
+    fun remove(index: Int)
+}
+
+internal class SimulatedPlaybackEngine(
+    private val scope: CoroutineScope,
+    private val catalog: CatalogRepository,
+    private val nowMs: () -> Long = SystemClock::elapsedRealtime,
+    private val publishProgress: () -> Boolean = PlaybackProbe::updateProgress
+) : PlaybackController {
+    private val initialQueue = (catalog.tracks.drop(16) + catalog.tracks.take(16)).filter { it.available }
+    private val _playback = MutableStateFlow(Playback(initialQueue))
+    override val playback = _playback.asStateFlow()
+    private val _progress = MutableStateFlow(0f)
+    override val progress = _progress.asStateFlow()
+    private var clock: Job? = null
+    private var elapsedMs = 0L
+    private var lastTick = nowMs()
+
+    override fun foreground(active: Boolean) {
+        clock?.cancel()
+        clock = null
+        if (!active) return
+        lastTick = nowMs()
+        clock = scope.launch {
+            while (true) {
+                delay(120)
+                val now = nowMs()
+                if (_playback.value.playing) {
+                    elapsedMs += now - lastTick
+                    val duration = simulatedDurationMs()
+                    if (elapsedMs >= duration) {
+                        _playback.update { it.advance(automatic = true) }
+                        elapsedMs = if (_playback.value.playing) (elapsedMs - duration).coerceAtMost(simulatedDurationMs()) else duration
+                    }
+                    if (publishProgress()) publishPosition()
+                }
+                lastTick = now
+            }
+        }
+    }
+
+    override fun play(tracks: List<Track>, track: Track?) {
+        val entries = tracks.mapIndexed { index, value -> TrackEntry("play:$index", value) }
+        val chosen = entries.firstOrNull { it.track == track }
+        if (track == null || chosen != null) playEntries(entries, chosen?.id)
+    }
+
+    override fun playEntries(entries: List<TrackEntry>, entryId: String?) {
+        val playable = entries.filter { it.track.available }
+        val selected = if (entryId == null) playable.firstOrNull() else playable.find { it.id == entryId }
+        if (selected == null) return
+        val current = _playback.value
+        val queue = if (current.shuffled) listOf(selected) + playable.filter { it.id != selected.id }.shuffled() else playable
+        _playback.value = current.copy(
+            queue = queue.map { it.track }, entryIds = queue.map { it.id },
+            index = queue.indexOf(selected), phase = PlaybackPhase.Playing
+        )
+        seek(0f)
+    }
+
+    override fun playQueued(entryId: String) {
+        val index = _playback.value.entryIds.indexOf(entryId)
+        if (index < 0) return
+        _playback.update { it.copy(index = index, phase = PlaybackPhase.Playing) }
+        seek(0f)
+    }
+
+    override fun toggle() {
+        if (_progress.value >= 1f) seek(0f)
+        lastTick = nowMs()
+        _playback.update { it.copy(phase = if (it.playing) PlaybackPhase.Paused else PlaybackPhase.Playing) }
+    }
+
+    override fun next() {
+        _playback.update { it.advance(automatic = false) }
+        seek(0f)
+    }
+
+    override fun previous() {
+        if (elapsedMs < 3000) _playback.update { it.copy(index = (it.index - 1).coerceAtLeast(0)) }
+        seek(0f)
+    }
+
+    override fun seek(fraction: Float) {
+        elapsedMs = (fraction.coerceIn(0f, 1f) * simulatedDurationMs()).toLong()
+        lastTick = nowMs()
+        publishPosition()
+    }
+
+    private fun simulatedDurationMs() = (_playback.value.track.seconds.takeIf { it > 0 } ?: 180) * 1000L
+
+    private fun publishPosition() {
+        _progress.value = (elapsedMs / simulatedDurationMs().toFloat()).coerceIn(0f, 1f)
+    }
+
+    override fun shuffle() = _playback.update {
+        val upcoming = (it.index + 1)..it.queue.lastIndex
+        val ordered = if (it.shuffled) upcoming.sortedBy { index -> catalog.tracks.indexOf(it.queue[index]) }
+            else upcoming.shuffled()
+        val order = (0..it.index).toList() + ordered
+        it.copy(queue = order.map(it.queue::get), entryIds = order.map(it.entryIds::get), shuffled = !it.shuffled)
+    }
+
+    override fun repeat() = _playback.update { it.copy(repeat = RepeatMode.entries[(it.repeat.ordinal + 1) % 3]) }
+    override fun move(from: Int, to: Int) = _playback.update { it.moveUpcoming(from, to) }
+    override fun clearUpcoming() = _playback.update(Playback::clearUpcoming)
+
+    override fun enqueue(track: Track) {
+        if (!track.available) return
+        val id = UUID.randomUUID().toString()
+        _playback.update { it.copy(queue = it.queue + track, entryIds = it.entryIds + id) }
+    }
+    override fun remove(index: Int) = _playback.update {
+        if (index <= it.index || index !in it.queue.indices) it
+        else it.copy(
+            queue = it.queue.toMutableList().apply { removeAt(index) },
+            entryIds = it.entryIds.toMutableList().apply { removeAt(index) }
+        )
+    }
+
+}

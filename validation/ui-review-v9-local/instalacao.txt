@@ -1,0 +1,22 @@
+Performing Streamed Install
+Success
+Performing Streamed Install
+Success
+  mCurrentFocus=Window{687fba2 u0 com.resonance.music/com.resonance.music.MainActivity}
+Starting: Intent { cmp=com.resonance.music/.MainActivity }
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
+Status: ok
+LaunchState: UNKNOWN (0)
+Activity: com.resonance.music/.MainActivity
+TotalTime: 0
+WaitTime: 6
+Complete
+Starting: Intent { cmp=com.resonance.music/.MainActivity }
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
+Status: ok
+LaunchState: UNKNOWN (0)
+Activity: com.resonance.music/.MainActivity
+TotalTime: 0
+WaitTime: 8
+Complete
+  mCurrentFocus=Window{93a73ed u0 com.resonance.music/com.resonance.music.MainActivity}

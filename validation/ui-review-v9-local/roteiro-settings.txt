@@ -1,0 +1,13 @@
+Traceback (most recent call last):
+  File "/tmp/resonance-v9/v9routes.py", line 155, in <module>
+    globals()[sys.argv[1]]()
+    ~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/tmp/resonance-v9/v9routes.py", line 139, in settings
+    reset(); touch('Biblioteca'); shot('library')
+             ~~~~~^^^^^^^^^^^^^^
+  File "/tmp/resonance-v9/v9routes.py", line 17, in touch
+    x,y,a,b=find(label,last); adb('shell','input','tap',(x+a)//2,(y+b)//2);time.sleep(.48)
+            ~~~~^^^^^^^^^^^^
+  File "/tmp/resonance-v9/v9routes.py", line 15, in find
+    raise RuntimeError(label)
+RuntimeError: Biblioteca

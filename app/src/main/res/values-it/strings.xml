@@ -1,0 +1,20 @@
+<resources>
+    <string name="nav_home">Home</string>
+    <string name="nav_search">Cerca</string>
+    <string name="nav_library">Libreria</string>
+    <string name="settings">Impostazioni</string>
+    <string name="language">Lingua dell’app</string>
+    <string name="system_language">Lingua di sistema</string>
+    <string name="back">Indietro</string>
+    <string name="liked">Brani preferiti</string>
+    <string name="downloads">Download</string>
+    <string name="simulation">Riproduzione simulata · senza audio</string>
+    <string name="play">Riproduci</string>
+    <string name="pause">Metti in pausa</string>
+    <string name="search_hint">Brani, album, artisti</string>
+    <string name="no_results">Nessun risultato</string>
+    <plurals name="track_count">
+        <item quantity="one">%d brano</item>
+        <item quantity="other">%d brani</item>
+    </plurals>
+</resources>
