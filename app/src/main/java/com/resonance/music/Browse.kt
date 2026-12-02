@@ -54,8 +54,11 @@ import kotlinx.coroutines.launch
 internal fun Home(open: (String) -> Unit, play: (Record) -> Unit,
     sections: List<HomeSection> = listOf(HomeSection.Recent, HomeSection.Releases, HomeSection.Mixes, HomeSection.Artists),
     catalog: CatalogRepository, records: List<Record> = catalog.records, recommendations: List<Track> = emptyList(),
-    playTrack: (Track) -> Unit = {}
+    playTrack: (Track) -> Unit = {},
+    // Debug pilot: real "Lançamentos em alta"; null while loading, non-Success keeps the simulated shelf.
+    pilot: Boolean = false, trending: CatalogResult<Record>? = null
 ) {
+    val realReleases = (trending as? CatalogResult.Success)?.items.takeIf { pilot }
     var mood by rememberSaveable { mutableStateOf("Tudo") }
     val picks = when (mood) {
         "Relaxar" -> records.take(3)
@@ -120,9 +123,22 @@ internal fun Home(open: (String) -> Unit, play: (Record) -> Unit,
                 TextButton(onClick = { open("tab/1") }) { Text("Explorar") }
             }
         }
+        if (pilot) item {
+            SourceNote(stringResource(when {
+                realReleases != null -> R.string.mb_attribution
+                trending == null -> R.string.mb_loading
+                else -> R.string.mb_fallback
+            }))
+        }
         item {
             LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                items(records.reversed().take(3), key = { "release-${it.id}" }) { record ->
+                if (realReleases != null) items(realReleases, key = { "mb-release-${it.id}" }) { record ->
+                    Column(Modifier.width(126.dp)) {
+                        Cover(record, Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(14.dp))
+                            .clearAndSetSemantics {}.clickable { open("mb-record/${record.id}") })
+                        RecordCaption(record, "mb-record/${record.id}", open)
+                    }
+                } else items(records.reversed().take(3), key = { "release-${it.id}" }) { record ->
                     Column(Modifier.width(126.dp)) {
                         val artwork = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(14.dp))
                             .clearAndSetSemantics {}.clickable { open("record/${record.id}") }
@@ -391,12 +407,14 @@ internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, o
                     }
                     if (albumsShown.isNotEmpty()) item { SectionTitle("Álbuns") }
                     items(albumsShown, key = { "álbum-${it.id}" }) { record ->
-                        if (real != null) RecordRow(record, "", {}, "Álbum · ${record.artist} · $metadataOnly")
+                        if (real != null) RecordRow(record, "mb-record/${record.id}", { model.remoteRecords[record.id] = record; onOpen(it) },
+                            "Álbum · ${record.artist} · $metadataOnly")
                         else RecordRow(record, "record/${record.id}", onOpen, "Álbum · ${record.artist}")
                     }
                     if (artistsShown.isNotEmpty()) item { SectionTitle("Artistas") }
                     items(artistsShown, key = { "artista-${it.id}" }) { record ->
-                        if (real != null) RecordRow(record, "", {}, "Artista · $metadataOnly", record.artist)
+                        if (real != null) RecordRow(record, "mb-artist/${record.id}", { model.remoteRecords[record.id] = record; onOpen(it) },
+                            "Artista · $metadataOnly", record.artist)
                         else RecordRow(record, "artist/${record.id}", onOpen, "Artista · ${record.genre}", record.artist)
                     }
                     if (real != null && (real.releasesNext != null || real.artistsNext != null)) item("carregar mais") {
@@ -875,6 +893,89 @@ internal fun ArtistTracks(
                 ArtistPopularTrackItem(track, index + 1, active, playback.playing, key in saved, colors,
                     { if (active) model.toggle() else model.playEntries(entries, entry.id) }, { model.save(key) }) {
                     TrackMenu(track, model, saved, colors, open)
+                }
+            }
+        }
+    }
+}
+
+// Debug pilot detail for a real MusicBrainz release or artist: metadata only, placeholder cover, no playback.
+// Offline, 429, 503 or missing configuration fall back to the simulated catalog with the visible label.
+@Composable
+internal fun RemoteDetail(id: String, artist: Boolean, model: MusicModel, back: () -> Unit, open: (String) -> Unit, colors: Tones) {
+    val cacheKey = (if (artist) "artist:" else "release:") + id
+    var state by remember(cacheKey) { mutableStateOf(model.remoteDetails[cacheKey]) }
+    LaunchedEffect(cacheKey) {
+        if (state != null) return@LaunchedEffect
+        val source = model.remote
+        val result = when {
+            source == null -> CatalogResult.NotConfigured
+            artist -> source.artistReleases(id, null, 25)
+            else -> source.release(id)
+        }
+        if (result is CatalogResult.Success) model.remoteDetails[cacheKey] = result
+        state = result
+    }
+    val loaded = (state as? CatalogResult.Success<*>)?.items
+    val release = loaded?.firstOrNull() as? RemoteRelease
+    val releases = if (artist) loaded.orEmpty().filterIsInstance<Record>() else emptyList()
+    val known = model.remoteRecords[id]
+    val record = release?.record ?: known ?: Record(id, "", "", "", R.drawable.jade)
+    val title = if (artist) known?.artist ?: releases.firstOrNull()?.artist.orEmpty() else record.name
+    val metadataOnly = stringResource(R.string.mb_metadata_only)
+    val edge = LocalSurfaceContinuity.current
+    val list = rememberLazyListState()
+    Column(Modifier.fillMaxSize().background(
+        Brush.verticalGradient(0f to colors.surface, .54f to colors.container, 1f to colors.surface)
+    ).padding(top = edge.top)) {
+        ContentTopBar(title, colors, back)
+        LazyColumn(Modifier.scrollAwareContinuity(list), state = list, contentPadding = edge.padding(top = 0.dp)) {
+            item("cabeçalho") {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Cover(record, Modifier.fillMaxWidth(.62f).aspectRatio(1f), 20)
+                    Text(title, Modifier.padding(top = 12.dp), color = colors.ink, style = MaterialTheme.typography.headlineLarge,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                    val credited = release?.artist
+                    if (!artist && record.artist.isNotEmpty()) Text(record.artist, color = colors.accent, style = MaterialTheme.typography.bodyMedium,
+                        modifier = if (credited == null) Modifier else Modifier.clickable {
+                            model.remoteRecords[credited.id] = credited
+                            open("mb-artist/${credited.id}")
+                        }.heightIn(min = 48.dp).wrapContentHeight(Alignment.CenterVertically))
+                    if (release != null) Text(
+                        listOf(release.date, release.type, "${release.entries.size} faixas").filter(String::isNotEmpty).joinToString(" · "),
+                        color = colors.ink, style = MaterialTheme.typography.bodySmall)
+                    Text(metadataOnly, color = colors.ink, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+            item("fonte") {
+                SourceNote(stringResource(when {
+                    loaded != null -> R.string.mb_attribution
+                    state == null -> R.string.mb_loading
+                    else -> R.string.mb_fallback
+                }))
+            }
+            if (release != null) {
+                item { SectionTitle("Músicas", colors) }
+                items(release.entries, key = { "mb-faixa-${it.id}" }) { entry ->
+                    val seconds = entry.track.seconds
+                    ListItem(
+                        headlineContent = { Text(entry.track.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        supportingContent = { Text(entry.track.artists.joinToString(", "), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        trailingContent = { if (seconds > 0) Text("${seconds / 60}:${(seconds % 60).toString().padStart(2, '0')}") },
+                        colors = ListItemDefaults.colors(containerColor = Color.Transparent, headlineColor = colors.ink,
+                            supportingColor = colors.ink, trailingIconColor = colors.ink)
+                    )
+                }
+            }
+            if (releases.isNotEmpty()) {
+                item { SectionTitle("Álbuns e singles", colors) }
+                items(releases, key = { "mb-álbum-${it.id}" }) { item ->
+                    RecordRow(item, "mb-record/${item.id}", { model.remoteRecords[item.id] = item; open(it) }, "Álbum · $metadataOnly")
+                }
+            }
+            if (state != null && loaded == null) {
+                items(model.catalog.records, key = { "simulado-${it.id}" }) { item ->
+                    RecordRow(item, "record/${item.id}", open, "Álbum · ${item.artist}")
                 }
             }
         }
