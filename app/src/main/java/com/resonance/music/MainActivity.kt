@@ -525,9 +525,9 @@ internal fun FloatingNavigation(selected: Int, context: Tones, music: Tones? = n
     val selection = lerp(idleSelection, lerp(surface, musicalAccent, .15f), presence)
     val selectedInk = if (contrast(musicalAccent, selection) >= 4.5f) musicalAccent
         else lerp(musicalAccent, ink, .46f)
-    val scale = LocalDensity.current.fontScale
     BoxWithConstraints(
-        Modifier.widthIn(max = if (scale >= 1.25f) 352.dp else 308.dp).fillMaxWidth().clip(CircleShape)
+        Modifier.widthIn(max = FloatingTokens.navigationMaxWidth).fillMaxWidth().testTag("floating-navigation")
+            .clip(CircleShape)
             .tonalTranslucency(lerp(surface, ink, .045f), surface, LocalSurfaceContinuity.current.navigationOpacity)
             .border(1.dp, ink.copy(alpha = .055f), CircleShape)
             .padding(4.dp).selectableGroup()
