@@ -163,7 +163,7 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
         val family = destination.substringBefore('/')
         if (family == "tab") selectTab(destination.substringAfter('/').toInt())
         else {
-            val target = if (family in listOf("record", "artist", "popular"))
+            val target = if (family in listOf("record", "artist", "popular", "mb-record", "mb-artist"))
                 "catalog/${selected ?: 0}/$destination" else destination
             nav.navigate(target) { launchSingleTop = true }
         }
@@ -340,7 +340,8 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                                             records = model.catalog.records.take(3),
                                             recommendations = if (fixture == "home-empty") emptyList() else DemoFixtures(model.catalog).run { listOf(longTitle, missingArtwork, blue) },
                                             playTrack = { model.play(listOf(it)) })
-                                        else Home(open, { model.play(model.catalog.tracksFor(it)) }, catalog = model.catalog)
+                                        else Home(open, { model.play(model.catalog.tracksFor(it)) }, catalog = model.catalog,
+                                            pilot = model.remote != null, trending = model.trending.collectAsStateWithLifecycle().value)
                                         1 -> Search(model, playback, saved, open)
                                         2 -> Library(model, playback, saved, open)
                                     }
@@ -353,6 +354,9 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                                         Detail(record, kind == "artist", model, playback, saved, back, open, frame)
                                     }
                                 }
+                            }
+                            for (kind in listOf("mb-record", "mb-artist")) composable("catalog/$tab/$kind/{id}") { screen ->
+                                RemoteDetail(screen.arguments?.getString("id").orEmpty(), kind == "mb-artist", model, back, open, frame)
                             }
                             composable("catalog/$tab/popular/{id}") { screen ->
                                 val record = model.catalog.records.find { it.id == screen.arguments?.getString("id") }
