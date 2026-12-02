@@ -136,7 +136,10 @@ internal class SimulatedPlaybackEngine(
     }
 
     override fun next() {
-        _playback.update { it.advance(automatic = false) }
+        _playback.update {
+            val advanced = it.advance(automatic = false)
+            if (it.phase == PlaybackPhase.Ended) advanced.copy(phase = PlaybackPhase.Playing) else advanced
+        }
         seek(0f)
     }
 

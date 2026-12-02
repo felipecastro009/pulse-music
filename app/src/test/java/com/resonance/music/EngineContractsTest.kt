@@ -2,10 +2,13 @@ package com.resonance.music
 
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 class EngineContractsTest {
     @Test fun deterministicSearchPagesCoverExactlyTheMatchingTracks() {
@@ -34,5 +37,29 @@ class EngineContractsTest {
         engine.next()
         assertEquals("three", engine.playback.value.entryId)
         assertEquals(0f, engine.progress.value, .001f)
+    }
+
+    @Test fun nextAfterEndedResumesSimulatedPlayback() = runBlocking {
+        var now = 0L
+        val engine = SimulatedPlaybackEngine(this, Catalog, { now }, { true })
+        engine.playEntries(listOf(TrackEntry("only", Catalog.tracks.first { it.available })))
+        engine.foreground(true)
+        now = 10_000_000L
+        delay(300)
+        engine.foreground(false)
+        assertEquals(PlaybackPhase.Ended, engine.playback.value.phase)
+        engine.next()
+        assertEquals(PlaybackPhase.Playing, engine.playback.value.phase)
+        assertEquals(0f, engine.progress.value, .001f)
+    }
+
+    @Test fun simulatedPlaybackLabelUsesTranslatedResource() {
+        val source = File("src/main/java/com/resonance/music/NowPlaying.kt").readText()
+        assertTrue(source.contains("stringResource(R.string.simulation)"))
+        assertFalse(source.contains("\"Reprodução simulada · sem áudio\""))
+        val locales = File("src/main/res").listFiles { file -> file.name.startsWith("values") }.orEmpty()
+            .map { File(it, "strings.xml") }.filter { it.exists() }
+        assertTrue(locales.size > 1)
+        locales.forEach { assertTrue(it.path, it.readText().contains("name=\"simulation\"")) }
     }
 }

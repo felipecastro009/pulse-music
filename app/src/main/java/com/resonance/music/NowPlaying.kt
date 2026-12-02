@@ -57,6 +57,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.sp
 import kotlin.math.abs
 import kotlin.math.ceil
@@ -265,7 +266,7 @@ internal fun Player(
                             if (track.id in saved) "Remover favorita" else "Favoritar")
                     }
                 }
-                Text("Reprodução simulada · sem áudio", Modifier.align(Alignment.Start).graphicsLayer {
+                Text(stringResource(R.string.simulation), Modifier.align(Alignment.Start).graphicsLayer {
                     alpha = ((progress - .82f) / .18f).coerceIn(0f, 1f)
                 }, color = colors.ink.copy(alpha = .79f), style = MaterialTheme.typography.labelSmall)
                 Spacer(Modifier.heightIn(min = 5.dp).weight(.28f))
