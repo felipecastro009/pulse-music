@@ -15,6 +15,7 @@ Ponto de entrada de qualquer sessão de agente. O histórico de conversas não �
 | Requisitos e evidências | [REQUIREMENTS_TRACEABILITY](../REQUIREMENTS_TRACEABILITY.md) · [VALIDATION](VALIDATION.md) · `validation/raes/<versão>/` |
 | Referências técnicas e licenças | [TECHNICAL_REFERENCES](TECHNICAL_REFERENCES.md) · [LICENSE_REVIEW](LICENSE_REVIEW.md) · [PRISM_AUDIT](PRISM_AUDIT.md) · [BITCHORD_AUDIT](BITCHORD_AUDIT.md) |
 | Dispositivo e ADB | [ADB](ADB.md) |
-| O próprio RAES | [RAES](RAES.md) |
+| Histórico de auditorias RAES | [Relatório V9](../validation/raes/V9/REPORT.md) · [rastreabilidade](../validation/raes/V9/TRACEABILITY.md) |
+| Auditorias RAES da V9 | [Relatórios V9-03 a V9-07](../validation/raes/V9/REPORT.md) · [rastreabilidade](../validation/raes/V9/TRACEABILITY.md) · [associações por requisito](../REQUIREMENTS_TRACEABILITY.md#auditorias-raes-da-v9) |
 
 Precedência: decisão explícita de Felipe > AGENTS.md e documentos consolidados > PNG da tela correspondente > HTML > DESIGN.md históricos.

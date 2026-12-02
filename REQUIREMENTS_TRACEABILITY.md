@@ -40,14 +40,28 @@
 |---|---|---|---|---|
 | V9-01 | V8/9 · consolidação e proveniência | Parcial | Inventário, APK local, SHA-256, capturas V9, changes | Workspace sem .git; diff contra cópia de entrada; auditoria externa da V8 pendente |
 | V9-02 | V8/9 · Orbital, Proposta A e Sculpted | Implementado | NowPlaying/Design; PlaybackGeometryTest; capturas e recortes | Imagens definitivas de aprovação indisponíveis |
-| V9-03 | V8/9 · Opção F, cabeçalhos, visibilidade | Parcial | SurfaceContinuity, AdaptiveCollapsingHeader, AppScaffold; CatalogNavigationTest, FloatingVisibilityTest, CollapsingHeaderTest | Fila/letras com proteção local; cobertura física dos fluxos de sistema e clipping com escalas extremas pendente |
+| V9-03 | V8/9 · Opção F, cabeçalhos, visibilidade | Parcial | SurfaceContinuity, AdaptiveCollapsingHeader, AppScaffold; CatalogNavigationTest, FloatingVisibilityTest, CollapsingHeaderTest; [auditoria visual (tarefa RAES V9-04)](validation/raes/V9/reports/V9-04.md) | Fila/letras com proteção local; cobertura física dos fluxos de sistema e clipping com escalas extremas pendente |
 | V9-04 | V9 · catálogo e fronteira de dados | Parcial | CatalogRepository, CatalogSearch e CatalogPage; EngineContractsTest | Provedor local; Browse ainda usa Record; estados de I/O e paginação ampla da Home pendentes |
 | V9-05 | V9 · máquina de estados e motor simulado | Parcial | PlaybackController, PlaybackPhase e SimulatedPlaybackEngine; PrototypeTest e EngineContractsTest | Buffering/falha e restauração pós-processo ainda sem implementação real |
-| V9-06 | V9 · múltiplas paletas | Parcial | MainActivity mantém conteúdo e proteções da página e minimizado musical; captura de detalhe | Harmonização perceptual e revisão visual externa pendentes |
+| V9-06 | V9 · múltiplas paletas | Parcial | MainActivity mantém conteúdo e proteções da página e minimizado musical; captura de detalhe; [auditoria visual (tarefa RAES V9-04)](validation/raes/V9/reports/V9-04.md) | Harmonização perceptual e revisão visual externa pendentes |
 | V9-07 | V8/9 · Data-Ready | Parcial | DataReadiness, Browse; fixtures offline, listas longas, capas ausentes e letras; capturas locais | Paginação na Home, menús por todas as capacidades e variações de arte pendentes |
-| V9-08 | V9 · internacionalização | Parcial | AppLanguages, XML e plurals; configurações nativas e recursos iniciais em sete idiomas | Cobertura integral, validação em todos os idiomas, pseudolocalização, APIs antigas e RTL pendentes |
+| V9-08 | V9 · internacionalização | Parcial | AppLanguages, XML e plurals; configurações nativas e recursos iniciais em sete idiomas; [auditoria de arquitetura/i18n (tarefa RAES V9-03)](validation/raes/V9/reports/V9-03.md) | Cobertura integral, validação em todos os idiomas, pseudolocalização, APIs antigas e RTL pendentes |
 | V9-09 | V9 · cache e persistência | Parcial | MusicModel e CACHE_STRATEGY; preferências existentes preservadas | Cache remoto, restauração pós-processo e invalidação não implementados |
-| V9-10 | V9 · Prism, BitChord e licenciamento | Implementado | PRISM_AUDIT, BITCHORD_AUDIT, LICENSE_REVIEW, fontes com hashes | Análise estática; viabilidade contratual do primeiro provedor ainda pendente |
-| V9-11 | V7–V9 · desempenho | Parcial | Relatório e dados gfxinfo/FrameTimeline identificam build e cenário | Equivalência de benchmarks e 60/90/120 Hz não demonstrados |
-| V9-12 | V9 · testes e auditoria visual/acessibilidade | Parcial | Testes host e dispositivo, imagens/ensaios disponíveis listados no manifesto | TalkBack, três botões, redução de movimento e cobertura do fluxo inteiro exigem rodada dedicada |
+| V9-10 | V9 · Prism, BitChord e licenciamento | Implementado | PRISM_AUDIT, BITCHORD_AUDIT, LICENSE_REVIEW, fontes com hashes; [auditoria de licenças (tarefa RAES V9-05)](validation/raes/V9/reports/V9-05.md) | Análise estática; viabilidade contratual do primeiro provedor ainda pendente |
+| V9-11 | V7–V9 · desempenho | Parcial | Relatório e dados gfxinfo/FrameTimeline identificam build e cenário; [auditoria de desempenho (tarefa RAES V9-06)](validation/raes/V9/reports/V9-06.md) | Equivalência de benchmarks e 60/90/120 Hz não demonstrados |
+| V9-12 | V9 · testes e auditoria visual/acessibilidade | Parcial | Testes host e dispositivo, imagens/ensaios disponíveis listados no manifesto; [auditoria de acessibilidade e segurança (tarefa RAES V9-07)](validation/raes/V9/reports/V9-07.md) | TalkBack, três botões, redução de movimento e cobertura do fluxo inteiro exigem rodada dedicada |
 | V9-13 | V9 · proposta V10 | Implementado | V10_PROPOSAL, com dependências e aprovações | Integração externa ainda não iniciada |
+
+## Auditorias RAES da V9
+
+Os IDs abaixo identificam tarefas de auditoria do RAES, não os requisitos de mesmo número na matriz V9 acima. Em particular, a tarefa **RAES V9-08** tratou de documentação e rastreabilidade; o requisito **V9-08** é internacionalização e permanece na linha correspondente da matriz.
+
+| Tarefa RAES | Tema e associação na matriz | Relatório |
+|---|---|---|
+| V9-03 | Arquitetura, persistência e i18n; requisitos V9-03, V9-08 e V9-09 | [V9-03](validation/raes/V9/reports/V9-03.md) |
+| V9-04 | Fidelidade visual, motion e contraste; requisitos V9-03 e V9-06 | [V9-04](validation/raes/V9/reports/V9-04.md) |
+| V9-05 | Pesquisa de licenças e viabilidade técnica; requisito V9-10 | [V9-05](validation/raes/V9/reports/V9-05.md) |
+| V9-06 | Desempenho; requisito V9-11 | [V9-06](validation/raes/V9/reports/V9-06.md) |
+| V9-07 | Acessibilidade e segurança estática; requisito V9-12 | [V9-07](validation/raes/V9/reports/V9-07.md) |
+
+A revisão independente da tarefa **RAES V9-08** não tem `03-review/codex.stdout` disponível nos artefatos examinados neste worktree. Portanto, não foi possível verificar o esquema efetivamente enviado nem atribuir a falha ao esquema antigo. O candidato `00fb51a746` permanece preservado no histórico Git para revisão; não se altera nem se declara aprovado nesta tentativa.
