@@ -1,0 +1,12 @@
+# Rastreabilidade V14
+
+| Tarefa | Critérios | Gates (último estado) | Commit | Revisor independente |
+|---|---|---|---|---|
+| V14-01 | O relatório cita trechos literais de instrumentation.txt com o nome de cada teste que falhou e a exceção., A causa raiz é classificada como teste, produção, ambiente ou runtime, com a evidência correspondente., O relatório descreve a abordagem das 3 tentativas anteriores e explica por que a nova proposta é diferente., A lista de arquivos da correção proposta está explícita. | audit:sentinel=pass |  | n/a |
+| V14-02 | androidtest_build passa., instrumented passa no OPPO, ou falha com assinatura diferente de 43c98e1fc067cc79 e com a causa documentada., Nenhum teste foi removido, ignorado ou enfraquecido sem justificativa ligada ao design aprovado. |  | 1fb752cf74 | n/a |
+| V14-03 | Os testes JVM cobrem o limite de 1 req/s, a rejeição de inc= não permitidos, o User-Agent ausente ou presente, a paginação por cursor e os estados de erro e offline distintos., Não há permissão INTERNET nova no manifesto nem dependência HTTP nova no Gradle., A flag fica false por padrão, e a UI continua usando a fonte simulada., secrets_scan passa, e não há contato nem e-mail no código. | scope_guard=pass, secrets_scan=pass, build=pass, unit=pass, lint=pass, review:sentinel=pass | 6464999ce4 | sim |
+| V14-04 | docs/ATTRIBUTION.md existe com os itens 1 a 5 da spec., Os links de licença em TECHNICAL_REFERENCES.md contêm os SHAs 38b926d082 e a085ac6fa7., docs_links passa, e nenhum arquivo fora de docs/ATTRIBUTION.md e docs/TECHNICAL_REFERENCES.md foi alterado. | scope_guard=pass, secrets_scan=pass, docs_links=pass, review:sentinel=pass | 4a0950fd72 | sim |
+| V14-05 | Todos os gates listados passam., O SHA-256 do APK e o commit do HEAD aparecem no relatório. |  |  | n/a |
+| V14-06 | Os cinco gates foram executados, e o resultado de cada um está registrado., O relatório lista os caminhos absolutos de todos os artefatos e o SHA-256 do APK instalado. |  |  | n/a |
+| V14-07 | O parecer lista cada PNG aberto pelo caminho absoluto e o SHA-256 do APK., Cada achado listado na spec recebe uma classificação com evidência., Nenhum critério de superfície sem captura aparece como pass., Nenhuma comparação é alegada com os originais da V8. |  |  | n/a |
+| V14-08 | O relatório cita os caminhos absolutos dos perf.json lidos e as métricas por modo e versão., Há comparação explícita com o limite de 10% de jank., V9-06-F01 e F02 recebem uma classificação com evidência., A contradição de performance da V13 está explicada. |  |  | n/a |

@@ -15,12 +15,15 @@ Gerado pelo RAES. IDs estáveis `KI-<tarefa>-F<nn>`. Só entram achados confirma
 | V13-06-F01 | high | unverified | Não há capturas da V13-05: o Design Freeze não pode ser avaliado | - |
 | V13-06-F02 | high | unverified | Referência substituta sem SHA-256 do APK: DEC-RAES-008 ainda não pode ser aplicada | - |
 | V13-07-F01 | high | unverified | V13-07 bloqueada: não há framestats da V13-05 | - |
+| V14-01-F01 | high | unverified | Gate instrumented roda um APK de teste antigo quando androidtest_build falha | - |
+| V14-01-F02 | high | unverified | As 3 tentativas da V13-FIX-e898c6 foram bloqueadas por permissão e não alteraram nada | - |
 | V9-04-F01 | high | unverified | Translucidez da navegação e do mini player deixa o texto do conteúdo legível atrás dos rót | - |
 | V9-05-F02 | high | unverified | As políticas do YouTube impedem usar a Data API como fonte de áudio de um cliente de músic | - |
 | V12-01-F06 | info | unverified | Canário não executado: o caminho de escrita e o gate filtrado dependem de permissões e cam | - |
 | V12-07-F08 | info | unverified | REPORT.md da V12 está desatualizado em relação ao código | - |
 | V12-09-F06 | info | unverified | Lacunas de cobertura | - |
 | V13-03-F07 | info | unverified | Uso comercial: o núcleo CC0 não tem restrição, mas a MetaBrainz pede apoio a usuários come | - |
+| V14-01-F05 | info | unverified | O ambiente do aparelho não é a causa | - |
 | V9-03-F08 | info | unverified | Documentação desatualizada em ARCHITECTURE.md | - |
 | V9-03-F09 | info | unverified | Pontos conformes: simulação identificada, fixtures restritas ao debug, persistência local | - |
 | V9-04-F09 | info | unverified | Decisões da V8 que conferem com as capturas | - |
@@ -68,6 +71,8 @@ Gerado pelo RAES. IDs estáveis `KI-<tarefa>-F<nn>`. Só entram achados confirma
 | V13-06-F03 | medium | unverified | Achados V9-04 e V9-07 sem confirmação visual | - |
 | V13-07-F02 | medium | unverified | V9-06-F01 (Buffer Stuffing) e F02 (RenderThread) sem verificação | - |
 | V13-07-F03 | medium | unverified | V9-06-F03 continua hipótese: o app não conta recomposições | - |
+| V14-01-F03 | medium | unverified | Fonte do teste já corrigida no HEAD, sem evidência de que androidtest_build e instrumented | - |
+| V14-01-F04 | medium | unverified | A assinatura do gate instrumented é constante e não distingue falhas | - |
 | V9-03-F01 | medium | unverified | A UI ainda acessa o singleton Catalog diretamente, fora de CatalogRepository | - |
 | V9-03-F02 | medium | unverified | O modelo de domínio ainda carrega IDs de recursos Android e o tipo Record agregado | - |
 | V9-03-F03 | medium | unverified | A etiqueta de reprodução simulada está fixa em pt-BR, e o recurso traduzido não é usado | - |

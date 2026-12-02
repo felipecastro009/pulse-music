@@ -16,3 +16,7 @@ Entradas V1 a V9 resumidas a partir de [HANDOFF](../HANDOFF.md). Entradas poster
 ## V13 · Fechamento do Design Freeze com evidência identificada pelo APK e contrato de catálogo pronto para o piloto MusicBrainz · passed_with_blocked
 
 Fechada em 2026-12-02T14:58:26+00:00. 10/11 tarefas concluídas. Relatório: [REPORT](../validation/raes/V13/REPORT.md).
+
+## V14 · Evidência de dispositivo efetivamente consumida, diagnóstico dos instrumentados e adaptador MusicBrainz offline · passed_with_blocked
+
+Fechada em 2026-12-02T15:21:39+00:00. 3/8 tarefas concluídas. Relatório: [REPORT](../validation/raes/V14/REPORT.md).

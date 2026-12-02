@@ -43,3 +43,10 @@ O ID FM-006 já está atribuído pelo operador a este caso; o texto abaixo repro
 
 ## V13: abordagens que não funcionaram
 - **V13-FIX-e898c6** (3 tentativas, assinatura `43c98e1fc067cc79`): sem progresso: falha idêntica 3x (assinatura 43c98e1fc067cc79). Não repetir a mesma abordagem; replanejar com abordagem diferente.
+
+## V14: abordagens que não funcionaram
+- **V14-02** (3 tentativas, assinatura `43c98e1fc067cc79`): sem progresso: falha idêntica 3x (assinatura 43c98e1fc067cc79). Não repetir a mesma abordagem; replanejar com abordagem diferente.
+- **V14-05** (0 tentativas, assinatura `None`): dependência bloqueada. Não repetir a mesma abordagem; replanejar com abordagem diferente.
+- **V14-06** (0 tentativas, assinatura `None`): dependência bloqueada. Não repetir a mesma abordagem; replanejar com abordagem diferente.
+- **V14-07** (0 tentativas, assinatura `None`): dependência bloqueada. Não repetir a mesma abordagem; replanejar com abordagem diferente.
+- **V14-08** (0 tentativas, assinatura `None`): dependência bloqueada. Não repetir a mesma abordagem; replanejar com abordagem diferente.
