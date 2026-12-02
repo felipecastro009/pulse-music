@@ -41,6 +41,7 @@
     <string name="mood_energy">Energia</string>
     <string name="mood_focus">Concentrazione</string>
     <string name="greeting">Buonasera</string>
+    <string name="home_overline">LA TUA COLONNA SONORA</string>
     <string name="quick_radio">Radio rapida</string>
     <string name="listen_again">Ascolta di nuovo</string>
     <string name="play_item">Riproduci %1$s</string>

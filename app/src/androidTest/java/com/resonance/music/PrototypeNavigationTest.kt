@@ -2,6 +2,10 @@ package com.resonance.music
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -16,6 +20,13 @@ import org.junit.Test
 class PrototypeNavigationTest {
     @get:Rule(order = 0) val offline = OfflineCatalogRule()
     @get:Rule(order = 1) val compose = createAndroidComposeRule<MainActivity>()
+
+    @Test fun homeShowsTheStitchSections() {
+        compose.onNodeWithText("SUA TRILHA SONORA").assertIsDisplayed()
+        compose.onNodeWithText("Ver tudo").assertIsDisplayed()
+        compose.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText("Mixes para você"))
+        compose.onNodeWithText("Mixes para você").assertIsDisplayed()
+    }
 
     @Test fun playbackQueueAndLyricsShareState() {
         compose.onNodeWithContentDescription("Reproduzir Maré de Neon").performClick()
