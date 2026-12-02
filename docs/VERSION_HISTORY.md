@@ -10,7 +10,3 @@ Entradas V1 a V9 resumidas a partir de [HANDOFF](../HANDOFF.md). Entradas poster
 - V7. Navegação vertical, busca tipada, sonda de desempenho.
 - V8. Orbital, Proposta A, Sculpted, Opção F, política central de visibilidade, cabeçalho adaptativo.
 - V9. Fronteiras e preparação: contratos, i18n, cache, licenças, Data-Ready; sem carimbo de aprovação visual da V8.
-
-## V11 · Remediação do player e das superfícies flutuantes com verificação objetiva antes do catálogo real · passed_with_blocked
-
-Fechada em 2026-12-02T13:23:31+00:00. 0/8 tarefas concluídas. Relatório: [REPORT](../validation/raes/V11/REPORT.md).
