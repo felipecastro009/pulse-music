@@ -570,7 +570,7 @@ internal fun QueueScreen(model: MusicModel, playback: Playback, back: () -> Unit
             tab = it
         }
         val queueScroll = rememberLazyListState()
-        LazyColumn(Modifier.weight(1f).scrollAwareContinuity(queueScroll, lowerControls = 8.dp, tonalOnly = true),
+        LazyColumn(Modifier.weight(1f).scrollAwareContinuity(queueScroll, lowerControls = 8.dp),
             state = queueScroll, contentPadding = PaddingValues(bottom = 12.dp)) {
             if (tab == "Fila atual") {
                 item {
@@ -827,7 +827,7 @@ internal fun LyricsScreen(model: MusicModel, playback: Playback, back: () -> Uni
                 }
             }
             LazyColumn(
-                Modifier.fillMaxSize().scrollAwareContinuity(list, lowerControls = 8.dp, tonalOnly = true), state = list,
+                Modifier.fillMaxSize().scrollAwareContinuity(list, lowerControls = 8.dp), state = list,
                 contentPadding = PaddingValues(start = 22.dp, end = 22.dp, top = readingSpace, bottom = readingSpace * 1.7f),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {

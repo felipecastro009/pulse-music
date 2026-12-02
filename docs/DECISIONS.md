@@ -119,3 +119,10 @@ Aplica DEC-RAES-007 sobre o adaptador de V13-02 e o contrato de V14-03.
 - **Escopo da interface.** Apenas a Buscar consulta o MusicBrainz: busca de lançamentos e de artistas, em série, com cursor ("Carregar mais"). Home, Biblioteca e reprodução continuam no catálogo simulado (o tour de V14-06 depende da Home). Busca de gravações não entra na tela nesta fatia: gravações sugerem reprodução, e itens reais são apenas metadados.
 - **Itens reais.** Não tocam nem navegam para telas de detalhe (que dependem do catálogo simulado); a linha mostra "Reprodução indisponível: apenas metadados". A lista exibe "Dados: MusicBrainz (CC0)".
 - **Fallback.** Offline, 429, 503, resposta inválida, falha HTTP ou configuração ausente mostram o catálogo simulado com o rótulo "Catálogo simulado: MusicBrainz indisponível". Falha ao carregar a página seguinte mantém os resultados já exibidos.
+
+## V15 · backdrop localizado da Opção F em Fila e Letras (V15-12, KI-003)
+
+- Fila e Letras deixam de forçar proteção tonal: o parâmetro `tonalOnly` de `scrollAwareContinuity` foi removido e as duas telas usam o mesmo desfoque localizado das demais, com os mesmos raios, máscaras e tons do `SurfaceContinuity`. Composição e paleta não mudam.
+- A faixa inferior antes exigia rodapé flutuante. Fila e Letras não têm rodapé flutuante; o conteúdo rola sob controles em fluxo. A regra passa a ser `lowerBackdropActive`: altura inferior positiva, conteúdo restante e rodapé flutuante ou `lowerControls > 0`. Coberta por `LowerBackdropTest`.
+- Fallback inalterado: modo Tonal, teclado aberto, API < 31, dispositivo low-RAM ou animações desativadas recuam para proteção tonal; no modo Off, Letras mantém seus gradientes locais.
+- Validação visual fica com o tour da V15-06 e a Lens (FM-007), sem capturas nesta tarefa.
