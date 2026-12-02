@@ -4,14 +4,16 @@ Gerado pelo RAES. IDs estáveis `KI-<tarefa>-F<nn>`. Só entram achados confirma
 
 Triagem da V16-03 (plano em [V16-PLAN](plans/V16-PLAN.md)). A coluna "Triagem V16" usa uma de quatro formas: a tarefa V16 que corrige ou mede o achado; `resolvido` com a evidência; `aceito` com o motivo; ou `aguarda Felipe` com a decisão pendente. Os achados que a V15 dá como corrigidos foram verificados pela Lens no APK `f596c3ff` do commit `1a4d12b99a40` ([V15-07](../validation/raes/V15/reports/V15-07.md), linhas 42 a 57).
 
+Decisões de Felipe na DEC-RAES-015 ([DECISIONS](DECISIONS.md), fim do arquivo) fecham a licença (GPLv3, `LICENSE` na raiz), a métrica de jank ("Janky frames", limite de 10%; o legacy é só informação), o Media3 e a DEC-RAES-004. O item 6 da mesma decisão descarta o plano V16-01 a V16-08: as tarefas V16 citadas na coluna abaixo são o destino proposto pela V16-03 e precisam ser remapeadas quando o Atlas replanejar a V16.
+
 | ID | Severidade | Estado | Título | Triagem V16 |
 |---|---|---|---|---|
-| V9-05-F01 | critical | unverified | Prism e BitChord são GPL-3.0, e o Prism ainda depende do NewPipe Extractor (GPL-3.0) | V16-04 (inventário por arquivo); aguarda Felipe para o LICENSE do Resonance |
+| V9-05-F01 | critical | unverified | Prism e BitChord são GPL-3.0, e o Prism ainda depende do NewPipe Extractor (GPL-3.0) | V16-04 (inventário por arquivo); LICENSE do Resonance resolvido: DEC-RAES-015 item 1 (GPLv3, `LICENSE` na raiz) |
 | V12-01-F01 | high | unverified | Gate `automated_tests` inexistente: a assinatura de falha fica vazia e o RAES bloqueia com | resolvido: a matriz da V15 registra `automated_tests=pass` (V15 REPORT, linha 32) |
 | V12-07-F01 | high | unverified | V12-06 sem capturas: critérios visuais em not_measured e Design Freeze não pronto | V16-06 e V16-07 |
 | V12-07-F02 | high | unverified | LENS.md não gravado e SHA-256 do APK não calculado (bloqueio de ferramenta) | V16-05 (apk_identity) e V16-07 (relatório em disco) |
 | V12-09-F01 | high | unverified | Todo o caminho de catálogo, busca e stream dos dois projetos depende de acesso não oficial | aceito: DEC-RAES-013 autoriza o acesso não oficial só no build de debug; inventário na V16-04 |
-| V12-09-F02 | high | unverified | O Resonance não tem LICENSE; incorporar código GPLv3 obriga a relicenciar o APK | aguarda Felipe (LICENSE antes da V17) |
+| V12-09-F02 | high | unverified | O Resonance não tem LICENSE; incorporar código GPLv3 obriga a relicenciar o APK | resolvido: DEC-RAES-015 item 1 (Resonance em GPLv3, `LICENSE` na raiz) |
 | V13-04-G-androidtest_build | high | confirmed | Gate androidtest_build falhou na linha de base | resolvido: V13-FIX-916980; V15-05 registra androidtest_build=pass |
 | V13-05-G-instrumented | high | confirmed | Gate instrumented falhou na linha de base | resolvido: V13-FIX-e898c6; V14-06 registra instrumented=pass |
 | V13-06-F01 | high | unverified | Não há capturas da V13-05: o Design Freeze não pode ser avaliado | V16-06 e V16-07 |
@@ -29,12 +31,12 @@ Triagem da V16-03 (plano em [V16-PLAN](plans/V16-PLAN.md)). A coluna "Triagem V1
 | V13-03-F07 | info | unverified | Uso comercial: o núcleo CC0 não tem restrição, mas a MetaBrainz pede apoio a usuários come | aceito: protótipo sem uso comercial |
 | V14-01-F05 | info | unverified | O ambiente do aparelho não é a causa | aceito: constatação |
 | V14-07-F08 | info | unverified | Home sem diferença perceptível entre a V13 e a V14 | aceito: constatação |
-| V14-08-F06 | info | unverified | "Janky frames (legacy)" passa de 10% em 5 de 6 janelas; DEC-RAES-009 não define qual métri | aguarda Felipe (DEC-RAES-009, métrica de jank) |
+| V14-08-F06 | info | unverified | "Janky frames (legacy)" passa de 10% em 5 de 6 janelas; DEC-RAES-009 não define qual métri | resolvido: DEC-RAES-015 item 3 (vale "Janky frames"; legacy só informativo) |
 | V14-08-F07 | info | unverified | V9-06-F03 (recomposição da raiz durante gestos) continua como hipótese | V16-06 (log ResonanceRecompose) e V16-08 |
 | V15-03-F07 | info | unverified | Persistência: favoritos sobrevivem ao reinício pelo código, sem medição no dispositivo | V16-08 (persistence) |
 | V15-07-F06 | info | unverified | Corrigidos: V14-07-F06 (capa do Álbum), V14-07-F07 (histórico de teste), V9-04-F08 no Álbu | resolvido: constatação da Lens no APK do commit `1a4d12b99a40` |
 | V15-07-F07 | info | unverified | Relatório não gravado em disco | V16-07 (V16-07.md em disco) |
-| V15-08-F05 | info | unverified | DEC-RAES-009: o jank legacy passa de 10% em 7 das 8 janelas lidas, e a escolha da métrica  | aguarda Felipe (DEC-RAES-009, métrica de jank) |
+| V15-08-F05 | info | unverified | DEC-RAES-009: o jank legacy passa de 10% em 7 das 8 janelas lidas, e a escolha da métrica  | resolvido: DEC-RAES-015 item 3 (vale "Janky frames"; legacy só informativo) |
 | V15-08-F06 | info | unverified | O relatório V15-08.md não foi gravado em disco | resolvido: `validation/raes/V15/reports/V15-08.md` existe |
 | V9-03-F08 | info | unverified | Documentação desatualizada em ARCHITECTURE.md | V16-03: seção V16 em [ARCHITECTURE](ARCHITECTURE.md) |
 | V9-03-F09 | info | unverified | Pontos conformes: simulação identificada, fixtures restritas ao debug, persistência local | aceito: constatação |
@@ -47,7 +49,7 @@ Triagem da V16-03 (plano em [V16-PLAN](plans/V16-PLAN.md)). A coluna "Triagem V1
 | V9-07-F04 | info | unverified | Redução de movimento tratada por código; validação física pendente | V16-07 |
 | V9-07-F05 | info | unverified | Manifest e segurança estática em conformidade | aceito: constatação |
 | V9-07-F06 | info | unverified | Orientação travada em retrato | aceito: decisão "Orientação temporária em retrato" em DECISIONS |
-| V12-01-F04 | low | unverified | A configuração diverge de DEC-RAES-004: a implementação roda em Claude, não em Codex | aguarda Felipe (DEC-RAES-004) |
+| V12-01-F04 | low | unverified | A configuração diverge de DEC-RAES-004: a implementação roda em Claude, não em Codex | resolvido: DEC-RAES-015 item 5 (implementação em Codex ou Claude) |
 | V12-01-F05 | low | unverified | FAILURE_MEMORY registra a causa da V11 de forma enganosa | aguarda Felipe (`raes/`, protegida) |
 | V12-07-F06 | low | unverified | V9-04-F05 (título encostando na capa): corrigido no código; fade dos rótulos sobre a Home  | V16-06 (quadros intermediários) e V16-07 |
 | V12-07-F07 | low | unverified | V9-04-F06, F07 e F08 continuam abertos | V16-07 (F06, F07 e F08 na Busca); F08 no Álbum resolvido |
@@ -78,7 +80,7 @@ Triagem da V16-03 (plano em [V16-PLAN](plans/V16-PLAN.md)). A coluna "Triagem V1
 | V9-04-F06 | low | unverified | Sem proteção superior durante a rolagem parcial do hero | V16-06 e V16-07 |
 | V9-04-F07 | low | unverified | Rótulo 'Playlist editorial' quase encostado na capa | V16-06 e V16-07 (tela de Playlist) |
 | V9-04-F08 | low | unverified | Faixa ativa em SearchTrackItem com fundo de cartão forte e cor fora da paleta da faixa | resolvido no Álbum (06-album, commit `1a4d12b99a40`); Busca na V16-07 |
-| V9-05-F04 | low | unverified | O Media3 é Apache 2.0, mas as extensões de decoder trazem bibliotecas nativas com licença  | aguarda Felipe (Media3) |
+| V9-05-F04 | low | unverified | O Media3 é Apache 2.0, mas as extensões de decoder trazem bibliotecas nativas com licença  | resolvido: DEC-RAES-015 item 4 (Media3 1.11.1 autorizado); licenças das extensões nativas entram no inventário da V16-04 |
 | V9-05-F05 | low | unverified | TECHNICAL_REFERENCES.md aponta para a raiz dos repositórios em vez do LICENSE fixado no co | resolvido na V16-03 (links fixados no commit) |
 | V9-06-F03 | low | unverified | Risco de recomposição da raiz a cada quadro durante o arrasto e o assentamento do player ( | V16-06 e V16-08 |
 | V9-06-F04 | low | unverified | Lacunas nas medições impedem conclusões sobre taxa de atualização e latência | V16-06 (wm density) |
@@ -110,7 +112,7 @@ Triagem da V16-03 (plano em [V16-PLAN](plans/V16-PLAN.md)). A coluna "Triagem V1
 | V15-07-F01 | medium | unverified | V9-04-F01 / V14-07-F05: texto do conteúdo continua legível através do mini player e da nav | V16-02 e V16-07 |
 | V15-07-F02 | medium | unverified | Contraste em pixels e conversão para dp: not_measured | V16-06 (wm density) e V16-07 (amostragem de pixels) |
 | V15-08-F01 | medium | unverified | V9-06-F03 segue não verificada: a V15-06 não capturou nenhum log ResonanceRecompose | V16-06 e V16-08 |
-| V15-08-F02 | medium | unverified | O jank atual cresce entre V13, V14 e V15 nos dois modos, mas fica abaixo do limite de 10% | aceito: abaixo do limite; métrica aguarda Felipe (DEC-RAES-009) |
+| V15-08-F02 | medium | unverified | O jank atual cresce entre V13, V14 e V15 nos dois modos, mas fica abaixo do limite de 10% | aceito: abaixo do limite de 10% de "Janky frames" (DEC-RAES-015 item 3) |
 | V9-03-F01 | medium | unverified | A UI ainda acessa o singleton Catalog diretamente, fora de CatalogRepository | V16-01 |
 | V9-03-F02 | medium | unverified | O modelo de domínio ainda carrega IDs de recursos Android e o tipo Record agregado | V16-01 |
 | V9-03-F03 | medium | unverified | A etiqueta de reprodução simulada está fixa em pt-BR, e o recurso traduzido não é usado | V16-01 |
@@ -124,7 +126,7 @@ Triagem da V16-03 (plano em [V16-PLAN](plans/V16-PLAN.md)). A coluna "Triagem V1
 
 ## Definições dos achados antigos
 
-Critérios textuais reconstruídos dos títulos acima e da tabela "Critérios redefinidos" de [V15-07](../validation/raes/V15/reports/V15-07.md) (linhas 38 a 57). Os relatórios originais da V9 e da V12 não estão no repositório; a definição vale como critério mensurável a partir da V15.
+Critérios textuais reconstruídos dos títulos acima e da tabela "Critérios redefinidos" de [V15-07](../validation/raes/V15/reports/V15-07.md) (linhas 38 a 57), conferidos com os relatórios originais [V9-04](../validation/raes/V9/reports/V9-04.md), [V9-07](../validation/raes/V9/reports/V9-07.md) e [V12-07](../validation/raes/V12/reports/V12-07.md). A coluna de critério vale como medida a partir da V15.
 
 | ID | Definição | Critério mensurável |
 |---|---|---|
