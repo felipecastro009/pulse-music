@@ -20,5 +20,8 @@ Abordagens que não funcionaram. Não repetir sem uma razão nova.
 - **Causa:** DNS/internet indisponível na máquina; o erro não casava com o padrão de falha transitória.
 - **Mitigação:** `ENOTFOUND`, `EAI_AGAIN`, `ETIMEDOUT`, `ECONNRESET` e `Can't reach the API server` entram em `RATE_RE` (agents.py): pausa com backoff, sem gastar tentativa.
 
-## V12: abordagens que não funcionaram
-- **V12-08** (3 tentativas, assinatura `f2184690cb4c9f52`): tentativas esgotadas (3). Não repetir a mesma abordagem; replanejar com abordagem diferente.
+## FM-009: pausa durante a revisão reexecuta a implementação
+
+- **Sintoma:** V12-08 passou nos gates na tentativa 2, o orçamento pausou o runtime na revisão, e a retomada rodou a tentativa 3 como nova implementação até esgotar as tentativas.
+- **Causa:** `_change` recomeça sempre em IMPLEMENTING; não há retomada na revisão.
+- **Mitigação:** pendente. Proposta: guardar a fase em que a pausa ocorreu e retomar da revisão sem gastar tentativa. A branch `raes/v12/v12-08` tem conteúdo baseado numa revisão desatualizada e não deve ser mergeada.
