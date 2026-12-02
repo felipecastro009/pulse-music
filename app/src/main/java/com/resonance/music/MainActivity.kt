@@ -35,6 +35,7 @@ import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInRoot
@@ -59,7 +60,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.clipToBounds
 import kotlinx.coroutines.Job
@@ -514,19 +514,17 @@ private fun AppScaffold(
 internal fun FloatingNavigation(selected: Int, context: Tones, music: Tones? = null, loaded: Boolean = music != null, onSelect: (Int) -> Unit) {
     val haptics = LocalHapticFeedback.current
     val presence by animateFloatAsState(if (loaded) 1f else 0f, tween(MotionSystem.color), label = "pigmento")
-    val surface = FloatingTokens.navigationSurface(context, music, presence)
-    val dark = surface.luminance() < .25f
-    val ink = if (dark) FloatingTokens.graphiteInk else readableOn(surface)
-    val rawAccent = music?.accent ?: ink
-    val contextualAccent = if (contrast(rawAccent, surface) >= 4.5f) rawAccent
-        else lerp(music?.container ?: surface, ink, .70f)
-    val musicalAccent = lerp(ink, contextualAccent, presence)
-    val idleSelection = if (dark) FloatingTokens.graphiteSelected else lerp(surface, ink, .14f)
-    val selection = lerp(idleSelection, lerp(surface, musicalAccent, .15f), presence)
-    val selectedInk = if (contrast(musicalAccent, selection) >= 4.5f) musicalAccent
-        else lerp(musicalAccent, ink, .46f)
+    val colors = FloatingTokens.navigationColors(context, music, presence)
+    val surface = colors.surface
+    val ink = colors.ink
+    val selection = colors.selection
+    val selectedInk = colors.selectedInk
     BoxWithConstraints(
-        Modifier.widthIn(max = FloatingTokens.navigationMaxWidth).fillMaxWidth().testTag("floating-navigation")
+        Modifier.layout { measurable, constraints ->
+            val width = FloatingTokens.navigationWidth(constraints.maxWidth.toDp()).roundToPx()
+            val placeable = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
+            layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+        }.testTag("floating-navigation")
             .clip(CircleShape)
             .tonalTranslucency(lerp(surface, ink, .045f), surface, LocalSurfaceContinuity.current.navigationOpacity)
             .border(1.dp, ink.copy(alpha = .055f), CircleShape)

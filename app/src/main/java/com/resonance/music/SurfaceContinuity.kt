@@ -49,8 +49,8 @@ internal data class SurfaceContinuity(
 ) {
     val enabled get() = mode != ContinuityMode.Off
     val bottom get() = if (keyboard) 0.dp else navigationInset + floatingHeight
-    val miniOpacity get() = if (enabled) .965f else 1f
-    val navigationOpacity get() = if (enabled) .89f else 1f
+    val miniOpacity get() = if (enabled) MiniTranslucency else 1f
+    val navigationOpacity get() = if (enabled) .92f else 1f
 
     fun padding(top: Dp = this.top, bottom: Dp = this.bottom,
         start: Dp = 0.dp, end: Dp = 0.dp) =
@@ -168,6 +168,19 @@ internal fun Modifier.scrollAwareContinuity(
                 topLeft = Offset(0f, start), size = Size(size.width, lowerHeight))
         }
     }
+}
+
+/** Composes this color, with its alpha, over an opaque [backdrop] in sRGB, as the renderer blends it. */
+internal fun Color.over(backdrop: Color): Color {
+    val a = alpha
+    return Color(red * a + backdrop.red * (1 - a), green * a + backdrop.green * (1 - a),
+        blue * a + backdrop.blue * (1 - a), 1f)
+}
+
+/** WCAG 2.x contrast of [ink] on a [surface] drawn at [opacity] over the [backdrop] content. */
+internal fun translucentContrast(ink: Color, surface: Color, opacity: Float, backdrop: Color): Float {
+    val composed = surface.copy(alpha = opacity).over(backdrop)
+    return contrast(ink.over(composed), composed)
 }
 
 internal fun Modifier.tonalTranslucency(top: Color, bottom: Color, opacity: Float) =
