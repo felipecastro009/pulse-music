@@ -1,5 +1,6 @@
 package com.resonance.music
 
+import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.foundation.Image
@@ -59,11 +60,13 @@ internal fun Home(open: (String) -> Unit, play: (Record) -> Unit,
     pilot: Boolean = false, trending: CatalogResult<Record>? = null
 ) {
     val realReleases = (trending as? CatalogResult.Success)?.items.takeIf { pilot }
-    var mood by rememberSaveable { mutableStateOf("Tudo") }
+    var mood by rememberSaveable { mutableIntStateOf(0) }
+    val moods = listOf(stringResource(R.string.filter_all), stringResource(R.string.mood_relax),
+        stringResource(R.string.mood_energy), stringResource(R.string.mood_focus))
     val picks = when (mood) {
-        "Relaxar" -> records.take(3)
-        "Energia" -> records.reversed()
-        "Foco" -> records.drop(1)
+        1 -> records.take(3)
+        2 -> records.reversed()
+        3 -> records.drop(1)
         else -> records.sortedBy { listOf("neon", "acustico", "horizonte", "mostarda").indexOf(it.id) }
     }
     val edge = LocalSurfaceContinuity.current
@@ -80,7 +83,7 @@ internal fun Home(open: (String) -> Unit, play: (Record) -> Unit,
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text("Boa noite", Modifier.weight(1f), style = MaterialTheme.typography.headlineLarge)
+                Text(stringResource(R.string.greeting), Modifier.weight(1f), style = MaterialTheme.typography.headlineLarge)
                 FilledTonalButton(
                     onClick = { picks.randomOrNull()?.let(play) },
                     enabled = picks.isNotEmpty(),
@@ -88,14 +91,14 @@ internal fun Home(open: (String) -> Unit, play: (Record) -> Unit,
                 ) {
                     Icon(Icons.Default.Radio, null, Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Rádio rápida", style = MaterialTheme.typography.labelMedium)
+                    Text(stringResource(R.string.quick_radio), style = MaterialTheme.typography.labelMedium)
                 }
             }
         }
-        item { Filters(listOf("Tudo", "Relaxar", "Energia", "Foco"), mood) { mood = it } }
+        item { Filters(moods, moods[mood]) { mood = moods.indexOf(it) } }
         sections.forEach { section -> when (section) {
             HomeSection.Recent -> {
-        item { SectionTitle("Ouvir novamente") }
+        item { SectionTitle(stringResource(R.string.listen_again)) }
         items(picks.chunked(columns), key = { row -> row.joinToString { it.id } }) { row ->
             Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 row.forEach { record ->
@@ -106,7 +109,7 @@ internal fun Home(open: (String) -> Unit, play: (Record) -> Unit,
                             TonalPlayButton(
                                 colors = tones(record),
                                 onClick = { play(record) },
-                                label = "Reproduzir ${record.name}",
+                                label = stringResource(R.string.play_item, record.name),
                                 modifier = Modifier.align(Alignment.BottomEnd).padding(2.dp)
                             )
                         }
@@ -120,8 +123,8 @@ internal fun Home(open: (String) -> Unit, play: (Record) -> Unit,
             HomeSection.Releases -> {
         item {
             Row(Modifier.fillMaxWidth().padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f)) { SectionTitle("Lançamentos em alta") }
-                TextButton(onClick = { open("tab/1") }) { Text("Explorar") }
+                Box(Modifier.weight(1f)) { SectionTitle(stringResource(R.string.trending_releases)) }
+                TextButton(onClick = { open("tab/1") }) { Text(stringResource(R.string.explore)) }
             }
         }
         if (pilot) item {
@@ -154,7 +157,7 @@ internal fun Home(open: (String) -> Unit, play: (Record) -> Unit,
         }
             }
             HomeSection.Mixes -> {
-        item { SectionTitle("Mixes para você") }
+        item { SectionTitle(stringResource(R.string.mixes_for_you)) }
         item {
             Row(
                 Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp))
@@ -165,27 +168,29 @@ internal fun Home(open: (String) -> Unit, play: (Record) -> Unit,
                     Modifier.size(68.dp).clip(RoundedCornerShape(12.dp)), contentScale = ContentScale.Crop)
                 Column(Modifier.weight(1f)) {
                     Text("Mostarda & Vinil", style = MaterialTheme.typography.titleMedium)
-                    Text("Mix editorial · MPB e soul", color = NeutralMuted, style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(R.string.editorial_mix, "MPB e soul"), color = NeutralMuted, style = MaterialTheme.typography.bodySmall)
                 }
-                TonalPlayButton(tones(catalog.records[1]), { play(catalog.records[1]) }, "Tocar mix Mostarda & Vinil")
+                TonalPlayButton(tones(catalog.records[1]), { play(catalog.records[1]) },
+                    stringResource(R.string.play_item, "Mostarda & Vinil"))
             }
         }
             }
             HomeSection.Artists -> if (records.any { it.id == "acustico" }) {
-                item { SectionTitle("Artistas") }
-                item { RecordRow(catalog.records[2], "artist/acustico", open, "Artista · Folk", catalog.records[2].artist) }
+                item { SectionTitle(stringResource(R.string.artists)) }
+                item { RecordRow(catalog.records[2], "artist/acustico", open,
+                    stringResource(R.string.artist_with, "Folk"), catalog.records[2].artist) }
             }
             HomeSection.Tracks -> {
-                item { SectionTitle("Recomendações de músicas") }
+                item { SectionTitle(stringResource(R.string.track_recommendations)) }
                 if (recommendations.isEmpty()) item {
-                    ContentNotice("Sem recomendações", "Novas recomendações aparecerão aqui.")
+                    ContentNotice(stringResource(R.string.no_recommendations), stringResource(R.string.no_recommendations_hint))
                 }
                 items(recommendations, key = { "home-${it.id}" }) { track ->
                     SearchTrackItem(track, false, false, false, Neutral, { playTrack(track) }) {}
                 }
             }
             HomeSection.Genres -> item {
-                SectionTitle("Gêneros e humores")
+                SectionTitle(stringResource(R.string.genres_moods))
                 Filters(records.map { it.genre }.distinct(), "", onChange = { genre ->
                     records.firstOrNull { it.genre == genre }?.let { open("record/${it.id}") }
                 })
@@ -271,27 +276,27 @@ internal fun TrackMenu(
 ) {
     var expanded by remember { mutableStateOf(false) }
     Box {
-        TrackAction(Icons.Default.MoreVert, "Opções de ${track.title}", colors.ink) { expanded = true }
+        TrackAction(Icons.Default.MoreVert, stringResource(R.string.options_for, track.title), colors.ink) { expanded = true }
         DropdownMenu(expanded, onDismissRequest = { expanded = false },
             shape = RoundedCornerShape(18.dp), containerColor = colors.elevated) {
             val options = MenuDefaults.itemColors(textColor = colors.ink, leadingIconColor = colors.ink)
             val key = libraryKey(LibraryKind.Track, track.id)
-            DropdownMenuItem(text = { Text(if (key in saved) "Remover dos favoritos" else "Adicionar aos favoritos") },
+            DropdownMenuItem(text = { Text(stringResource(if (key in saved) R.string.remove_favorite else R.string.add_favorite)) },
                 leadingIcon = { Icon(Icons.Default.FavoriteBorder, null) }, colors = options,
                 onClick = { model.save(key); expanded = false })
             if (downloaded != null && track.available) DropdownMenuItem(
-                text = { Text(if (downloaded) "Remover download simulado" else "Simular download") },
+                text = { Text(stringResource(if (downloaded) R.string.remove_simulated_download else R.string.simulate_download)) },
                 leadingIcon = { Icon(Icons.Default.Download, null) }, colors = options,
                 onClick = { model.toggleSimulatedDownload(track.id); expanded = false }
             )
-            if (track.available) DropdownMenuItem(text = { Text("Adicionar à fila") },
+            if (track.available) DropdownMenuItem(text = { Text(stringResource(R.string.add_to_queue)) },
                 leadingIcon = { Icon(Icons.Default.Add, null) }, colors = options,
                 onClick = { model.enqueue(track); expanded = false })
             if (open != null) {
-                DropdownMenuItem(text = { Text("Abrir coleção") },
+                DropdownMenuItem(text = { Text(stringResource(R.string.open_collection)) },
                     leadingIcon = { Icon(Icons.Default.Album, null) }, colors = options,
                     onClick = { expanded = false; open("record/${track.record.id}") })
-                DropdownMenuItem(text = { Text("Ver artista") },
+                DropdownMenuItem(text = { Text(stringResource(R.string.view_artist)) },
                     leadingIcon = { Icon(Icons.Default.Person, null) }, colors = options,
                     onClick = { expanded = false; open("artist/${track.record.id}") })
             }
@@ -299,8 +304,9 @@ internal fun TrackMenu(
     }
 }
 
-private enum class SearchFilter(val label: String) {
-    All("Tudo"), Tracks("Músicas"), Albums("Álbuns"), Artists("Artistas"), Playlists("Playlists");
+private enum class SearchFilter(@StringRes val label: Int) {
+    All(R.string.filter_all), Tracks(R.string.songs), Albums(R.string.albums), Artists(R.string.artists),
+    Playlists(R.string.playlists);
 
     fun includes(category: SearchFilter) = this == All || this == category
 }
@@ -367,8 +373,9 @@ internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, o
                 LazyColumn(Modifier.fillMaxSize().scrollAwareContinuity(list, elevatedHeader = header),
                     state = list, contentPadding = edge.padding(top = edge.top + header)) {
                     item("filtros de busca") {
-                        Filters(SearchFilter.entries.map { it.label }, filter.label) { label ->
-                            filter = SearchFilter.entries.first { it.label == label }
+                        val labels = SearchFilter.entries.map { stringResource(it.label) }
+                        Filters(labels, labels[filter.ordinal]) { label ->
+                            filter = SearchFilter.entries[labels.indexOf(label)]
                         }
                     }
                     when {
@@ -377,7 +384,7 @@ internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, o
                         model.remote != null -> item("carregando") { SourceNote(stringResource(R.string.mb_loading)) }
                     }
                     if (suggestions.isNotEmpty()) {
-                        item { SectionTitle("Sugestões") }
+                        item { SectionTitle(stringResource(R.string.suggestions)) }
                         items(suggestions, key = { "sugestão-$it" }) { suggestion ->
                             ListItem(
                                 leadingContent = { Icon(Icons.Default.Search, null) },
@@ -395,7 +402,7 @@ internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, o
                     if ((real != null || simulated) && !sectionTracks && albumsShown.isEmpty() && playlistsShown.isEmpty() && artistsShown.isEmpty()) {
                         item { SectionTitle(stringResource(R.string.no_results)) }
                     }
-                    if (sectionTracks) item { SectionTitle("Músicas") }
+                    if (sectionTracks) item { SectionTitle(stringResource(R.string.songs)) }
                     items(tracksShown, key = { "faixa-${it.id}" }) { track ->
                         val active = playback.hasStarted && playback.track == track
                         val isDownloaded = track.id in downloaded
@@ -406,17 +413,17 @@ internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, o
                             focusManager.clearFocus()
                         }) { TrackMenu(track, model, saved, Neutral, open, isDownloaded) }
                     }
-                    if (albumsShown.isNotEmpty()) item { SectionTitle("Álbuns") }
+                    if (albumsShown.isNotEmpty()) item { SectionTitle(stringResource(R.string.albums)) }
                     items(albumsShown, key = { "álbum-${it.id}" }) { record ->
                         if (real != null) RecordRow(record, "mb-record/${record.id}", { model.remoteRecords[record.id] = record; onOpen(it) },
-                            "Álbum · ${record.artist} · $metadataOnly")
-                        else RecordRow(record, "record/${record.id}", onOpen, "Álbum · ${record.artist}")
+                            stringResource(R.string.album_with, "${record.artist} · $metadataOnly"))
+                        else RecordRow(record, "record/${record.id}", onOpen, stringResource(R.string.album_with, record.artist))
                     }
-                    if (artistsShown.isNotEmpty()) item { SectionTitle("Artistas") }
+                    if (artistsShown.isNotEmpty()) item { SectionTitle(stringResource(R.string.artists)) }
                     items(artistsShown, key = { "artista-${it.id}" }) { record ->
                         if (real != null) RecordRow(record, "mb-artist/${record.id}", { model.remoteRecords[record.id] = record; onOpen(it) },
-                            "Artista · $metadataOnly", record.artist)
-                        else RecordRow(record, "artist/${record.id}", onOpen, "Artista · ${record.genre}", record.artist)
+                            stringResource(R.string.artist_with, metadataOnly), record.artist)
+                        else RecordRow(record, "artist/${record.id}", onOpen, stringResource(R.string.artist_with, record.genre), record.artist)
                     }
                     if (real != null && (real.releasesNext != null || real.artistsNext != null)) item("carregar mais") {
                         TextButton(onClick = {
@@ -438,9 +445,11 @@ internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, o
                             Text(stringResource(R.string.mb_load_more))
                         }
                     }
-                    if (playlistsShown.isNotEmpty()) item { SectionTitle("Playlists") }
+                    if (playlistsShown.isNotEmpty()) item { SectionTitle(stringResource(R.string.playlists)) }
                     items(playlistsShown, key = { "playlist-${it.id}" }) { record ->
-                        RecordRow(record, "record/${record.id}", onOpen, "Playlist · ${model.catalog.tracksFor(record).size} faixas")
+                        val count = model.catalog.tracksFor(record).size
+                        RecordRow(record, "record/${record.id}", onOpen,
+                            stringResource(R.string.playlist_with, pluralStringResource(R.plurals.track_count, count, count)))
                     }
                 }
             } else {
@@ -451,8 +460,8 @@ internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, o
                     if (recent.isNotEmpty()) {
                         item {
                             Row(Modifier.fillMaxWidth().padding(end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Box(Modifier.weight(1f)) { SectionTitle("Buscas recentes") }
-                                TextButton(onClick = model::clearSearches) { Text("Limpar") }
+                                Box(Modifier.weight(1f)) { SectionTitle(stringResource(R.string.recent_searches)) }
+                                TextButton(onClick = model::clearSearches) { Text(stringResource(R.string.clear)) }
                             }
                         }
                         items(recent) { value ->
@@ -462,21 +471,23 @@ internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, o
                                     if (track != null) TrackArtwork(track, Neutral, 36.dp)
                                     else Icon(Icons.Default.History, null)
                                 },
-                                supportingContent = track?.let { { Text(it.artistLabel) } },
+                                supportingContent = track?.let { { Text(displayArtist(it)) } },
                                 trailingContent = { Icon(Icons.Default.NorthWest, null) },
                                 modifier = Modifier.clickable { input = value },
                                 colors = ListItemDefaults.colors(containerColor = Color.Transparent)
                             ) { Text(value, style = MaterialTheme.typography.titleMedium) }
                         }
                     }
-                    item { SectionTitle("Explorar gêneros e humores") }
+                    item { SectionTitle(stringResource(R.string.explore_genres_moods)) }
                     val picks = listOf(3, 1, 0, 4, 2, 5)
                     items(picks.chunked(2), key = { it.first() }) { pair ->
                         Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             pair.forEach { index ->
                                 val record = model.catalog.records[when (index) { 4 -> 0; 5 -> 3; else -> index }]
                                 val colors = tones(record)
-                                val label = when (index) { 4 -> "Foco"; 5 -> "Energia"; else -> record.genre }
+                                val label = when (index) {
+                                    4 -> stringResource(R.string.mood_focus); 5 -> stringResource(R.string.mood_energy); else -> record.genre
+                                }
                                 val subtitle = when (index) {
                                     0 -> "Indie e tropical"
                                     1 -> "Clássicos e nova cena"
@@ -517,11 +528,11 @@ internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, o
             .onSizeChanged { headerHeight = it.height }
             .background(Brush.verticalGradient(listOf(edge.upper.copy(alpha = .94f),
                 edge.upper.copy(alpha = .84f), Color.Transparent)))) {
-            ScreenTitle("Buscar")
+            ScreenTitle(stringResource(R.string.nav_search))
             TextField(
                 input, { input = it }, placeholder = { Text(stringResource(R.string.search_hint)) },
                 leadingIcon = { Icon(Icons.Default.Search, null) },
-                trailingIcon = { if (input.isNotBlank()) Glyph(Icons.Default.Close, "Limpar busca", Neutral.ink) { input = "" } },
+                trailingIcon = { if (input.isNotBlank()) Glyph(Icons.Default.Close, stringResource(R.string.clear_search), Neutral.ink) { input = "" } },
                 modifier = Modifier.fillMaxWidth().padding(horizontal = inset, vertical = 8.dp).testTag("campo-busca").onFocusChanged { focus = it.hasFocus },
                 singleLine = true, shape = RoundedCornerShape(28.dp),
                 colors = TextFieldDefaults.colors(
@@ -543,7 +554,7 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
     var alphabetical by rememberSaveable { mutableStateOf(false) }
     val downloaded by model.downloaded.collectAsStateWithLifecycle()
     val records = model.catalog.records.filter {
-        libraryKey(LibraryKind.Release, it.id) in saved && when (filter) {
+        libraryKey(LibraryKind.Album, it.id) in saved && when (filter) {
             "Playlists" -> it.id == "mostarda"
             "Álbuns" -> it.id != "mostarda"
             "Artistas", "Favoritas", "Downloads" -> false
@@ -561,7 +572,7 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
         }
         else -> emptyList()
     }
-    val artists = model.catalog.records.filter { libraryKey(LibraryKind.Artist, it.id) in saved }.let { entries ->
+    val artists = model.catalog.records.filter { libraryKey(LibraryKind.Artist, it.artist) in saved }.distinctBy { it.artist }.let { entries ->
         if (alphabetical) entries.sortedBy { it.artist } else entries
     }
     val edge = LocalSurfaceContinuity.current
@@ -574,10 +585,16 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
                 Box(Modifier.weight(1f)) { ScreenTitle(stringResource(R.string.nav_library)) }
                 Glyph(Icons.Default.Settings, stringResource(R.string.settings), Neutral.ink) { open("settings") }
                 Glyph(if (grid) Icons.AutoMirrored.Filled.ViewList else Icons.Default.GridView,
-                    if (grid) "Exibir lista" else "Exibir grade", Neutral.ink) { grid = !grid }
+                    stringResource(if (grid) R.string.show_list else R.string.show_grid), Neutral.ink) { grid = !grid }
             }
         }
-        item { Filters(listOf("Tudo", "Playlists", "Álbuns", "Artistas", "Favoritas", "Downloads"), filter) { filter = it } }
+        item {
+            // Internal filter keys stay stable; only the visible labels are localized.
+            val keys = listOf("Tudo", "Playlists", "Álbuns", "Artistas", "Favoritas", "Downloads")
+            val labels = listOf(R.string.filter_all, R.string.playlists, R.string.albums, R.string.artists,
+                R.string.favorites, R.string.downloads).map { stringResource(it) }
+            Filters(labels, labels[keys.indexOf(filter)]) { filter = keys[labels.indexOf(it)] }
+        }
         item {
             val shape = RoundedCornerShape(16.dp)
             Row(
@@ -599,19 +616,19 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
                 }, enabled = favorites.isNotEmpty()) {
                     Icon(Icons.Default.Shuffle, null, Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Embaralhar")
+                    Text(stringResource(R.string.shuffle))
                 }
             }
         }
         item {
             Row(Modifier.fillMaxWidth().padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f)) {
-                    SectionTitle(if (filter == "Downloads") "Downloads simulados" else "Itens salvos")
+                    SectionTitle(stringResource(if (filter == "Downloads") R.string.simulated_downloads else R.string.saved_items))
                 }
                 TextButton(onClick = { alphabetical = !alphabetical }) {
                     Icon(Icons.AutoMirrored.Filled.Sort, null, Modifier.size(18.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text(if (alphabetical) "A–Z" else "Catálogo")
+                    Text(stringResource(if (alphabetical) R.string.sort_alphabetical else R.string.sort_catalog))
                 }
             }
         }
@@ -647,7 +664,7 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
             }
         }
         if (filter == "Tudo" || filter == "Artistas") {
-            items(artists, key = { "artist-${it.id}" }) { RecordRow(it, "artist/${it.id}", open, "Artista", it.artist) }
+            items(artists, key = { "artist-${it.id}" }) { RecordRow(it, "artist/${it.id}", open, stringResource(R.string.artist), it.artist) }
         }
         items(visibleTracks, key = { "faixa-${it.id}" }) { track ->
             val active = playback.hasStarted && playback.track == track
@@ -661,8 +678,8 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
         val empty = records.isEmpty() && (filter !in listOf("Tudo", "Artistas") || artists.isEmpty()) &&
             visibleTracks.isEmpty()
         if (empty) item {
-            Text(if (filter == "Downloads") "Nenhuma faixa marcada para download simulado."
-                else "Os itens que você salvar aparecem aqui.", Modifier.padding(16.dp),
+            Text(stringResource(if (filter == "Downloads") R.string.library_empty_downloads else R.string.library_empty),
+                Modifier.padding(16.dp),
                 color = NeutralMuted, style = MaterialTheme.typography.bodyMedium)
         }
     }
@@ -680,7 +697,7 @@ internal fun Detail(
     // Wide album: cover and info share the first item as a side pane, so the title lives in item 0.
     val sidePane = !artist && usesSidePane(windowWidthDp())
     val header = rememberCollapsingHeader(state, titleItemIndex = if (artist || sidePane) 0 else 1)
-    val saveId = libraryKey(if (artist) LibraryKind.Artist else LibraryKind.Release, record.id)
+    val saveId = if (artist) libraryKey(LibraryKind.Artist, record.artist) else libraryKey(LibraryKind.Album, record.id)
     var menu by remember { mutableStateOf(false) }
     val downloaded by model.downloaded.collectAsStateWithLifecycle()
     var filter by rememberSaveable { mutableIntStateOf(0) }
@@ -714,14 +731,15 @@ internal fun Detail(
                 state = state, contentPadding = edge.padding(top = headerInset, bottom = edge.bottom + 8.dp)) {
                 val info: @Composable (Modifier) -> Unit = { modifier ->
                     Column(modifier.padding(horizontal = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        if (playlist) Text("Playlist editorial", Modifier.padding(top = heroLabelGap(playlist)),
+                        if (playlist) Text(stringResource(R.string.editorial_playlist), Modifier.padding(top = heroLabelGap(playlist)),
                             color = colors.ink, style = MaterialTheme.typography.labelMedium)
                         Text(record.name, header.heroAnchor().padding(top = heroTitleGap(playlist)), color = colors.ink,
                             style = MaterialTheme.typography.headlineLarge)
                         Text(record.artist, color = colors.accent, style = MaterialTheme.typography.bodyMedium,
                             modifier = Modifier.clickable { open("artist/${record.id}") }
                                 .heightIn(min = 48.dp).wrapContentHeight(Alignment.CenterVertically))
-                        Text("2025 · ${record.genre} · ${tracks.size} faixas · ${tracks.sumOf { it.seconds } / 60} min",
+                        Text("2025 · ${record.genre} · ${pluralStringResource(R.plurals.track_count, tracks.size, tracks.size)} · " +
+                            stringResource(R.string.minutes, tracks.sumOf { it.seconds } / 60),
                             color = colors.ink, style = MaterialTheme.typography.bodySmall)
                         Spacer(Modifier.height(5.dp))
                         Text(when (record.id) {
@@ -752,7 +770,7 @@ internal fun Detail(
                                 Column(Modifier.align(Alignment.BottomStart).padding(start = 18.dp, end = 18.dp, bottom = 20.dp)) {
                                     Text(record.artist, header.heroAnchor(), color = colors.ink,
                                         style = MaterialTheme.typography.headlineLarge)
-                                    Text("${record.genre} · Perfil fictício", color = colors.ink, style = MaterialTheme.typography.bodySmall)
+                                    Text(stringResource(R.string.fictional_profile, record.genre), color = colors.ink, style = MaterialTheme.typography.bodySmall)
                                 }
                             }
                         }
@@ -775,26 +793,26 @@ internal fun Detail(
                                 Button(save, Modifier.weight(1f), colors = ButtonDefaults.buttonColors(
                                     containerColor = colors.accent, contentColor = colors.onAccent
                                 )) {
-                                    Text(if (saveId in saved) "Seguindo" else "Seguir")
+                                    Text(stringResource(if (saveId in saved) R.string.following else R.string.follow))
                                 }
-                                Glyph(Icons.Default.Radio, "Rádio", colors.ink) { model.play(tracks) }
-                                Glyph(Icons.Default.Shuffle, "Embaralhar", colors.ink, shuffle)
+                                Glyph(Icons.Default.Radio, stringResource(R.string.radio), colors.ink) { model.play(tracks) }
+                                Glyph(Icons.Default.Shuffle, stringResource(R.string.shuffle), colors.ink, shuffle)
                             }
                         } else MusicActionGroup(colors, saveId in saved, { model.playEntries(entries) }, save, shuffle) { compactActions ->
                             Box {
-                                Glyph(Icons.Default.MoreVert, "Mais opções", colors.ink) { menu = true }
+                                Glyph(Icons.Default.MoreVert, stringResource(R.string.more_options), colors.ink) { menu = true }
                                 DropdownMenu(menu, onDismissRequest = { menu = false }) {
                                     if (compactActions) {
-                                        DropdownMenuItem(text = { Text("Reproduzir em ordem aleatória") },
+                                        DropdownMenuItem(text = { Text(stringResource(R.string.play_shuffled)) },
                                             onClick = { menu = false; shuffle() })
                                         DropdownMenuItem(
-                                            text = { Text(if (saveId in saved) "Remover da biblioteca" else "Salvar na biblioteca") },
+                                            text = { Text(stringResource(if (saveId in saved) R.string.remove_from_library else R.string.save_to_library)) },
                                             onClick = { menu = false; save() }
                                         )
                                     }
-                                    DropdownMenuItem(text = { Text("Adicionar à fila") },
+                                    DropdownMenuItem(text = { Text(stringResource(R.string.add_to_queue)) },
                                         onClick = { tracks.forEach(model::enqueue); menu = false })
-                                    DropdownMenuItem(text = { Text(if (artist) "Ver álbum" else "Ver artista") },
+                                    DropdownMenuItem(text = { Text(stringResource(if (artist) R.string.view_album else R.string.view_artist)) },
                                         onClick = { menu = false; open(if (artist) "record/${record.id}" else "artist/${record.id}") })
                                 }
                             }
@@ -802,7 +820,8 @@ internal fun Detail(
                     }
                 }
                 if (playlist) item {
-                    val filters = listOf("Todas (${tracks.size})", "Curtidas", "Baixadas")
+                    val filters = listOf(stringResource(R.string.filter_all_count, tracks.size),
+                        stringResource(R.string.filter_liked), stringResource(R.string.filter_downloaded))
                     Filters(filters, filters[filter], colors) {
                         filter = filters.indexOf(it)
                         endSelection()
@@ -811,26 +830,27 @@ internal fun Detail(
                 item {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            if (artist) "Músicas populares" else if (selecting) "${selectedIds.size} selecionadas"
-                            else if (playlist) "Músicas" else "MÚSICAS",
+                            if (artist) stringResource(R.string.popular_songs)
+                            else if (selecting) pluralStringResource(R.plurals.selected_count, selectedIds.size, selectedIds.size)
+                            else if (playlist) stringResource(R.string.songs) else stringResource(R.string.songs).uppercase(),
                             Modifier.weight(1f), color = colors.ink,
                             style = if (artist) MaterialTheme.typography.titleLarge else MaterialTheme.typography.labelLarge
                         )
                         if (artist) TextButton(onClick = { open("popular/${record.id}") }) {
-                            Text("Ver tudo", color = colors.accent)
+                            Text(stringResource(R.string.see_all), color = colors.accent)
                         } else if (selecting) {
                             TextButton(enabled = selectedIds.isNotEmpty(), onClick = {
                                 model.playEntries(shown.map { it.value }.filter { it.id in selectedIds })
                                 endSelection()
                             }) {
-                                Text("Reproduzir", color = if (selectedIds.isEmpty()) colors.ink.copy(alpha = .5f) else colors.accent)
+                                Text(stringResource(R.string.play), color = if (selectedIds.isEmpty()) colors.ink.copy(alpha = .5f) else colors.accent)
                             }
-                            TextButton(onClick = ::endSelection) { Text("Cancelar", color = colors.accent) }
-                        } else TextButton(onClick = { selecting = true }) { Text("Selecionar", color = colors.accent) }
+                            TextButton(onClick = ::endSelection) { Text(stringResource(R.string.cancel), color = colors.accent) }
+                        } else TextButton(onClick = { selecting = true }) { Text(stringResource(R.string.select), color = colors.accent) }
                     }
                 }
                 if (shown.isEmpty()) item {
-                    Text(if (filter == 2) "Nenhum download simulado." else "Nenhuma faixa curtida.",
+                    Text(stringResource(if (filter == 2) R.string.no_simulated_downloads else R.string.no_liked_tracks),
                         Modifier.padding(16.dp), color = colors.ink)
                 }
                 items(shown, key = { it.value.id }) { (index, entry) ->
@@ -858,7 +878,7 @@ internal fun Detail(
                     }
                 }
                 if (artist) {
-                    item { SectionTitle("Álbuns e singles", colors) }
+                    item { SectionTitle(stringResource(R.string.albums_singles), colors) }
                     item {
                         Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             model.catalog.records.filter { it.artist == record.artist }.forEach { release ->
@@ -890,7 +910,7 @@ internal fun ArtistTracks(
     val edge = LocalSurfaceContinuity.current
     val list = rememberLazyListState()
     Column(Modifier.fillMaxSize().background(colors.surface).padding(top = edge.top)) {
-        ContentTopBar("Músicas populares", colors, back)
+        ContentTopBar(stringResource(R.string.popular_songs), colors, back)
         LazyColumn(Modifier.scrollAwareContinuity(list), state = list, contentPadding = edge.padding(top = 0.dp)) {
             itemsIndexed(entries, key = { _, entry -> entry.id }) { index, entry ->
                 val track = entry.track
@@ -926,7 +946,7 @@ internal fun RemoteDetail(id: String, artist: Boolean, model: MusicModel, back: 
     val release = loaded?.firstOrNull() as? RemoteRelease
     val releases = if (artist) loaded.orEmpty().filterIsInstance<Record>() else emptyList()
     val known = model.remoteRecords[id]
-    val record = release?.record ?: known ?: Record(id, "", "", "", R.drawable.jade)
+    val record = release?.record ?: known ?: Record(id, "", "", "", ArtKey.Jade)
     val title = if (artist) known?.artist ?: releases.firstOrNull()?.artist.orEmpty() else record.name
     val metadataOnly = stringResource(R.string.mb_metadata_only)
     val edge = LocalSurfaceContinuity.current
@@ -948,7 +968,8 @@ internal fun RemoteDetail(id: String, artist: Boolean, model: MusicModel, back: 
                             open("mb-artist/${credited.id}")
                         }.heightIn(min = 48.dp).wrapContentHeight(Alignment.CenterVertically))
                     if (release != null) Text(
-                        listOf(release.date, release.type, "${release.entries.size} faixas").filter(String::isNotEmpty).joinToString(" · "),
+                        listOf(release.date, release.type,
+                            pluralStringResource(R.plurals.track_count, release.entries.size, release.entries.size)).filter(String::isNotEmpty).joinToString(" · "),
                         color = colors.ink, style = MaterialTheme.typography.bodySmall)
                     Text(metadataOnly, color = colors.ink, style = MaterialTheme.typography.bodySmall)
                 }
@@ -961,7 +982,7 @@ internal fun RemoteDetail(id: String, artist: Boolean, model: MusicModel, back: 
                 }))
             }
             if (release != null) {
-                item { SectionTitle("Músicas", colors) }
+                item { SectionTitle(stringResource(R.string.songs), colors) }
                 items(release.entries, key = { "mb-faixa-${it.id}" }) { entry ->
                     val seconds = entry.track.seconds
                     ListItem(
@@ -974,14 +995,15 @@ internal fun RemoteDetail(id: String, artist: Boolean, model: MusicModel, back: 
                 }
             }
             if (releases.isNotEmpty()) {
-                item { SectionTitle("Álbuns e singles", colors) }
+                item { SectionTitle(stringResource(R.string.albums_singles), colors) }
                 items(releases, key = { "mb-álbum-${it.id}" }) { item ->
-                    RecordRow(item, "mb-record/${item.id}", { model.remoteRecords[item.id] = item; open(it) }, "Álbum · $metadataOnly")
+                    RecordRow(item, "mb-record/${item.id}", { model.remoteRecords[item.id] = item; open(it) },
+                        stringResource(R.string.album_with, metadataOnly))
                 }
             }
             if (state != null && loaded == null) {
                 items(model.catalog.records, key = { "simulado-${it.id}" }) { item ->
-                    RecordRow(item, "record/${item.id}", open, "Álbum · ${item.artist}")
+                    RecordRow(item, "record/${item.id}", open, stringResource(R.string.album_with, item.artist))
                 }
             }
         }

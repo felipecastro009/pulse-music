@@ -69,7 +69,7 @@ class MusicBrainzCatalogTest {
         val transport = FakeTransport { if (it.contains("/artist?")) ok(ARTIST_SEARCH) else ok(RELEASE_SEARCH) }
         val mb = catalog(transport)
         val first = mb.searchRemote("exemplo", limit = 1) as RemoteSearch.Real
-        assertEquals(listOf(Record("rel-1", "Lançamento Exemplo", "Artista Exemplo", "", R.drawable.jade)), first.releases)
+        assertEquals(listOf(Record("rel-1", "Lançamento Exemplo", "Artista Exemplo", "", ArtKey.Jade)), first.releases)
         assertEquals("Artista Exemplo", first.artists.single().artist)
         assertEquals(CatalogCursor("1"), first.releasesNext)
         assertEquals(null, first.artistsNext)
@@ -191,7 +191,7 @@ class MusicBrainzCatalogTest {
         val transport = FakeTransport { if (it.contains("/release/")) ok(RELEASE) else ok(BROWSE) }
         val mb = catalog(transport)
         val releases = mb.artistReleases("art-1") as CatalogResult.Success<Record>
-        assertEquals(listOf(Record("rel-1", "Lançamento Exemplo", "Artista Exemplo", "", R.drawable.jade)), releases.items)
+        assertEquals(listOf(Record("rel-1", "Lançamento Exemplo", "Artista Exemplo", "", ArtKey.Jade)), releases.items)
         assertEquals(null, releases.next)
         val first = mb.releaseEntries("rel-1", limit = 1) as CatalogResult.Success<TrackEntry>
         assertEquals("trk-1", first.items.single().id)

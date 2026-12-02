@@ -24,4 +24,16 @@
     <string name="mb_loading">A pesquisar no MusicBrainz…</string>
     <string name="mb_metadata_only">Reprodução indisponível: apenas metadados</string>
     <string name="mb_load_more">Carregar mais</string>
+    <string name="simulation_suffix">%1$s · Simulação</string>
+    <string name="open_player">Abrir leitor</string>
+    <string name="collapse_player">Recolher leitor</string>
+    <string name="next_track">Faixa seguinte</string>
+    <string name="up_next">A seguir</string>
+    <string name="cast_unavailable">Transmissão indisponível na reprodução simulada</string>
+    <string name="more_options">Mais opções</string>
+    <string name="open_album">Abrir álbum</string>
+    <string name="view_artist">Ver artista</string>
+    <string name="add_favorite">Adicionar aos favoritos</string>
+    <string name="remove_favorite">Remover dos favoritos</string>
+    <string name="artwork_unavailable">Capa indisponível</string>
 </resources>
