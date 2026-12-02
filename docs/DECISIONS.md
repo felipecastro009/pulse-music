@@ -119,3 +119,11 @@ Consulte [Contratos](PROVIDER_CONTRACTS.md), [Internacionalização](INTERNATION
 - A faixa inferior antes exigia rodapé flutuante. Fila e Letras não têm rodapé flutuante; o conteúdo rola sob controles em fluxo. A regra passa a ser `lowerBackdropActive`: altura inferior positiva, conteúdo restante e rodapé flutuante ou `lowerControls > 0`. Coberta por `LowerBackdropTest`.
 - Fallback inalterado: modo Tonal, teclado aberto, API < 31, dispositivo low-RAM ou animações desativadas recuam para proteção tonal; no modo Off, Letras mantém seus gradientes locais.
 - Validação visual fica com o tour da V15-06 e a Lens (FM-007), sem capturas nesta tarefa.
+
+## V15 · layouts adaptativos para telas largas (V15-13, KI-004)
+
+- A largura vem de `LocalConfiguration.current.screenWidthDp`, sem dependência nova (`androidx.window` e `material3-adaptive` ficam de fora). O manifesto não muda: o retrato continua bloqueado; a regra só age quando a largura em retrato chega a 600 dp (tablets, dobráveis abertos).
+- Regra pura em `AdaptiveLayout.kt`, com os limites de classe do Material 3: `gridColumns` dá 2 colunas abaixo de 600 dp, 3 de 600 a 839 dp e 4 a partir de 840 dp; `usesSidePane` é verdadeiro a partir de 600 dp. Coberta por `AdaptiveLayoutTest`.
+- Início ("Ouvir novamente") e Biblioteca (modo grade) usam `gridColumns`; abaixo de 600 dp o resultado é o mesmo das 2 colunas aprovadas, inclusive o espaçador da última linha incompleta.
+- Álbum e playlist em largura >= 600 dp põem capa e informações lado a lado no primeiro item (painel lateral); o cabeçalho recolhível passa a ancorar o título no item 0. O perfil de artista não muda. Componentes e tokens são os mesmos.
+- Liberar rotação ou paisagem exige nova decisão de Felipe. Validação visual em tela larga fica para tarefa de dispositivo e para a Lens (FM-007).
