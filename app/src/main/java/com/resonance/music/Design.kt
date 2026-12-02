@@ -244,11 +244,11 @@ private fun loadTones(resources: Resources, record: Record): Tones =
     }
 
 @Composable
-internal fun WarmCatalogArtwork() {
+internal fun WarmCatalogArtwork(records: List<Record>) {
     val resources = LocalResources.current
-    LaunchedEffect(resources) {
+    LaunchedEffect(resources, records) {
         withContext(Dispatchers.Default) {
-            for (record in Catalog.records) {
+            for (record in records) {
                 loadTones(resources, record)
                 if (artworkCache[record.art] == null) {
                     Trace.beginSection("Resonance.coverDecode")

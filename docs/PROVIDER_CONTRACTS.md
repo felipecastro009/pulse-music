@@ -24,8 +24,7 @@ CatalogRepository expõe três consultas suspensas, sem rede, sem User-Agent e s
 
 Favoritos usam chaves por espaço de ID tipado: `libraryKey(LibraryKind.Track|Release|Artist, id)` gera `track:<id>`, `release:<id>` e `artist:<id>`. `typedLibraryKey` (MusicModel.kt) migra o conjunto legado `saved` (IDs de Record, de Track e `artist-<id>` misturados) na leitura.
 
-Pendente: V9-03-F02. `Record.art` e `Track.artwork` continuam como IDs de drawable, porque o mapeamento para uma referência de arte independente exige mudar Design.kt (decodificação e tons), fora do escopo da V13-02. Também fora do escopo: `WarmCatalogArtwork` (Design.kt) ainda lê `Catalog.records` diretamente.
-
+Pendente: V9-03-F02. `Record.art` e `Track.artwork` continuam como IDs de drawable, porque o mapeamento para uma referência de arte independente exige mudar Design.kt (decodificação e tons), fora do escopo da V13-02.
 Adotar estados tipados de parcial e cancelamento ponta a ponta na UI quando houver I/O real. Os fixtures atuais exercitam a apresentação de estados. A paginação implementada no contrato local ainda não alimenta a Home. Separar Album, Artist e Playlist de Record e remover IDs de recursos Android do domínio quando o adapter precisar de tais metadados. Disponibilidade regional e referências de provedores dependem de evidência desse adapter.
 
 Avaliar Media3 ExoPlayer e MediaSessionService com áudio autorizado. Mapear estado da sessão para o controller e resolver mídia fora da UI, em uma fronteira própria depois de aprovada uma origem legítima. Testar com arquivos próprios, IDs de ocorrência, foco de áudio, retomada e encerramento. [Media3 · serviço de reprodução](https://developer.android.com/media/media3/session/background-playback)

@@ -135,7 +135,7 @@ private val tabIcons = listOf(Icons.Default.Home, Icons.Default.Search, Icons.De
 @Composable
 private fun MusicApp(model: MusicModel, window: Window, fixture: String?, continuityMode: ContinuityMode) {
     if (PlaybackProbe.enabled) SideEffect { PlaybackProbe.recordComposition("root") }
-    WarmCatalogArtwork()
+    WarmCatalogArtwork(model.catalog.records)
     val nav = rememberNavController()
     val playback by model.playback.collectAsStateWithLifecycle()
     val saved by model.saved.collectAsStateWithLifecycle()

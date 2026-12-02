@@ -10,7 +10,7 @@ O protótipo Android funciona offline com catálogo fictício, busca local, favo
 
 ## Estado implementado na V13
 
-`MusicModel` é o ponto de composição: escolhe a fonte simulada `Catalog` como `CatalogRepository` e delega a reprodução a `PlaybackController`, implementado por `SimulatedPlaybackEngine`. As telas e a MainActivity consultam o catálogo por `model.catalog`. `DemoFixtures` recebe o repositório no construtor. A única leitura direta restante do singleton fica em `WarmCatalogArtwork` (Design.kt), pendente. O contrato suspenso com cursor opaco, resultado tipado e cancelamento cooperativo está descrito em [Contratos](PROVIDER_CONTRACTS.md). Favoritos, buscas recentes e downloads simulados persistem em `SharedPreferences`, com favoritos em chaves tipadas (`track:`, `release:`, `artist:`).
+`MusicModel` é o ponto de composição: escolhe a fonte simulada `Catalog` como `CatalogRepository` e delega a reprodução a `PlaybackController`, implementado por `SimulatedPlaybackEngine`. As telas e a MainActivity consultam o catálogo por `model.catalog`. `DemoFixtures` recebe o repositório no construtor. `WarmCatalogArtwork` recebe os lançamentos de `model.catalog.records`; nenhuma tela lê o singleton diretamente. O contrato suspenso com cursor opaco, resultado tipado e cancelamento cooperativo está descrito em [Contratos](PROVIDER_CONTRACTS.md). Favoritos, buscas recentes e downloads simulados persistem em `SharedPreferences`, com favoritos em chaves tipadas (`track:`, `release:`, `artist:`).
 
 ## Direção futura aprovada
 
