@@ -39,12 +39,12 @@
 | ID | Origem e requisito | Status | Componente e evidência | Limites |
 |---|---|---|---|---|
 | V9-01 | V8/9 · consolidação e proveniência | Parcial | Inventário, APK local, SHA-256, capturas V9, changes | Workspace sem .git; diff contra cópia de entrada; auditoria externa da V8 pendente |
-| V9-02 | V8/9 · Orbital, Proposta A e Sculpted | Implementado | NowPlaying/Design; PlaybackGeometryTest; capturas e recortes | Imagens definitivas de aprovação indisponíveis |
+| V9-02 | V8/9 · Orbital, Proposta A e Sculpted | Implementado | NowPlaying/Design; PlaybackGeometryTest; capturas e recortes; [auditoria visual (tarefa RAES V9-04)](validation/raes/V9/reports/V9-04.md) | Imagens definitivas de aprovação indisponíveis |
 | V9-03 | V8/9 · Opção F, cabeçalhos, visibilidade | Parcial | SurfaceContinuity, AdaptiveCollapsingHeader, AppScaffold; CatalogNavigationTest, FloatingVisibilityTest, CollapsingHeaderTest; [auditoria visual (tarefa RAES V9-04)](validation/raes/V9/reports/V9-04.md) | Fila/letras com proteção local; cobertura física dos fluxos de sistema e clipping com escalas extremas pendente |
-| V9-04 | V9 · catálogo e fronteira de dados | Parcial | CatalogRepository, CatalogSearch e CatalogPage; EngineContractsTest | Provedor local; Browse ainda usa Record; estados de I/O e paginação ampla da Home pendentes |
-| V9-05 | V9 · máquina de estados e motor simulado | Parcial | PlaybackController, PlaybackPhase e SimulatedPlaybackEngine; PrototypeTest e EngineContractsTest | Buffering/falha e restauração pós-processo ainda sem implementação real |
+| V9-04 | V9 · catálogo e fronteira de dados | Parcial | CatalogRepository, CatalogSearch e CatalogPage; EngineContractsTest; [auditoria de arquitetura (tarefa RAES V9-03)](validation/raes/V9/reports/V9-03.md) | Provedor local; Browse ainda usa Record; estados de I/O e paginação ampla da Home pendentes |
+| V9-05 | V9 · máquina de estados e motor simulado | Parcial | PlaybackController, PlaybackPhase e SimulatedPlaybackEngine; PrototypeTest e EngineContractsTest; [auditoria de arquitetura (tarefa RAES V9-03)](validation/raes/V9/reports/V9-03.md) | Buffering/falha e restauração pós-processo ainda sem implementação real |
 | V9-06 | V9 · múltiplas paletas | Parcial | MainActivity mantém conteúdo e proteções da página e minimizado musical; captura de detalhe; [auditoria visual (tarefa RAES V9-04)](validation/raes/V9/reports/V9-04.md) | Harmonização perceptual e revisão visual externa pendentes |
-| V9-07 | V8/9 · Data-Ready | Parcial | DataReadiness, Browse; fixtures offline, listas longas, capas ausentes e letras; capturas locais | Paginação na Home, menús por todas as capacidades e variações de arte pendentes |
+| V9-07 | V8/9 · Data-Ready | Parcial | DataReadiness, Browse; fixtures offline, listas longas, capas ausentes e letras; capturas locais; [auditoria de arquitetura (tarefa RAES V9-03)](validation/raes/V9/reports/V9-03.md) | Paginação na Home, menús por todas as capacidades e variações de arte pendentes |
 | V9-08 | V9 · internacionalização | Parcial | AppLanguages, XML e plurals; configurações nativas e recursos iniciais em sete idiomas; [auditoria de arquitetura/i18n (tarefa RAES V9-03)](validation/raes/V9/reports/V9-03.md) | Cobertura integral, validação em todos os idiomas, pseudolocalização, APIs antigas e RTL pendentes |
 | V9-09 | V9 · cache e persistência | Parcial | MusicModel e CACHE_STRATEGY; preferências existentes preservadas | Cache remoto, restauração pós-processo e invalidação não implementados |
 | V9-10 | V9 · Prism, BitChord e licenciamento | Implementado | PRISM_AUDIT, BITCHORD_AUDIT, LICENSE_REVIEW, fontes com hashes; [auditoria de licenças (tarefa RAES V9-05)](validation/raes/V9/reports/V9-05.md) | Análise estática; viabilidade contratual do primeiro provedor ainda pendente |
@@ -58,11 +58,16 @@ Os IDs abaixo identificam tarefas de auditoria do RAES, não os requisitos de me
 
 | Tarefa RAES | Tema e associação na matriz | Relatório |
 |---|---|---|
-| V9-03 | Arquitetura, persistência e i18n; requisitos V9-03, V9-08 e V9-09 | [V9-03](validation/raes/V9/reports/V9-03.md) |
-| V9-04 | Fidelidade visual, motion e contraste; requisitos V9-03 e V9-06 | [V9-04](validation/raes/V9/reports/V9-04.md) |
+| V9-03 | Arquitetura, fronteira do catálogo, motor simulado, Data-Ready, persistência e i18n; requisitos V9-03, V9-04, V9-05, V9-07, V9-08 e V9-09 | [V9-03](validation/raes/V9/reports/V9-03.md) |
+| V9-04 | Fidelidade visual (Orbital, Proposta A e Sculpted), motion e contraste; requisitos V9-02, V9-03 e V9-06 | [V9-04](validation/raes/V9/reports/V9-04.md) |
 | V9-05 | Pesquisa de licenças e viabilidade técnica; requisito V9-10 | [V9-05](validation/raes/V9/reports/V9-05.md) |
 | V9-06 | Desempenho; requisito V9-11 | [V9-06](validation/raes/V9/reports/V9-06.md) |
 | V9-07 | Acessibilidade e segurança estática; requisito V9-12 | [V9-07](validation/raes/V9/reports/V9-07.md) |
-| V9-08 | Documentação e rastreabilidade; não corresponde ao requisito V9-08 de internacionalização | Revisão independente falhou segundo `validation/raes/V9/TRACEABILITY.md`; log bruto não disponível |
+| V9-08 | Documentação e rastreabilidade; não corresponde ao requisito V9-08 de internacionalização | Revisão independente falhou com HTTP 400 (`Missing 'file'`); ver registro abaixo |
 
-A tarefa **RAES V9-08** é a consolidação documental registrada no candidato `00fb51a746`; o requisito **V9-08** da matriz acima é internacionalização. O registro de rastreabilidade marca `review:sentinel=fail`. O plano V10 registra que a revisão recebeu HTTP 400 porque o esquema enviado não incluía `file` entre os campos obrigatórios de cada achado, embora o esquema em disco já o incluísse. Como `03-review/codex.stdout` e o artefato da requisição não estão disponíveis neste worktree, não foi possível conferir o payload efetivamente enviado contra o erro. O candidato permanece preservado no histórico Git para revisão; não se declara aprovação.
+A tarefa **RAES V9-08** é a consolidação documental registrada no candidato `00fb51a746`; o requisito **V9-08** da matriz acima é internacionalização. O registro de rastreabilidade marca `review:sentinel=fail`. Verificação dos artefatos de execução preservados na raiz do repositório, fora dos worktrees, conforme conferida pela revisão independente da V10-01:
+
+- **Execução V9-08 (falha histórica):** o `schema.json` da execução declara `file` em `properties` dos achados, mas o omite de `required`. O `03-review/codex.stdout` da mesma execução confirma HTTP 400 com `Missing 'file'`. O esquema efetivamente enviado era, portanto, o antigo.
+- **Execução V10-01 (corrigida):** o `schema.json` da execução inclui `file` em `required`, e o executor passa esse arquivo ao Codex via `--output-schema`. A revisão independente da V10-01 concluiu sem o erro.
+
+A falha da revisão da tarefa RAES V9-08 permanece registrada como histórica. O candidato `00fb51a746` segue preservado no histórico Git; não se declara aprovação retroativa.
