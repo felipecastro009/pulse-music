@@ -1,6 +1,5 @@
 package com.resonance.music
 
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import org.junit.Assert.*
 import org.junit.Test
@@ -32,12 +31,19 @@ class FloatingVisibilityTest {
     }
 
     // V9-04-F02: the capsule measured ~308dp; the approved maximum is 288dp at any font scale.
+    // Label widths are estimated from labelSmall (11sp) at .6em per glyph, scaled by the font scale.
     @Test fun navigationWidthStaysAt288DpAcrossFontScales() {
+        val longestLabels = listOf("Accueil", "Rechercher", "Bibliothèque")
         for (fontScale in listOf(1f, 1.5f)) {
-            val density = Density(2.625f, fontScale)
-            for (screen in listOf(360.dp, 412.dp, 600.dp)) {
-                val available = with(density) { (screen - 32.dp).roundToPx().toDp() }
-                assertEquals(288.dp, FloatingTokens.navigationWidth(available))
+            val labels = longestLabels.map { (11f * .6f * fontScale * it.length).dp }
+            val natural = labels.fold(FloatingTokens.navigationPadding * 2) { sum, label ->
+                sum + maxOf(label, 19.dp) + FloatingTokens.navigationTabPadding * 2
+            }
+            if (fontScale == 1.5f) assertTrue("1,5x reproduz o excesso de V9-04-F02", natural > 288.dp)
+            for (screen in listOf(300.dp, 360.dp, 412.dp, 600.dp)) {
+                val width = FloatingTokens.navigationWidth(screen - 32.dp)
+                assertTrue(width <= 288.dp)
+                assertTrue(FloatingTokens.navigationLabelLines(width, labels).all { it <= 2 })
             }
         }
         assertEquals(268.dp, FloatingTokens.navigationWidth(268.dp))

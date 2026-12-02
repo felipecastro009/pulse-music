@@ -86,7 +86,17 @@ internal object FloatingTokens {
     val missingArtwork = Tones(Color(0xFF121416), graphite, graphiteInk, graphiteInk, Color(0xFF25272B))
     val navigationHeight = 48.dp
     val navigationMaxWidth = 288.dp
+    val navigationPadding = 4.dp
+    val navigationTabPadding = 4.dp
+
+    /** Returns the capsule width: labels wrap inside their slot instead of widening the capsule. */
     fun navigationWidth(available: Dp) = available.coerceAtMost(navigationMaxWidth)
+
+    /** Returns the lines each label needs in its tab slot; [labels] are single-line widths at the current font scale. */
+    fun navigationLabelLines(width: Dp, labels: List<Dp>): List<Int> {
+        val slot = (width - navigationPadding * 2) / labels.size - navigationTabPadding * 2
+        return labels.map { kotlin.math.ceil(it / slot).toInt() }
+    }
     val surface = Color(0xFF252628)
     val outline = Color(0xFF363739)
 
