@@ -137,7 +137,7 @@ internal fun MiniPlayer(
                     .onGloballyPositioned { titleBounds(it.resonanceBounds()) }) {
                     Text(track.title, color = colors.ink, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    Text(stringResource(R.string.simulation_suffix, track.artistLabel), color = lerp(colors.ink, colors.container, .12f),
+                    Text(stringResource(R.string.simulation_suffix, displayArtist(track)), color = lerp(colors.ink, colors.container, .12f),
                         style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
@@ -250,7 +250,7 @@ internal fun Player(
                         }
                     ) {
                         Text(track.title, color = colors.ink, style = MaterialTheme.typography.headlineMedium)
-                        Text("${track.artistLabel} · ${track.record.name}", color = colors.ink.copy(alpha = .81f),
+                        Text("${displayArtist(track)} · ${track.record.name}", color = colors.ink.copy(alpha = .81f),
                             style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.clickable { open("artist/${track.record.id}") }
                                 .heightIn(min = 48.dp).wrapContentHeight(Alignment.CenterVertically))
@@ -285,9 +285,10 @@ internal fun Player(
                             RepeatMode.All -> R.string.repeat_queue
                             RepeatMode.One -> R.string.repeat_one
                         }), playback.repeat != RepeatMode.Off, model::repeat)
+                    val shareArtist = displayArtist(track)
                     PlaybackAction(Icons.Default.Share, stringResource(R.string.share), colors.ink) {
                         val send = Intent(Intent.ACTION_SEND).setType("text/plain")
-                            .putExtra(Intent.EXTRA_TEXT, "${track.title} · ${track.artistLabel}")
+                            .putExtra(Intent.EXTRA_TEXT, "${track.title} · $shareArtist")
                         context.startActivity(Intent.createChooser(send, null))
                     }
                 }
@@ -752,7 +753,7 @@ private fun QueueNowPlaying(model: MusicModel, playback: Playback, colors: Tones
             Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                 Text(track.title, color = colors.ink, style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text("${track.artistLabel} · ${track.record.name}", color = NeutralMuted,
+                Text("${displayArtist(track)} · ${track.record.name}", color = NeutralMuted,
                     style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
             FilledIconButton(onClick = model::toggle, modifier = Modifier.size(48.dp), shape = CircleShape,
@@ -814,7 +815,7 @@ internal fun LyricsScreen(model: MusicModel, playback: Playback, back: () -> Uni
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Cover(playback.track.record, Modifier.size(21.dp), 10)
-                Text("${playback.track.title} · ${playback.track.artistLabel}", Modifier.widthIn(max = 226.dp),
+                Text("${playback.track.title} · ${displayArtist(playback.track)}", Modifier.widthIn(max = 226.dp),
                     color = colors.ink, style = MaterialTheme.typography.labelMedium,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
             }

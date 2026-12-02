@@ -471,7 +471,7 @@ internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, o
                                     if (track != null) TrackArtwork(track, Neutral, 36.dp)
                                     else Icon(Icons.Default.History, null)
                                 },
-                                supportingContent = track?.let { { Text(it.artistLabel) } },
+                                supportingContent = track?.let { { Text(displayArtist(it)) } },
                                 trailingContent = { Icon(Icons.Default.NorthWest, null) },
                                 modifier = Modifier.clickable { input = value },
                                 colors = ListItemDefaults.colors(containerColor = Color.Transparent)

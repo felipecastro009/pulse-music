@@ -102,6 +102,13 @@ internal fun TrackArtwork(
     }
 }
 
+// Returns the credited artists, or the given fallback when the track has none.
+internal fun artistOrFallback(track: Track, fallback: String) = track.artistLabel.ifBlank { fallback }
+
+// Artist text shown in the UI, with the localized "unknown artist" fallback.
+@Composable
+internal fun displayArtist(track: Track) = artistOrFallback(track, stringResource(R.string.unknown_artist))
+
 @Composable
 internal fun TrackLabel(
     track: Track, colors: Tones, modifier: Modifier = Modifier,
@@ -110,7 +117,7 @@ internal fun TrackLabel(
     Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
         TrackText(track.title, MaterialTheme.typography.titleMedium.copy(fontSize = 16.sp),
             if (active) colors.accent else colors.ink, titleLines)
-        val artist = track.artistLabel.ifBlank { stringResource(R.string.unknown_artist) }
+        val artist = displayArtist(track)
         val subtitle = when {
             !track.available -> stringResource(R.string.track_unavailable, artist)
             showDuration -> "$artist · ${track.durationLabel}"
