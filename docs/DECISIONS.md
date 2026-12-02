@@ -135,3 +135,8 @@ Consulte [Contratos](PROVIDER_CONTRACTS.md), [Internacionalização](INTERNATION
   4. **Media3:** dependência autorizada (versão fixada, a mesma 1.11.1 do Prism e do BitChord).
   5. **DEC-RAES-004 atualizada:** a implementação pode rodar em Codex ou em Claude; a revisão continua em sessão distinta da implementação.
   6. **Plano da V16 descartado:** as tarefas V16-01 a V16-08 duplicavam a V15 e não tratavam de catálogo real nem áudio. Removidas do banco (cópia em backup); o Atlas replaneja a V16 quando a V15 fechar, com estas decisões e o roadmap.
+
+- **DEC-RAES-016 (Felipe, 2026-12-02; resposta ao inventário V16-04).**
+  1. **Decifração de `sig` e `n` autorizada** (PlayerJsSolver do Prism, NewPipeExtractor, execução do JS do player), apenas no build de debug, atrás da flag desligada em release. Felipe aceita que é desofuscação de uma medida técnica do YouTube e quer áudio real no protótipo. Continuam excluídos: DRM e conteúdo cifrado (o filtro `isProtected` do Prism é obrigatório), geração de PoToken via BotGuard (BitChord `potoken/*`) e qualquer uso em release ou distribuição pública.
+  2. **Caminho de stream:** base Prism, caminho anônimo primeiro e login (DEC-RAES-015) só como fallback. O inventário concluiu por leitura estática que o stream funciona sem sessão; falta confirmar em execução.
+  3. **Orçamento:** teto da V16 sobe de US$ 10 para US$ 18 (`budget_extra_usd:V16` = 8,0), autorizado por Felipe.
