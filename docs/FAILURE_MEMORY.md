@@ -25,3 +25,9 @@ Abordagens que não funcionaram. Não repetir sem uma razão nova.
 - **Sintoma:** V12-08 passou nos gates na tentativa 2, o orçamento pausou o runtime na revisão, e a retomada rodou a tentativa 3 como nova implementação até esgotar as tentativas.
 - **Causa:** `_change` recomeça sempre em IMPLEMENTING; não há retomada na revisão.
 - **Mitigação:** pendente. Proposta: guardar a fase em que a pausa ocorreu e retomar da revisão sem gastar tentativa. A branch `raes/v12/v12-08` tem conteúdo baseado numa revisão desatualizada e não deve ser mergeada.
+
+## FM-010: instrumentados rodam com APK de teste desatualizado
+
+- **Sintoma:** V13-05 instalou o APK de teste e deu `NoSuchFieldError: No field INSTANCE ... DemoFixtures` em CompactLayoutTest (1 de 16 testes). A V14-02 foi planejada para corrigir código do app que já estava certo.
+- **Causa:** a V13-02 mudou `DemoFixtures` de object para class; o `androidtest_build` falhou na V13-04, o APK de teste antigo permaneceu, e o gate `instrumented` o instalou contra o app novo.
+- **Mitigação:** `Device.instrumented` recusa APK de teste mais antigo que o APK do app (`adb.py`). Tarefas condicionais ("só corrige se o diagnóstico mandar") não devem bloquear dependentes quando terminam sem alteração.
