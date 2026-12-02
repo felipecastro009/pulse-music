@@ -20,3 +20,7 @@ Fechada em 2026-12-02T16:24:54+00:00. 7/13 tarefas concluídas. Relatório: [REP
 ## V15 · Design Freeze com APK identificado, dívida visual e de acessibilidade, e auditoria dos critérios subjetivos · passed_with_pending
 
 Fechada em 2026-12-02T16:56:35+00:00. 14/14 tarefas concluídas. Relatório: [REPORT](../validation/raes/V15/REPORT.md).
+
+## V16 · Fechamento das pendências V9-V15: dívida de arquitetura e i18n, contraste e acessibilidade, Design Freeze sobre o HEAD e inventário InnerTube · passed_with_blocked
+
+Fechada em 2026-12-02T22:05:50+00:00. 5/10 tarefas concluídas. Relatório: [REPORT](../validation/raes/V16/REPORT.md).
