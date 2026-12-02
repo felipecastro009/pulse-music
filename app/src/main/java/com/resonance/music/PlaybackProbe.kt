@@ -1,6 +1,8 @@
 package com.resonance.music
 
+import android.util.Log
 import androidx.compose.runtime.mutableIntStateOf
+import kotlinx.coroutines.delay
 import java.util.concurrent.ConcurrentHashMap
 
 /** Instrumentation-only controls. The application starts with every probe inactive. */
@@ -33,4 +35,24 @@ internal object PlaybackProbe {
     }
 
     fun count(scope: String): Int = counts[scope] ?: 0
+}
+
+/** Debug-only root recomposition counter, reported to logcat under [TAG] every 500 ms while it changes. */
+internal object RecomposeCounter {
+    const val TAG = "ResonanceRecompose"
+
+    @Volatile
+    var enabled = false
+    var root = 0
+
+    suspend fun report() {
+        var reported = -1
+        while (true) {
+            delay(500)
+            if (root != reported) {
+                reported = root
+                Log.d(TAG, "root=$reported")
+            }
+        }
+    }
 }
