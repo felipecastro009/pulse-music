@@ -90,3 +90,11 @@ O título editorial se transforma no título compacto ao se aproximar da linha d
 ## V9 · fronteiras e preparação
 
 Consulte [Contratos](PROVIDER_CONTRACTS.md), [Internacionalização](INTERNATIONALIZATION.md), [Cache](CACHE_STRATEGY.md), [Licenciamento](LICENSE_REVIEW.md), [Prism](PRISM_AUDIT.md), [BitChord](BITCHORD_AUDIT.md) e [Proposta V10](V10_PROPOSAL.md). A aprovação externa da V8 e o primeiro provedor permanecem pendentes.
+
+## RAES · decisões de infraestrutura autônoma
+
+- **DEC-RAES-001 (aprovada por Felipe em 2026-12-02).** O RAES autoriza commits locais em branches `raes/*`. `main` nunca é alterada; humanos integram `raes/integration` quando aprovarem. Sem push, force, reset destrutivo ou exclusão de branches. Isto substitui, para o RAES, a regra "sem commits sem solicitação" de AGENTS.md.
+- **DEC-RAES-002 (pendente de confirmação).** O trecho "Escopo ativo da V3" de AGENTS.md é histórico: o projeto já passou por V4 a V9 e o roadmap aprovado inclui integração. Enquanto Felipe não confirmar, tarefas externas (`external: true`) aguardam decisão humana (`raesctl approve <tarefa>`) e nenhuma dependência de reprodução, autenticação ou provedor é adicionada automaticamente.
+- **DEC-RAES-003.** Evidências completas e relatórios de validação do RAES ficam em `validation/raes/<versão>/`; binários, vídeos, traces e ZIPs não entram no Git. O pacote leve de auditoria é gerado em `validation/raes/<versão>/`.
+- **DEC-RAES-004.** Agentes headless usam o modo enxuto (ver FM-004). Implementação padrão com Codex e revisão com Claude, em sessões distintas.
+- **DEC-RAES-005.** Tetos padrão: US$ 10 por versão, US$ 2 por chamada, 80 chamadas por versão, 40 por hora, 3 tentativas por tarefa. Ajustáveis em `raes/config.toml`.

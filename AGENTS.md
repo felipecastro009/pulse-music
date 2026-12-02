@@ -8,3 +8,8 @@ Protótipo offline com catálogo fictício e reprodução local de áudio origin
 Felipe mantém a fase atual no refinamento de UI/UX e Motion Design. O agente preserva o design aprovado, os dados simulados e a arquitetura existente. A integração com YouTube Music, a autenticação, as dependências de reprodução e a refatoração estrutural ficam para fases futuras. Em tarefas exclusivamente documentais, o agente limita a entrega à documentação.
 
 Brink orienta a direção artística, Stitch orienta composição e fidelidade visual e Material 3 Expressive fundamenta o DesignSystem. Prism e BitChord são referências técnicas para estudos futuros. Qualquer incorporação direta de código exige avaliação prévia da licença e aprovação explícita de Felipe. [Referências técnicas](docs/TECHNICAL_REFERENCES.md) · [Continuidade entre agentes](docs/HANDOFF.md)
+
+
+## RAES
+
+A equipe autônoma RAES (pasta `raes/`) conduz a engenharia. Agentes do RAES trabalham em worktrees `raes/*`, nunca em `main`, e leem [docs/MEMORY_INDEX.md](docs/MEMORY_INDEX.md) primeiro. Commits locais em `raes/*` estão autorizados (DEC-RAES-001). Detalhes em [docs/RAES.md](docs/RAES.md).

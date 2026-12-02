@@ -31,3 +31,16 @@ A terceira etapa prepara a interface para estados e formatos de dados variáveis
 ## V9 · fronteiras e preparação
 
 Consulte [Contratos](PROVIDER_CONTRACTS.md), [Internacionalização](INTERNATIONALIZATION.md), [Cache](CACHE_STRATEGY.md), [Licenciamento](LICENSE_REVIEW.md), [Prism](PRISM_AUDIT.md), [BitChord](BITCHORD_AUDIT.md) e [Proposta V10](V10_PROPOSAL.md). A aprovação externa da V8 e o primeiro provedor permanecem pendentes.
+
+## RAES · roadmap adaptativo (RM)
+
+Direção inicial definida por Felipe em 2026-12-02; o Atlas pode reorganizar, dividir e antecipar versões com justificativa registrada em `docs/plans/<versão>-PLAN.md`.
+
+- RM-V9. Architecture & Integration Readiness: auditar, consolidar, validar i18n, Data-Ready, catálogo e reprodução simulados e contratos.
+- RM-V10. Real Catalog Integration, condicionada a viabilidade técnica e decisão de licenciamento.
+- RM-V11. Playback Engine: reprodução real, sessão, fila, segundo plano e recuperação, com fontes autorizadas.
+- RM-V12. Advanced Music Experience: letras, qualidade, gapless, crossfade.
+- RM-V13. Android Ecosystem: Android Auto, Bluetooth, notificações, MediaSession.
+- RM-V14. Personalization: biblioteca, histórico, favoritos, preferências.
+- RM-V15. Production Readiness: estabilidade, segurança, acessibilidade, desempenho, distribuição.
+- RM-V16+. Planejado pelo Atlas a partir de necessidades, problemas, oportunidades técnicas, qualidade percebida, feedback, riscos e evidências.
