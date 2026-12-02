@@ -1,0 +1,81 @@
+package com.resonance.music
+
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class TransportPlaybackEngineTest {
+    private class FakeTransport : AudioTransport {
+        override var onEnded: () -> Unit = {}
+        override var onFailed: () -> Unit = {}
+        override var positionMs = 0L
+        override var durationMs = 10_000L
+        var playing = false
+        val loads = mutableListOf<String>()
+        override fun load(uri: String) { loads += uri; positionMs = 0 }
+        override fun play() { playing = true }
+        override fun pause() { playing = false }
+        override fun seekTo(ms: Long) { positionMs = ms }
+        override fun release() = Unit
+        fun finish() { positionMs = durationMs; playing = false; onEnded() }
+    }
+
+    private val transport = FakeTransport()
+    private val tracks = Catalog.tracks.filter { it.available }.take(2)
+    private val engine = CoroutineScope(Dispatchers.Unconfined).let { scope ->
+        TransportPlaybackEngine(scope, SimulatedPlaybackEngine(scope, Catalog, { 0L }, { false }), transport) { "file:/audio/${it.id}" }
+    }
+
+    @Test fun playPauseSeekAndNextDriveTheTransport() {
+        engine.playEntries(tracks.mapIndexed { index, track -> TrackEntry("e$index", track) })
+        assertEquals(listOf("file:/audio/${tracks[0].id}"), transport.loads)
+        assertTrue(transport.playing)
+        assertEquals(PlaybackPhase.Playing, engine.playback.value.phase)
+
+        engine.toggle()
+        assertEquals(PlaybackPhase.Paused, engine.playback.value.phase)
+        assertEquals(false, transport.playing)
+
+        engine.seek(.5f)
+        assertEquals(5_000L, transport.positionMs)
+        assertEquals(.5f, engine.progress.value, .001f)
+
+        engine.toggle()
+        engine.next()
+        assertEquals("e1", engine.playback.value.entryId)
+        assertEquals("file:/audio/${tracks[1].id}", transport.loads.last())
+        assertTrue(transport.playing)
+        assertEquals(0f, engine.progress.value, .001f)
+    }
+
+    @Test fun endOfLastTrackEndsAndToggleRestarts() {
+        engine.playEntries(listOf(TrackEntry("only", tracks[0])))
+        transport.finish()
+        assertEquals(PlaybackPhase.Ended, engine.playback.value.phase)
+        assertEquals(1f, engine.progress.value, .001f)
+
+        engine.toggle()
+        assertEquals(PlaybackPhase.Playing, engine.playback.value.phase)
+        assertEquals(0L, transport.positionMs)
+        assertTrue(transport.playing)
+        assertEquals(1, transport.loads.size)
+    }
+
+    @Test fun endOfTrackAdvancesToTheNextEntry() {
+        engine.playEntries(tracks.mapIndexed { index, track -> TrackEntry("e$index", track) })
+        transport.finish()
+        assertEquals("e1", engine.playback.value.entryId)
+        assertEquals(PlaybackPhase.Playing, engine.playback.value.phase)
+        assertEquals(2, transport.loads.size)
+    }
+
+    @Test fun missingAudioFailsWithoutPlaying() {
+        val scope = CoroutineScope(Dispatchers.Unconfined)
+        val silent = TransportPlaybackEngine(scope, SimulatedPlaybackEngine(scope, Catalog, { 0L }, { false }), transport) { null }
+        silent.playEntries(listOf(TrackEntry("only", tracks[0])))
+        assertEquals(PlaybackPhase.Failed, silent.playback.value.phase)
+        assertEquals(false, transport.playing)
+    }
+}

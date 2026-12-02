@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.io.File
 import java.util.Calendar
 
 class MusicModel(application: Application) : AndroidViewModel(application), PlaybackController {
@@ -29,7 +30,17 @@ class MusicModel(application: Application) : AndroidViewModel(application), Play
             }
         }
     }
-    private val engine: PlaybackController = SimulatedPlaybackEngine(viewModelScope, catalog)
+    // Real Media3 engine only when the debug flag is on; it plays local files at filesDir/audio/<track id>.
+    private val transport = if (BuildConfig.REAL_PLAYBACK) Media3Transport(application) else null
+    private val engine: PlaybackController = SimulatedPlaybackEngine(viewModelScope, catalog).let { queue ->
+        transport?.let { TransportPlaybackEngine(viewModelScope, queue, it) { track ->
+            File(application.filesDir, "audio/${track.id}").takeIf(File::exists)?.toURI()?.toString()
+        } } ?: queue
+    }
+
+    override fun onCleared() {
+        transport?.release()
+    }
     override val playback get() = engine.playback
     override val progress get() = engine.progress
     override fun foreground(active: Boolean) = engine.foreground(active)

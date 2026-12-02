@@ -135,3 +135,11 @@ Consulte [Contratos](PROVIDER_CONTRACTS.md), [Internacionalização](INTERNATION
   4. **Media3:** dependência autorizada (versão fixada, a mesma 1.11.1 do Prism e do BitChord).
   5. **DEC-RAES-004 atualizada:** a implementação pode rodar em Codex ou em Claude; a revisão continua em sessão distinta da implementação.
   6. **Plano da V16 descartado:** as tarefas V16-01 a V16-08 duplicavam a V15 e não tratavam de catálogo real nem áudio. Removidas do banco (cópia em backup); o Atlas replaneja a V16 quando a V15 fechar, com estas decisões e o roadmap.
+
+## V16 · motor de reprodução real com Media3 (V16-09)
+
+- `androidx.media3` exoplayer e session 1.11.1, fixados em `gradle/libs.versions.toml` (DEC-RAES-015, item 4).
+- `TransportPlaybackEngine` implementa `PlaybackController` reaproveitando a fila do `SimulatedPlaybackEngine` (shuffle, repeat, fila, histórico) e troca só o relógio: posição e fim de faixa vêm de um `AudioTransport`. `Media3Transport` é o transporte real (ExoPlayer com foco de áudio e `MediaSession`); os testes JVM usam um transporte falso (`TransportPlaybackEngineTest`) e o teste instrumentado `Media3TransportTest` toca um WAV de silêncio gerado pelo próprio teste.
+- Flag `BuildConfig.REAL_PLAYBACK`: sempre `false` em release; em debug só liga com `RESONANCE_REAL_PLAYBACK=1` no build. O motor simulado continua padrão.
+- Sem rede nem fonte externa: com a flag ligada, cada faixa toca `filesDir/audio/<track id>` se o arquivo existir; sem arquivo a fase vira `Failed` e nada toca.
+- Composição inalterada. Limitação conhecida: o rótulo "Reprodução simulada" do player continua visível com o motor real; não há serviço em primeiro plano, então o áudio não continua com o app em segundo plano além do ciclo de vida do `MusicModel`.
