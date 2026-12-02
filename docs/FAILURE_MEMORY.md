@@ -31,3 +31,9 @@ Abordagens que não funcionaram. Não repetir sem uma razão nova.
 - **Sintoma:** V13-05 instalou o APK de teste e deu `NoSuchFieldError: No field INSTANCE ... DemoFixtures` em CompactLayoutTest (1 de 16 testes). A V14-02 foi planejada para corrigir código do app que já estava certo.
 - **Causa:** a V13-02 mudou `DemoFixtures` de object para class; o `androidtest_build` falhou na V13-04, o APK de teste antigo permaneceu, e o gate `instrumented` o instalou contra o app novo.
 - **Mitigação:** `Device.instrumented` recusa APK de teste mais antigo que o APK do app (`adb.py`). Tarefas condicionais ("só corrige se o diagnóstico mandar") não devem bloquear dependentes quando terminam sem alteração.
+
+## FM-011: ninguém registra o SHA-256 do APK
+
+- **Sintoma:** V12, V13 e V14 ficaram sem Design Freeze porque a Lens não achou o SHA-256 do APK, exigido pela DEC-RAES-008 para a referência substituta.
+- **Causa:** o gate `build` só compila e a tarefa `gates` não grava nada; os agentes de auditoria não tinham ferramenta de escrita (FM-008).
+- **Mitigação:** gate builtin `apk_identity` grava `apk_identity.txt` (SHA-256, commit, tamanho) na evidência da tarefa e entra nos gates padrão de tarefas `gates` (`gates.py`, `planner.py`). Falha se o APK não existe.
