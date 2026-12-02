@@ -6,7 +6,7 @@ Kotlin + Jetpack Compose + Material 3 Expressive, Gradle wrapper, Kotlin DSL, ve
 
 ## Estado implementado na V3
 
-O protótipo Android funciona offline com catálogo fictício, busca local, favoritos e buscas recentes persistidos, fila controlada pelo estado de reprodução simulado e versos fictícios. O `Catalog` fornece dados determinísticos e o `MusicModel` concentra o estado do protótipo, com persistência local via `SharedPreferences`. A V3 refina a interface e o movimento, incluindo as transições do player e da biblioteca. A separação abaixo orienta trabalho futuro. [Handoff da V3](../HANDOFF.md) · [Evidências da V3](../validation/ui-review-v3/REPORT.md)
+O protótipo Android funciona offline com catálogo fictício, busca local, favoritos e buscas recentes persistidos, fila controlada pelo estado de reprodução simulado e versos fictícios. O `Catalog` fornece dados determinísticos e o `MusicModel` concentra o estado do protótipo, com persistência local via `SharedPreferences`. A V3 refina a interface e o movimento, incluindo as transições do player e da biblioteca. A separação abaixo orienta trabalho futuro. [Handoff da V3](../HANDOFF.md) · [Evidências da V3](VALIDATION.md)
 
 ## Direção futura aprovada
 
