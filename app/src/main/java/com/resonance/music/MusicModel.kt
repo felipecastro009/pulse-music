@@ -8,7 +8,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
 class MusicModel(application: Application) : AndroidViewModel(application), PlaybackController {
-    val catalog: CatalogRepository = catalogSource()
+    // Home, library and playback stay on the simulated catalog; only Buscar consults MusicBrainz (debug pilot).
+    val catalog: CatalogRepository = Catalog
+    val remote: MusicBrainzCatalog? = remoteSearchSource()
     private val engine: PlaybackController = SimulatedPlaybackEngine(viewModelScope, catalog)
     override val playback get() = engine.playback
     override val progress get() = engine.progress

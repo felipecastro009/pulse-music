@@ -19,4 +19,9 @@
         <item quantity="one">%d faixa</item>
         <item quantity="other">%d faixas</item>
     </plurals>
+    <string name="mb_attribution">Dados: MusicBrainz (CC0)</string>
+    <string name="mb_fallback">Catálogo simulado: MusicBrainz indisponível</string>
+    <string name="mb_loading">A pesquisar no MusicBrainz…</string>
+    <string name="mb_metadata_only">Reprodução indisponível: apenas metadados</string>
+    <string name="mb_load_more">Carregar mais</string>
 </resources>

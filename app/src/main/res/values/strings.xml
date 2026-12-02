@@ -19,4 +19,9 @@
         <item quantity="one">%d track</item>
         <item quantity="other">%d tracks</item>
     </plurals>
+    <string name="mb_attribution">Data: MusicBrainz (CC0)</string>
+    <string name="mb_fallback">Simulated catalog: MusicBrainz unavailable</string>
+    <string name="mb_loading">Searching MusicBrainz…</string>
+    <string name="mb_metadata_only">Playback unavailable: metadata only</string>
+    <string name="mb_load_more">Load more</string>
 </resources>

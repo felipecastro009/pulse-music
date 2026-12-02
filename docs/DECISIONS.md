@@ -108,3 +108,14 @@ Consulte [Contratos](PROVIDER_CONTRACTS.md), [Internacionalização](INTERNATION
 - **DEC-RAES-010 (Felipe, 2026-12-02).** Extensão única de até US$ 1,00 no orçamento da V12 para concluir a V12-08 (a versão estava em US$ 10,11 de US$ 10,00). Vale só para a V12 (`budget_extra_usd:V12`); o teto de US$ 10 por versão continua para as seguintes.
 
 - **DEC-RAES-011 (Felipe, 2026-12-02: resolver todas as lacunas).** O RAES ganha o cenário nomeado `fontscale` (gate `fontscale_captures`): lê `font_scale`, altera só essa chave nas escalas 1,0 e 1,5, e sempre restaura e verifica o valor original. É o único uso de `settings`; `adb()` continua negando `settings` a qualquer agente. Hybrid e Off usam o extra de intent de debug `resonance.continuity` (gate `perf_hybrid_off`), sem `settings`.
+
+## V15 · piloto MusicBrainz no build de debug (V15-09)
+
+Aplica DEC-RAES-007 sobre o adaptador de V13-02 e o contrato de V14-03.
+
+- **Somente debug.** `INTERNET` existe apenas em `app/src/debug/AndroidManifest.xml`. `BuildConfig.MB_PILOT` é `true` em debug e `false` em release; em release, `remoteSearchSource()` retorna `null` e nenhum código de rede é acionado.
+- **Identidade.** `BuildConfig.MB_USER_AGENT` vem de `RESONANCE_MB_USER_AGENT` no momento do build de debug (formato `Resonance/<versão> ( <contato> )`, ver ATTRIBUTION.md). Sem a variável, o valor é vazio, a fonte responde `NotConfigured` e nada é enviado. O valor nunca é impresso; ele fica embutido no APK de debug, que não entra no Git (DEC-RAES-003).
+- **Transporte.** `HttpURLConnection` em `Dispatchers.IO`, timeout de 10 s, sem redirecionamento, e só aceita URLs sob `https://musicbrainz.org/ws/2/`. Nenhuma dependência HTTP de terceiros. Limite de 1 req/s, lista de permissão de `inc=` e ausência do Cover Art Archive continuam como em V13-02 (capas usam o placeholder atual).
+- **Escopo da interface.** Apenas a Buscar consulta o MusicBrainz: busca de lançamentos e de artistas, em série, com cursor ("Carregar mais"). Home, Biblioteca e reprodução continuam no catálogo simulado (o tour de V14-06 depende da Home). Busca de gravações não entra na tela nesta fatia: gravações sugerem reprodução, e itens reais são apenas metadados.
+- **Itens reais.** Não tocam nem navegam para telas de detalhe (que dependem do catálogo simulado); a linha mostra "Reprodução indisponível: apenas metadados". A lista exibe "Dados: MusicBrainz (CC0)".
+- **Fallback.** Offline, 429, 503, resposta inválida, falha HTTP ou configuração ausente mostram o catálogo simulado com o rótulo "Catálogo simulado: MusicBrainz indisponível". Falha ao carregar a página seguinte mantém os resultados já exibidos.

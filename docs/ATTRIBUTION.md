@@ -8,6 +8,8 @@ Texto de atribuição (pt-BR), usado também na interface:
 
 > Metadados de artistas, lançamentos e gravações fornecidos pelo MusicBrainz (https://musicbrainz.org), dedicados ao domínio público sob CC0 1.0. MusicBrainz é um projeto da MetaBrainz Foundation.
 
+Rótulo curto exibido na Buscar quando há resultados reais (V15-09, build de debug): "Dados: MusicBrainz (CC0)", traduzido em todos os idiomas suportados (`mb_attribution`).
+
 Escopo do piloto (DEC-RAES-007): metadados de artistas, lançamentos (releases e release groups) e gravações, sem streaming e sem login.
 
 ## Licença por conjunto de dados

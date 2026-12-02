@@ -48,6 +48,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 @Composable
 internal fun Home(open: (String) -> Unit, play: (Record) -> Unit,
@@ -239,6 +240,13 @@ private fun RecordRow(
     ) { Text(title, style = MaterialTheme.typography.titleMedium) }
 }
 
+// Visible data-source label in Buscar: MusicBrainz attribution, loading or simulated-catalog fallback.
+@Composable
+private fun SourceNote(text: String) {
+    Text(text, Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
 @Composable
 internal fun TrackMenu(
     track: Track, model: MusicModel, saved: Set<String>, colors: Tones, open: ((String) -> Unit)?,
@@ -299,6 +307,15 @@ internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, o
         else filter = SearchFilter.All
         query = input.trim()
     }
+    // Debug pilot: MusicBrainz answers Buscar; null while loading, Fallback when offline, 429/503 or not configured.
+    var remote by remember { mutableStateOf<RemoteSearch?>(null) }
+    var loadingMore by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(query) {
+        remote = null
+        val source = model.remote ?: return@LaunchedEffect
+        if (query.isNotBlank()) remote = source.searchRemote(query)
+    }
     val edge = LocalSurfaceContinuity.current
     val density = LocalDensity.current
     var headerHeight by remember { mutableIntStateOf(0) }
@@ -309,7 +326,16 @@ internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, o
                 .using(SizeTransform(clip = false))
         }, label = "resultados") { results ->
             if (results) {
-                val found = remember(query, model.catalog) { model.catalog.results(query) }
+                val real = remote as? RemoteSearch.Real
+                val simulated = model.remote == null || remote is RemoteSearch.Fallback
+                val found = remember(query, model.catalog, real, simulated) {
+                    when {
+                        real != null -> CatalogSearch(emptyList(), real.releases, real.artists)
+                        simulated -> model.catalog.results(query)
+                        else -> CatalogSearch(emptyList(), emptyList(), emptyList())
+                    }
+                }
+                val metadataOnly = stringResource(R.string.mb_metadata_only)
                 val tracksShown = if (filter.includes(SearchFilter.Tracks)) found.tracks else emptyList()
                 val albumsShown = if (filter.includes(SearchFilter.Albums)) found.collections.filter { it.id != "mostarda" } else emptyList()
                 val playlistsShown = if (filter.includes(SearchFilter.Playlists)) found.collections.filter { it.id == "mostarda" } else emptyList()
@@ -328,6 +354,11 @@ internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, o
                             filter = SearchFilter.entries.first { it.label == label }
                         }
                     }
+                    when {
+                        real != null -> item("atribuição") { SourceNote(stringResource(R.string.mb_attribution)) }
+                        model.remote != null && simulated -> item("fallback") { SourceNote(stringResource(R.string.mb_fallback)) }
+                        model.remote != null -> item("carregando") { SourceNote(stringResource(R.string.mb_loading)) }
+                    }
                     if (suggestions.isNotEmpty()) {
                         item { SectionTitle("Sugestões") }
                         items(suggestions, key = { "sugestão-$it" }) { suggestion ->
@@ -344,7 +375,7 @@ internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, o
                             ) { Text(suggestion, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                         }
                     }
-                    if (!sectionTracks && albumsShown.isEmpty() && playlistsShown.isEmpty() && artistsShown.isEmpty()) {
+                    if ((real != null || simulated) && !sectionTracks && albumsShown.isEmpty() && playlistsShown.isEmpty() && artistsShown.isEmpty()) {
                         item { SectionTitle(stringResource(R.string.no_results)) }
                     }
                     if (sectionTracks) item { SectionTitle("Músicas") }
@@ -360,11 +391,33 @@ internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, o
                     }
                     if (albumsShown.isNotEmpty()) item { SectionTitle("Álbuns") }
                     items(albumsShown, key = { "álbum-${it.id}" }) { record ->
-                        RecordRow(record, "record/${record.id}", onOpen, "Álbum · ${record.artist}")
+                        if (real != null) RecordRow(record, "", {}, "Álbum · ${record.artist} · $metadataOnly")
+                        else RecordRow(record, "record/${record.id}", onOpen, "Álbum · ${record.artist}")
                     }
                     if (artistsShown.isNotEmpty()) item { SectionTitle("Artistas") }
                     items(artistsShown, key = { "artista-${it.id}" }) { record ->
-                        RecordRow(record, "artist/${record.id}", onOpen, "Artista · ${record.genre}", record.artist)
+                        if (real != null) RecordRow(record, "", {}, "Artista · $metadataOnly", record.artist)
+                        else RecordRow(record, "artist/${record.id}", onOpen, "Artista · ${record.genre}", record.artist)
+                    }
+                    if (real != null && (real.releasesNext != null || real.artistsNext != null)) item("carregar mais") {
+                        TextButton(onClick = {
+                            val source = model.remote ?: return@TextButton
+                            val asked = query
+                            loadingMore = true
+                            scope.launch {
+                                val next = source.searchRemote(asked, real)
+                                val current = remote as? RemoteSearch.Real
+                                // A failed page keeps the shown results and cursors so the user can retry.
+                                if (asked == query && current != null && next is RemoteSearch.Real) remote = RemoteSearch.Real(
+                                    (current.releases + next.releases).distinctBy { it.id },
+                                    (current.artists + next.artists).distinctBy { it.id },
+                                    next.releasesNext, next.artistsNext
+                                )
+                                loadingMore = false
+                            }
+                        }, enabled = !loadingMore, modifier = Modifier.padding(horizontal = 8.dp)) {
+                            Text(stringResource(R.string.mb_load_more))
+                        }
                     }
                     if (playlistsShown.isNotEmpty()) item { SectionTitle("Playlists") }
                     items(playlistsShown, key = { "playlist-${it.id}" }) { record ->

@@ -19,4 +19,9 @@
         <item quantity="one">%d pista</item>
         <item quantity="other">%d pistas</item>
     </plurals>
+    <string name="mb_attribution">Datos: MusicBrainz (CC0)</string>
+    <string name="mb_fallback">Catálogo simulado: MusicBrainz no disponible</string>
+    <string name="mb_loading">Buscando en MusicBrainz…</string>
+    <string name="mb_metadata_only">Reproducción no disponible: solo metadatos</string>
+    <string name="mb_load_more">Cargar más</string>
 </resources>

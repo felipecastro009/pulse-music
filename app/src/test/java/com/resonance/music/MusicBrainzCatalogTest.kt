@@ -2,8 +2,7 @@ package com.resonance.music
 
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertSame
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
@@ -27,9 +26,69 @@ class MusicBrainzCatalogTest {
     private fun catalog(transport: MusicBrainzTransport, userAgent: String? = agent) =
         MusicBrainzCatalog(transport, userAgent, clock = { 0L }, sleep = {})
 
-    @Test fun flagIsOffAndAppKeepsSimulatedCatalog() {
-        assertFalse(MUSICBRAINZ_ENABLED)
-        assertSame(Catalog, catalogSource())
+    @Test fun pilotFlagFollowsBuildTypeAndReleaseHasNoRemoteSource() {
+        assertEquals(BuildConfig.DEBUG, BuildConfig.MB_PILOT)
+        if (!BuildConfig.DEBUG) assertEquals("", BuildConfig.MB_USER_AGENT)
+        val transport = FakeTransport { ok(SEARCH) }
+        assertNull(remoteSearchSource(enabled = false, userAgent = agent, transport = transport))
+        assertTrue(transport.urls.isEmpty())
+    }
+
+    @Test fun missingConfigurationFallsBackWithoutSending() = runBlocking {
+        val transport = FakeTransport { ok(RELEASE_SEARCH) }
+        val mb = remoteSearchSource(enabled = true, userAgent = "", transport = transport)!!
+        assertEquals(RemoteSearch.Fallback(CatalogResult.NotConfigured), mb.searchRemote("mare"))
+        assertTrue(transport.urls.isEmpty())
+    }
+
+    @Test fun remoteSearchFallsBackOn429503OfflineAndInvalid() = runBlocking {
+        val reasons = listOf<FakeTransport>(
+            FakeTransport { MusicBrainzResponse(429, "") },
+            FakeTransport { MusicBrainzResponse(503, "") },
+            FakeTransport { throw IOException("offline") },
+            FakeTransport { ok("{") }
+        ).map { catalog(it).searchRemote("mare") }
+        assertEquals(
+            listOf(CatalogResult.RateLimited, CatalogResult.ServiceUnavailable, CatalogResult.Offline, CatalogResult.InvalidResponse)
+                .map { RemoteSearch.Fallback(it) },
+            reasons
+        )
+    }
+
+    @Test fun remoteSearchReturnsReleasesAndArtistsWithCursors() = runBlocking {
+        val transport = FakeTransport { if (it.contains("/artist?")) ok(ARTIST_SEARCH) else ok(RELEASE_SEARCH) }
+        val mb = catalog(transport)
+        val first = mb.searchRemote("exemplo", limit = 1) as RemoteSearch.Real
+        assertEquals(listOf(Record("rel-1", "Lançamento Exemplo", "Artista Exemplo", "", R.drawable.jade)), first.releases)
+        assertEquals("Artista Exemplo", first.artists.single().artist)
+        assertEquals(CatalogCursor("1"), first.releasesNext)
+        assertEquals(null, first.artistsNext)
+        assertTrue(transport.urls[0].startsWith("https://musicbrainz.org/ws/2/release?query=exemplo"))
+        assertTrue(transport.urls[1].startsWith("https://musicbrainz.org/ws/2/artist?query=exemplo"))
+        assertTrue(transport.urls.none { "inc=" in it || "coverartarchive" in it })
+        mb.searchRemote("exemplo", after = first, limit = 1)
+        assertEquals(3, transport.urls.size)
+        assertTrue(transport.urls[2].contains("/release?") && transport.urls[2].contains("offset=1"))
+    }
+
+    @Test fun remoteSearchKeepsOneRequestPerSecond() = runBlocking {
+        var now = 0L
+        val sent = mutableListOf<Long>()
+        val transport = FakeTransport { sent += now; if (it.contains("/artist?")) ok(ARTIST_SEARCH) else ok(RELEASE_SEARCH) }
+        val mb = MusicBrainzCatalog(transport, agent, clock = { now }, sleep = { now += it })
+        mb.searchRemote("exemplo")
+        mb.searchRemote("outra")
+        assertEquals(listOf(0L, 1000L, 2000L, 3000L), sent)
+    }
+
+    @Test fun httpsTransportRejectsOtherDestinations() = runBlocking {
+        for (url in listOf("http://musicbrainz.org/ws/2/release", "https://coverartarchive.org/release/x", "https://example.org/ws/2/x")) {
+            try {
+                HttpsTransport.get(url, agent)
+                fail("$url deveria ser rejeitado")
+            } catch (expected: IllegalArgumentException) {
+            }
+        }
     }
 
     @Test fun missingOrMalformedUserAgentSendsNothing() = runBlocking {
@@ -142,7 +201,11 @@ class MusicBrainzCatalogTest {
         const val SEARCH = """{"created":"2026-01-01T00:00:00.000Z","count":2,"offset":0,"recordings":[
             {"id":"rec-1","score":100,"title":"Maré Alta","length":215000,"artist-credit":$CREDIT,
              "releases":[{"id":"rel-1","title":"Lançamento Exemplo"}],"tags":[{"count":1,"name":"mpb"}]}]}"""
-        const val BROWSE = """{"release-count":1,"release-offset":0,"releases":[
+        const val RELEASE_SEARCH = """{"created":"2026-01-01T00:00:00.000Z","count":2,"offset":0,"releases":[
+            {"id":"rel-1","score":100,"title":"Lançamento Exemplo","artist-credit":$CREDIT,"tags":[{"count":1,"name":"mpb"}]}]}"""
+        const val ARTIST_SEARCH = """{"created":"2026-01-01T00:00:00.000Z","count":1,"offset":0,"artists":[
+            {"id":"art-1","score":100,"name":"Artista Exemplo","sort-name":"Exemplo, Artista","tags":[{"count":1,"name":"mpb"}]}]}"""
+        const val BROWSE ="""{"release-count":1,"release-offset":0,"releases":[
             {"id":"rel-1","title":"Lançamento Exemplo","artist-credit":$CREDIT,"genres":[{"name":"mpb"}]}]}"""
         const val RELEASE = """{"id":"rel-1","title":"Lançamento Exemplo","artist-credit":$CREDIT,"annotation":"texto",
             "media":[{"position":1,"tracks":[

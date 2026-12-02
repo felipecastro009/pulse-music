@@ -14,6 +14,17 @@ android {
         versionCode = 1
         versionName = "0.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        buildConfigField("boolean", "MB_PILOT", "false")
+        buildConfigField("String", "MB_USER_AGENT", "\"\"")
+    }
+    buildFeatures { buildConfig = true }
+    buildTypes {
+        // MusicBrainz pilot (DEC-RAES-007) only in debug; the value is embedded in the debug APK and never printed.
+        debug {
+            val agent = providers.environmentVariable("RESONANCE_MB_USER_AGENT").orElse("").get()
+            buildConfigField("boolean", "MB_PILOT", "true")
+            buildConfigField("String", "MB_USER_AGENT", "\"" + agent.replace("\\", "\\\\").replace("\"", "\\\"") + "\"")
+        }
     }
 }
 
