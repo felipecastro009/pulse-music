@@ -18,6 +18,7 @@ Gerado pelo RAES. IDs estáveis `KI-<tarefa>-F<nn>`. Só entram achados confirma
 | V14-01-F01 | high | unverified | Gate instrumented roda um APK de teste antigo quando androidtest_build falha | - |
 | V14-01-F02 | high | unverified | As 3 tentativas da V13-FIX-e898c6 foram bloqueadas por permissão e não alteraram nada | - |
 | V14-07-F01 | high | unverified | Falta o SHA-256 do APK da V14-05, então as capturas não valem como referência substituta ( | - |
+| V15-06-G-instrumented | high | confirmed | Gate instrumented falhou na linha de base | V15-FIX-625201 |
 | V9-04-F01 | high | unverified | Translucidez da navegação e do mini player deixa o texto do conteúdo legível atrás dos rót | - |
 | V9-05-F02 | high | unverified | As políticas do YouTube impedem usar a Data API como fonte de áudio de um cliente de músic | - |
 | V12-01-F06 | info | unverified | Canário não executado: o caminho de escrita e o gate filtrado dependem de permissões e cam | - |
@@ -29,6 +30,10 @@ Gerado pelo RAES. IDs estáveis `KI-<tarefa>-F<nn>`. Só entram achados confirma
 | V14-08-F06 | info | unverified | "Janky frames (legacy)" passa de 10% em 5 de 6 janelas; DEC-RAES-009 não define qual métri | - |
 | V14-08-F07 | info | unverified | V9-06-F03 (recomposição da raiz durante gestos) continua como hipótese | - |
 | V15-03-F07 | info | unverified | Persistência: favoritos sobrevivem ao reinício pelo código, sem medição no dispositivo | - |
+| V15-07-F06 | info | unverified | Corrigidos: V14-07-F06 (capa do Álbum), V14-07-F07 (histórico de teste), V9-04-F08 no Álbu | - |
+| V15-07-F07 | info | unverified | Relatório não gravado em disco | - |
+| V15-08-F05 | info | unverified | DEC-RAES-009: o jank legacy passa de 10% em 7 das 8 janelas lidas, e a escolha da métrica  | - |
+| V15-08-F06 | info | unverified | O relatório V15-08.md não foi gravado em disco | - |
 | V9-03-F08 | info | unverified | Documentação desatualizada em ARCHITECTURE.md | - |
 | V9-03-F09 | info | unverified | Pontos conformes: simulação identificada, fixtures restritas ao debug, persistência local | - |
 | V9-04-F09 | info | unverified | Decisões da V8 que conferem com as capturas | - |
@@ -58,6 +63,11 @@ Gerado pelo RAES. IDs estáveis `KI-<tarefa>-F<nn>`. Só entram achados confirma
 | V14-08-F05 | low | unverified | O jank piorou da V13 para a V14 nos dois modos, dentro do limite e sem significância estat | - |
 | V15-03-F05 | low | unverified | Adaptador MusicBrainz depende do provedor fictício para comparar textos | - |
 | V15-03-F06 | low | unverified | Chave de artista nos favoritos ainda usa o ID de Record | - |
+| V15-07-F03 | low | unverified | V9-07-F02: slider compacto do mini player continua com 20dp | - |
+| V15-07-F04 | low | unverified | Capturas do tour feitas com escala de fonte 0,9 | - |
+| V15-07-F05 | low | unverified | Estados intermediários (V9-04-F04, F05, F06; V12-07-F05) sem captura | - |
+| V15-08-F03 | low | unverified | Na V15-06, o Hybrid custa mais que o Off em todas as métricas | - |
+| V15-08-F04 | low | unverified | V9-06-F01 (Buffer Stuffing) e V9-06-F02 (blur no RenderThread) continuam não verificados | - |
 | V9-03-F04 | low | unverified | A cobertura de i18n é baixa: há textos fixos no domínio e na UI | - |
 | V9-03-F05 | low | unverified | O motor simulado depende do tamanho e da ordem do catálogo | - |
 | V9-03-F06 | low | unverified | Chamar next() depois de Ended não retoma a reprodução | - |
@@ -95,6 +105,10 @@ Gerado pelo RAES. IDs estáveis `KI-<tarefa>-F<nn>`. Só entram achados confirma
 | V15-03-F02 | medium | unverified | V9-03-F03 resolvido só em parte: o mini player mantém "· Simulação" fixo em pt-BR | - |
 | V15-03-F03 | medium | unverified | V9-03-F04 aberto: pelo menos 67 textos visíveis fixos em pt-BR contra 12 usos de R.string | - |
 | V15-03-F04 | medium | unverified | Traceability: KNOWN_ISSUES.md não registra os achados abertos e tem KIs sem tarefa | - |
+| V15-07-F01 | medium | unverified | V9-04-F01 / V14-07-F05: texto do conteúdo continua legível através do mini player e da nav | - |
+| V15-07-F02 | medium | unverified | Contraste em pixels e conversão para dp: not_measured | - |
+| V15-08-F01 | medium | unverified | V9-06-F03 segue não verificada: a V15-06 não capturou nenhum log ResonanceRecompose | - |
+| V15-08-F02 | medium | unverified | O jank atual cresce entre V13, V14 e V15 nos dois modos, mas fica abaixo do limite de 10% | - |
 | V9-03-F01 | medium | unverified | A UI ainda acessa o singleton Catalog diretamente, fora de CatalogRepository | - |
 | V9-03-F02 | medium | unverified | O modelo de domínio ainda carrega IDs de recursos Android e o tipo Record agregado | - |
 | V9-03-F03 | medium | unverified | A etiqueta de reprodução simulada está fixa em pt-BR, e o recurso traduzido não é usado | - |

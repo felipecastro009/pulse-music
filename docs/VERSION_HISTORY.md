@@ -14,3 +14,7 @@ Entradas V1 a V9 resumidas a partir de [HANDOFF](../HANDOFF.md). Entradas poster
 ## V15 · Design Freeze com APK identificado, dívida visual e de acessibilidade, e auditoria dos critérios subjetivos · passed_with_blocked
 
 Fechada em 2026-12-02T16:24:54+00:00. 7/13 tarefas concluídas. Relatório: [REPORT](../validation/raes/V15/REPORT.md).
+
+## V15 · Design Freeze com APK identificado, dívida visual e de acessibilidade, e auditoria dos critérios subjetivos · passed_with_pending
+
+Fechada em 2026-12-02T16:56:35+00:00. 14/14 tarefas concluídas. Relatório: [REPORT](../validation/raes/V15/REPORT.md).
