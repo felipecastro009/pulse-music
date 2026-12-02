@@ -76,9 +76,9 @@ class PrototypeTest {
     }
 
     @Test fun fixturePaginationKeepsEveryOccurrenceIdentity() {
-        val list = DemoFixtures.tracks(500)
+        val list = DemoFixtures(Catalog).tracks(500)
         assertEquals(500, list.map { it.id }.distinct().size)
-        assertEquals(list.take(120), DemoFixtures.tracks(120))
+        assertEquals(list.take(120), DemoFixtures(Catalog).tracks(120))
         assertTrue(list.any { it.track.artwork == null && it.track.available })
         assertTrue(list.any { it.track.artists.size > 2 })
     }

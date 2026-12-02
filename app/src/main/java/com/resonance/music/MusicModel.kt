@@ -28,7 +28,10 @@ class MusicModel(application: Application) : AndroidViewModel(application), Play
     override fun remove(index: Int) = engine.remove(index)
 
     private val preferences = application.getSharedPreferences("library", 0)
-    private val _saved = MutableStateFlow(preferences.getStringSet("saved", setOf("horizonte", "mostarda", "artist-acustico", "neon-0")).orEmpty().toSet())
+    private val _saved = MutableStateFlow(
+        preferences.getStringSet("saved", setOf("horizonte", "mostarda", "artist-acustico", "neon-0")).orEmpty()
+            .map { typedLibraryKey(it, catalog.records.map(Record::id).toSet()) }.toSet()
+    )
     val saved = _saved.asStateFlow()
     private val _recent = MutableStateFlow(preferences.getString("searches", "Cidade à Meia-Noite\nLucas Veloso\nMostarda & Vinil").orEmpty().lines().filter(String::isNotBlank))
     private val _downloaded = MutableStateFlow(
@@ -57,4 +60,12 @@ class MusicModel(application: Application) : AndroidViewModel(application), Play
         _recent.value = emptyList()
         preferences.edit().putString("searches", "").apply()
     }
+}
+
+// Migrates the legacy untyped favorites set (release ids, track ids and "artist-" ids mixed together).
+internal fun typedLibraryKey(stored: String, releaseIds: Set<String>) = when {
+    ':' in stored -> stored
+    stored.startsWith("artist-") -> libraryKey(LibraryKind.Artist, stored.removePrefix("artist-"))
+    stored in releaseIds -> libraryKey(LibraryKind.Release, stored)
+    else -> libraryKey(LibraryKind.Track, stored)
 }

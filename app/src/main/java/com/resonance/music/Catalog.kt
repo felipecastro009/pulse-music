@@ -1,5 +1,6 @@
 package com.resonance.music
 
+import kotlinx.coroutines.yield
 import java.text.Normalizer
 import java.util.Locale
 
@@ -19,6 +20,36 @@ data class TrackEntry(val id: String, val track: Track)
 data class CatalogPage<T>(val items: List<T>, val nextOffset: Int?)
 
 data class CatalogSearch(val tracks: List<Track>, val collections: List<Record>, val artists: List<Record>)
+
+// Opaque continuation token: callers only hand it back to the repository that produced it.
+@JvmInline value class CatalogCursor internal constructor(internal val token: String)
+
+sealed interface CatalogResult<out T> {
+    data class Success<T>(val items: List<T>, val next: CatalogCursor?) : CatalogResult<T>
+    object Empty : CatalogResult<Nothing>
+    object Offline : CatalogResult<Nothing>
+    data class Failure(val reason: String) : CatalogResult<Nothing>
+}
+
+// Library keys live in separate typed spaces, so a track, a release and an artist never share a key.
+enum class LibraryKind { Track, Release, Artist }
+fun libraryKey(kind: LibraryKind, id: String) = "${kind.name.lowercase(Locale.ROOT)}:$id"
+
+const val CATALOG_PAGE_SIZE = 50
+
+// Pages a local list behind the suspend contract; yield() keeps every query cooperatively cancellable.
+private suspend fun <T> localPage(cursor: CatalogCursor?, limit: Int, load: () -> List<T>): CatalogResult<T> {
+    require(limit > 0)
+    val offset = if (cursor == null) 0
+        else cursor.token.toIntOrNull()?.takeIf { it >= 0 } ?: return CatalogResult.Failure("Cursor inválido")
+    yield()
+    val all = load()
+    yield()
+    if (all.isEmpty()) return CatalogResult.Empty
+    val start = offset.coerceAtMost(all.size)
+    val end = minOf(all.size, start + limit)
+    return CatalogResult.Success(all.subList(start, end), CatalogCursor(end.toString()).takeIf { end < all.size })
+}
 
 interface CatalogRepository {
     val records: List<Record>
@@ -53,6 +84,15 @@ interface CatalogRepository {
         val end = start + limit.coerceAtMost(matching.size - start)
         return CatalogPage(matching.subList(start, end), end.takeIf { it < matching.size })
     }
+
+    suspend fun searchTracks(query: String, cursor: CatalogCursor? = null, limit: Int = CATALOG_PAGE_SIZE): CatalogResult<Track> =
+        localPage(cursor, limit) { search(query) }
+
+    suspend fun artistReleases(artist: String, cursor: CatalogCursor? = null, limit: Int = CATALOG_PAGE_SIZE): CatalogResult<Record> =
+        localPage(cursor, limit) { records.filter { it.artist == artist } }
+
+    suspend fun releaseEntries(releaseId: String, cursor: CatalogCursor? = null, limit: Int = CATALOG_PAGE_SIZE): CatalogResult<TrackEntry> =
+        localPage(cursor, limit) { records.find { it.id == releaseId }?.let(::entriesFor).orEmpty() }
 }
 
 // Deterministic offline provider used by the prototype and its fixtures.

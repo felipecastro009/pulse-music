@@ -8,6 +8,10 @@ Kotlin + Jetpack Compose + Material 3 Expressive, Gradle wrapper, Kotlin DSL, ve
 
 O protótipo Android funciona offline com catálogo fictício, busca local, favoritos e buscas recentes persistidos, fila controlada pelo estado de reprodução simulado e versos fictícios. O `Catalog` fornece dados determinísticos e o `MusicModel` concentra o estado do protótipo, com persistência local via `SharedPreferences`. A V3 refina a interface e o movimento, incluindo as transições do player e da biblioteca. A separação abaixo orienta trabalho futuro. [Handoff da V3](../HANDOFF.md) · [Evidências da V3](../validation/ui-review-v3/REPORT.md)
 
+## Estado implementado na V13
+
+`MusicModel` é o ponto de composição: escolhe a fonte simulada `Catalog` como `CatalogRepository` e delega a reprodução a `PlaybackController`, implementado por `SimulatedPlaybackEngine`. As telas e a MainActivity consultam o catálogo por `model.catalog`. `DemoFixtures` recebe o repositório no construtor. A única leitura direta restante do singleton fica em `WarmCatalogArtwork` (Design.kt), pendente. O contrato suspenso com cursor opaco, resultado tipado e cancelamento cooperativo está descrito em [Contratos](PROVIDER_CONTRACTS.md). Favoritos, buscas recentes e downloads simulados persistem em `SharedPreferences`, com favoritos em chaves tipadas (`track:`, `release:`, `artist:`).
+
 ## Direção futura aprovada
 
 A separação é de responsabilidades. Os limites de módulos e as assinaturas dos contratos ficam para a fase de definição do domínio.

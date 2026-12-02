@@ -101,11 +101,12 @@ class MainActivity : ComponentActivity() {
                 "tonal" -> ContinuityMode.Tonal
                 else -> ContinuityMode.Hybrid
             } else ContinuityMode.Hybrid
+        val fixtures = DemoFixtures(music.catalog)
         if (savedInstanceState == null) when (fixture) {
-            "long" -> music.play(listOf(DemoFixtures.longTitle))
-            "missing" -> music.play(listOf(DemoFixtures.missingArtwork))
-            "blue" -> music.play(listOf(DemoFixtures.blue))
-            "ended" -> music.play(listOf(DemoFixtures.short))
+            "long" -> music.play(listOf(fixtures.longTitle))
+            "missing" -> music.play(listOf(fixtures.missingArtwork))
+            "blue" -> music.play(listOf(fixtures.blue))
+            "ended" -> music.play(listOf(fixtures.short))
             "lyrics-plain", "lyrics-missing" -> music.play(listOf(music.catalog.tracks.last()))
         }
         setContent {
@@ -332,7 +333,7 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                                         0 -> if (fixture == "home" || fixture == "home-empty") Home(open, { model.play(model.catalog.tracksFor(it)) }, catalog = model.catalog,
                                             sections = listOf(HomeSection.Tracks, HomeSection.Genres, HomeSection.Releases, HomeSection.Artists),
                                             records = model.catalog.records.take(3),
-                                            recommendations = if (fixture == "home-empty") emptyList() else listOf(DemoFixtures.longTitle, DemoFixtures.missingArtwork, DemoFixtures.blue),
+                                            recommendations = if (fixture == "home-empty") emptyList() else DemoFixtures(model.catalog).run { listOf(longTitle, missingArtwork, blue) },
                                             playTrack = { model.play(listOf(it)) })
                                         else Home(open, { model.play(model.catalog.tracksFor(it)) }, catalog = model.catalog)
                                         1 -> Search(model, playback, saved, open)

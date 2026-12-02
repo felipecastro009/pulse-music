@@ -255,15 +255,17 @@ internal fun Player(
                                 .heightIn(min = 48.dp).wrapContentHeight(Alignment.CenterVertically))
                     }
                     FilledTonalIconToggleButton(
-                        checked = track.id in saved, onCheckedChange = { model.save(track.id) },
+                        checked = libraryKey(LibraryKind.Track, track.id) in saved,
+                        onCheckedChange = { model.save(libraryKey(LibraryKind.Track, track.id)) },
                         modifier = Modifier.size(48.dp).then(chromeLayer),
                         colors = IconButtonDefaults.filledTonalIconToggleButtonColors(
                             containerColor = colors.container, contentColor = colors.ink,
                             checkedContainerColor = colors.selected, checkedContentColor = colors.accent
                         )
                     ) {
-                        Icon(if (track.id in saved) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-                            if (track.id in saved) "Remover favorita" else "Favoritar")
+                        val favorite = libraryKey(LibraryKind.Track, track.id) in saved
+                        Icon(if (favorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                            if (favorite) "Remover favorita" else "Favoritar")
                     }
                 }
                 Text(stringResource(R.string.simulation), Modifier.align(Alignment.Start).graphicsLayer {
@@ -653,10 +655,10 @@ internal fun QueueScreen(model: MusicModel, playback: Playback, back: () -> Unit
                     }
                 }
             } else {
-                val tracks = if (tab == "Histórico") playback.history else Catalog.tracks.filter { it !in playback.queue }
+                val tracks = if (tab == "Histórico") playback.history else model.catalog.tracks.filter { it !in playback.queue }
                 if (tracks.isEmpty()) item { Text("Nenhuma faixa por aqui.", Modifier.padding(16.dp)) }
                 items(tracks) { track ->
-                    QueueTrackItem(track, Neutral, onClick = { model.play(Catalog.tracksFor(track.record), track) }) {
+                    QueueTrackItem(track, Neutral, onClick = { model.play(model.catalog.tracksFor(track.record), track) }) {
                         if (track.available) TrackAction(Icons.Default.Add, "Adicionar à fila", Neutral.ink) { model.enqueue(track) }
                     }
                 }
