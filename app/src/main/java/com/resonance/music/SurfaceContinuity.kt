@@ -170,5 +170,18 @@ internal fun Modifier.scrollAwareContinuity(
     }
 }
 
+/** Composes this color, with its alpha, over an opaque [backdrop] in sRGB, as the renderer blends it. */
+internal fun Color.over(backdrop: Color): Color {
+    val a = alpha
+    return Color(red * a + backdrop.red * (1 - a), green * a + backdrop.green * (1 - a),
+        blue * a + backdrop.blue * (1 - a), 1f)
+}
+
+/** WCAG 2.x contrast of [ink] on a [surface] drawn at [opacity] over the [backdrop] content. */
+internal fun translucentContrast(ink: Color, surface: Color, opacity: Float, backdrop: Color): Float {
+    val composed = surface.copy(alpha = opacity).over(backdrop)
+    return contrast(ink.over(composed), composed)
+}
+
 internal fun Modifier.tonalTranslucency(top: Color, bottom: Color, opacity: Float) =
     background(Brush.verticalGradient(listOf(top.copy(alpha = opacity), bottom.copy(alpha = opacity))))

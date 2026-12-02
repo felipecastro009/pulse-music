@@ -91,6 +91,12 @@ O título editorial se transforma no título compacto ao se aproximar da linha d
 
 Consulte [Contratos](PROVIDER_CONTRACTS.md), [Internacionalização](INTERNATIONALIZATION.md), [Cache](CACHE_STRATEGY.md), [Licenciamento](LICENSE_REVIEW.md), [Prism](PRISM_AUDIT.md), [BitChord](BITCHORD_AUDIT.md) e [Proposta V10](V10_PROPOSAL.md). A aprovação externa da V8 e o primeiro provedor permanecem pendentes.
 
+## V12 · rótulos flutuantes
+
+- **V9-04-F03, paleta do indicador.** Prevalece `docs/COMPONENTS.md:33`, documento consolidado e fonte de maior precedência: a cápsula externa conserva o tom neutro, e o indicador e o texto ativo usam a paleta musical do mini player, com tema neutro antes da primeira reprodução. A nota de `V8_AUDIT_IN_V9` sobre a paleta da página e `FloatingTokens.navigationSelection` (sem uso no app) não a revogam. `FloatingNavigation` já segue essa regra.
+- **V9-04-F01, contraste.** O contraste é calculado sobre os tokens com composição alfa (`translucentContrast`), sobre conteúdo branco e preto, em `FloatingLabelContrastTest`. As opacidades da Opção F (navegação 0,89, mini player 0,965) atingem 4,5:1 nesses casos e foram mantidas.
+- **V9-04-F02, largura.** `FloatingTokens.navigationWidth` limita a navegação a 288dp, testado nas escalas de fonte 1,0 e 1,5 em `FloatingVisibilityTest`.
+
 ## RAES · decisões de infraestrutura autônoma
 
 - **DEC-RAES-001 (aprovada por Felipe em 2026-12-02).** O RAES autoriza commits locais em branches `raes/*`. `main` nunca é alterada; humanos integram `raes/integration` quando aprovarem. Sem push, force, reset destrutivo ou exclusão de branches. Isto substitui, para o RAES, a regra "sem commits sem solicitação" de AGENTS.md.

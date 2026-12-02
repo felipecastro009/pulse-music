@@ -36,6 +36,7 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.tooling.preview.Preview
@@ -85,6 +86,7 @@ internal object FloatingTokens {
     val missingArtwork = Tones(Color(0xFF121416), graphite, graphiteInk, graphiteInk, Color(0xFF25272B))
     val navigationHeight = 48.dp
     val navigationMaxWidth = 288.dp
+    fun navigationWidth(available: Dp) = available.coerceAtMost(navigationMaxWidth)
     val surface = Color(0xFF252628)
     val outline = Color(0xFF363739)
 

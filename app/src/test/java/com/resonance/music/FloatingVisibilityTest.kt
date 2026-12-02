@@ -1,5 +1,7 @@
 package com.resonance.music
 
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -27,5 +29,17 @@ class FloatingVisibilityTest {
             assertTrue(visible.miniPlayer)
             assertEquals(step == 0, visible.controlsInteractive)
         }
+    }
+
+    // V9-04-F02: the capsule measured ~308dp; the approved maximum is 288dp at any font scale.
+    @Test fun navigationWidthStaysAt288DpAcrossFontScales() {
+        for (fontScale in listOf(1f, 1.5f)) {
+            val density = Density(2.625f, fontScale)
+            for (screen in listOf(360.dp, 412.dp, 600.dp)) {
+                val available = with(density) { (screen - 32.dp).roundToPx().toDp() }
+                assertEquals(288.dp, FloatingTokens.navigationWidth(available))
+            }
+        }
+        assertEquals(268.dp, FloatingTokens.navigationWidth(268.dp))
     }
 }
