@@ -25,9 +25,13 @@ class FloatingLabelContrastTest {
     }
 
     @Test fun navigationLabelsKeepAaContrastOverAnyContent() {
-        // Graphite capsule for dark pages, cream capsule for light pages; no music pigment (worst translucent case).
-        listOf(Neutral, Neutral.copy(surface = Color.White)).forEach { page ->
-            val surface = FloatingTokens.navigationSurface(page)
+        // Graphite capsule for dark pages, cream capsule for light pages, without and with full music pigment.
+        // A white seed gives the lightest pigment the palette can produce, which lifts the graphite capsule most.
+        val music = listOf(null, Neutral, contextual(Color.White, false), contextual(Color(0xFFE0A020), true))
+        val surfaces = listOf(Neutral, Neutral.copy(surface = Color.White)).flatMap { page ->
+            music.map { FloatingTokens.navigationSurface(page, it, 1f) }
+        }
+        surfaces.forEach { surface ->
             // Mirrors FloatingNavigation: idle label ink at 74% alpha over the vertical tonal gradient.
             val ink = if (surface.luminance() < .25f) FloatingTokens.graphiteInk else readableOn(surface)
             val label = ink.copy(alpha = .74f)
