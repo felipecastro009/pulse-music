@@ -14,7 +14,8 @@ import org.junit.Rule
 import org.junit.Test
 
 class PrototypeNavigationTest {
-    @get:Rule val compose = createAndroidComposeRule<MainActivity>()
+    @get:Rule(order = 0) val offline = OfflineCatalogRule()
+    @get:Rule(order = 1) val compose = createAndroidComposeRule<MainActivity>()
 
     @Test fun playbackQueueAndLyricsShareState() {
         compose.onNodeWithContentDescription("Reproduzir Maré de Neon").performClick()

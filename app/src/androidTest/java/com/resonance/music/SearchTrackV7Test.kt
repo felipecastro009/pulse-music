@@ -15,7 +15,8 @@ import org.junit.Rule
 import org.junit.Test
 
 class SearchTrackV7Test {
-    @get:Rule val compose = createAndroidComposeRule<MainActivity>()
+    @get:Rule(order = 0) val offline = OfflineCatalogRule()
+    @get:Rule(order = 1) val compose = createAndroidComposeRule<MainActivity>()
 
     @Test fun searchKeepsArtworkAndDurationDuringPlaybackAndPause() {
         compose.onNodeWithText("Buscar").performClick()
