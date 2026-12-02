@@ -6,11 +6,29 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import java.util.Calendar
 
 class MusicModel(application: Application) : AndroidViewModel(application), PlaybackController {
-    // Home, library and playback stay on the simulated catalog; only Buscar consults MusicBrainz (debug pilot).
+    // Library and playback stay on the simulated catalog; Buscar, Home releases and real detail pages consult MusicBrainz (debug pilot).
     val catalog: CatalogRepository = Catalog
     val remote: MusicBrainzCatalog? = remoteSearchSource()
+    // Session memory cache: real records seen (titles for detail pages) and successful detail results; failures are retried.
+    val remoteRecords = mutableMapOf<String, Record>()
+    val remoteDetails = mutableMapOf<String, CatalogResult<*>>()
+    // Home "Lançamentos em alta": null while loading; any non-Success keeps the simulated shelf with the fallback label.
+    private val _trending = MutableStateFlow<CatalogResult<Record>?>(null)
+    val trending = _trending.asStateFlow()
+
+    init {
+        remote?.let { source ->
+            viewModelScope.launch {
+                val result = source.latestReleases(Calendar.getInstance().get(Calendar.YEAR))
+                (result as? CatalogResult.Success)?.items?.forEach { remoteRecords[it.id] = it }
+                _trending.value = result
+            }
+        }
+    }
     private val engine: PlaybackController = SimulatedPlaybackEngine(viewModelScope, catalog)
     override val playback get() = engine.playback
     override val progress get() = engine.progress

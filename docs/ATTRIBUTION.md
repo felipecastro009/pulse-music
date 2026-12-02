@@ -10,6 +10,8 @@ Texto de atribuição (pt-BR), usado também na interface:
 
 Rótulo curto exibido na Buscar quando há resultados reais (V15-09, build de debug): "Dados: MusicBrainz (CC0)", traduzido em todos os idiomas suportados (`mb_attribution`).
 
+Desde V15-11 o mesmo rótulo aparece na prateleira "Lançamentos em alta" da Home quando ela mostra lançamentos reais e nas páginas de Álbum e Artista abertas a partir de itens reais. Telas em fallback mostram "Catálogo simulado: MusicBrainz indisponível" no lugar da atribuição.
+
 Escopo do piloto (DEC-RAES-007): metadados de artistas, lançamentos (releases e release groups) e gravações, sem streaming e sem login.
 
 ## Licença por conjunto de dados

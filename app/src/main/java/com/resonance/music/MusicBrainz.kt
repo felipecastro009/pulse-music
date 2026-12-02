@@ -69,6 +69,13 @@ suspend fun MusicBrainzCatalog.searchRemote(query: String, after: RemoteSearch.R
     return RemoteSearch.Real(r.first, a.first, r.second, a.second)
 }
 
+// Home "Lançamentos em alta": official releases dated in the given year.
+suspend fun MusicBrainzCatalog.latestReleases(year: Int, limit: Int = 10): CatalogResult<Record> =
+    searchReleases("date:[$year-01-01 TO $year-12-31] AND status:official", null, limit)
+
+// Album page of a real release: CC0 metadata only, no cover (Cover Art Archive is out of scope) and no playback.
+data class RemoteRelease(val record: Record, val date: String, val type: String, val artist: Record?, val entries: List<TrackEntry>)
+
 // CC0 core data only: tags, genres, ratings and annotation are CC BY-NC-SA (V13-03-F03) and user-* require login.
 internal val MB_ALLOWED_INC = setOf("artist-credits", "recordings", "releases", "release-groups", "media", "isrcs", "labels")
 
@@ -136,17 +143,32 @@ class MusicBrainzCatalog(
         val offset = offsetOf(cursor) ?: return CatalogResult.Failure("Cursor inválido")
         val path = "release/" + URLEncoder.encode(releaseId, "UTF-8")
         return fetch(path, emptyMap(), musicBrainzInc("recordings", "artist-credits")) { json ->
-            val record = record(json)
-            val entries = json.list("media").flatMap { (it as? Map<*, *> ?: invalid()).list("tracks") }.map {
-                val track = it as? Map<*, *> ?: invalid()
-                val recording = track["recording"] as? Map<*, *> ?: invalid()
-                val artists = if (track["artist-credit"] != null) credits(track) else credits(json)
-                TrackEntry(track.text("id"), Track(recording.text("id"), track.text("title"), record, seconds(track), artists, artwork = null))
-            }
+            val entries = entries(json)
             if (entries.isEmpty()) return@fetch CatalogResult.Empty
             val start = offset.coerceAtMost(entries.size)
             val end = minOf(entries.size, start + limit)
             CatalogResult.Success(entries.subList(start, end), CatalogCursor("$end").takeIf { end < entries.size })
+        }
+    }
+
+    suspend fun release(releaseId: String): CatalogResult<RemoteRelease> {
+        val path = "release/" + URLEncoder.encode(releaseId, "UTF-8")
+        return fetch(path, emptyMap(), musicBrainzInc("recordings", "artist-credits", "release-groups")) { json ->
+            val group = json["release-group"] as? Map<*, *>
+            val credit = json.list("artist-credit").firstOrNull() as? Map<*, *>
+            val artist = credit?.let { c -> (c["artist"] as? Map<*, *>)?.let { Record(it.text("id"), "", c.text("name"), "", R.drawable.jade) } }
+            val release = RemoteRelease(record(json), json["date"] as? String ?: "", group?.get("primary-type") as? String ?: "", artist, entries(json))
+            CatalogResult.Success(listOf(release), null)
+        }
+    }
+
+    private fun entries(json: Map<*, *>): List<TrackEntry> {
+        val record = record(json)
+        return json.list("media").flatMap { (it as? Map<*, *> ?: invalid()).list("tracks") }.map {
+            val track = it as? Map<*, *> ?: invalid()
+            val recording = track["recording"] as? Map<*, *> ?: invalid()
+            val artists = if (track["artist-credit"] != null) credits(track) else credits(json)
+            TrackEntry(track.text("id"), Track(recording.text("id"), track.text("title"), record, seconds(track), artists, artwork = null))
         }
     }
 

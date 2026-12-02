@@ -38,8 +38,11 @@ Abordagens que não funcionaram. Não repetir sem uma razão nova.
 - **Causa:** o gate `build` só compila e a tarefa `gates` não grava nada; os agentes de auditoria não tinham ferramenta de escrita (FM-008).
 - **Mitigação:** gate builtin `apk_identity` grava `apk_identity.txt` (SHA-256, commit, tamanho) na evidência da tarefa e entra nos gates padrão de tarefas `gates` (`gates.py`, `planner.py`). Falha se o APK não existe.
 
-## FM-012: avaliação feita sobre um REPORT anterior à reexecução
-
-- **Sintoma:** a avaliação do Atlas e a V14-07 trataram V14-05 a V14-08 como BLOCKED e o hash do APK como ausente (`validation/raes/V14/REPORT.md:57-61`, `validation/raes/V14/reports/V14-07.md:3`), enquanto o REPORT regenerado registra todas DONE, com `instrumented=pass` na V14-06 (`validation/raes/V14/REPORT.md:12-19`).
-- **Causa:** ambas leram o `REPORT.md` gerado às 15:21 UTC, antes da reexecução parcial de V14-05 e V14-06; o REPORT regenerado é de 16:04 UTC.
-- **Mitigação:** auditorias e o Atlas leem o REPORT regenerado e o banco de evidências, nunca um REPORT com horário anterior ao do último gate.
+## V15: abordagens que não funcionaram
+- **V15-05** (0 tentativas, assinatura `None`): dependência bloqueada. Não repetir a mesma abordagem; replanejar com abordagem diferente.
+- **V15-06** (0 tentativas, assinatura `None`): dependência bloqueada. Não repetir a mesma abordagem; replanejar com abordagem diferente.
+- **V15-12** (1 tentativas, assinatura `None`): merge na integração falhou: Auto-merging docs/DECISIONS.md
+CONFLICT (content): Merge conflict in docs/DECISIONS.md
+Automatic merge failed; fix conflicts and then commit the result.
+. Não repetir a mesma abordagem; replanejar com abordagem diferente.
+- **V15-13** (0 tentativas, assinatura `None`): dependência bloqueada. Não repetir a mesma abordagem; replanejar com abordagem diferente.

@@ -10,3 +10,7 @@ Entradas V1 a V9 resumidas a partir de [HANDOFF](../HANDOFF.md). Entradas poster
 - V7. Navegação vertical, busca tipada, sonda de desempenho.
 - V8. Orbital, Proposta A, Sculpted, Opção F, política central de visibilidade, cabeçalho adaptativo.
 - V9. Fronteiras e preparação: contratos, i18n, cache, licenças, Data-Ready; sem carimbo de aprovação visual da V8.
+
+## V15 · Design Freeze com APK identificado, dívida visual e de acessibilidade, e auditoria dos critérios subjetivos · passed_with_blocked
+
+Fechada em 2026-12-02T16:24:54+00:00. 7/13 tarefas concluídas. Relatório: [REPORT](../validation/raes/V15/REPORT.md).
