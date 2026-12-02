@@ -110,10 +110,11 @@ internal fun TrackLabel(
     Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
         TrackText(track.title, MaterialTheme.typography.titleMedium.copy(fontSize = 16.sp),
             if (active) colors.accent else colors.ink, titleLines)
+        val artist = track.artistLabel.ifBlank { stringResource(R.string.unknown_artist) }
         val subtitle = when {
-            !track.available -> "${track.artistLabel} · Indisponível"
-            showDuration -> "${track.artistLabel} · ${track.durationLabel}"
-            else -> track.artistLabel
+            !track.available -> stringResource(R.string.track_unavailable, artist)
+            showDuration -> "$artist · ${track.durationLabel}"
+            else -> artist
         }
         TrackText(subtitle, MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp), colors.trackSecondary)
     }

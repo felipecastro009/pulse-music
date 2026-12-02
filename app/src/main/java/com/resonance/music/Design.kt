@@ -409,13 +409,14 @@ internal fun MusicActionGroup(
             ) {
                 Icon(Icons.Default.PlayArrow, null)
                 Spacer(Modifier.width(4.dp))
-                Text("Reproduzir")
+                Text(androidx.compose.ui.res.stringResource(R.string.play))
             }
             if (!compact) {
                 Spacer(Modifier.weight(1f))
-                Glyph(Icons.Default.Shuffle, "Reproduzir em ordem aleatória", colors.ink, shuffle)
+                Glyph(Icons.Default.Shuffle, androidx.compose.ui.res.stringResource(R.string.play_shuffled), colors.ink, shuffle)
                 Glyph(if (saved) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-                    if (saved) "Remover da biblioteca" else "Salvar na biblioteca", colors.ink, save)
+                    androidx.compose.ui.res.stringResource(if (saved) R.string.remove_from_library else R.string.save_to_library),
+                    colors.ink, save)
             }
             more(compact)
         }
@@ -452,7 +453,7 @@ private fun ActionGroupPreview() {
                 contextual(Color(0xFFFFB77C), false), contextual(Color(0xFF9060C6), false)
             ).forEach { colors ->
                 MusicActionGroup(colors, false, {}, {}, {}) {
-                    Glyph(Icons.Default.MoreVert, "Mais opções", colors.ink) {}
+                    Glyph(Icons.Default.MoreVert, androidx.compose.ui.res.stringResource(R.string.more_options), colors.ink) {}
                 }
             }
         }

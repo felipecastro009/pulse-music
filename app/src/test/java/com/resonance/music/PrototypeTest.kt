@@ -52,7 +52,8 @@ class PrototypeTest {
         val unavailable = entries.first { !it.track.available }.track
         assertNull(unavailable.artwork)
         assertEquals("—", unavailable.durationLabel)
-        assertEquals("Artista desconhecido", unavailable.artistLabel)
+        // The domain keeps no UI text; the localized fallback lives in R.string.unknown_artist.
+        assertEquals("", unavailable.artistLabel)
     }
 
     @Test fun clearUpcomingPreservesTheCurrentOccurrenceAndHistory() {

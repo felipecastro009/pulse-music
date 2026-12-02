@@ -14,7 +14,8 @@ data class Track(
     val artwork: ArtKey? = record.art,
     val available: Boolean = true
 ) {
-    val artistLabel get() = artists.joinToString(", ").ifBlank { "Artista desconhecido" }
+    // Blank when no artist is credited; the UI shows the localized fallback (R.string.unknown_artist).
+    val artistLabel get() = artists.joinToString(", ")
     val durationLabel get() = if (seconds > 0) formatTime(seconds) else "—"
 }
 

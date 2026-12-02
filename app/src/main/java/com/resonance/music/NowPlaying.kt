@@ -274,16 +274,18 @@ internal fun Player(
                 }, color = colors.ink.copy(alpha = .79f), style = MaterialTheme.typography.labelSmall)
                 Spacer(Modifier.heightIn(min = 5.dp).weight(.28f))
                 Row(Modifier.fillMaxWidth().then(chromeLayer).clip(RoundedCornerShape(18.dp)).background(colors.container)) {
-                    PlaybackAction(Icons.Default.Lyrics, "Letras", colors.ink) { open("lyrics") }
-                    PlaybackAction(Icons.Default.Shuffle, "Ordem", if (playback.shuffled) colors.accent else colors.ink,
-                        if (playback.shuffled) "Aleatória" else "Original", model::shuffle)
+                    PlaybackAction(Icons.Default.Lyrics, stringResource(R.string.lyrics), colors.ink) { open("lyrics") }
+                    PlaybackAction(Icons.Default.Shuffle, stringResource(R.string.order), if (playback.shuffled) colors.accent else colors.ink,
+                        stringResource(if (playback.shuffled) R.string.order_shuffled else R.string.order_original),
+                        playback.shuffled, model::shuffle)
                     PlaybackAction(if (playback.repeat == RepeatMode.One) Icons.Default.RepeatOne else Icons.Default.Repeat,
-                        "Repetir", if (playback.repeat == RepeatMode.Off) colors.ink else colors.accent, when (playback.repeat) {
-                            RepeatMode.Off -> "Desativado"
-                            RepeatMode.All -> "Fila"
-                            RepeatMode.One -> "Uma faixa"
-                        }, model::repeat)
-                    PlaybackAction(Icons.Default.Share, "Enviar", colors.ink) {
+                        stringResource(R.string.repeat), if (playback.repeat == RepeatMode.Off) colors.ink else colors.accent,
+                        stringResource(when (playback.repeat) {
+                            RepeatMode.Off -> R.string.repeat_off
+                            RepeatMode.All -> R.string.repeat_queue
+                            RepeatMode.One -> R.string.repeat_one
+                        }), playback.repeat != RepeatMode.Off, model::repeat)
+                    PlaybackAction(Icons.Default.Share, stringResource(R.string.share), colors.ink) {
                         val send = Intent(Intent.ACTION_SEND).setType("text/plain")
                             .putExtra(Intent.EXTRA_TEXT, "${track.title} · ${track.artistLabel}")
                         context.startActivity(Intent.createChooser(send, null))
@@ -301,9 +303,8 @@ internal fun Player(
 @Composable
 private fun RowScope.PlaybackAction(
     icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, tint: Color,
-    selection: String? = null, onClick: () -> Unit
+    selection: String? = null, isSelected: Boolean = false, onClick: () -> Unit
 ) {
-    val isSelected = selection != null && selection !in listOf("Original", "Desativado")
     val fill by animateColorAsState(if (isSelected) tint.copy(alpha = .14f) else Color.Transparent,
         tween(MotionSystem.state), label = "ação do player")
     Column(
@@ -373,11 +374,12 @@ private fun PlayerControls(model: MusicModel, playing: Boolean, colors: Tones,
         val width = ((maxWidth - gap * 2) / 3).coerceAtMost(112.dp)
         val height = (width * .71f).coerceAtLeast(60.dp)
         val side = (width * .57f).coerceAtLeast(48.dp)
+        val toggleLabel = stringResource(if (playing) R.string.pause else R.string.play)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(gap)) {
             SidePlaybackButton(width, side, true, colors, model::previous)
             Box(Modifier.width(width).height(height).clip(RoundedCornerShape(corner))
                 .clickable(role = Role.Button, onClick = model::toggle)
-                .semantics { contentDescription = if (playing) "Pausar" else "Reproduzir" },
+                .semantics { contentDescription = toggleLabel },
                 contentAlignment = Alignment.Center) {
                 PlaybackFace(playing, colors, RoundedCornerShape(corner), 31.dp,
                     Modifier.fillMaxSize().onGloballyPositioned {
@@ -414,7 +416,7 @@ private fun SidePlaybackButton(width: Dp, height: Dp, previous: Boolean, colors:
     Box(modifier.width(width).height(height).clip(shape).background(fill)
         .clickable(role = Role.Button, onClick = onClick), contentAlignment = Alignment.Center) {
         Icon(if (previous) Icons.Default.SkipPrevious else Icons.Default.SkipNext,
-            if (previous) "Faixa anterior" else "Próxima faixa", Modifier.size(23.dp), tint = readableOn(fill))
+            stringResource(if (previous) R.string.previous_track else R.string.next_track), Modifier.size(23.dp), tint = readableOn(fill))
     }
 }
 
@@ -447,6 +449,7 @@ internal fun ExpressiveProgress(
         }
     }
     val slider = remember { SliderState() }
+    val progressLabel = stringResource(R.string.track_progress)
     LaunchedEffect(slider, fraction) {
         snapshotFlow { fraction.value }.collect { slider.value = it }
     }
@@ -460,7 +463,7 @@ internal fun ExpressiveProgress(
             onValueChange = { slider.value = it; model.seek(it) },
             onValueChangeFinished = { haptics.performHapticFeedback(HapticFeedbackType.SegmentTick) },
             modifier = Modifier.fillMaxWidth().height(if (compact) 20.dp else 48.dp)
-                .semantics { contentDescription = "Progresso da faixa" },
+                .semantics { contentDescription = progressLabel },
             thumb = { Box(Modifier.size(if (compact) 7.dp else 12.dp).background(colors.accent, CircleShape)) },
             track = { state ->
                 Canvas(Modifier.fillMaxWidth().height(16.dp)) {
@@ -544,7 +547,10 @@ internal fun QueueScreen(model: MusicModel, playback: Playback, back: () -> Unit
     var tab by rememberSaveable { mutableStateOf("Fila atual") }
     val haptics = LocalHapticFeedback.current
     val currentColors = tones(playback.track.record)
+    // Internal tab keys stay stable; only the visible labels are localized.
     val destinations = listOf("Fila atual", "Histórico", "Recomendações")
+    val destinationLabels = listOf(R.string.queue_current, R.string.queue_history, R.string.queue_recommendations)
+        .map { stringResource(it) }
     val upcoming = remember(playback.entryIds, playback.index) {
         playback.entryIds.mapIndexed { index, id -> id to index }.drop(playback.index + 1)
     }
@@ -552,24 +558,25 @@ internal fun QueueScreen(model: MusicModel, playback: Playback, back: () -> Unit
     var confirmClear by rememberSaveable { mutableStateOf(false) }
     if (confirmClear) AlertDialog(
         onDismissRequest = { confirmClear = false },
-        title = { Text("Limpar a fila?") },
-        text = { Text("As próximas faixas serão removidas. A faixa atual e o histórico serão preservados.") },
+        title = { Text(stringResource(R.string.clear_queue_title)) },
+        text = { Text(stringResource(R.string.clear_queue_message)) },
         confirmButton = { TextButton(onClick = {
             model.clearUpcoming()
             confirmClear = false
             haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-        }) { Text("Limpar fila") } },
-        dismissButton = { TextButton(onClick = { confirmClear = false }) { Text("Cancelar") } }
+        }) { Text(stringResource(R.string.clear_queue)) } },
+        dismissButton = { TextButton(onClick = { confirmClear = false }) { Text(stringResource(R.string.cancel)) } }
     )
     Column(Modifier.fillMaxSize().background(Neutral.surface)) {
-        ContentTopBar("Fila", Neutral, back, titleStyle = MaterialTheme.typography.headlineSmall) {
-            if (upcoming.isNotEmpty()) Glyph(Icons.Default.PlaylistRemove, "Limpar fila", Neutral.ink) {
+        ContentTopBar(stringResource(R.string.queue), Neutral, back, titleStyle = MaterialTheme.typography.headlineSmall) {
+            if (upcoming.isNotEmpty()) Glyph(Icons.Default.PlaylistRemove, stringResource(R.string.clear_queue), Neutral.ink) {
                 confirmClear = true
             }
         }
-        QueueDestinations(destinations, tab, queueColors) {
-            if (it != tab) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-            tab = it
+        QueueDestinations(destinationLabels, destinationLabels[destinations.indexOf(tab)], queueColors) {
+            val next = destinations[destinationLabels.indexOf(it)]
+            if (next != tab) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+            tab = next
         }
         val queueScroll = rememberLazyListState()
         LazyColumn(Modifier.weight(1f).scrollAwareContinuity(queueScroll, lowerControls = 8.dp),
@@ -585,12 +592,12 @@ internal fun QueueScreen(model: MusicModel, playback: Playback, back: () -> Unit
                         derivedStateOf { upcomingSeconds + (playback.track.seconds * (1f - progress)).toInt().coerceAtLeast(0) }
                     }
                     Row(Modifier.fillMaxWidth().padding(end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.weight(1f)) { SectionTitle("Próximas na fila (${upcoming.size})") }
-                        Text("${formatTime(secondsLeft)} restantes", color = NeutralMuted, style = MaterialTheme.typography.labelMedium)
+                        Box(Modifier.weight(1f)) { SectionTitle(stringResource(R.string.up_next_count, upcoming.size)) }
+                        Text(stringResource(R.string.time_remaining, formatTime(secondsLeft)), color = NeutralMuted, style = MaterialTheme.typography.labelMedium)
                     }
                 }
                 if (upcoming.isEmpty()) item {
-                    Text("A fila termina após esta faixa.", Modifier.padding(16.dp), color = NeutralMuted)
+                    Text(stringResource(R.string.queue_ends), Modifier.padding(16.dp), color = NeutralMuted)
                 }
                 items(upcoming, key = { it.first }) { (entryId, index) ->
                     val track = playback.queue[index]
@@ -600,6 +607,9 @@ internal fun QueueScreen(model: MusicModel, playback: Playback, back: () -> Unit
                     var distance by remember { mutableFloatStateOf(0f) }
                     var rowHeight by remember { mutableIntStateOf(0) }
                     var raised by remember { mutableStateOf(false) }
+                    val reorderLabel = stringResource(R.string.reorder_item, track.title)
+                    val moveUpLabel = stringResource(R.string.move_up)
+                    val moveDownLabel = stringResource(R.string.move_down)
                     val settle by animateFloatAsState(distance, MotionSystem.spatial(), label = "fila")
                     Box(Modifier.animateItem(placementSpec = if (raised) null else MotionSystem.spatial())
                         .zIndex(if (raised) 1f else 0f)
@@ -644,24 +654,24 @@ internal fun QueueScreen(model: MusicModel, playback: Playback, back: () -> Unit
                                         }
                                     }
                                 }.semantics {
-                                    contentDescription = "Reordenar ${track.title}"
+                                    contentDescription = reorderLabel
                                     customActions = listOfNotNull(
-                                        if (canUp) CustomAccessibilityAction("Mover acima") { move(index - 1) } else null,
-                                        if (canDown) CustomAccessibilityAction("Mover abaixo") { move(index + 1) } else null
+                                        if (canUp) CustomAccessibilityAction(moveUpLabel) { move(index - 1) } else null,
+                                        if (canDown) CustomAccessibilityAction(moveDownLabel) { move(index + 1) } else null
                                     )
                                 }, contentAlignment = Alignment.Center
                             ) { Icon(Icons.Default.DragIndicator, null) }
                         }) {
-                            TrackAction(Icons.Default.Close, "Remover ${track.title} da fila", Neutral.ink) { model.remove(index) }
+                            TrackAction(Icons.Default.Close, stringResource(R.string.remove_from_queue, track.title), Neutral.ink) { model.remove(index) }
                         }
                     }
                 }
             } else {
                 val tracks = if (tab == "Histórico") playback.history else model.catalog.tracks.filter { it !in playback.queue }
-                if (tracks.isEmpty()) item { Text("Nenhuma faixa por aqui.", Modifier.padding(16.dp)) }
+                if (tracks.isEmpty()) item { Text(stringResource(R.string.no_tracks_here), Modifier.padding(16.dp)) }
                 items(tracks) { track ->
                     QueueTrackItem(track, Neutral, onClick = { model.play(model.catalog.tracksFor(track.record), track) }) {
-                        if (track.available) TrackAction(Icons.Default.Add, "Adicionar à fila", Neutral.ink) { model.enqueue(track) }
+                        if (track.available) TrackAction(Icons.Default.Add, stringResource(R.string.add_to_queue), Neutral.ink) { model.enqueue(track) }
                     }
                 }
             }
@@ -671,12 +681,12 @@ internal fun QueueScreen(model: MusicModel, playback: Playback, back: () -> Unit
                 .background(FloatingTokens.surface).border(1.dp, FloatingTokens.outline, CircleShape)
                 .padding(4.dp), verticalAlignment = Alignment.CenterVertically
         ) {
-            val repeatLabel = when (playback.repeat) {
-                RepeatMode.Off -> "Repetir"
-                RepeatMode.All -> "Repetir fila"
-                RepeatMode.One -> "Repetir faixa"
-            }
-            QueueToggle(Icons.Default.Shuffle, if (playback.shuffled) "Aleatório ativo" else "Aleatório",
+            val repeatLabel = stringResource(when (playback.repeat) {
+                RepeatMode.Off -> R.string.repeat
+                RepeatMode.All -> R.string.repeat_queue_action
+                RepeatMode.One -> R.string.repeat_track_action
+            })
+            QueueToggle(Icons.Default.Shuffle, stringResource(if (playback.shuffled) R.string.shuffle_on else R.string.shuffle_label),
                 playback.shuffled, queueColors) {
                 model.shuffle()
                 haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
@@ -733,7 +743,7 @@ private fun QueueNowPlaying(model: MusicModel, playback: Playback, colors: Tones
         .border(1.dp, FloatingTokens.outline, shape).padding(start = 14.dp, end = 14.dp, top = 14.dp, bottom = 2.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(7.dp).background(colors.accent, CircleShape))
-            Text("TOCANDO AGORA", Modifier.weight(1f).padding(start = 7.dp),
+            Text(stringResource(R.string.now_playing).uppercase(), Modifier.weight(1f).padding(start = 7.dp),
                 color = colors.accent, style = MaterialTheme.typography.labelMedium, letterSpacing = 1.sp)
             Text(track.durationLabel, color = NeutralMuted, style = MaterialTheme.typography.labelMedium)
         }
@@ -750,7 +760,7 @@ private fun QueueNowPlaying(model: MusicModel, playback: Playback, colors: Tones
                     containerColor = colors.accent, contentColor = colors.onAccent
                 )) {
                 Icon(if (playback.playing) Icons.Default.Pause else Icons.Default.PlayArrow,
-                    if (playback.playing) "Pausar" else "Reproduzir", Modifier.size(22.dp))
+                    stringResource(if (playback.playing) R.string.pause else R.string.play), Modifier.size(22.dp))
             }
         }
         ExpressiveProgress(model, playback, colors, queue = true)
@@ -796,7 +806,7 @@ internal fun LyricsScreen(model: MusicModel, playback: Playback, back: () -> Uni
         Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.background(colors.elevated, CircleShape)) {
-                Glyph(Icons.AutoMirrored.Filled.ArrowBack, "Voltar", colors.ink, back)
+                Glyph(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back), colors.ink, back)
             }
             Spacer(Modifier.weight(1f))
             Row(
@@ -812,11 +822,11 @@ internal fun LyricsScreen(model: MusicModel, playback: Playback, back: () -> Uni
             Spacer(Modifier.width(48.dp))
         }
         if (presentation == LyricsPresentation.Unavailable) {
-            ContentNotice("Letra indisponível", "A faixa continua disponível no player.", modifier = Modifier.weight(1f))
+            ContentNotice(stringResource(R.string.lyrics_unavailable), stringResource(R.string.lyrics_unavailable_hint), modifier = Modifier.weight(1f))
         } else if (presentation == LyricsPresentation.Plain) {
             LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 22.dp, vertical = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                item { Text("Letra fictícia sem sincronização", color = colors.accent, style = MaterialTheme.typography.labelLarge) }
+                item { Text(stringResource(R.string.lyrics_unsynced), color = colors.accent, style = MaterialTheme.typography.labelLarge) }
                 items(verses) { Text(it, color = colors.ink, style = MaterialTheme.typography.titleLarge) }
             }
         } else BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
@@ -867,7 +877,7 @@ internal fun LyricsScreen(model: MusicModel, playback: Playback, back: () -> Uni
         if (!sync && presentation == LyricsPresentation.Synced) FilledTonalButton(
             onClick = { sync = true }, modifier = Modifier.align(Alignment.CenterHorizontally),
             colors = ButtonDefaults.filledTonalButtonColors(containerColor = colors.selected, contentColor = colors.ink)
-        ) { Text("Retomar sincronização") }
+        ) { Text(stringResource(R.string.resume_sync)) }
         Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
             .clip(RoundedCornerShape(22.dp)).background(Brush.verticalGradient(
                 listOf(colors.container.copy(alpha = .66f), colors.elevated)
