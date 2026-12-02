@@ -113,6 +113,24 @@ internal object FloatingTokens {
         return lerp(base, target, amount * presence)
     }
 
+    class NavigationColors(val surface: Color, val ink: Color, val selection: Color, val selectedInk: Color)
+
+    /** Returns the capsule colors; the active label falls back toward [NavigationColors.ink] until it keeps 4.5:1 on its pill. */
+    fun navigationColors(context: Tones, music: Tones?, presence: Float): NavigationColors {
+        val surface = navigationSurface(context, music, presence)
+        val dark = surface.luminance() < .25f
+        val ink = if (dark) graphiteInk else readableOn(surface)
+        val rawAccent = music?.accent ?: ink
+        val contextualAccent = if (contrast(rawAccent, surface) >= 4.5f) rawAccent
+            else lerp(music?.container ?: surface, ink, .70f)
+        val musicalAccent = lerp(ink, contextualAccent, presence)
+        val idleSelection = if (dark) graphiteSelected else lerp(surface, ink, .14f)
+        val selection = lerp(idleSelection, lerp(surface, musicalAccent, .15f), presence)
+        val selectedInk = listOf(musicalAccent, lerp(musicalAccent, ink, .46f))
+            .firstOrNull { contrast(it, selection) >= 4.5f } ?: ink
+        return NavigationColors(surface, ink, selection, selectedInk)
+    }
+
     fun orbitalSurface(music: Tones) = lerp(music.surface, music.container, .32f)
     fun sideControl(music: Tones) = lerp(music.surface, Color.Black, .40f)
     fun primaryControl(music: Tones) = music.accent
@@ -151,13 +169,37 @@ internal fun contextual(seed: Color, light: Boolean): Tones {
         (seed.blue - channelMin) / range
     )
     val tinted = lerp(seed, chroma, .24f)
-    val surface = if (light) lerp(tinted, Color(0xFFEABA59), .64f) else lerp(tinted, Color(0xFF080C10), .65f)
-    val ink = if (contrast(surface, Color(0xFF14100A)) >= 4.5f) Color(0xFF14100A) else Color.White
-    val container = lerp(surface, ink, .10f)
+    val anchor = if (light) Color(0xFFEABA59) else Color(0xFF080C10)
+    val start = if (light) .64f else .65f
     val highlight = lerp(tinted, Color.White, .48f)
-    val accent = if (light) Color(0xFF291A04)
-        else if (contrast(highlight, container) >= 4.5f) highlight else Color.White
-    return Tones(surface, container, ink, accent, readableOn(accent))
+    // V9-04-F01 tonal protection: pull the surface toward its anchor until the mini player labels keep 4.5:1.
+    val candidates = (0..9).map { step ->
+        val surface = lerp(tinted, anchor, start + (1f - start) * step / 9f)
+        val ink = if (contrast(surface, Color(0xFF14100A)) >= 4.5f) Color(0xFF14100A) else Color.White
+        val container = lerp(surface, ink, .10f)
+        val accent = if (light) Color(0xFF291A04)
+            else if (contrast(highlight, container) >= 4.5f) highlight else Color.White
+        Tones(surface, container, ink, accent, readableOn(accent))
+    }
+    return candidates.firstOrNull { miniLabelsLegible(it) } ?: candidates.last()
+}
+
+/** Mini player translucency of the Hybrid and Tonal continuity modes (Adaptive Hybrid Option F). */
+internal const val MiniTranslucency = .965f
+
+/** Returns the palette as [tones] renders it: the ink is recomputed against the container. */
+internal fun rendered(palette: Tones) =
+    Tones(palette.surface, palette.container, readableOn(palette.container), palette.accent, readableOn(palette.accent))
+
+/** True when both mini player labels keep 4.5:1 on both gradient stops over the lightest and darkest content. */
+internal fun miniLabelsLegible(palette: Tones, opacity: Float = MiniTranslucency): Boolean {
+    val colors = rendered(palette)
+    val labels = listOf(colors.ink, lerp(colors.ink, colors.container, .12f))
+    return listOf(FloatingTokens.miniTop(colors), miniPlayerBase(colors)).all { stop ->
+        labels.all { label ->
+            listOf(Color.White, Color.Black).all { translucentContrast(label, stop, opacity, it) >= 4.5f }
+        }
+    }
 }
 
 private fun loadTones(resources: Resources, record: Record): Tones =

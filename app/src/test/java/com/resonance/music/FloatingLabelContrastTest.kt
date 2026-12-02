@@ -24,37 +24,44 @@ class FloatingLabelContrastTest {
         assertTrue(edge.miniOpacity < 1f)
     }
 
+    // Saturated primaries and secondaries, the mustard seed and white, in light and dark contextual palettes.
+    private val seeds = listOf(0xFFFF0000, 0xFF00FF00, 0xFF0000FF, 0xFFFFFF00, 0xFF00FFFF, 0xFFFF00FF,
+        0xFFE0A020, 0xFFFFFFFF, 0xFF808080).map { Color(it) }
+    private val palettes = seeds.flatMap { listOf(contextual(it, true), contextual(it, false)) }
+
     @Test fun navigationLabelsKeepAaContrastOverAnyContent() {
-        // Graphite capsule for dark pages, cream capsule for light pages, without and with full music pigment.
-        // A white seed gives the lightest pigment the palette can produce, which lifts the graphite capsule most.
-        val music = listOf(null, Neutral, contextual(Color.White, false), contextual(Color(0xFFE0A020), true))
-        val surfaces = listOf(Neutral, Neutral.copy(surface = Color.White)).flatMap { page ->
-            music.map { FloatingTokens.navigationSurface(page, it, 1f) }
-        }
-        surfaces.forEach { surface ->
-            // Mirrors FloatingNavigation: idle label ink at 74% alpha over the vertical tonal gradient.
-            val ink = if (surface.luminance() < .25f) FloatingTokens.graphiteInk else readableOn(surface)
-            val label = ink.copy(alpha = .74f)
-            listOf(lerp(surface, ink, .045f), surface).forEach { stop ->
-                backdrops.forEach { backdrop ->
-                    val ratio = translucentContrast(label, stop, edge.navigationOpacity, backdrop)
-                    assertTrue("navegação $surface sobre $backdrop: $ratio", ratio >= 4.5f)
+        // Graphite capsule for dark pages, cream capsule for light pages, without, during and with full music pigment.
+        val pages = listOf(Neutral, Neutral.copy(surface = Color.White)) + palettes.map(::rendered)
+        val music = listOf(null, Neutral) + palettes.map(::rendered)
+        pages.forEach { page ->
+            music.forEach { pigment ->
+                listOf(0f, .5f, 1f).forEach { presence ->
+                    val colors = FloatingTokens.navigationColors(page, pigment, presence)
+                    // Idle labels: ink at 74% alpha over the vertical tonal gradient of the translucent capsule.
+                    val label = colors.ink.copy(alpha = .74f)
+                    listOf(lerp(colors.surface, colors.ink, .045f), colors.surface).forEach { stop ->
+                        backdrops.forEach { backdrop ->
+                            val ratio = translucentContrast(label, stop, edge.navigationOpacity, backdrop)
+                            assertTrue("navegação ${colors.surface} sobre $backdrop: $ratio", ratio >= 4.5f)
+                        }
+                    }
+                    // Active label sits on the opaque selection pill.
+                    val active = contrast(colors.selectedInk, colors.selection)
+                    assertTrue("aba ativa ${colors.selection}: $active", active >= 4.5f)
                 }
             }
         }
     }
 
     @Test fun miniPlayerLabelsKeepAaContrastOverAnyContent() {
-        listOf(Neutral, FloatingTokens.missingArtwork).forEach { colors ->
-            val labels = listOf(colors.ink, lerp(colors.ink, colors.container, .12f))
-            listOf(FloatingTokens.miniTop(colors), miniPlayerBase(colors)).forEach { stop ->
-                labels.forEach { label ->
-                    backdrops.forEach { backdrop ->
-                        val ratio = translucentContrast(label, stop, edge.miniOpacity, backdrop)
-                        assertTrue("mini player $stop sobre $backdrop: $ratio", ratio >= 4.5f)
-                    }
-                }
-            }
+        (listOf(Neutral, FloatingTokens.missingArtwork) + palettes).forEach { palette ->
+            assertTrue("mini player $palette", miniLabelsLegible(palette, edge.miniOpacity))
         }
+    }
+
+    @Test fun tonalProtectionOnlyMovesFailingPalettes() {
+        // A palette that already passes keeps the approved .64/.65 anchor mix.
+        val seed = Color(0xFF808080)
+        assertEquals(lerp(seed, Color(0xFF080C10), .65f).luminance(), contextual(seed, false).surface.luminance(), .002f)
     }
 }
