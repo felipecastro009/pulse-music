@@ -6,7 +6,7 @@ Kotlin + Jetpack Compose + Material 3 Expressive, Gradle wrapper, Kotlin DSL, ve
 
 ## Estado implementado na V3
 
-O protótipo Android funciona offline com catálogo fictício, busca local, favoritos e buscas recentes persistidos, fila controlada pelo estado de reprodução simulado e versos fictícios. O `Catalog` fornece dados determinísticos e o `MusicModel` concentra o estado do protótipo, com persistência local via `SharedPreferences`. A V3 refina a interface e o movimento, incluindo as transições do player e da biblioteca. A separação abaixo orienta trabalho futuro. [Handoff da V3](../HANDOFF.md) · [Evidências da V3](../validation/ui-review-v3/REPORT.md)
+O protótipo Android funciona offline com catálogo fictício, busca local, favoritos e buscas recentes persistidos, fila controlada pelo estado de reprodução simulado e versos fictícios. O `Catalog` fornece dados determinísticos e o `MusicModel` concentra o estado do protótipo, com persistência local via `SharedPreferences`. A V3 refina a interface e o movimento, incluindo as transições do player e da biblioteca. A separação abaixo orienta trabalho futuro. [Handoff da V3](../HANDOFF.md) · Evidências da V3: `validation/ui-review-v3/REPORT.md` (fora do repositório versionado)
 
 ## Direção futura aprovada
 
@@ -37,3 +37,19 @@ As três abas usam grafos de exploração separados. O AppScaffold identifica o 
 ## V9 · fronteiras e preparação
 
 Consulte [Contratos](PROVIDER_CONTRACTS.md), [Internacionalização](INTERNATIONALIZATION.md), [Cache](CACHE_STRATEGY.md), [Licenciamento](LICENSE_REVIEW.md), [Prism](PRISM_AUDIT.md), [BitChord](BITCHORD_AUDIT.md) e [Proposta V10](V10_PROPOSAL.md). A aprovação externa da V8 e o primeiro provedor permanecem pendentes.
+
+## V16 · CatalogRepository e mapeamento de arte na UI
+
+Estado no início da V16 (lido no código):
+
+- `CatalogRepository` é a interface de catálogo (`Catalog.kt:59`). Há duas implementações: o singleton fictício `Catalog` (`Catalog.kt:104`) e o adaptador do piloto MusicBrainz (`MusicBrainz.kt:97`). `MusicModel`, `Playback`, `DemoFixtures` e as telas de exploração recebem o repositório por parâmetro (`MusicModel.kt:14`, `Playback.kt:70`, `DataReadiness.kt:25`, `Browse.kt:56`).
+- O domínio ainda carrega recursos Android: `Record.art` é um `Int` de `R.drawable` (`Catalog.kt:7`), e a UI compara `record.art == R.drawable.mustard` (`Design.kt:242`) (V9-03-F02, V15-03-F01). Em Browse.kt, NowPlaying.kt e MainActivity.kt não há chamadas `Catalog.`; a única fica em `MusicBrainz.kt`, e `MusicModel` usa `Catalog` como valor padrão do repositório (V9-03-F01 a reconfirmar na V16-08).
+
+Arquitetura-alvo (em implementação na V16-01):
+
+- O domínio (`MusicModel.kt` e o modelo de `MusicBrainz.kt`) não importa `android.*` nem referencia `R.drawable` ou `R.mipmap`. A arte é identificada por uma chave neutra de domínio.
+- A UI resolve essa chave para o recurso visual em um único mapeamento na camada de apresentação, que também concentra regras visuais hoje baseadas em comparação de drawable.
+- Browse.kt, NowPlaying.kt e MainActivity.kt acessam dados só por `CatalogRepository`, sem referência direta ao singleton `Catalog`.
+- Os textos visíveis vêm de `R.string`/`stringResource`, inclusive a etiqueta de simulação.
+
+Os critérios verificáveis por grep estão em [V16-PLAN](plans/V16-PLAN.md) (linhas 10 a 12). Esta seção deve ser revista quando a V16-01 for integrada.

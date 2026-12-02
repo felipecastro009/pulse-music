@@ -41,7 +41,7 @@ Os nomes Kotlin indicados foram localizados na árvore da branch `main`. A audit
 
 ## Licenciamento e escopo
 
-Os repositórios Prism e BitChord identificam suas licenças como GPLv3 (GPL-3.0). A aprovação como referência de estudo vale para a investigação técnica. Qualquer reutilização direta de código exige análise prévia da licença aplicável à revisão e aos arquivos escolhidos, incluindo suas implicações para distribuição, e aprovação explícita antes de incorporar código. [Licença do Prism](https://github.com/Yigder/Prism) · [Licença do BitChord](https://github.com/kushagrasinghx/BitChord)
+Os repositórios Prism e BitChord identificam suas licenças como GPLv3 (GPL-3.0). A aprovação como referência de estudo vale para a investigação técnica. Qualquer reutilização direta de código exige análise prévia da licença aplicável à revisão e aos arquivos escolhidos, incluindo suas implicações para distribuição, e aprovação explícita antes de incorporar código. [Licença do Prism](https://github.com/Yigder/Prism/blob/38b926d082106074d33cdff68e88a2577968dbc0/LICENSE) · [Licença do BitChord](https://github.com/kushagrasinghx/BitChord/blob/a085ac6fa7690f017f10ad49a22992c68061cd5f/LICENSE)
 
 A auditoria aprofundada é futura. A V3 permanece voltada a UI/UX e Motion Design com dados simulados. [Roadmap](ROADMAP.md) · [Arquitetura](ARCHITECTURE.md)
 
