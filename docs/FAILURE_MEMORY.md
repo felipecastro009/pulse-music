@@ -37,9 +37,3 @@ Abordagens que não funcionaram. Não repetir sem uma razão nova.
 - **Sintoma:** V12, V13 e V14 ficaram sem Design Freeze porque a Lens não achou o SHA-256 do APK, exigido pela DEC-RAES-008 para a referência substituta.
 - **Causa:** o gate `build` só compila e a tarefa `gates` não grava nada; os agentes de auditoria não tinham ferramenta de escrita (FM-008).
 - **Mitigação:** gate builtin `apk_identity` grava `apk_identity.txt` (SHA-256, commit, tamanho) na evidência da tarefa e entra nos gates padrão de tarefas `gates` (`gates.py`, `planner.py`). Falha se o APK não existe.
-
-## FM-012: avaliação feita sobre um REPORT anterior à reexecução
-
-- **Sintoma:** a avaliação do Atlas e a V14-07 trataram V14-05 a V14-08 como BLOCKED e o hash do APK como ausente (`validation/raes/V14/REPORT.md:57-61`, `validation/raes/V14/reports/V14-07.md:3`), enquanto o REPORT regenerado registra todas DONE, com `instrumented=pass` na V14-06 (`validation/raes/V14/REPORT.md:12-19`).
-- **Causa:** ambas leram o `REPORT.md` gerado às 15:21 UTC, antes da reexecução parcial de V14-05 e V14-06; o REPORT regenerado é de 16:04 UTC.
-- **Mitigação:** auditorias e o Atlas leem o REPORT regenerado e o banco de evidências, nunca um REPORT com horário anterior ao do último gate.
