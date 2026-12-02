@@ -86,8 +86,8 @@ class CatalogContractTest {
 
     @Test fun engineDoesNotDependOnCatalogSizeOrOrder() {
         val small = object : CatalogRepository by Catalog {
-            val a = Record("a", "A", "Artista A", "G", 0)
-            val b = Record("b", "B", "Artista B", "G", 0)
+            val a = Record("a", "A", "Artista A", "G", ArtKey.Jade)
+            val b = Record("b", "B", "Artista B", "G", ArtKey.Jade)
             override val records = listOf(a, b)
             override val tracks = listOf(Track("a-0", "A0", a, 10), Track("b-0", "B0", b, 10), Track("b-1", "B1", b, 10))
         }
