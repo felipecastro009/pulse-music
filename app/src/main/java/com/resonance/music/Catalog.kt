@@ -28,6 +28,11 @@ sealed interface CatalogResult<out T> {
     data class Success<T>(val items: List<T>, val next: CatalogCursor?) : CatalogResult<T>
     object Empty : CatalogResult<Nothing>
     object Offline : CatalogResult<Nothing>
+    // Remote provider states: HTTP 503, HTTP 429, unparseable body and missing configuration stay distinguishable.
+    object ServiceUnavailable : CatalogResult<Nothing>
+    object RateLimited : CatalogResult<Nothing>
+    object InvalidResponse : CatalogResult<Nothing>
+    object NotConfigured : CatalogResult<Nothing>
     data class Failure(val reason: String) : CatalogResult<Nothing>
 }
 

@@ -8,7 +8,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
 class MusicModel(application: Application) : AndroidViewModel(application), PlaybackController {
-    val catalog: CatalogRepository = Catalog
+    val catalog: CatalogRepository = catalogSource()
     private val engine: PlaybackController = SimulatedPlaybackEngine(viewModelScope, catalog)
     override val playback get() = engine.playback
     override val progress get() = engine.progress
