@@ -41,9 +41,12 @@ internal val HttpsTransport = MusicBrainzTransport { url, userAgent ->
     }
 }
 
+// Pilot switch read when MusicModel is created; instrumented tests turn it off so gates never reach the network (DEC-RAES-012).
+internal var musicBrainzPilot = BuildConfig.MB_PILOT
+
 // Remote search source for Buscar; null when the pilot flag is off (release build).
 fun remoteSearchSource(
-    enabled: Boolean = BuildConfig.MB_PILOT,
+    enabled: Boolean = musicBrainzPilot,
     userAgent: String = BuildConfig.MB_USER_AGENT,
     transport: MusicBrainzTransport = HttpsTransport
 ): MusicBrainzCatalog? = if (enabled) MusicBrainzCatalog(transport, userAgent) else null

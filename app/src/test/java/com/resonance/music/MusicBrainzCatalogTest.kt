@@ -34,6 +34,16 @@ class MusicBrainzCatalogTest {
         assertTrue(transport.urls.isEmpty())
     }
 
+    @Test fun switchingThePilotOffRemovesTheDefaultRemoteSource() {
+        val previous = musicBrainzPilot
+        try {
+            musicBrainzPilot = false
+            assertNull(remoteSearchSource(userAgent = agent, transport = FakeTransport { ok(SEARCH) }))
+        } finally {
+            musicBrainzPilot = previous
+        }
+    }
+
     @Test fun missingConfigurationFallsBackWithoutSending() = runBlocking {
         val transport = FakeTransport { ok(RELEASE_SEARCH) }
         val mb = remoteSearchSource(enabled = true, userAgent = "", transport = transport)!!
