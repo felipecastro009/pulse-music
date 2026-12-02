@@ -71,6 +71,13 @@ class TransportPlaybackEngineTest {
         assertEquals(2, transport.loads.size)
     }
 
+    @Test fun newQueueWithRepeatedEntryIdLoadsTheNewTrack() {
+        engine.play(listOf(tracks[0]))
+        engine.play(listOf(tracks[1]))
+        assertEquals("file:/audio/${tracks[1].id}", transport.loads.last())
+        assertEquals(2, transport.loads.size)
+    }
+
     @Test fun missingAudioFailsWithoutPlaying() {
         val scope = CoroutineScope(Dispatchers.Unconfined)
         val silent = TransportPlaybackEngine(scope, SimulatedPlaybackEngine(scope, Catalog, { 0L }, { false }), transport) { null }

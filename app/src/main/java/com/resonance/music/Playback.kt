@@ -262,13 +262,14 @@ internal class TransportPlaybackEngine(
         publishPosition()
     }
 
-    // Loads the current entry (or rewinds it when it is already loaded) and applies the phase.
+    // Loads the current track's URI (or rewinds it when it is already loaded) and applies the phase.
+    // Entry ids repeat across queues (e.g. "play:0"), so the loaded URI is the identity.
     private fun restart() {
         val current = queue.playback.value
         if (current.phase != PlaybackPhase.Ended) {
-            if (current.entryId == loaded) transport.seekTo(0) else {
-                val uri = uriFor(current.track)
-                loaded = current.entryId.takeIf { uri != null }
+            val uri = uriFor(current.track)
+            if (uri != null && uri == loaded) transport.seekTo(0) else {
+                loaded = uri
                 if (uri == null) queue.fail() else transport.load(uri)
             }
         }
