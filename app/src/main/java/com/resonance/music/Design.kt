@@ -81,6 +81,9 @@ internal object DetailTokens {
 /** Returns the gap between the hero cover and the editorial label; titles without a label keep the approved rhythm. */
 internal fun heroLabelGap(hasLabel: Boolean): Dp = if (hasLabel) DetailTokens.editorialLabelGap else 0.dp
 
+/** Returns the gap above the hero title: the album title clears its cover; the playlist label already holds that gap. */
+internal fun heroTitleGap(hasLabel: Boolean): Dp = if (hasLabel) 0.dp else DetailTokens.editorialLabelGap
+
 /** Returns the row tones for an active track: a quiet fill over the surface tinted by the track palette, keeping 4.5:1 for its accent. */
 internal fun activeTrackTones(base: Tones, music: Tones): Tones {
     val quiet = base.copy(container = base.surface)
