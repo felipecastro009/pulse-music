@@ -24,3 +24,7 @@ Fechada em 2026-12-02T16:56:35+00:00. 14/14 tarefas concluídas. Relatório: [RE
 ## V16 · Fechamento das pendências V9-V15: dívida de arquitetura e i18n, contraste e acessibilidade, Design Freeze sobre o HEAD e inventário InnerTube · passed_with_blocked
 
 Fechada em 2026-12-02T22:05:50+00:00. 5/10 tarefas concluídas. Relatório: [REPORT](../validation/raes/V16/REPORT.md).
+
+## V16 · Fechamento das pendências V9-V15: dívida de arquitetura e i18n, contraste e acessibilidade, Design Freeze sobre o HEAD e inventário InnerTube · failed
+
+Fechada em 2026-12-02T22:33:44+00:00. 5/11 tarefas concluídas. Relatório: [REPORT](../validation/raes/V16/REPORT.md).

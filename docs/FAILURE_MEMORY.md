@@ -53,3 +53,9 @@ Automatic merge failed; fix conflicts and then commit the result.
 - **V16-07** (0 tentativas, assinatura `None`): dependência bloqueada. Não repetir a mesma abordagem; replanejar com abordagem diferente.
 - **V16-08** (0 tentativas, assinatura `None`): dependência bloqueada. Não repetir a mesma abordagem; replanejar com abordagem diferente.
 - **V16-10** (3 tentativas, assinatura `4eb3e8a8b9dc9062`): tentativas esgotadas (3). Não repetir a mesma abordagem; replanejar com abordagem diferente.
+
+## V16: abordagens que não funcionaram
+- **V16-05** (0 tentativas, assinatura `None`): dependência bloqueada. Não repetir a mesma abordagem; replanejar com abordagem diferente.
+- **V16-06** (0 tentativas, assinatura `None`): dependência bloqueada. Não repetir a mesma abordagem; replanejar com abordagem diferente.
+- **V16-10** (3 tentativas, assinatura `2d02044482fd9b62`): tentativas esgotadas (3). Não repetir a mesma abordagem; replanejar com abordagem diferente.
+- **V16-11** (0 tentativas, assinatura `None`): dependência bloqueada. Não repetir a mesma abordagem; replanejar com abordagem diferente.
