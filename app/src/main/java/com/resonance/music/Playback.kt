@@ -191,4 +191,100 @@ internal class SimulatedPlaybackEngine(
         )
     }
 
+    // Hooks for TransportPlaybackEngine, which reuses this queue and replaces the simulated clock.
+    internal fun complete() = _playback.update { it.advance(automatic = true) }
+    internal fun fail() = _playback.update { it.copy(phase = PlaybackPhase.Failed) }
+}
+
+/** Audio output driven by [TransportPlaybackEngine]; Media3 in debug, a fake in JVM tests. */
+interface AudioTransport {
+    var onEnded: () -> Unit
+    var onFailed: () -> Unit
+    val positionMs: Long
+    val durationMs: Long
+    fun load(uri: String)
+    fun play()
+    fun pause()
+    fun seekTo(ms: Long)
+    fun release()
+}
+
+/** Real playback: queue rules come from [SimulatedPlaybackEngine], position and end of track from [transport]. */
+internal class TransportPlaybackEngine(
+    private val scope: CoroutineScope,
+    private val queue: SimulatedPlaybackEngine,
+    private val transport: AudioTransport,
+    private val uriFor: (Track) -> String?
+) : PlaybackController by queue {
+    private val _progress = MutableStateFlow(0f)
+    override val progress = _progress.asStateFlow()
+    private var loaded: String? = null
+    private var clock: Job? = null
+
+    init {
+        transport.onEnded = { queue.complete(); restart() }
+        transport.onFailed = { queue.fail(); apply() }
+    }
+
+    override fun foreground(active: Boolean) {
+        clock?.cancel()
+        clock = null
+        if (active) clock = scope.launch {
+            while (true) {
+                publishPosition()
+                delay(250)
+            }
+        }
+    }
+
+    override fun play(tracks: List<Track>, track: Track?) { queue.play(tracks, track); restart() }
+    override fun playEntries(entries: List<TrackEntry>, entryId: String?) { queue.playEntries(entries, entryId); restart() }
+    override fun playQueued(entryId: String) { queue.playQueued(entryId); restart() }
+    override fun next() { queue.next(); restart() }
+
+    override fun previous() {
+        // The queue's own 3 s rule reads its simulated position, so it gets the real one first.
+        queue.seek(if (transport.positionMs < 3000) 0f else 1f)
+        queue.previous()
+        restart()
+    }
+
+    override fun toggle() {
+        if (_progress.value >= 1f) transport.seekTo(0)
+        queue.toggle()
+        apply()
+    }
+
+    override fun seek(fraction: Float) {
+        queue.seek(fraction)
+        val duration = transport.durationMs
+        if (duration > 0) transport.seekTo((fraction.coerceIn(0f, 1f) * duration).toLong())
+        publishPosition()
+    }
+
+    // Loads the current track's URI (or rewinds it when it is already loaded) and applies the phase.
+    // Entry ids repeat across queues (e.g. "play:0"), so the loaded URI is the identity.
+    private fun restart() {
+        val current = queue.playback.value
+        if (current.phase != PlaybackPhase.Ended) {
+            val uri = uriFor(current.track)
+            if (uri != null && uri == loaded) transport.seekTo(0) else {
+                loaded = uri
+                if (uri == null) queue.fail() else transport.load(uri)
+            }
+        }
+        apply()
+    }
+
+    private fun apply() {
+        val phase = queue.playback.value.phase
+        if (phase == PlaybackPhase.Playing) transport.play() else transport.pause()
+        if (phase == PlaybackPhase.Ended) _progress.value = 1f else publishPosition()
+    }
+
+    private fun publishPosition() {
+        if (queue.playback.value.phase == PlaybackPhase.Ended) return
+        val duration = transport.durationMs
+        _progress.value = if (duration > 0) (transport.positionMs / duration.toFloat()).coerceIn(0f, 1f) else 0f
+    }
 }

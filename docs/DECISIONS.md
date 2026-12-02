@@ -90,6 +90,7 @@ O título editorial se transforma no título compacto ao se aproximar da linha d
 ## V9 · fronteiras e preparação
 
 Consulte [Contratos](PROVIDER_CONTRACTS.md), [Internacionalização](INTERNATIONALIZATION.md), [Cache](CACHE_STRATEGY.md), [Licenciamento](LICENSE_REVIEW.md), [Prism](PRISM_AUDIT.md), [BitChord](BITCHORD_AUDIT.md) e [Proposta V10](V10_PROPOSAL.md). A aprovação externa da V8 e o primeiro provedor permanecem pendentes.
+V16-09 (motor de reprodução real com Media3, debug): decisões em [PLAYBACK_ENGINE](PLAYBACK_ENGINE.md).
 
 ## RAES · decisões de infraestrutura autônoma
 

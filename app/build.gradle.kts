@@ -16,6 +16,7 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("boolean", "MB_PILOT", "false")
         buildConfigField("String", "MB_USER_AGENT", "\"\"")
+        buildConfigField("boolean", "REAL_PLAYBACK", "false")
     }
     buildFeatures { buildConfig = true }
     buildTypes {
@@ -24,6 +25,9 @@ android {
             val agent = providers.environmentVariable("RESONANCE_MB_USER_AGENT").orElse("").get()
             buildConfigField("boolean", "MB_PILOT", "true")
             buildConfigField("String", "MB_USER_AGENT", "\"" + agent.replace("\\", "\\\\").replace("\"", "\\\"") + "\"")
+            // Real Media3 engine (DEC-RAES-015), debug only and opt-in; the simulated engine stays the default.
+            val realPlayback = providers.environmentVariable("RESONANCE_REAL_PLAYBACK").orElse("").get() == "1"
+            buildConfigField("boolean", "REAL_PLAYBACK", realPlayback.toString())
         }
     }
 }
@@ -35,6 +39,8 @@ dependencies {
     implementation(libs.icons)
     implementation(libs.navigation)
     implementation(libs.lifecycle)
+    implementation(libs.media3.exoplayer)
+    implementation(libs.media3.session)
     implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.10.0")
     implementation("androidx.compose.ui:ui-tooling-preview")
     debugImplementation("androidx.compose.ui:ui-tooling")
