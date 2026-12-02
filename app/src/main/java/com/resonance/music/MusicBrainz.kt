@@ -1,16 +1,18 @@
 package com.resonance.music
 
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
 import java.net.URLEncoder
 
-// Off by default: the prototype keeps the simulated catalog until the network pilot is approved (V15).
-const val MUSICBRAINZ_ENABLED = false
-const val MB_USER_AGENT_ENV = "RESONANCE_MB_USER_AGENT"
 private const val MB_BASE_URL = "https://musicbrainz.org/ws/2"
 private const val MB_MIN_INTERVAL_MS = 1_000L
+private const val MB_TIMEOUT_MS = 10_000
 
 data class MusicBrainzResponse(val status: Int, val body: String)
 
@@ -19,11 +21,53 @@ fun interface MusicBrainzTransport {
     suspend fun get(url: String, userAgent: String): MusicBrainzResponse
 }
 
-// V14 ships without the INTERNET permission, so the only production transport reports offline.
-private val NoNetworkTransport = MusicBrainzTransport { _, _ -> throw IOException("Sem rede na V14") }
+// HTTPS-only transport restricted to musicbrainz.org; the INTERNET permission exists only in the debug manifest.
+internal val HttpsTransport = MusicBrainzTransport { url, userAgent ->
+    require(url.startsWith("$MB_BASE_URL/")) { "Destino não permitido" }
+    withContext(Dispatchers.IO) {
+        val connection = URL(url).openConnection() as HttpURLConnection
+        try {
+            connection.connectTimeout = MB_TIMEOUT_MS
+            connection.readTimeout = MB_TIMEOUT_MS
+            connection.instanceFollowRedirects = false
+            connection.setRequestProperty("User-Agent", userAgent)
+            connection.setRequestProperty("Accept", "application/json")
+            val status = connection.responseCode
+            val stream = if (status in 200..299) connection.inputStream else connection.errorStream
+            MusicBrainzResponse(status, stream?.bufferedReader()?.use { it.readText() }.orEmpty())
+        } finally {
+            connection.disconnect()
+        }
+    }
+}
 
-fun catalogSource(enabled: Boolean = MUSICBRAINZ_ENABLED, transport: MusicBrainzTransport = NoNetworkTransport): CatalogRepository =
-    if (enabled) MusicBrainzCatalog(transport, System.getenv(MB_USER_AGENT_ENV)) else Catalog
+// Remote search source for Buscar; null when the pilot flag is off (release build).
+fun remoteSearchSource(
+    enabled: Boolean = BuildConfig.MB_PILOT,
+    userAgent: String = BuildConfig.MB_USER_AGENT,
+    transport: MusicBrainzTransport = HttpsTransport
+): MusicBrainzCatalog? = if (enabled) MusicBrainzCatalog(transport, userAgent) else null
+
+// Buscar outcome: real metadata, or the simulated catalog with the reason for the fallback.
+sealed interface RemoteSearch {
+    data class Real(val releases: List<Record>, val artists: List<Record>, val releasesNext: CatalogCursor?, val artistsNext: CatalogCursor?) : RemoteSearch
+    data class Fallback(val reason: CatalogResult<*>) : RemoteSearch
+}
+
+// Fetches releases then artists (serial, throttled); `after` requests the next page of each list that still has a cursor.
+// Any failure state falls back to the simulated catalog.
+suspend fun MusicBrainzCatalog.searchRemote(query: String, after: RemoteSearch.Real? = null, limit: Int = 25): RemoteSearch {
+    fun <T> items(result: CatalogResult<T>): Pair<List<T>, CatalogCursor?>? = when (result) {
+        is CatalogResult.Success -> result.items to result.next
+        CatalogResult.Empty -> emptyList<T>() to null
+        else -> null
+    }
+    val first = if (after != null && after.releasesNext == null) CatalogResult.Empty else searchReleases(query, after?.releasesNext, limit)
+    val r = items(first) ?: return RemoteSearch.Fallback(first)
+    val second = if (after != null && after.artistsNext == null) CatalogResult.Empty else searchArtists(query, after?.artistsNext, limit)
+    val a = items(second) ?: return RemoteSearch.Fallback(second)
+    return RemoteSearch.Real(r.first, a.first, r.second, a.second)
+}
 
 // CC0 core data only: tags, genres, ratings and annotation are CC BY-NC-SA (V13-03-F03) and user-* require login.
 internal val MB_ALLOWED_INC = setOf("artist-credits", "recordings", "releases", "release-groups", "media", "isrcs", "labels")
@@ -64,6 +108,18 @@ class MusicBrainzCatalog(
                 Track(recording.text("id"), recording.text("title"), record, seconds(recording), artists, artwork = null)
             }
         }
+    }
+
+    suspend fun searchReleases(query: String, cursor: CatalogCursor?, limit: Int): CatalogResult<Record> =
+        searchEntity("release", "releases", query, cursor, limit, ::record)
+
+    // Artists map to Record with an empty name; RecordRow shows record.artist as the title.
+    suspend fun searchArtists(query: String, cursor: CatalogCursor?, limit: Int): CatalogResult<Record> =
+        searchEntity("artist", "artists", query, cursor, limit) { Record(it.text("id"), "", it.text("name"), "", R.drawable.jade) }
+
+    private suspend fun searchEntity(entity: String, key: String, query: String, cursor: CatalogCursor?, limit: Int, item: (Map<*, *>) -> Record): CatalogResult<Record> {
+        val offset = offsetOf(cursor) ?: return CatalogResult.Failure("Cursor inválido")
+        return fetch(entity, mapOf("query" to query, "limit" to "$limit", "offset" to "$offset")) { json -> page(json, key, "count", offset, item) }
     }
 
     // artist is a MusicBrainz artist MBID.

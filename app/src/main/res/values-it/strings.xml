@@ -19,4 +19,9 @@
         <item quantity="one">%d brano</item>
         <item quantity="other">%d brani</item>
     </plurals>
+    <string name="mb_attribution">Dati: MusicBrainz (CC0)</string>
+    <string name="mb_fallback">Catalogo simulato: MusicBrainz non disponibile</string>
+    <string name="mb_loading">Ricerca su MusicBrainz…</string>
+    <string name="mb_metadata_only">Riproduzione non disponibile: solo metadati</string>
+    <string name="mb_load_more">Carica altro</string>
 </resources>
