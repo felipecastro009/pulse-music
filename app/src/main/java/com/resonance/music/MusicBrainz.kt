@@ -106,7 +106,7 @@ class MusicBrainzCatalog(
     override fun entriesFor(record: Record) = emptyList<TrackEntry>()
     override fun tracksFor(record: Record) = emptyList<Track>()
     override fun search(query: String) = emptyList<Track>()
-    override fun matches(query: String, metadata: String) = Catalog.matches(query, metadata)
+    override fun matches(query: String, metadata: String) = textMatches(query, metadata)
 
     override suspend fun searchTracks(query: String, cursor: CatalogCursor?, limit: Int): CatalogResult<Track> {
         val offset = offsetOf(cursor) ?: return CatalogResult.Failure("Cursor inválido")
@@ -114,7 +114,7 @@ class MusicBrainzCatalog(
             page(json, "recordings", "count", offset) { recording ->
                 val release = recording.list("releases").firstOrNull() as? Map<*, *>
                 val artists = credits(recording)
-                val record = Record(release?.text("id").orEmpty(), release?.text("title").orEmpty(), artists.joinToString(", "), "", R.drawable.jade)
+                val record = Record(release?.text("id").orEmpty(), release?.text("title").orEmpty(), artists.joinToString(", "), "", ArtKey.Jade)
                 Track(recording.text("id"), recording.text("title"), record, seconds(recording), artists, artwork = null)
             }
         }
@@ -125,7 +125,7 @@ class MusicBrainzCatalog(
 
     // Artists map to Record with an empty name; RecordRow shows record.artist as the title.
     suspend fun searchArtists(query: String, cursor: CatalogCursor?, limit: Int): CatalogResult<Record> =
-        searchEntity("artist", "artists", query, cursor, limit) { Record(it.text("id"), "", it.text("name"), "", R.drawable.jade) }
+        searchEntity("artist", "artists", query, cursor, limit) { Record(it.text("id"), "", it.text("name"), "", ArtKey.Jade) }
 
     private suspend fun searchEntity(entity: String, key: String, query: String, cursor: CatalogCursor?, limit: Int, item: (Map<*, *>) -> Record): CatalogResult<Record> {
         val offset = offsetOf(cursor) ?: return CatalogResult.Failure("Cursor inválido")
@@ -159,7 +159,7 @@ class MusicBrainzCatalog(
         return fetch(path, emptyMap(), musicBrainzInc("recordings", "artist-credits", "release-groups")) { json ->
             val group = json["release-group"] as? Map<*, *>
             val credit = json.list("artist-credit").firstOrNull() as? Map<*, *>
-            val artist = credit?.let { c -> (c["artist"] as? Map<*, *>)?.let { Record(it.text("id"), "", c.text("name"), "", R.drawable.jade) } }
+            val artist = credit?.let { c -> (c["artist"] as? Map<*, *>)?.let { Record(it.text("id"), "", c.text("name"), "", ArtKey.Jade) } }
             val release = RemoteRelease(record(json), json["date"] as? String ?: "", group?.get("primary-type") as? String ?: "", artist, entries(json))
             CatalogResult.Success(listOf(release), null)
         }
@@ -219,7 +219,7 @@ class MusicBrainzCatalog(
 
     // Only CC0 fields are read; tags, genres, rating and annotation in the body are ignored.
     private fun record(json: Map<*, *>) =
-        Record(json.text("id"), json.text("title"), credits(json).joinToString(", "), "", R.drawable.jade)
+        Record(json.text("id"), json.text("title"), credits(json).joinToString(", "), "", ArtKey.Jade)
 
     private fun credits(json: Map<*, *>) = json.list("artist-credit").map { (it as? Map<*, *> ?: invalid()).text("name") }
     private fun seconds(json: Map<*, *>) = (json["length"] as? Number)?.toInt()?.div(1000) ?: 0

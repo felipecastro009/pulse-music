@@ -29,7 +29,7 @@ internal class DemoFixtures(private val catalog: CatalogRepository) {
     )
     val missingArtwork = longTitle.copy(id = "fixture-no-art", title = "Maré sem retrato", artwork = null)
     val blue = longTitle.copy(id = "fixture-blue", title = "Luz azul do cais",
-        record = catalog.records[2], artwork = R.drawable.destaque_foco, seconds = 225)
+        record = catalog.records[2], artwork = ArtKey.Focus, seconds = 225)
     val short = longTitle.copy(id = "fixture-short", title = "Intervalo breve · 3 segundos", seconds = 3)
 
     fun tracks(size: Int) = List(size) { index ->

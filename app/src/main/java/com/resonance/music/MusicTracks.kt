@@ -27,6 +27,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
@@ -92,9 +93,10 @@ internal fun TrackArtwork(
 ) {
     val modifier = Modifier.size(size).clip(RoundedCornerShape(8.dp))
     val artwork = track.artwork
-    if (artwork != null) CatalogArtwork(artwork,
+    val unavailable = stringResource(R.string.artwork_unavailable)
+    if (artwork != null) CatalogArtwork(artDrawable(artwork),
         if (description == null) modifier else modifier.semantics { contentDescription = description })
-    else Box(modifier.background(colors.container).semantics { contentDescription = "Capa indisponível" },
+    else Box(modifier.background(colors.container).semantics { contentDescription = unavailable },
         contentAlignment = Alignment.Center) {
         Icon(Icons.Default.MusicNote, null, Modifier.size(21.dp), colors.trackSecondary)
     }

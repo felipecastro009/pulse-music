@@ -4,11 +4,14 @@ import kotlinx.coroutines.yield
 import java.text.Normalizer
 import java.util.Locale
 
-data class Record(val id: String, val name: String, val artist: String, val genre: String, val art: Int)
+// Neutral artwork key: the domain names the art, the UI layer resolves it to a drawable (artDrawable).
+enum class ArtKey { Jade, Mustard, Amber, Neon, Night, Focus }
+
+data class Record(val id: String, val name: String, val artist: String, val genre: String, val art: ArtKey)
 data class Track(
     val id: String, val title: String, val record: Record, val seconds: Int,
     val artists: List<String> = listOf(record.artist),
-    val artwork: Int? = record.art,
+    val artwork: ArtKey? = record.art,
     val available: Boolean = true
 ) {
     val artistLabel get() = artists.joinToString(", ").ifBlank { "Artista desconhecido" }
@@ -36,8 +39,9 @@ sealed interface CatalogResult<out T> {
     data class Failure(val reason: String) : CatalogResult<Nothing>
 }
 
-// Library keys live in separate typed spaces, so a track, a release and an artist never share a key.
-enum class LibraryKind { Track, Release, Artist }
+// Library keys live in separate typed spaces (track:, album:, artist:), so a track, an album and an artist never share a key.
+// Artist keys use the artist name, never the id of a Record.
+enum class LibraryKind { Track, Album, Artist }
 fun libraryKey(kind: LibraryKind, id: String) = "${kind.name.lowercase(Locale.ROOT)}:$id"
 
 const val CATALOG_PAGE_SIZE = 50
@@ -103,20 +107,20 @@ interface CatalogRepository {
 // Deterministic offline provider used by the prototype and its fixtures.
 object Catalog : CatalogRepository {
     override val records = listOf(
-        Record("horizonte", "Horizonte Submerso", "Céu & Bogarins", "Indie MPB", R.drawable.jade),
-        Record("mostarda", "Mostarda & Vinil", "Rádio Resonance", "MPB", R.drawable.mustard),
-        Record("acustico", "Acústico & Brisa", "Lucas Veloso", "Folk", R.drawable.amber),
-        Record("neon", "Maré de Neon", "Silva Norte", "Eletrônica", R.drawable.neon)
+        Record("horizonte", "Horizonte Submerso", "Céu & Bogarins", "Indie MPB", ArtKey.Jade),
+        Record("mostarda", "Mostarda & Vinil", "Rádio Resonance", "MPB", ArtKey.Mustard),
+        Record("acustico", "Acústico & Brisa", "Lucas Veloso", "Folk", ArtKey.Amber),
+        Record("neon", "Maré de Neon", "Silva Norte", "Eletrônica", ArtKey.Neon)
     )
     private val playlistArtists = listOf(
         listOf("Lina Moura"), listOf("Grupo Girassol"), listOf("Tom Valença", "Lina Moura"),
         listOf("Céu & Bogarins"), listOf("Bento Luz"), emptyList()
     )
     private val playlistArtwork = listOf(
-        R.drawable.destaque_noite, R.drawable.amber, R.drawable.destaque_foco,
-        R.drawable.jade, R.drawable.neon, null
+        ArtKey.Night, ArtKey.Amber, ArtKey.Focus,
+        ArtKey.Jade, ArtKey.Neon, null
     )
-    private val artistArtwork = listOf(R.drawable.amber, R.drawable.destaque_foco, R.drawable.neon, R.drawable.jade)
+    private val artistArtwork = listOf(ArtKey.Amber, ArtKey.Focus, ArtKey.Neon, ArtKey.Jade)
     override val tracks = listOf(
         listOf("Maré de Esmeralda", "Brisa de Petróleo", "Farol do Atlântico", "Espelho D’Água", "Sinal de Neblina", "Corais Noturnos"),
         listOf("Sol de Outono", "Café com Vinil", "Brisa da Guanabara (Sessão Acústica ao Entardecer, Edição Estendida)", "Horas Douradas", "Samba em Dó Menor", "Maré Mansa"),
@@ -150,12 +154,15 @@ object Catalog : CatalogRepository {
         matches(query, "${track.title} ${track.artistLabel} ${track.record.name} ${track.record.artist} ${track.record.genre}")
     }
 
-    override fun matches(query: String, metadata: String): Boolean {
-        val terms = normalized(query).split(Regex("\\s+")).filter(String::isNotEmpty)
-        val text = normalized(metadata)
-        return terms.all { it in text }
-    }
-
-    private fun normalized(value: String) =
-        Normalizer.normalize(value.lowercase(Locale.ROOT), Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "")
+    override fun matches(query: String, metadata: String) = textMatches(query, metadata)
 }
+
+// Provider-neutral text matching: every query term appears in the metadata, ignoring case and accents.
+fun textMatches(query: String, metadata: String): Boolean {
+    val terms = normalized(query).split(Regex("\\s+")).filter(String::isNotEmpty)
+    val text = normalized(metadata)
+    return terms.all { it in text }
+}
+
+private fun normalized(value: String) =
+    Normalizer.normalize(value.lowercase(Locale.ROOT), Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "")

@@ -24,4 +24,16 @@
     <string name="mb_loading">Recherche sur MusicBrainz…</string>
     <string name="mb_metadata_only">Lecture indisponible : métadonnées uniquement</string>
     <string name="mb_load_more">Charger plus</string>
+    <string name="simulation_suffix">%1$s · Simulation</string>
+    <string name="open_player">Ouvrir le lecteur</string>
+    <string name="collapse_player">Réduire le lecteur</string>
+    <string name="next_track">Titre suivant</string>
+    <string name="up_next">À suivre</string>
+    <string name="cast_unavailable">Diffusion indisponible en lecture simulée</string>
+    <string name="more_options">Plus d\'options</string>
+    <string name="open_album">Ouvrir l\'album</string>
+    <string name="view_artist">Voir l\'artiste</string>
+    <string name="add_favorite">Ajouter aux favoris</string>
+    <string name="remove_favorite">Retirer des favoris</string>
+    <string name="artwork_unavailable">Pochette indisponible</string>
 </resources>

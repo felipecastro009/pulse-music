@@ -126,7 +126,7 @@ internal fun MiniPlayer(
         Row(Modifier.fillMaxWidth().padding(start = FloatingTokens.miniInset, end = FloatingTokens.miniInset,
             top = FloatingTokens.miniInset), verticalAlignment = Alignment.CenterVertically) {
             Row(Modifier.weight(1f).heightIn(min = 48.dp)
-                .clickable(onClickLabel = "Abrir player", onClick = expand),
+                .clickable(onClickLabel = stringResource(R.string.open_player), onClick = expand),
                 verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(FloatingTokens.miniArtworkSize)
                     .onGloballyPositioned { coverBounds(it.resonanceBounds()) }.testTag("orbital-artwork")) {
@@ -137,21 +137,22 @@ internal fun MiniPlayer(
                     .onGloballyPositioned { titleBounds(it.resonanceBounds()) }) {
                     Text(track.title, color = colors.ink, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    Text("${track.artistLabel} · Simulação", color = lerp(colors.ink, colors.container, .12f),
+                    Text(stringResource(R.string.simulation_suffix, track.artistLabel), color = lerp(colors.ink, colors.container, .12f),
                         style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
             Row(Modifier.clip(CircleShape).background(FloatingTokens.orbitalSurface(colors))
                 .border(1.dp, colors.ink.copy(alpha = .055f), CircleShape).testTag("orbital-capsule"),
                 verticalAlignment = Alignment.CenterVertically) {
+                val toggleLabel = stringResource(if (playback.playing) R.string.pause else R.string.play)
                 IconButton(onClick = model::toggle, modifier = Modifier.size(FloatingTokens.orbitalTarget)
-                    .semantics { contentDescription = if (playback.playing) "Pausar" else "Reproduzir" }) {
+                    .semantics { contentDescription = toggleLabel }) {
                     PlaybackFace(playback.playing, colors, CircleShape, 22.dp,
                         Modifier.size(FloatingTokens.orbitalFace).testTag("orbital-face")
                             .onGloballyPositioned { it.resonanceBounds().let { r -> orbitalFaceBounds = r; primaryBounds(r) } }
                             .graphicsLayer { alpha = if (sharedPrimary) 0f else 1f })
                 }
-                TrackAction(Icons.Default.SkipNext, "Próxima faixa", colors.ink, model::next)
+                TrackAction(Icons.Default.SkipNext, stringResource(R.string.next_track), colors.ink, model::next)
             }
         }
         Spacer(Modifier.height(6.dp))
@@ -181,7 +182,7 @@ internal fun Player(
         Row(Modifier.fillMaxWidth().height(58.dp).then(modifier).then(chromeLayer).padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
             Box(Modifier.background(colors.elevated, CircleShape)) {
-                Glyph(Icons.Default.KeyboardArrowDown, "Recolher player", colors.ink, back)
+                Glyph(Icons.Default.KeyboardArrowDown, stringResource(R.string.collapse_player), colors.ink, back)
             }
             Row(Modifier.clip(CircleShape).background(colors.container), verticalAlignment = Alignment.CenterVertically) {
                 FilledTonalButton(
@@ -189,20 +190,20 @@ internal fun Player(
                     colors = ButtonDefaults.filledTonalButtonColors(containerColor = colors.highlight, contentColor = colors.ink)
                 ) {
                     Icon(Icons.AutoMirrored.Filled.QueueMusic, null, Modifier.size(18.dp))
-                    Text("A seguir", Modifier.padding(start = 6.dp), maxLines = 1)
+                    Text(stringResource(R.string.up_next), Modifier.padding(start = 6.dp), maxLines = 1)
                 }
                 IconButton(onClick = {}, enabled = false, modifier = Modifier.size(48.dp)) {
-                    Icon(Icons.Default.Cast, "Transmissão indisponível na reprodução simulada", tint = colors.ink.copy(alpha = .5f))
+                    Icon(Icons.Default.Cast, stringResource(R.string.cast_unavailable), tint = colors.ink.copy(alpha = .5f))
                 }
             }
             Box(Modifier.background(colors.elevated, CircleShape)) {
-                Glyph(Icons.Default.MoreVert, "Mais opções", colors.ink) { menu = true }
+                Glyph(Icons.Default.MoreVert, stringResource(R.string.more_options), colors.ink) { menu = true }
                 DropdownMenu(menu, onDismissRequest = { menu = false }, containerColor = colors.elevated) {
-                    DropdownMenuItem(text = { Text("Abrir álbum", color = colors.ink) }, onClick = {
+                    DropdownMenuItem(text = { Text(stringResource(R.string.open_album), color = colors.ink) }, onClick = {
                         menu = false
                         open("record/${track.record.id}")
                     })
-                    DropdownMenuItem(text = { Text("Ver artista", color = colors.ink) }, onClick = {
+                    DropdownMenuItem(text = { Text(stringResource(R.string.view_artist), color = colors.ink) }, onClick = {
                         menu = false
                         open("artist/${track.record.id}")
                     })
@@ -265,7 +266,7 @@ internal fun Player(
                     ) {
                         val favorite = libraryKey(LibraryKind.Track, track.id) in saved
                         Icon(if (favorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-                            if (favorite) "Remover favorita" else "Favoritar")
+                            stringResource(if (favorite) R.string.remove_favorite else R.string.add_favorite))
                     }
                 }
                 Text(stringResource(R.string.simulation), Modifier.align(Alignment.Start).graphicsLayer {
@@ -320,10 +321,11 @@ private fun RowScope.PlaybackAction(
 }
 
 @Composable
-internal fun PlaybackArtwork(drawable: Int?, modifier: Modifier, radius: Dp, colors: Tones) {
+internal fun PlaybackArtwork(art: ArtKey?, modifier: Modifier, radius: Dp, colors: Tones) {
     val clipped = modifier.clip(RoundedCornerShape(radius))
-    if (drawable != null) CatalogArtwork(drawable, clipped)
-    else Box(clipped.background(colors.container).semantics { contentDescription = "Capa indisponível" },
+    val unavailable = stringResource(R.string.artwork_unavailable)
+    if (art != null) CatalogArtwork(artDrawable(art), clipped)
+    else Box(clipped.background(colors.container).semantics { contentDescription = unavailable },
         contentAlignment = Alignment.Center) {
         Icon(Icons.Default.MusicNote, null, Modifier.size(24.dp), colors.ink)
     }

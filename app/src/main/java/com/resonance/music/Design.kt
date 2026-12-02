@@ -5,6 +5,7 @@ package com.resonance.music
 import android.animation.ValueAnimator
 import android.content.res.Resources
 import android.os.Trace
+import androidx.annotation.DrawableRes
 import android.graphics.BitmapFactory
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.SharedTransitionScope
@@ -219,11 +220,22 @@ internal fun miniLabelsLegible(palette: Tones, opacity: Float = MiniTranslucency
     }
 }
 
+// UI-layer mapping from the domain's neutral artwork key to the bundled drawable.
+@DrawableRes
+internal fun artDrawable(key: ArtKey): Int = when (key) {
+    ArtKey.Jade -> R.drawable.jade
+    ArtKey.Mustard -> R.drawable.mustard
+    ArtKey.Amber -> R.drawable.amber
+    ArtKey.Neon -> R.drawable.neon
+    ArtKey.Night -> R.drawable.destaque_noite
+    ArtKey.Focus -> R.drawable.destaque_foco
+}
+
 private fun loadTones(resources: Resources, record: Record): Tones =
-    paletteCache.computeIfAbsent(record.art) {
+    paletteCache.computeIfAbsent(artDrawable(record.art)) { drawable ->
         Trace.beginSection("Resonance.palette")
         try {
-            val bitmap = BitmapFactory.decodeResource(resources, record.art, BitmapFactory.Options().apply { inSampleSize = 16 })
+            val bitmap = BitmapFactory.decodeResource(resources, drawable, BitmapFactory.Options().apply { inSampleSize = 16 })
             if (bitmap == null) Neutral else {
                 var red = 0f
                 var green = 0f
@@ -239,7 +251,7 @@ private fun loadTones(resources: Resources, record: Record): Tones =
                     total += weight
                 }
                 bitmap.recycle()
-                contextual(Color(red / total, green / total, blue / total), record.art == R.drawable.mustard)
+                contextual(Color(red / total, green / total, blue / total), record.art == ArtKey.Mustard)
             }
         } finally {
             Trace.endSection()
@@ -253,11 +265,12 @@ internal fun WarmCatalogArtwork(records: List<Record>) {
         withContext(Dispatchers.Default) {
             for (record in records) {
                 loadTones(resources, record)
-                if (artworkCache[record.art] == null) {
+                val drawable = artDrawable(record.art)
+                if (artworkCache[drawable] == null) {
                     Trace.beginSection("Resonance.coverDecode")
                     try {
-                        BitmapFactory.decodeResource(resources, record.art)?.asImageBitmap()?.let {
-                            artworkCache.putIfAbsent(record.art, it)
+                        BitmapFactory.decodeResource(resources, drawable)?.asImageBitmap()?.let {
+                            artworkCache.putIfAbsent(drawable, it)
                         }
                     } finally {
                         Trace.endSection()
@@ -281,8 +294,8 @@ internal fun CatalogArtwork(drawable: Int, modifier: Modifier = Modifier) {
 @Composable
 internal fun tones(record: Record?, fallback: Tones = Neutral): Tones {
     val resources = LocalResources.current
-    val raw by produceState(record?.let { paletteCache[it.art] } ?: fallback, record, fallback) {
-        value = if (record == null) fallback else paletteCache[record.art] ?: withContext(Dispatchers.Default) {
+    val raw by produceState(record?.let { paletteCache[artDrawable(it.art)] } ?: fallback, record, fallback) {
+        value = if (record == null) fallback else paletteCache[artDrawable(record.art)] ?: withContext(Dispatchers.Default) {
             loadTones(resources, record)
         }
     }
@@ -330,7 +343,7 @@ internal fun Cover(record: Record, modifier: Modifier = Modifier, radius: Int = 
             boundsTransform = { _, _ -> MotionSystem.spatial() }
         ).then(modifier)
     } else modifier
-    CatalogArtwork(record.art, artwork.clip(RoundedCornerShape(radius.dp)))
+    CatalogArtwork(artDrawable(record.art), artwork.clip(RoundedCornerShape(radius.dp)))
 }
 
 @Composable

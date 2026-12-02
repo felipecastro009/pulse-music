@@ -24,4 +24,16 @@
     <string name="mb_loading">Searching MusicBrainz…</string>
     <string name="mb_metadata_only">Playback unavailable: metadata only</string>
     <string name="mb_load_more">Load more</string>
+    <string name="simulation_suffix">%1$s · Simulation</string>
+    <string name="open_player">Open player</string>
+    <string name="collapse_player">Collapse player</string>
+    <string name="next_track">Next track</string>
+    <string name="up_next">Up next</string>
+    <string name="cast_unavailable">Casting unavailable in simulated playback</string>
+    <string name="more_options">More options</string>
+    <string name="open_album">Open album</string>
+    <string name="view_artist">View artist</string>
+    <string name="add_favorite">Add to favorites</string>
+    <string name="remove_favorite">Remove from favorites</string>
+    <string name="artwork_unavailable">Artwork unavailable</string>
 </resources>

@@ -24,4 +24,16 @@
     <string name="mb_loading">Suche in MusicBrainz…</string>
     <string name="mb_metadata_only">Wiedergabe nicht verfügbar: nur Metadaten</string>
     <string name="mb_load_more">Mehr laden</string>
+    <string name="simulation_suffix">%1$s · Simulation</string>
+    <string name="open_player">Player öffnen</string>
+    <string name="collapse_player">Player minimieren</string>
+    <string name="next_track">Nächster Titel</string>
+    <string name="up_next">Als Nächstes</string>
+    <string name="cast_unavailable">Streaming in der simulierten Wiedergabe nicht verfügbar</string>
+    <string name="more_options">Weitere Optionen</string>
+    <string name="open_album">Album öffnen</string>
+    <string name="view_artist">Künstler ansehen</string>
+    <string name="add_favorite">Zu Favoriten hinzufügen</string>
+    <string name="remove_favorite">Aus Favoriten entfernen</string>
+    <string name="artwork_unavailable">Cover nicht verfügbar</string>
 </resources>

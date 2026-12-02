@@ -543,7 +543,7 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
     var alphabetical by rememberSaveable { mutableStateOf(false) }
     val downloaded by model.downloaded.collectAsStateWithLifecycle()
     val records = model.catalog.records.filter {
-        libraryKey(LibraryKind.Release, it.id) in saved && when (filter) {
+        libraryKey(LibraryKind.Album, it.id) in saved && when (filter) {
             "Playlists" -> it.id == "mostarda"
             "Álbuns" -> it.id != "mostarda"
             "Artistas", "Favoritas", "Downloads" -> false
@@ -561,7 +561,7 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
         }
         else -> emptyList()
     }
-    val artists = model.catalog.records.filter { libraryKey(LibraryKind.Artist, it.id) in saved }.let { entries ->
+    val artists = model.catalog.records.filter { libraryKey(LibraryKind.Artist, it.artist) in saved }.distinctBy { it.artist }.let { entries ->
         if (alphabetical) entries.sortedBy { it.artist } else entries
     }
     val edge = LocalSurfaceContinuity.current
@@ -680,7 +680,7 @@ internal fun Detail(
     // Wide album: cover and info share the first item as a side pane, so the title lives in item 0.
     val sidePane = !artist && usesSidePane(windowWidthDp())
     val header = rememberCollapsingHeader(state, titleItemIndex = if (artist || sidePane) 0 else 1)
-    val saveId = libraryKey(if (artist) LibraryKind.Artist else LibraryKind.Release, record.id)
+    val saveId = if (artist) libraryKey(LibraryKind.Artist, record.artist) else libraryKey(LibraryKind.Album, record.id)
     var menu by remember { mutableStateOf(false) }
     val downloaded by model.downloaded.collectAsStateWithLifecycle()
     var filter by rememberSaveable { mutableIntStateOf(0) }
@@ -926,7 +926,7 @@ internal fun RemoteDetail(id: String, artist: Boolean, model: MusicModel, back: 
     val release = loaded?.firstOrNull() as? RemoteRelease
     val releases = if (artist) loaded.orEmpty().filterIsInstance<Record>() else emptyList()
     val known = model.remoteRecords[id]
-    val record = release?.record ?: known ?: Record(id, "", "", "", R.drawable.jade)
+    val record = release?.record ?: known ?: Record(id, "", "", "", ArtKey.Jade)
     val title = if (artist) known?.artist ?: releases.firstOrNull()?.artist.orEmpty() else record.name
     val metadataOnly = stringResource(R.string.mb_metadata_only)
     val edge = LocalSurfaceContinuity.current
