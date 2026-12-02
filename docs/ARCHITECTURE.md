@@ -36,4 +36,18 @@ As três abas usam grafos de exploração separados. O AppScaffold identifica o 
 
 ## V9 · fronteiras e preparação
 
-Consulte [Contratos](PROVIDER_CONTRACTS.md), [Internacionalização](INTERNATIONALIZATION.md), [Cache](CACHE_STRATEGY.md), [Licenciamento](LICENSE_REVIEW.md), [Prism](PRISM_AUDIT.md), [BitChord](BITCHORD_AUDIT.md) e [Proposta V10](V10_PROPOSAL.md). A aprovação externa da V8 e o primeiro provedor permanecem pendentes.
+Consulte [Contratos](PROVIDER_CONTRACTS.md), [Internacionalização](INTERNATIONALIZATION.md), [Cache](CACHE_STRATEGY.md), [Licenciamento](LICENSE_REVIEW.md), [Prism](PRISM_AUDIT.md), [BitChord](BITCHORD_AUDIT.md) e [Proposta V10](V10_PROPOSAL.md). A aprovação externa da V8 continua pendente. O primeiro provedor foi aprovado depois: MusicBrainz, em piloto de metadados (DEC-RAES-007).
+
+## Estado implementado (V15)
+
+Corrige V9-03-F08. O app continua num único módulo, no pacote `com.resonance.music`; a tabela de direção futura acima não descreve módulos existentes.
+
+| Arquivo | Contrato ou componente |
+| --- | --- |
+| `Catalog.kt` | `CatalogRepository`: listas `records` e `tracks`, `search`, `results`, `suggestions`, `searchPage` e as consultas `suspend` paginadas `searchTracks`, `artistReleases` e `releaseEntries`, que devolvem `CatalogResult` (`Success` com `CatalogCursor` opaco, `Empty`, `Offline`, `ServiceUnavailable`, `RateLimited`, `InvalidResponse`, `NotConfigured`, `Failure`). `Catalog` é a implementação fictícia determinística. `libraryKey` separa chaves por `LibraryKind` (faixa, lançamento, artista). |
+| `MusicBrainz.kt` | `MusicBrainzCatalog` implementa `CatalogRepository` sobre um `MusicBrainzTransport` injetável, com intervalo mínimo de 1 s entre requisições, `inc=` restrito a dados CC0 (`MB_ALLOWED_INC`) e User-Agent lido de `RESONANCE_MB_USER_AGENT` (sem valor válido, nenhuma requisição sai). `catalogSource()` escolhe o provedor; com `MUSICBRAINZ_ENABLED = false` e o transporte de produção sem rede, o app usa `Catalog`. |
+| `Playback.kt` | `PlaybackController` expõe `playback` e `progress` como `StateFlow` e as ações de transporte e fila. `SimulatedPlaybackEngine` o implementa sobre um `CatalogRepository`, com estados de `PlaybackPhase`. |
+| `MusicModel.kt` | `AndroidViewModel` que obtém o catálogo por `catalogSource()`, implementa `PlaybackController` e persiste a biblioteca em `SharedPreferences`. |
+| `DataReadiness.kt` | `DemoFixtures` recebe um `CatalogRepository`; `ContentState` e `LyricsPresentation` modelam os estados de conteúdo das telas. |
+| `AppLanguages.kt` | Idioma do app, persistido em `SharedPreferences`. |
+| `PlaybackProbe.kt` | Instrumentação de progresso e contador de recomposições (`RecomposeCounter`) para depuração. |
