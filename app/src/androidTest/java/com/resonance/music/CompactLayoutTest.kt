@@ -30,7 +30,7 @@ class CompactLayoutTest {
             CompositionLocalProvider(LocalDensity provides Density(density, 1.5f)) {
                 ResonanceTheme {
                     Box(Modifier.width(320.dp)) {
-                        MiniPlayer(model, Playback(listOf(DemoFixtures.longTitle)), Neutral,
+                        MiniPlayer(model, Playback(listOf(DemoFixtures(model.catalog).longTitle)), Neutral,
                             {}, Modifier, 0f, false, {}, {}, {}, {}, false)
                     }
                 }
