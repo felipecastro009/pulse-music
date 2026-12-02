@@ -47,6 +47,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -83,7 +84,11 @@ internal fun Home(open: (String) -> Unit, play: (Record) -> Unit,
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text(stringResource(R.string.greeting), Modifier.weight(1f), style = MaterialTheme.typography.headlineLarge)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(stringResource(R.string.home_overline), color = Neutral.accent,
+                        style = MaterialTheme.typography.labelMedium, letterSpacing = 1.sp)
+                    Text(stringResource(R.string.greeting), style = MaterialTheme.typography.headlineLarge)
+                }
                 FilledTonalButton(
                     onClick = { picks.randomOrNull()?.let(play) },
                     enabled = picks.isNotEmpty(),
@@ -98,7 +103,12 @@ internal fun Home(open: (String) -> Unit, play: (Record) -> Unit,
         item { Filters(moods, moods[mood]) { mood = moods.indexOf(it) } }
         sections.forEach { section -> when (section) {
             HomeSection.Recent -> {
-        item { SectionTitle(stringResource(R.string.listen_again)) }
+        item {
+            Row(Modifier.fillMaxWidth().padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) { SectionTitle(stringResource(R.string.listen_again)) }
+                TextButton(onClick = { open("tab/2") }) { Text(stringResource(R.string.see_all)) }
+            }
+        }
         items(picks.chunked(columns), key = { row -> row.joinToString { it.id } }) { row ->
             Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 row.forEach { record ->

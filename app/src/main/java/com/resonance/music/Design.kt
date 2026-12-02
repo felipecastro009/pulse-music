@@ -202,8 +202,17 @@ internal fun contextual(seed: Color, light: Boolean): Tones {
     return candidates.firstOrNull { miniLabelsLegible(it) } ?: candidates.last()
 }
 
-/** Mini player translucency of the Hybrid and Tonal continuity modes (Adaptive Hybrid Option F). */
-internal const val MiniTranslucency = .965f
+/**
+ * Translucency of the floating surfaces in the Hybrid and Tonal continuity modes (Adaptive Hybrid Option F).
+ * High enough that content text behind them stays below a 1.08:1 ghost contrast (V16-02), with the mini player
+ * still more opaque than the navigation.
+ */
+internal const val MiniTranslucency = .99f
+internal const val NavigationTranslucency = .985f
+
+/** Contrast between content text of any color seen through a surface at [opacity]: lower means less legible. */
+internal fun ghostContrast(surface: Color, opacity: Float): Float =
+    contrast(surface.copy(alpha = opacity).over(Color.White), surface.copy(alpha = opacity).over(Color.Black))
 
 /** Returns the palette as [tones] renders it: the ink is recomputed against the container. */
 internal fun rendered(palette: Tones) =

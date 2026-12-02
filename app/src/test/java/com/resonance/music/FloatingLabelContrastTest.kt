@@ -59,6 +59,21 @@ class FloatingLabelContrastTest {
         }
     }
 
+    @Test fun contentTextIsNotLegibleThroughFloatingSurfacesInHybridAndOff() {
+        // V9-04-F01/V14-07-F05/V15-07-F01: black and white content text behind any capsule stays below 1.08:1.
+        val surfaces = (listOf(Neutral, Neutral.copy(surface = Color.White), FloatingTokens.missingArtwork) + palettes)
+            .map(::rendered).flatMap { listOf(it.surface, it.container, FloatingTokens.miniTop(it), miniPlayerBase(it)) }
+        listOf(ContinuityMode.Hybrid, ContinuityMode.Off).forEach { mode ->
+            val continuity = edge.copy(mode = mode)
+            surfaces.forEach { surface ->
+                listOf(continuity.navigationOpacity, continuity.miniOpacity).forEach { opacity ->
+                    val ghost = ghostContrast(surface, opacity)
+                    assertTrue("$mode $surface a $opacity: $ghost", ghost < 1.08f)
+                }
+            }
+        }
+    }
+
     @Test fun tonalProtectionOnlyMovesFailingPalettes() {
         // A palette that already passes keeps the approved .64/.65 anchor mix.
         val seed = Color(0xFF808080)

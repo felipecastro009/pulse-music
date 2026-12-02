@@ -155,7 +155,6 @@ internal fun MiniPlayer(
                 TrackAction(Icons.Default.SkipNext, stringResource(R.string.next_track), colors.ink, model::next)
             }
         }
-        Spacer(Modifier.height(6.dp))
         ExpressiveProgress(model, playback, colors, compact = true, motionVisible = progress == 0f)
     }
 }
@@ -463,7 +462,9 @@ internal fun ExpressiveProgress(
             state = slider,
             onValueChange = { slider.value = it; model.seek(it) },
             onValueChangeFinished = { haptics.performHapticFeedback(HapticFeedbackType.SegmentTick) },
-            modifier = Modifier.fillMaxWidth().height(if (compact) 20.dp else 48.dp)
+            // 48dp touch target in both sizes; the thin track keeps its 16dp canvas centered inside it.
+            modifier = Modifier.fillMaxWidth().height(48.dp)
+                .then(if (compact) Modifier.testTag("mini-progress") else Modifier)
                 .semantics { contentDescription = progressLabel },
             thumb = { Box(Modifier.size(if (compact) 7.dp else 12.dp).background(colors.accent, CircleShape)) },
             track = { state ->

@@ -50,7 +50,7 @@ internal data class SurfaceContinuity(
     val enabled get() = mode != ContinuityMode.Off
     val bottom get() = if (keyboard) 0.dp else navigationInset + floatingHeight
     val miniOpacity get() = if (enabled) MiniTranslucency else 1f
-    val navigationOpacity get() = if (enabled) .92f else 1f
+    val navigationOpacity get() = if (enabled) NavigationTranslucency else 1f
 
     fun padding(top: Dp = this.top, bottom: Dp = this.bottom,
         start: Dp = 0.dp, end: Dp = 0.dp) =

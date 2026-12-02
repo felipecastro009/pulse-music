@@ -41,6 +41,7 @@
     <string name="mood_energy">Energía</string>
     <string name="mood_focus">Concentración</string>
     <string name="greeting">Buenas noches</string>
+    <string name="home_overline">TU BANDA SONORA</string>
     <string name="quick_radio">Radio rápida</string>
     <string name="listen_again">Volver a escuchar</string>
     <string name="play_item">Reproducir %1$s</string>
