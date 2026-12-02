@@ -841,7 +841,9 @@ internal fun LyricsScreen(model: MusicModel, playback: Playback, back: () -> Uni
                         tween(MotionSystem.state), label = "verso ativo"
                     )
                     Text(verse, Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                        .clickable { model.seek(index / verses.size.toFloat()); sync = true }
+                        .clickable(onClickLabel = stringResource(R.string.seek_to_verse), role = Role.Button) {
+                            model.seek(index / verses.size.toFloat()); sync = true
+                        }
                         .semantics { selected = current }
                         .wrapContentHeight(Alignment.CenterVertically),
                         color = tint,
@@ -866,7 +868,7 @@ internal fun LyricsScreen(model: MusicModel, playback: Playback, back: () -> Uni
             .clip(RoundedCornerShape(22.dp)).background(Brush.verticalGradient(
                 listOf(colors.container.copy(alpha = .66f), colors.elevated)
             )).padding(horizontal = 10.dp, vertical = 7.dp)) {
-            Text("Letra fictícia · reprodução simulada", Modifier.padding(start = 8.dp),
+            Text(stringResource(R.string.lyrics_simulation),Modifier.padding(start = 8.dp),
                 color = colors.ink.copy(alpha = .80f), style = MaterialTheme.typography.labelSmall)
             ExpressiveProgress(model, playback, colors)
             PlayerControls(model, playback.playing, colors)

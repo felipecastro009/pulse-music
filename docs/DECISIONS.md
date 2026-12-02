@@ -91,6 +91,16 @@ O título editorial se transforma no título compacto ao se aproximar da linha d
 
 Consulte [Contratos](PROVIDER_CONTRACTS.md), [Internacionalização](INTERNATIONALIZATION.md), [Cache](CACHE_STRATEGY.md), [Licenciamento](LICENSE_REVIEW.md), [Prism](PRISM_AUDIT.md), [BitChord](BITCHORD_AUDIT.md) e [Proposta V10](V10_PROPOSAL.md). A aprovação externa da V8 e o primeiro provedor permanecem pendentes.
 
+## V13-01 · achados visuais, de acessibilidade e de i18n
+
+- **V9-04-F06.** No cabeçalho adaptativo, a proteção superior passa a ser `collapsingProtection(acoplamento, rolagem)` em SurfaceContinuity.kt: a rolagem parcial do hero já tinge a faixa superior até `PartialHeroProtection` (0,86, mesmo teto da proteção sem cabeçalho adaptativo), e o acoplamento do título a torna sólida. Nenhuma cor nova; a cor continua sendo `edge.upper`.
+- **V9-04-F07.** O rótulo "Playlist editorial" recebe `heroLabelGap`, que usa `DetailTokens.editorialLabelGap` (12 dp) em Design.kt. Detalhes sem rótulo mantêm o ritmo aprovado.
+- **V9-04-F08.** A faixa ativa em SearchTrackItem usa `activeTrackTones`: o preenchimento parte da superfície (mais discreto que o cartão) e o destaque vem da paleta da faixa, com retorno ao destaque neutro quando o contraste fica abaixo de 4,5:1. A mudança ocorre nos pontos de chamada de Browse.kt, pois MusicTracks.kt está fora do escopo de escrita; DataReadiness.kt mantém o tom neutro pelo mesmo motivo.
+- **V9-07-F01.** As capas clicáveis que têm legenda clicável (grade da Home, coleção da Biblioteca e lançamentos do artista) ficam decorativas para tecnologias assistivas (`clearAndSetSemantics {}`); o toque continua abrindo o álbum, e a legenda é o único alvo anunciado.
+- **V9-07-F03.** Os versos clicáveis das letras declaram `Role.Button` e `onClickLabel` traduzido (`seek_to_verse`).
+- **V9-03-F03.** A etiqueta da letra simulada sai do texto fixo em pt-BR e passa a usar `lyrics_simulation`, presente em todos os idiomas. A etiqueta do player já usava `R.string.simulation`.
+- A verificação visual dessas mudanças fica para V13-05 e V13-06 (FM-007); a tarefa cobre as regras com teste JVM em `V13VisualFindingsTest`.
+
 ## RAES · decisões de infraestrutura autônoma
 
 - **DEC-RAES-001 (aprovada por Felipe em 2026-12-02).** O RAES autoriza commits locais em branches `raes/*`. `main` nunca é alterada; humanos integram `raes/integration` quando aprovarem. Sem push, force, reset destrutivo ou exclusão de branches. Isto substitui, para o RAES, a regra "sem commits sem solicitação" de AGENTS.md.

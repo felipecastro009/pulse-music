@@ -9,6 +9,8 @@
     <string name="liked">Liked songs</string>
     <string name="downloads">Downloads</string>
     <string name="simulation">Simulated playback · no audio</string>
+    <string name="lyrics_simulation">Fictional lyrics · simulated playback</string>
+    <string name="seek_to_verse">Jump to this verse</string>
     <string name="play">Play</string>
     <string name="pause">Pause</string>
     <string name="search_hint">Songs, albums, artists</string>

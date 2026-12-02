@@ -33,6 +33,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -95,7 +96,7 @@ internal fun Home(open: (String) -> Unit, play: (Record) -> Unit,
                 row.forEach { record ->
                     Column(Modifier.weight(1f)) {
                         Box {
-                            Cover(record, Modifier.fillMaxWidth().aspectRatio(1f)
+                            Cover(record, Modifier.fillMaxWidth().aspectRatio(1f).clearAndSetSemantics {}
                                 .clickable { open("record/${record.id}") }, sharedKey = "record-${record.id}")
                             TonalPlayButton(
                                 colors = tones(record),
@@ -348,7 +349,8 @@ internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, o
                     items(tracksShown, key = { "faixa-${it.id}" }) { track ->
                         val active = playback.hasStarted && playback.track == track
                         val isDownloaded = track.id in downloaded
-                        SearchTrackItem(track, active, playback.playing, isDownloaded, Neutral, onClick = {
+                        val rowTones = if (active) activeTrackTones(Neutral, tones(track.record)) else Neutral
+                        SearchTrackItem(track, active, playback.playing, isDownloaded, rowTones, onClick = {
                             model.rememberSearch(query)
                             if (active) model.toggle() else model.play(model.catalog.tracksFor(track.record), track)
                             focusManager.clearFocus()
@@ -553,7 +555,7 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
                                     Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         pair.forEach { record ->
                                             Column(Modifier.weight(1f)) {
-                                                Cover(record, Modifier.fillMaxWidth().aspectRatio(1f)
+                                                Cover(record, Modifier.fillMaxWidth().aspectRatio(1f).clearAndSetSemantics {}
                                                     .clickable { open("record/${record.id}") }, sharedKey = "coleção-${record.id}")
                                                 RecordCaption(record, "record/${record.id}", open)
                                             }
@@ -575,7 +577,8 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
         items(visibleTracks, key = { "faixa-${it.id}" }) { track ->
             val active = playback.hasStarted && playback.track == track
             val isDownloaded = track.id in downloaded
-            SearchTrackItem(track, active, playback.playing, isDownloaded, Neutral,
+            val rowTones = if (active) activeTrackTones(Neutral, tones(track.record)) else Neutral
+            SearchTrackItem(track, active, playback.playing, isDownloaded, rowTones,
                 { if (active) model.toggle() else model.play(visibleTracks, track) }) {
                 TrackMenu(track, model, saved, Neutral, open, isDownloaded)
             }
@@ -659,7 +662,8 @@ internal fun Detail(
                 }
                 if (!artist) item {
                     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        if (playlist) Text("Playlist editorial", color = colors.ink, style = MaterialTheme.typography.labelMedium)
+                        if (playlist) Text("Playlist editorial", Modifier.padding(top = heroLabelGap(playlist)),
+                            color = colors.ink, style = MaterialTheme.typography.labelMedium)
                         Text(record.name, header.heroAnchor(), color = colors.ink,
                             style = MaterialTheme.typography.headlineLarge)
                         Text(record.artist, color = colors.accent, style = MaterialTheme.typography.bodyMedium,
@@ -780,7 +784,7 @@ internal fun Detail(
                         Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             model.catalog.records.filter { it.artist == record.artist }.forEach { release ->
                                 Column(Modifier.fillMaxWidth(.48f)) {
-                                    Cover(release, Modifier.fillMaxWidth().aspectRatio(1f).clickable { open("record/${release.id}") })
+                                    Cover(release, Modifier.fillMaxWidth().aspectRatio(1f).clearAndSetSemantics {}.clickable { open("record/${release.id}") })
                                     RecordCaption(release, "record/${release.id}", open)
                                 }
                             }

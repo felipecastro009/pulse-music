@@ -9,6 +9,8 @@
     <string name="liked">Músicas curtidas</string>
     <string name="downloads">Downloads</string>
     <string name="simulation">Reprodução simulada · sem áudio</string>
+    <string name="lyrics_simulation">Letra fictícia · reprodução simulada</string>
+    <string name="seek_to_verse">Ir para este verso</string>
     <string name="play">Reproduzir</string>
     <string name="pause">Pausar</string>
     <string name="search_hint">Músicas, álbuns, artistas</string>

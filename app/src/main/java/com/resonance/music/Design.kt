@@ -73,6 +73,20 @@ internal data class Tones(val surface: Color, val container: Color, val ink: Col
 internal val Neutral = Tones(Color(0xFF111318), Color(0xFF252932), Color(0xFFE2E2E9), Color(0xFFA8C7FA), Color(0xFF083063))
 internal val NeutralSelection = Color(0xFF343E4F)
 internal val NeutralMuted = Color(0xFFBDC3CE)
+
+internal object DetailTokens {
+    val editorialLabelGap = 12.dp
+}
+
+/** Returns the gap between the hero cover and the editorial label; titles without a label keep the approved rhythm. */
+internal fun heroLabelGap(hasLabel: Boolean): Dp = if (hasLabel) DetailTokens.editorialLabelGap else 0.dp
+
+/** Returns the row tones for an active track: a quiet fill over the surface tinted by the track palette, keeping 4.5:1 for its accent. */
+internal fun activeTrackTones(base: Tones, music: Tones): Tones {
+    val quiet = base.copy(container = base.surface)
+    val tinted = quiet.copy(accent = music.accent)
+    return if (contrast(tinted.accent, tinted.selected) >= 4.5f) tinted else quiet
+}
 internal object FloatingTokens {
     val miniRadius = 22.dp
     val miniArtworkRadius = 12.dp

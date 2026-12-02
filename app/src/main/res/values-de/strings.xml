@@ -9,6 +9,8 @@
     <string name="liked">Lieblingssongs</string>
     <string name="downloads">Downloads</string>
     <string name="simulation">Simulierte Wiedergabe · ohne Ton</string>
+    <string name="lyrics_simulation">Fiktiver Songtext · simulierte Wiedergabe</string>
+    <string name="seek_to_verse">Zu diesem Vers springen</string>
     <string name="play">Abspielen</string>
     <string name="pause">Pausieren</string>
     <string name="search_hint">Songs, Alben, Interpreten</string>
