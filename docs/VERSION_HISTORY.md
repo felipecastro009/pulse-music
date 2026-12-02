@@ -10,3 +10,5 @@ Entradas V1 a V9 resumidas a partir de [HANDOFF](../HANDOFF.md). Entradas poster
 - V7. Navegação vertical, busca tipada, sonda de desempenho.
 - V8. Orbital, Proposta A, Sculpted, Opção F, política central de visibilidade, cabeçalho adaptativo.
 - V9. Fronteiras e preparação: contratos, i18n, cache, licenças, Data-Ready; sem carimbo de aprovação visual da V8.
+- V12. `passed_with_blocked`: diagnóstico da saída vazia da V11 (gate inexistente, FM-006); correções de contraste, largura de 288dp e geometria do player com testes JVM; sem capturas nem hash do APK; V12-08 BLOCKED (FM-010). [Relatório](../validation/raes/V12/REPORT.md)
+- V13. Fechamento do Design Freeze e preparação do piloto MusicBrainz: correções V13-01, contrato de CatalogRepository (V13-02), requisitos de licença (V13-03); Design Freeze não pronto e desempenho `not_measured` por falta de dispositivo autorizado (V13-06, V13-07). [Plano](plans/V13-PLAN.md)

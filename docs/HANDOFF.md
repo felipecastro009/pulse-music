@@ -38,3 +38,14 @@ Consulte [Contratos](PROVIDER_CONTRACTS.md), [Internacionalização](INTERNATION
 ### Estado da entrega
 
 A V9 não carimba aprovação visual da V8 ou integração real. O pacote leve indica os recortes históricos, as limitações da árvore sem Git, o hash da instalação V9, as métricas e as pendências. O APK, a gravação e os traces completos permanecem em validation/ui-review-v9-local.
+
+## V12 e V13 · estado para retomada
+
+| Item | Estado | Fonte |
+| --- | --- | --- |
+| Design Freeze | Não pronto. Correções V9-04 em código e testes JVM, sem nenhuma captura; todos os critérios visuais `not_measured`. | [V12-07](../validation/raes/V12/reports/V12-07.md), [V13-06](../validation/raes/V13/reports/V13-06.md) |
+| Hash do APK | Não medido. Nenhum SHA-256 de `app-debug.apk` registrado na V12 nem na V13. | [V13-06](../validation/raes/V13/reports/V13-06.md) |
+| Desempenho Hybrid/Off | `not_measured`; Hybrid segue padrão por status quo. | [V13-07](../validation/raes/V13/reports/V13-07.md) |
+| Piloto MusicBrainz (V14) | Não pronto. Depende do Design Freeze e do `RESONANCE_MB_USER_AGENT` fornecido por Felipe via ambiente. Requisitos de licença consolidados, pendentes de confirmação humana das seções 3 e 4. | [V13-03](../validation/raes/V13/reports/V13-03.md), [Plano V13](plans/V13-PLAN.md) |
+
+Para destravar: autorizar o OPPO CPH2841 ([ADB](ADB.md)), reexecutar a V13-05 com `./gradlew :app:assembleDebug && shasum -a 256 app/build/outputs/apk/debug/app-debug.apk`, conferir o hash do APK instalado e reabrir V13-06 e V13-07 sobre as capturas e framestats. Pendências e falhas em [KNOWN_ISSUES](KNOWN_ISSUES.md) e [FAILURE_MEMORY](FAILURE_MEMORY.md).
