@@ -30,8 +30,10 @@ class MusicModel(application: Application) : AndroidViewModel(application), Play
             }
         }
     }
-    // YouTube Music provider (debug flag YTM_PILOT, anonymous path); null keeps the simulated catalog.
-    val youtube: YouTubeMusicProvider? = youTubeMusicSource()
+    // Debug-only Google session (DEC-RAES-017); null when the login flag is off (always in release).
+    val ytmSession: YouTubeMusicSession? = if (youTubeMusicLogin) YouTubeMusicSession(KeystoreSessionStore(application.noBackupFilesDir), ::clearWebSession) else null
+    // YouTube Music provider (debug flag YTM_PILOT, anonymous unless signed in); null keeps the simulated catalog.
+    val youtube: YouTubeMusicProvider? = youTubeMusicSource(session = { ytmSession?.cookie() })
     // Real Media3 engine only when the debug flag is on; it plays "ytm:" tracks from the provider and
     // other tracks from local files at filesDir/audio/<track id>.
     private val transport = if (BuildConfig.REAL_PLAYBACK) Media3Transport(application) else null

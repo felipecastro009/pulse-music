@@ -3,7 +3,8 @@
 //   app/src/main/java/com/prism/music/data/innertube/Json.kt (at, str, obj, arr)
 //   app/src/main/java/com/prism/music/data/innertube/InnerTube.kt (visionOsPost, visionVisitor, visionOsPlayer)
 //   app/src/main/java/com/prism/music/data/stream/StreamResolver.kt (isProtected, parsePlayer's format filter)
-// Adapted for Resonance (DEC-RAES-016/017): anonymous only, debug only behind BuildConfig.YTM_PILOT.
+// Adapted for Resonance (DEC-RAES-016/017): debug only behind BuildConfig.YTM_PILOT; anonymous unless a session
+// exists (V16-11), in which case the player call carries Cookie and SAPISIDHASH.
 package com.resonance.music
 
 import kotlinx.serialization.json.Json
@@ -59,12 +60,13 @@ internal fun visionOsAudio(res: JsonObject): List<YtmFormat> {
     }
 }
 
-/** Anonymous visionOS InnerTube client: no Cookie nor Authorization, only a visitor id. Blocking. */
+/** visionOS InnerTube client: anonymous (visitor id only) unless a session cookie is given. Blocking. */
 internal class VisionOsClient(private val http: OkHttpClient) {
     @Volatile
     private var visitor: String? = null
 
-    private fun post(endpoint: String, body: JsonObject, visitor: String?): JsonObject {
+    private fun post(endpoint: String, body: JsonObject, visitor: String?, cookie: String? = null): JsonObject {
+        val auth = cookie?.let { sapisidHash(it, ORIGIN, System.currentTimeMillis() / 1000) }
         val payload = buildJsonObject {
             putJsonObject("context") {
                 putJsonObject("client") {
@@ -92,6 +94,7 @@ internal class VisionOsClient(private val http: OkHttpClient) {
             .header("X-YouTube-Client-Name", "101")
             .header("X-YouTube-Client-Version", VERSION)
             .apply { if (visitor != null) header("X-Goog-Visitor-Id", visitor) }
+            .apply { if (cookie != null && auth != null) header("Cookie", cookie).header("Authorization", auth).header("X-Origin", ORIGIN) }
             .build()
         http.newCall(req).execute().use { resp ->
             val text = resp.body.string()
@@ -105,21 +108,22 @@ internal class VisionOsClient(private val http: OkHttpClient) {
             ?: throw IOException("No visitor id")).also { visitor = it }
 
     /** Player response for [videoId]; a bot check gets one fresh visitor id and one more try. */
-    fun player(videoId: String): JsonObject {
+    fun player(videoId: String, cookie: String? = null): JsonObject {
         val body = buildJsonObject {
             put("videoId", videoId)
             put("contentCheckOk", true)
             put("racyCheckOk", true)
         }
-        val res = post("player", body, visitor())
+        val res = post("player", body, visitor(), cookie)
         val botCheck = res.str("playabilityStatus", "status") == "LOGIN_REQUIRED" &&
             res.str("playabilityStatus", "reason")?.contains("bot", ignoreCase = true) == true
         if (!botCheck) return res
         visitor = null
-        return post("player", body, visitor())
+        return post("player", body, visitor(), cookie)
     }
 
     private companion object {
+        const val ORIGIN = "https://www.youtube.com"
         const val VERSION = "1.02"
         const val HL = "pt"
         const val GL = "BR"

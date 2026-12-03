@@ -17,8 +17,23 @@ class YouTubeMusicProviderTest {
         val error: Exception? = null
     ) : YouTubeMusicBackend {
         val asked = mutableListOf<String>()
+        val sessions = mutableListOf<String?>()
         override suspend fun search(query: String): List<YtmSong> { error?.let { throw it }; return songs }
-        override suspend fun audioFormats(videoId: String): List<YtmFormat> { asked += videoId; error?.let { throw it }; return formats }
+        override suspend fun audioFormats(videoId: String, cookie: String?): List<YtmFormat> {
+            asked += videoId; sessions += cookie; error?.let { throw it }; return formats
+        }
+    }
+
+    // Synthetic placeholder, not a real cookie value.
+    private val fakeSession = "SAPISID=placeholder"
+
+    @Test fun streamUrlIsAnonymousWithoutSessionAndSignedInWithOne() = runBlocking {
+        val track = Track("ytm:abc123", "Canção", Catalog.tracks.first().record, 201)
+        val backend = FakeBackend(formats = listOf(YtmFormat("https://a/ok", "audio/mp4", 1, drm = false)))
+        YouTubeMusicProvider(backend).streamUrl(track)
+        YouTubeMusicProvider(backend) { "PREF=x" }.streamUrl(track)
+        YouTubeMusicProvider(backend) { fakeSession }.streamUrl(track)
+        assertEquals(listOf(null, null, fakeSession), backend.sessions)
     }
 
     private val song = YtmSong("abc123", "Canção", listOf("Artista"), "Álbum", 201)

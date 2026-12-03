@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Resonance
-// Anonymous YouTube Music provider (DEC-RAES-013/016/017): debug only, behind BuildConfig.YTM_PILOT.
+// YouTube Music provider (DEC-RAES-013/016/017): debug only, behind BuildConfig.YTM_PILOT. Anonymous by default;
+// stream resolution uses the signed-in session only when one exists (V16-11).
 // Uses the NewPipeExtractor v0.26.5 library (GPL-3.0, https://github.com/TeamNewPipe/NewPipeExtractor) as the
 // anonymous fallback of the Prism@38b926d082 ladder; the visionOS direct step derived from Prism is in VisionOs.kt.
 package com.resonance.music
@@ -21,13 +22,14 @@ data class YtmFormat(val url: String, val mimeType: String, val bitrate: Int, va
 /** Network side of the provider; the app uses NewPipe, JVM tests use a fake (no real network). */
 interface YouTubeMusicBackend {
     suspend fun search(query: String): List<YtmSong>
-    suspend fun audioFormats(videoId: String): List<YtmFormat>
+    // [cookie] is the signed-in session (V16-11) or null for the anonymous path.
+    suspend fun audioFormats(videoId: String, cookie: String? = null): List<YtmFormat>
 }
 
 // Mandatory filter (DEC-RAES-016): DRM formats are discarded, never decrypted.
 internal fun YtmFormat.isProtected() = drm
 
-class YouTubeMusicProvider(private val backend: YouTubeMusicBackend) {
+class YouTubeMusicProvider(private val backend: YouTubeMusicBackend, private val session: () -> String? = { null }) {
     // Songs become Tracks with a "ytm:" id so the playback engine knows to resolve them here.
     suspend fun search(query: String): CatalogResult<Track> = try {
         val songs = backend.search(query)
@@ -44,7 +46,7 @@ class YouTubeMusicProvider(private val backend: YouTubeMusicBackend) {
     suspend fun streamUrl(track: Track): String? {
         if (!track.id.startsWith(YTM_PREFIX)) return null
         val formats = try {
-            backend.audioFormats(track.id.removePrefix(YTM_PREFIX))
+            backend.audioFormats(track.id.removePrefix(YTM_PREFIX), session()?.takeIf(::hasYtmSession))
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -66,8 +68,9 @@ internal var youTubeMusicPilot = BuildConfig.YTM_PILOT
 // Null when the flag is off (always in release): Buscar and playback keep the simulated catalog.
 fun youTubeMusicSource(
     enabled: Boolean = youTubeMusicPilot,
+    session: () -> String? = { null },
     backend: () -> YouTubeMusicBackend = { NewPipeBackend }
-): YouTubeMusicProvider? = if (enabled) YouTubeMusicProvider(backend()) else null
+): YouTubeMusicProvider? = if (enabled) YouTubeMusicProvider(backend(), session) else null
 
 // Real backend: NewPipe's YouTube service (anonymous; NewPipe deciphers sig and n itself, authorized in debug by DEC-RAES-016).
 internal object NewPipeBackend : YouTubeMusicBackend {
@@ -88,10 +91,11 @@ internal object NewPipeBackend : YouTubeMusicBackend {
 
     private val visionOs = VisionOsClient(HTTP)
 
-    // Prism's anonymous ladder: visionOS direct first (no deciphering), NewPipe when it gives no audio or fails.
-    override suspend fun audioFormats(videoId: String): List<YtmFormat> = withContext(Dispatchers.IO) {
+    // Prism's ladder: visionOS direct first (no deciphering, signed in when there is a session), NewPipe (always
+    // anonymous) when it gives no audio or fails.
+    override suspend fun audioFormats(videoId: String, cookie: String?): List<YtmFormat> = withContext(Dispatchers.IO) {
         val direct = try {
-            visionOsAudio(visionOs.player(videoId))
+            visionOsAudio(visionOs.player(videoId, cookie))
         } catch (_: Exception) {
             emptyList()
         }

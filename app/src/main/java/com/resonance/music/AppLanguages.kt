@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.res.Configuration
 import android.os.Build
 import android.os.LocaleList
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.selection.selectable
@@ -50,7 +51,7 @@ internal object AppLanguages {
     }
 
     @Composable
-    fun Settings(activity: Activity, back: () -> Unit) {
+    fun Settings(activity: Activity, back: () -> Unit, signedIn: Boolean? = null, signIn: () -> Unit = {}, signOut: () -> Unit = {}) {
         val active = selected(activity)
         val edge = LocalSurfaceContinuity.current
         val options = listOf("" to stringResource(R.string.system_language)) + languages.toList()
@@ -64,6 +65,17 @@ internal object AppLanguages {
                             headlineContent = { Text(name) },
                             trailingContent = { RadioButton(selected = tag == active, onClick = null) },
                             modifier = Modifier.fillMaxWidth().selectable(tag == active, role = Role.RadioButton) { select(activity, tag) }
+                        )
+                    }
+                }
+                // Debug-only YouTube Music account (DEC-RAES-017); null hides it.
+                if (signedIn != null) {
+                    item { ListItem(headlineContent = { Text(stringResource(R.string.ytm_account)) }) }
+                    item(key = "ytm-session") {
+                        ListItem(
+                            headlineContent = { Text(stringResource(if (signedIn) R.string.ytm_sign_out else R.string.ytm_sign_in)) },
+                            supportingContent = { Text(stringResource(if (signedIn) R.string.ytm_signed_in else R.string.ytm_signed_out)) },
+                            modifier = Modifier.fillMaxWidth().clickable(onClick = if (signedIn) signOut else signIn)
                         )
                     }
                 }
