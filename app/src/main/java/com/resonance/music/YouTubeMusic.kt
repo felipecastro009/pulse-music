@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Resonance
+// Derived from Prism by Yigder (https://github.com/Yigder/Prism) at 38b926d082, GPL-3.0-or-later:
+//   app/src/main/java/com/prism/music/data/stream/StreamResolver.kt (resolve: visionOS then NewPipe ladder;
+//   NewPipeDownloader: OkHttp downloader, 429 as ReCaptchaException)
 // YouTube Music provider (DEC-RAES-013/016/017): debug only, behind BuildConfig.YTM_PILOT. Anonymous by default;
 // stream resolution uses the signed-in session only when one exists (V16-11).
 // Uses the NewPipeExtractor v0.26.5 library (GPL-3.0, https://github.com/TeamNewPipe/NewPipeExtractor) as the

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Derived from Prism (https://github.com/Yigder/Prism) at 38b926d082, GPL-3.0:
+// Derived from Prism by Yigder (https://github.com/Yigder/Prism) at 38b926d082, GPL-3.0:
 //   app/src/main/java/com/prism/music/ui/screens/LoginScreen.kt (LoginScreen: WebView setup, cookie polling, ServiceLogin URL)
 // Adapted for Resonance (DEC-RAES-015/017): debug only behind youTubeMusicLogin; no cookie paste, no account
 // adding, no account info fetch. Google's own page takes the password; the app only keeps the resulting session,

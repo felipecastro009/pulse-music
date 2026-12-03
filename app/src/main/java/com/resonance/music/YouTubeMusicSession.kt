@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Session detection derived from Prism (https://github.com/Yigder/Prism) at 38b926d082, GPL-3.0:
+// Session detection derived from Prism by Yigder (https://github.com/Yigder/Prism) at 38b926d082, GPL-3.0:
 //   app/src/main/java/com/prism/music/ui/screens/LoginScreen.kt (checkCookies: SAPISID / __Secure-3PAPISID)
 // Adapted for Resonance (DEC-RAES-015/017): debug only, the session lives only in an encrypted file in noBackupFilesDir.
 // Cookie values are never logged, shown or written anywhere else.
