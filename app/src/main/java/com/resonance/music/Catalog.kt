@@ -103,6 +103,15 @@ interface CatalogRepository {
 
     suspend fun releaseEntries(releaseId: String, cursor: CatalogCursor? = null, limit: Int = CATALOG_PAGE_SIZE): CatalogResult<TrackEntry> =
         localPage(cursor, limit) { records.find { it.id == releaseId }?.let(::entriesFor).orEmpty() }
+
+    suspend fun searchReleases(query: String, cursor: CatalogCursor? = null, limit: Int = CATALOG_PAGE_SIZE): CatalogResult<Record> =
+        localPage(cursor, limit) { records.filter { matches(query, it.name) } }
+
+    suspend fun searchArtists(query: String, cursor: CatalogCursor? = null, limit: Int = CATALOG_PAGE_SIZE): CatalogResult<Record> =
+        localPage(cursor, limit) { records.filter { matches(query, it.artist) } }
+
+    // Release page with credits and entries; only remote providers carry these metadata.
+    suspend fun release(releaseId: String): CatalogResult<RemoteRelease> = CatalogResult.NotConfigured
 }
 
 // Deterministic offline provider used by the prototype and its fixtures.

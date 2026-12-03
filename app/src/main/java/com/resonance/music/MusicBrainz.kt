@@ -59,7 +59,7 @@ sealed interface RemoteSearch {
 
 // Fetches releases then artists (serial, throttled); `after` requests the next page of each list that still has a cursor.
 // Any failure state falls back to the simulated catalog.
-suspend fun MusicBrainzCatalog.searchRemote(query: String, after: RemoteSearch.Real? = null, limit: Int = 25): RemoteSearch {
+suspend fun CatalogRepository.searchRemote(query: String, after: RemoteSearch.Real? = null, limit: Int = 25): RemoteSearch {
     fun <T> items(result: CatalogResult<T>): Pair<List<T>, CatalogCursor?>? = when (result) {
         is CatalogResult.Success -> result.items to result.next
         CatalogResult.Empty -> emptyList<T>() to null
@@ -73,7 +73,7 @@ suspend fun MusicBrainzCatalog.searchRemote(query: String, after: RemoteSearch.R
 }
 
 // Home "Lançamentos em alta": official releases dated in the given year.
-suspend fun MusicBrainzCatalog.latestReleases(year: Int, limit: Int = 10): CatalogResult<Record> =
+suspend fun CatalogRepository.latestReleases(year: Int, limit: Int = 10): CatalogResult<Record> =
     searchReleases("date:[$year-01-01 TO $year-12-31] AND status:official", null, limit)
 
 // Album page of a real release: CC0 metadata only, no cover (Cover Art Archive is out of scope) and no playback.
@@ -120,11 +120,11 @@ class MusicBrainzCatalog(
         }
     }
 
-    suspend fun searchReleases(query: String, cursor: CatalogCursor?, limit: Int): CatalogResult<Record> =
+    override suspend fun searchReleases(query: String, cursor: CatalogCursor?, limit: Int): CatalogResult<Record> =
         searchEntity("release", "releases", query, cursor, limit, ::record)
 
     // Artists map to Record with an empty name; RecordRow shows record.artist as the title.
-    suspend fun searchArtists(query: String, cursor: CatalogCursor?, limit: Int): CatalogResult<Record> =
+    override suspend fun searchArtists(query: String, cursor: CatalogCursor?, limit: Int): CatalogResult<Record> =
         searchEntity("artist", "artists", query, cursor, limit) { Record(it.text("id"), "", it.text("name"), "", ArtKey.Jade) }
 
     private suspend fun searchEntity(entity: String, key: String, query: String, cursor: CatalogCursor?, limit: Int, item: (Map<*, *>) -> Record): CatalogResult<Record> {
@@ -154,7 +154,7 @@ class MusicBrainzCatalog(
         }
     }
 
-    suspend fun release(releaseId: String): CatalogResult<RemoteRelease> {
+    override suspend fun release(releaseId: String): CatalogResult<RemoteRelease> {
         val path = "release/" + URLEncoder.encode(releaseId, "UTF-8")
         return fetch(path, emptyMap(), musicBrainzInc("recordings", "artist-credits", "release-groups")) { json ->
             val group = json["release-group"] as? Map<*, *>
