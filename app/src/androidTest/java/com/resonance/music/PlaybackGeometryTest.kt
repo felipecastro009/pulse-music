@@ -3,6 +3,7 @@ package com.resonance.music
 import androidx.compose.ui.geometry.Rect
 import kotlin.math.abs
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -14,6 +15,13 @@ class PlaybackGeometryTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
 
     @Test fun orbitalFaceAndCoverHaveClearanceAndKeepShapeWhilePaused() {
+        // assertDoesNotExist passes without any Compose root, so the first required lookup used to be the
+        // click and failed with "No compose hierarchies found"; wait for the resumed Home before both.
+        compose.waitUntil(timeoutMillis = 10_000) {
+            runCatching {
+                compose.onAllNodesWithContentDescription("Reproduzir Maré de Neon").fetchSemanticsNodes().isNotEmpty()
+            }.getOrDefault(false)
+        }
         compose.onNodeWithTag("orbital-capsule", useUnmergedTree = true).assertDoesNotExist()
         compose.onNodeWithContentDescription("Reproduzir Maré de Neon").performClick()
         fun bounds(key: String): Rect = compose.onNodeWithTag(key, useUnmergedTree = true)

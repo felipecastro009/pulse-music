@@ -18,7 +18,9 @@ import org.junit.Rule
 import org.junit.Test
 
 class CatalogNavigationTest {
-    @get:Rule val compose = createAndroidComposeRule<MainActivity>()
+    // MB_PILOT is on in debug; without this rule Buscar renders MusicBrainz rows instead of "Artista · Folk".
+    @get:Rule(order = 0) val offline = OfflineCatalogRule()
+    @get:Rule(order = 1) val compose = createAndroidComposeRule<MainActivity>()
 
     @Test fun detailKeepsItsOwningTabAndBothStacksRestore() {
         compose.onNodeWithText("Buscar").performClick()
