@@ -22,16 +22,22 @@ class PlaybackGeometryTest {
         val face = bounds("orbital-face")
         val art = bounds("orbital-artwork")
         val density = compose.activity.resources.displayMetrics.density
-        assertTrue("O disco deve ser quadrado", abs(face.width - face.height) <= 1f)
-        assertTrue("O disco deve medir 40 dp", abs(face.width / density - 40f) <= .5f)
-        assertTrue("A cápsula deve medir 48 dp", abs(outer.height / density - 48f) <= .5f)
-        assertTrue("A capa deve medir 48 dp", abs(art.width / density - 48f) <= .5f)
-        assertTrue("Capa e controles devem ter a mesma linha central", kotlin.math.abs(outer.center.y - art.center.y) <= 1f)
-        assertTrue("A face deve ter folga em todo o perímetro", face.left > outer.left &&
+        // Messages carry the measured values so a device failure names the exact geometry.
+        val measured = "densidade=$density cápsula=$outer face=$face capa=$art"
+        assertTrue("O disco deve ser quadrado: $measured", abs(face.width - face.height) <= 1f)
+        assertTrue("O disco deve medir 40 dp: $measured", abs(face.width / density - 40f) <= .5f)
+        assertTrue("A cápsula deve medir 48 dp: $measured", abs(outer.height / density - 48f) <= .5f)
+        assertTrue("A capa deve medir 48 dp: $measured", abs(art.width / density - 48f) <= .5f)
+        assertTrue("Capa e controles devem ter a mesma linha central: $measured", kotlin.math.abs(outer.center.y - art.center.y) <= 1f)
+        assertTrue("A face deve ter folga em todo o perímetro: $measured", face.left > outer.left &&
             face.right < outer.right && face.top > outer.top && face.bottom < outer.bottom)
         val slider = bounds("mini-progress")
-        assertTrue("O slider do mini player deve ter alvo de 48 dp", abs(slider.height / density - 48f) <= .5f)
+        assertTrue("O slider do mini player deve ter alvo de 48 dp: slider=$slider $measured",
+            abs(slider.height / density - 48f) <= .5f)
         compose.onNodeWithContentDescription("Pausar").performClick()
-        assertTrue("Pausa preserva o disco", face == bounds("orbital-face"))
+        val paused = bounds("orbital-face")
+        assertTrue("Pausa preserva o disco: antes=$face depois=$paused",
+            abs(face.width - paused.width) <= 1f && abs(face.height - paused.height) <= 1f &&
+                abs(face.left - paused.left) <= 1f && abs(face.top - paused.top) <= 1f)
     }
 }

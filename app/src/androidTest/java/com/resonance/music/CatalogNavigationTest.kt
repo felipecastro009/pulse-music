@@ -1,6 +1,7 @@
 package com.resonance.music
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -9,6 +10,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -28,7 +30,10 @@ class CatalogNavigationTest {
             ViewCompat.getRootWindowInsets(compose.activity.window.decorView)
                 ?.isVisible(WindowInsetsCompat.Type.ime()) != true
         }
-        compose.onNode(hasText("Lucas Veloso") and hasText("Artista · Folk")).performClick()
+        // The artist row comes after tracks and albums and can sit outside the window or under the
+        // floating navigation; the Artists filter brings it to the top of the list before the tap.
+        compose.onNode(hasText("Artistas") and hasClickAction()).performScrollTo().performClick()
+        compose.onNode(hasText("Lucas Veloso") and hasText("Artista · Folk")).performScrollTo().performClick()
         compose.onNode(hasText("Buscar") and isSelected()).assertIsDisplayed()
         compose.onNodeWithText("Músicas populares").assertExists()
 
