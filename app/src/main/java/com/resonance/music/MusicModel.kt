@@ -13,7 +13,7 @@ import java.util.Calendar
 class MusicModel(application: Application) : AndroidViewModel(application), PlaybackController {
     // Library and playback stay on the simulated catalog; Buscar, Home releases and real detail pages consult MusicBrainz (debug pilot).
     val catalog: CatalogRepository = Catalog
-    val remote: MusicBrainzCatalog? = remoteSearchSource()
+    val remote: CatalogRepository? = remoteSearchSource()
     // Session memory cache: real records seen (titles for detail pages) and successful detail results; failures are retried.
     val remoteRecords = mutableMapOf<String, Record>()
     val remoteDetails = mutableMapOf<String, CatalogResult<*>>()
@@ -33,13 +33,15 @@ class MusicModel(application: Application) : AndroidViewModel(application), Play
     // Debug-only Google session (DEC-RAES-017); null when the login flag is off (always in release).
     val ytmSession: YouTubeMusicSession? = if (youTubeMusicLogin) YouTubeMusicSession(KeystoreSessionStore(application.noBackupFilesDir), ::clearWebSession) else null
     // YouTube Music provider (debug flag YTM_PILOT, anonymous unless signed in); null keeps the simulated catalog.
-    val youtube: YouTubeMusicProvider? = youTubeMusicSource(session = { ytmSession?.cookie() })
+    // Screens see only the CatalogRepository contract; the concrete provider stays here for stream resolution.
+    private val ytm = youTubeMusicSource(session = { ytmSession?.cookie() })
+    val youtube: CatalogRepository? = ytm
     // Real Media3 engine only when the debug flag is on; it plays "ytm:" tracks from the provider and
     // other tracks from local files at filesDir/audio/<track id>.
     private val transport = if (BuildConfig.REAL_PLAYBACK) Media3Transport(application) else null
     private val engine: PlaybackController = SimulatedPlaybackEngine(viewModelScope, catalog).let { queue ->
         transport?.let { TransportPlaybackEngine(viewModelScope, queue, it) { track ->
-            if (track.id.startsWith(YTM_PREFIX)) youtube?.streamUrl(track)
+            if (track.id.startsWith(YTM_PREFIX)) ytm?.streamUrl(track)
             else File(application.filesDir, "audio/${track.id}").takeIf(File::exists)?.toURI()?.toString()
         } } ?: queue
     }

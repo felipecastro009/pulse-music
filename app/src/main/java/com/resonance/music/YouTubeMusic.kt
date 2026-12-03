@@ -29,9 +29,18 @@ interface YouTubeMusicBackend {
 // Mandatory filter (DEC-RAES-016): DRM formats are discarded, never decrypted.
 internal fun YtmFormat.isProtected() = drm
 
-class YouTubeMusicProvider(private val backend: YouTubeMusicBackend, private val session: () -> String? = { null }) {
+class YouTubeMusicProvider(private val backend: YouTubeMusicBackend, private val session: () -> String? = { null }) : CatalogRepository {
+    // No synchronous cache: synchronous members stay empty, searchTracks hits the backend.
+    override val records = emptyList<Record>()
+    override val tracks = emptyList<Track>()
+    override fun entriesFor(record: Record) = emptyList<TrackEntry>()
+    override fun tracksFor(record: Record) = emptyList<Track>()
+    override fun search(query: String) = emptyList<Track>()
+    override fun matches(query: String, metadata: String) = textMatches(query, metadata)
+
     // Songs become Tracks with a "ytm:" id so the playback engine knows to resolve them here.
-    suspend fun search(query: String): CatalogResult<Track> = try {
+    // The backend returns one page only: cursor and limit are ignored and next is always null.
+    override suspend fun searchTracks(query: String, cursor: CatalogCursor?, limit: Int): CatalogResult<Track> = try {
         val songs = backend.search(query)
         if (songs.isEmpty()) CatalogResult.Empty else CatalogResult.Success(songs.map(::toTrack), null)
     } catch (e: CancellationException) {

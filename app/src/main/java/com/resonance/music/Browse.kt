@@ -349,7 +349,7 @@ internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, o
     LaunchedEffect(query) {
         ytmTracks = emptyList()
         val youtube = model.youtube ?: return@LaunchedEffect
-        if (query.isNotBlank()) ytmTracks = (youtube.search(query) as? CatalogResult.Success)?.items.orEmpty()
+        if (query.isNotBlank()) ytmTracks = (youtube.searchTracks(query) as? CatalogResult.Success)?.items.orEmpty()
     }
     LaunchedEffect(query) {
         remote = null

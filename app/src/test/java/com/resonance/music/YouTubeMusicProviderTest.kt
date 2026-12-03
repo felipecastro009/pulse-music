@@ -39,7 +39,7 @@ class YouTubeMusicProviderTest {
     private val song = YtmSong("abc123", "Canção", listOf("Artista"), "Álbum", 201)
 
     @Test fun searchMapsSongsToYtmTracks() = runBlocking {
-        val result = YouTubeMusicProvider(FakeBackend(songs = listOf(song))).search("canção") as CatalogResult.Success
+        val result = YouTubeMusicProvider(FakeBackend(songs = listOf(song))).searchTracks("canção") as CatalogResult.Success
         val track = result.items.single()
         assertEquals("ytm:abc123", track.id)
         assertEquals("Canção", track.title)
@@ -48,9 +48,9 @@ class YouTubeMusicProviderTest {
     }
 
     @Test fun searchFailuresBecomeFallbackStates() = runBlocking {
-        assertEquals(CatalogResult.Empty, YouTubeMusicProvider(FakeBackend()).search("x"))
-        assertEquals(CatalogResult.Offline, YouTubeMusicProvider(FakeBackend(error = IOException())).search("x"))
-        assertTrue(YouTubeMusicProvider(FakeBackend(error = IllegalStateException())).search("x") is CatalogResult.Failure)
+        assertEquals(CatalogResult.Empty, YouTubeMusicProvider(FakeBackend()).searchTracks("x"))
+        assertEquals(CatalogResult.Offline, YouTubeMusicProvider(FakeBackend(error = IOException())).searchTracks("x"))
+        assertTrue(YouTubeMusicProvider(FakeBackend(error = IllegalStateException())).searchTracks("x") is CatalogResult.Failure)
     }
 
     @Test fun streamUrlDiscardsProtectedFormatsAndPicksHighestBitrate() = runBlocking {
@@ -81,7 +81,7 @@ class YouTubeMusicProviderTest {
 
     @Test fun searchedTrackFeedsTheRealEngine() = runBlocking {
         val provider = YouTubeMusicProvider(FakeBackend(songs = listOf(song), formats = listOf(YtmFormat("https://a/ok", "audio/mp4", 1, drm = false))))
-        val tracks = (provider.search("x") as CatalogResult.Success).items
+        val tracks = (provider.searchTracks("x") as CatalogResult.Success).items
         val loads = mutableListOf<String>()
         val transport = object : AudioTransport {
             override var onEnded: () -> Unit = {}
