@@ -10,6 +10,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performTextInput
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import org.junit.Rule
 import org.junit.Test
 
@@ -21,6 +23,11 @@ class CatalogNavigationTest {
         val query = compose.onNodeWithTag("campo-busca")
         query.performTextInput("lucas veloso")
         query.performImeAction()
+        // Waits for the IME to close so the click is not swallowed by the keyboard window.
+        compose.waitUntil(timeoutMillis = 5_000) {
+            ViewCompat.getRootWindowInsets(compose.activity.window.decorView)
+                ?.isVisible(WindowInsetsCompat.Type.ime()) != true
+        }
         compose.onNode(hasText("Lucas Veloso") and hasText("Artista · Folk")).performClick()
         compose.onNode(hasText("Buscar") and isSelected()).assertIsDisplayed()
         compose.onNodeWithText("Músicas populares").assertExists()
