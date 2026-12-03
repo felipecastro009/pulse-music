@@ -90,7 +90,6 @@ O título editorial se transforma no título compacto ao se aproximar da linha d
 ## V9 · fronteiras e preparação
 
 Consulte [Contratos](PROVIDER_CONTRACTS.md), [Internacionalização](INTERNATIONALIZATION.md), [Cache](CACHE_STRATEGY.md), [Licenciamento](LICENSE_REVIEW.md), [Prism](PRISM_AUDIT.md), [BitChord](BITCHORD_AUDIT.md) e [Proposta V10](V10_PROPOSAL.md). A aprovação externa da V8 e o primeiro provedor permanecem pendentes.
-V16-09 (motor de reprodução real com Media3, debug): decisões em [PLAYBACK_ENGINE](PLAYBACK_ENGINE.md).
 
 ## RAES · decisões de infraestrutura autônoma
 
@@ -114,20 +113,7 @@ V16-09 (motor de reprodução real com Media3, debug): decisões em [PLAYBACK_EN
 
 - **DEC-RAES-013 (Felipe, 2026-12-02).** Autorizado reusar o acesso não oficial do Prism e do BitChord (InnerTube e resolução de stream), sob GPLv3 (DEC-RAES-006), no protótipo. Riscos aceitos por Felipe: violação dos termos de uso do YouTube e bloqueio. Limites: só no build de debug, atrás de flag desligada em release; sem login nem credenciais; sem contorno de DRM; cada incorporação exige inventário por arquivo com cabeçalho de licença; o `AGENTS.md` foi emendado nesse ponto. Dependências de reprodução novas (Media3) continuam pendentes de decisão. Objetivo: a V16 entra sem pendências herdadas de V9 a V15 (ver `validation/raes/COBERTURA_V9_V15.md`).
 
-## V15 · backdrop localizado da Opção F em Fila e Letras (V15-12, KI-003)
-
-- Fila e Letras deixam de forçar proteção tonal: o parâmetro `tonalOnly` de `scrollAwareContinuity` foi removido e as duas telas usam o mesmo desfoque localizado das demais, com os mesmos raios, máscaras e tons do `SurfaceContinuity`. Composição e paleta não mudam.
-- A faixa inferior antes exigia rodapé flutuante. Fila e Letras não têm rodapé flutuante; o conteúdo rola sob controles em fluxo. A regra passa a ser `lowerBackdropActive`: altura inferior positiva, conteúdo restante e rodapé flutuante ou `lowerControls > 0`. Coberta por `LowerBackdropTest`.
-- Fallback inalterado: modo Tonal, teclado aberto, API < 31, dispositivo low-RAM ou animações desativadas recuam para proteção tonal; no modo Off, Letras mantém seus gradientes locais.
-- Validação visual fica com o tour da V15-06 e a Lens (FM-007), sem capturas nesta tarefa.
-
-## V15 · layouts adaptativos para telas largas (V15-13, KI-004)
-
-- A largura vem de `LocalConfiguration.current.screenWidthDp`, sem dependência nova (`androidx.window` e `material3-adaptive` ficam de fora). O manifesto não muda: o retrato continua bloqueado; a regra só age quando a largura em retrato chega a 600 dp (tablets, dobráveis abertos).
-- Regra pura em `AdaptiveLayout.kt`, com os limites de classe do Material 3: `gridColumns` dá 2 colunas abaixo de 600 dp, 3 de 600 a 839 dp e 4 a partir de 840 dp; `usesSidePane` é verdadeiro a partir de 600 dp. Coberta por `AdaptiveLayoutTest`.
-- Início ("Ouvir novamente") e Biblioteca (modo grade) usam `gridColumns`; abaixo de 600 dp o resultado é o mesmo das 2 colunas aprovadas, inclusive o espaçador da última linha incompleta.
-- Álbum e playlist em largura >= 600 dp põem capa e informações lado a lado no primeiro item (painel lateral); o cabeçalho recolhível passa a ancorar o título no item 0. O perfil de artista não muda. Componentes e tokens são os mesmos.
-- Liberar rotação ou paisagem exige nova decisão de Felipe. Validação visual em tela larga fica para tarefa de dispositivo e para a Lens (FM-007).
+- **DEC-RAES-014 (Felipe, 2026-12-02).** O teto da V15 sobe de US$ 10 para US$ 16 (`budget_extra_usd:V15`) e a V15 é reaberta para fechar V15-12, V15-13 e V15-05 a V15-08 antes da V16. A V16, já planejada, só começa quando a V15 fechar. Autorizado por Felipe de forma explícita, com edição direta do banco do RAES pelo operador.
 
 - **DEC-RAES-015 (Felipe, 2026-12-02; respostas ao item 3 da lista de pendências).**
   1. **Licença:** o Resonance é GPLv3. `LICENSE` (texto oficial, gnu.org) adicionado à raiz; cada arquivo incorporado do Prism ou do BitChord leva `SPDX-License-Identifier`, atribuição, repositório, SHA e caminho (DEC-RAES-006).
