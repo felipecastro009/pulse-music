@@ -344,6 +344,13 @@ internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, o
     var remote by remember { mutableStateOf<RemoteSearch?>(null) }
     var loadingMore by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    // Debug pilot: YouTube Music songs fill the tracks section; empty when off or on any failure.
+    var ytmTracks by remember { mutableStateOf<List<Track>>(emptyList()) }
+    LaunchedEffect(query) {
+        ytmTracks = emptyList()
+        val youtube = model.youtube ?: return@LaunchedEffect
+        if (query.isNotBlank()) ytmTracks = (youtube.search(query) as? CatalogResult.Success)?.items.orEmpty()
+    }
     LaunchedEffect(query) {
         remote = null
         val source = model.remote ?: return@LaunchedEffect
@@ -361,12 +368,12 @@ internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, o
             if (results) {
                 val real = remote as? RemoteSearch.Real
                 val simulated = model.remote == null || remote is RemoteSearch.Fallback
-                val found = remember(query, model.catalog, real, simulated) {
+                val found = remember(query, model.catalog, real, simulated, ytmTracks) {
                     when {
                         real != null -> CatalogSearch(emptyList(), real.releases, real.artists)
                         simulated -> model.catalog.results(query)
                         else -> CatalogSearch(emptyList(), emptyList(), emptyList())
-                    }
+                    }.let { if (ytmTracks.isNotEmpty()) it.copy(tracks = ytmTracks) else it }
                 }
                 val metadataOnly = stringResource(R.string.mb_metadata_only)
                 val tracksShown = if (filter.includes(SearchFilter.Tracks)) found.tracks else emptyList()
@@ -419,7 +426,8 @@ internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, o
                         val rowTones = if (active) activeTrackTones(Neutral, tones(track.record)) else Neutral
                         SearchTrackItem(track, active, playback.playing, isDownloaded, rowTones, onClick = {
                             model.rememberSearch(query)
-                            if (active) model.toggle() else model.play(model.catalog.tracksFor(track.record), track)
+                            if (active) model.toggle()
+                            else model.play(if (track.id.startsWith(YTM_PREFIX)) ytmTracks else model.catalog.tracksFor(track.record), track)
                             focusManager.clearFocus()
                         }) { TrackMenu(track, model, saved, Neutral, open, isDownloaded) }
                     }
