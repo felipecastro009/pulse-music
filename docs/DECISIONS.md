@@ -28,7 +28,7 @@ Outfit Variable é adotada em todos os papéis tipográficos do Material 3, incl
 - O AppScaffold desenha a superfície contextual por trás das barras e aplica insets do sistema, cutout e IME uma única vez. A aparência dos ícones do sistema acompanha as cores animadas da rota.
 - O player utiliza capa com moldura tonal e controles conectados. Player, Mini player, Letras e Fila compartilham o slider interativo. A expansão desenha o painel durante o arrasto. A interpolação dos limites da capa durante todo o gesto permanece pendente.
 - O catálogo e a reprodução simulada foram preservados. Transmissão e Downloads comunicam indisponibilidade.
-- Letras e Mini player foram comparados com os HTMLs originais renderizados em Chromium. Relatório V2: `validation/ui-review-v2/REPORT.md` (não versionado no repositório).
+- Letras e Mini player foram comparados com os HTMLs originais renderizados em Chromium. [Relatório V2](../validation/ui-review-v2/REPORT.md)
 
 ## Orientação temporária em retrato
 
@@ -40,20 +40,20 @@ O player é uma apresentação vinculada à entrada de origem. A origem fica mon
 
 O slider compartilhado ganha onda mais alta e traço mais espesso. Ao pausar, a fase para e a amplitude diminui. O player e a miniatura suspendem a onda decorativa quando seus controles estão ocultos.
 
-As novas artes fictícias foram produzidas para lançamentos, mixes e gêneros. Elas preservam as capas do catálogo e os estados de reprodução. Retrato temporário e targetSdk 36 foram mantidos. Relatório V3: `validation/ui-review-v3/REPORT.md` (não versionado no repositório). [Handoff](../HANDOFF.md)
+As novas artes fictícias foram produzidas para lançamentos, mixes e gêneros. Elas preservam as capas do catálogo e os estados de reprodução. Retrato temporário e targetSdk 36 foram mantidos. [Relatório V3](../validation/ui-review-v3/REPORT.md) · [Handoff](../HANDOFF.md)
 
 ## Direção técnica após o refinamento da V3
 
 - **Aprovado.** Brink orienta a direção artística e a expressividade, Stitch orienta as telas e Material 3 Expressive fundamenta o DesignSystem. Prism e BitChord são referências técnicas de estudo conforme os respectivos escopos documentados. [Referências técnicas](TECHNICAL_REFERENCES.md)
 - **Aprovado para fases futuras.** Separar as responsabilidades do domínio e preservar a independência da interface em relação aos provedores musicais. As implementações de repositórios devem permitir a substituição dos dados simulados sem reconstruir as telas. Os mocks permanecem no desenvolvimento e nos testes. Os contratos concretos e limites de módulos seguem em aberto. [Arquitetura](ARCHITECTURE.md) · [Roadmap](ROADMAP.md)
-- **Implementado na V3.** O protótipo mantém catálogo e reprodução simulados, persistência local de favoritos e buscas recentes e os refinamentos visuais e de movimento registrados no relatório. Evidências da V3: `validation/ui-review-v3/REPORT.md` (não versionado no repositório).
+- **Implementado na V3.** O protótipo mantém catálogo e reprodução simulados, persistência local de favoritos e buscas recentes e os refinamentos visuais e de movimento registrados no relatório. [Evidências da V3](../validation/ui-review-v3/REPORT.md)
 - **Escopo atual.** A fase ativa permanece em UI/UX e Motion Design. Integração com YouTube Music, autenticação, dependências de reprodução e refatoração estrutural ficam para depois. A inclusão de código de Prism ou BitChord depende de revisão de licenciamento e de aprovação explícita.
 
 ## Acabamento V4
 
 A V4 refina caixa tonal e proporções do player, slider compartilhado, tipografia de Letras, densidade de álbum e playlist e fotografia sob o inset de status no perfil do artista. O gesto mantém o progresso único da V3 e passa a congelar a acomodação ao detectar novo toque na área interativa.
 
-Os recursos locais e as paletas são preparados fora da thread principal. O caminho do slider é reaproveitado. O tamanho de verso muda por faixa de hierarquia, com ênfase cromática ainda animada. A revisão de desempenho foi feita sem gravação de tela no roteiro comparativo. Relatório V4: `validation/ui-review-v4/REPORT.md` (não versionado no repositório).
+Os recursos locais e as paletas são preparados fora da thread principal. O caminho do slider é reaproveitado. O tamanho de verso muda por faixa de hierarquia, com ênfase cromática ainda animada. A revisão de desempenho foi feita sem gravação de tela no roteiro comparativo. [Relatório V4](../validation/ui-review-v4/REPORT.md)
 
 ## V5 · listas e identidade
 
@@ -86,10 +86,6 @@ Aprovada a Adaptive Hybrid Edge-to-Edge Continuity, Opção F. A superfície ext
 ### Cabeçalho adaptativo nas superfícies de detalhe
 
 O título editorial se transforma no título compacto ao se aproximar da linha do botão voltar. O título compartilhado fica em uma camada acima da proteção tonal, com um único elemento acessível. A decisão substitui a troca entre dois títulos e preserva a composição do hero.
-
-### Véu tonal opaco nos flutuantes (V17-03)
-
-Achados V9-04-F01, V14-07-F05 e V16-07-F02: com opacidade .99 e .985, o texto do conteúdo ainda aparecia atrás do mini player e da navegação. `tonalTranslucency` passa a desenhar, sob o rótulo e o conteúdo, um véu opaco com o mesmo gradiente tonal. Só uma borda de 4 dp (`ProtectionRim`) continua translúcida. Paleta, forma, largura máxima de 288 dp e os modos Hybrid/Off ficam iguais. No modo Off, a superfície continua opaca como antes. A verificação visual fica com a V17-06 e a V17-07.
 
 ## V9 · fronteiras e preparação
 
@@ -138,7 +134,6 @@ Consulte [Contratos](PROVIDER_CONTRACTS.md), [Internacionalização](INTERNATION
   3. **Emenda ao `AGENTS.md`:** a regra "não use WebView" trata de converter o design HTML e não se aplica a esta WebView de login, que é a única permitida.
   4. **Risco aceito por Felipe:** sessão não oficial da conta Google pode violar os termos do YouTube e levar a limitação da conta. Recomendação registrada: usar conta secundária.
   5. **Ordem:** áudio anônimo primeiro (V16-10), login em seguida (V16-11), sobre o mesmo motor. Escopo adicional de V16-10: `settings.gradle.kts` (JitPack com `includeGroup com.github.TeamNewPipe`) e `uriFor` suspenso em `Playback.kt`; fonte do Prism lida em `.raes/upstream/Prism` (somente leitura, fora do Git).
-  6. **Implementação V16-11 (agente).** Flag `youTubeMusicLogin` = `BuildConfig.DEBUG && BuildConfig.YTM_PILOT` (sem mudar o Gradle, fora do escopo). Sessão cifrada com AES-GCM e chave do Android Keystore em `noBackupFilesDir/ytm-session.bin`, pasta que o Android exclui de backup e de transferência entre aparelhos; por isso não foi preciso `dataExtractionRules` (exigiria `res/xml`, fora do escopo). Ao detectar a sessão, os cookies e o armazenamento web da WebView são apagados, e a sessão fica só no arquivo cifrado. "Sair" apaga o arquivo e os cookies da WebView. Só a resolução de stream (cliente visionOS) usa a sessão, com `Cookie` e `SAPISIDHASH`; a busca e o recuo NewPipe continuam anônimos. Fora do modelo do Prism: colar cookie, adicionar conta e buscar dados da conta.
 
 - **DEC-RAES-018 (Felipe, 2026-12-03).** O teto da V16 sobe de US$ 18 para US$ 26 (`budget_extra_usd:V16` = 16,0) para concluir V16-10, V16-11 e os gates finais. Além disso, `raes/config.toml` ganhou `claude_extra_dirs` para o agente ler a cópia do Prism em `.raes/upstream` (somente leitura por convenção).
 
@@ -147,19 +142,6 @@ Consulte [Contratos](PROVIDER_CONTRACTS.md), [Internacionalização](INTERNATION
   2. **Capas oficiais autorizadas** no build de debug, atrás de `BuildConfig.YTM_PILOT`: miniatura de cada resultado do YouTube Music (URL vinda do NewPipe), com a arte gerada do app como fallback. Complementa DEC-RAES-007, que só excluía capas do MusicBrainz.
   3. **Coil autorizado** (3.6.3, a mesma do Prism e do BitChord, com `coil-network-okhttp` sobre o OkHttp 5.5.0 já fixado). Nenhuma outra dependência de imagem.
   4. Nenhuma capa é gravada em disco fora do cache do Coil, e URL de imagem nunca vai a log.
-  5. Implementação (V17-09): `NewPipeBackend.search` escolhe a miniatura mais larga (`bestThumbnail`, URL usada sem redimensionar) e a guarda em `Record.artworkUrl` (opcional, nulo no catálogo simulado e no MusicBrainz). `CatalogArtwork` usa `AsyncImage` do Coil só quando há URL, com a arte gerada (ArtKey) como placeholder e erro; a paleta continua vindo de ArtKey. Com a flag desligada não existe provedor, a URL é sempre nula e o caminho de renderização é o anterior.
-
-## RAES · decisões pendentes de Felipe
-
-Registradas na V17-04 a partir de `validation/raes/V16/REPORT.md` e dos relatórios V16-07 e V16-08. O RAES não decide estes pontos; cada um fica PENDENTE DE FELIPE até uma resposta explícita, que então vira uma DEC-RAES numerada.
-
-- **DEC-RAES-P01 (PENDENTE DE FELIPE).** Critério 10 da V16 (arquitetura): `MusicModel.kt:3` importa `android.app.Application`, e o critério não é atendido literalmente (V16-08-F02). Opções: (a) ajustar o critério para aceitar o ViewModel Android; (b) extrair o estado de domínio para fora do ViewModel. Sem a decisão, o critério architecture não fecha integralmente.
-- **DEC-RAES-P02 (PENDENTE DE FELIPE).** Divergências de Home e Player em relação ao Stitch (`validation/raes/V16/reports/V16-07.md`, seção Fidelidade visual; V16-07-F07 e V16-07-F08). Opções: aceitar e registrar cada divergência, ou corrigi-la. Mudar ou aceitar altera a identidade visual aprovada.
-  1. Home: chips sem ícone.
-  2. Home: ausência do título 'Início', do sino e do avatar.
-  3. Home: os três cartões de Lançamentos repetem a mesma capa.
-  4. Player: a ação Favorita fica só ao lado do título, fora da faixa de ações.
-  5. Player: controles de transporte sem a cápsula do Stitch.
 
 - **DEC-RAES-020 (Felipe, 2026-12-03; ordem das próximas versões e regra de design com dados reais).**
   1. **V18 (o que Felipe chamou de V17b): estabilização do processo e da evidência, sem funcionalidade nova.** Reverificar com o HEAD os achados altos e críticos `unverified`; fechar os achados confirmados (gate `instrumented`, slider de 48 dp, largura da navegação, UI fora do `CatalogRepository`); reconciliar `KNOWN_ISSUES.md`; gerar um APK identificado por SHA-256 e commit e medi-lo no aparelho (inclusive `wm density`, quadros de animação, slider e contraste em pixels); repetir os pareceres da Lens, do Nexus e do Pulse lendo a evidência pelo caminho absoluto do checkout principal (FM-012).
