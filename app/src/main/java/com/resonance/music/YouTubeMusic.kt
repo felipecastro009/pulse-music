@@ -170,8 +170,10 @@ internal object NewPipeBackend : YouTubeMusicBackend {
         val extractor = service.getPlaylistExtractor(service.playlistLHFactory.fromId(id))
         val record = previous?.record ?: run {
             extractor.fetchPage()
-            Record(id, extractor.name, extractor.uploaderName.orEmpty(), "", ArtKey.Night,
-                bestThumbnail(extractor.thumbnails.map { it.url to it.width }))
+            val title = runCatching { extractor.name }.getOrDefault("")
+            val credit = runCatching { extractor.uploaderName }.getOrNull().orEmpty()
+            val artwork = runCatching { bestThumbnail(extractor.thumbnails.map { it.url to it.width }) }.getOrNull()
+            Record(id, title, credit, "", ArtKey.Night, artwork)
         }
         val page = if (previous == null) extractor.initialPage else extractor.getPage(previous.page)
         val offset = previous?.offset ?: 0

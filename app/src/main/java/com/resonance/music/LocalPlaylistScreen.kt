@@ -87,16 +87,18 @@ internal fun LocalPlaylistScreen(
 
 @Composable
 internal fun RemotePlaylistScreen(
-    id: String, model: MusicModel, playback: Playback, saved: Set<String>, back: () -> Unit, album: Boolean = false
+    id: String, model: MusicModel, playback: Playback, saved: Set<String>, back: () -> Unit, album: Boolean = false,
+    initial: CatalogResult.Success<RemotePlaylist>? = null
 ) {
     val provider = model.youtube ?: return
-    var record by remember(id) { mutableStateOf<Record?>(null) }
-    var entries by remember(id) { mutableStateOf(emptyList<TrackEntry>()) }
-    var cursor by remember(id) { mutableStateOf<CatalogCursor?>(null) }
-    var requesting by remember(id) { mutableStateOf(true) }
+    var record by remember(id) { mutableStateOf(initial?.items?.singleOrNull()?.record) }
+    var entries by remember(id) { mutableStateOf(initial?.items?.singleOrNull()?.entries.orEmpty()) }
+    var cursor by remember(id) { mutableStateOf(initial?.next) }
+    var requesting by remember(id) { mutableStateOf(initial == null) }
     var failed by remember(id) { mutableStateOf(false) }
     var request by remember(id) { mutableIntStateOf(0) }
     LaunchedEffect(id, request) {
+        if (!requesting) return@LaunchedEffect
         try {
             when (val result = provider.playlist(id, cursor)) {
                 is CatalogResult.Success -> {
