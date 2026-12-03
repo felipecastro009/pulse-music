@@ -21,3 +21,11 @@ Consultar [DEC-RAES-020 a 022](../DECISIONS.md) para escopo, critérios visuais 
 ## Primeira fatia · Lançamentos do Início
 
 A primeira fatia usa os metadados CC0 do MusicBrainz já aprovados. Quando esse provedor está ativado, a prateleira distingue carregamento, ausência de resultados e falha com nova tentativa. Cada cartão abre o detalhe pelo identificador remoto. Capas ausentes usam a superfície tonal, conforme a DEC-RAES-020. Capas externas ficam condicionadas às fontes aprovadas e à associação por identidade. As demais seções do Início ainda usam o catálogo anterior.
+
+## Entrega ao Felipe no OPPO
+
+Ao fechar a V19, gerar e instalar um APK de debug de uso com `RESONANCE_YTM_PILOT=1` e `RESONANCE_REAL_PLAYBACK=1`. Incluir as funcionalidades da V19 que passaram no aceite. Fixar o commit e o SHA-256 desse APK. Instalar por atualização (`adb install -r`) e verificar a abertura e os fluxos antes de entregar o aparelho.
+
+- Conferir busca no YouTube Music, resultados com capas oficiais e fallback tonal quando uma capa está indisponível.
+- Reproduzir uma faixa no aparelho e conferir pausa, retomada, avanço e fila. Registrar separadamente o resultado anônimo e o resultado após o login.
+- Confirmar que a opção de login aparece no build de debug. Felipe faz o login Google manualmente na WebView e testa busca, capas e áudio com a própria sessão. A validação automatizada usa apenas dados e sessões de teste.

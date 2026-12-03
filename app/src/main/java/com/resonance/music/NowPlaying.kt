@@ -248,7 +248,8 @@ internal fun Player(
                             alpha = FastOutSlowInEasing.transform(((progress - .03f) * 3.4f).coerceIn(0f, 1f))
                         }
                     ) {
-                        Text(track.title, color = colors.ink, style = MaterialTheme.typography.headlineMedium)
+                        Text(track.title, color = colors.ink, style = MaterialTheme.typography.headlineMedium,
+                            maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Text("${displayArtist(track)} · ${track.record.name}", color = colors.ink.copy(alpha = .81f),
                             style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.clickable { open("artist/${track.record.id}") }

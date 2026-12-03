@@ -957,13 +957,13 @@ internal fun ArtistTracks(
     }
 }
 
-// Debug pilot detail for a real MusicBrainz release or artist: metadata only, placeholder cover, no playback.
-// Offline, 429, 503 or missing configuration fall back to the simulated catalog with the visible label.
+// MusicBrainz detail uses release metadata and the same visual hierarchy as the album screen.
 @Composable
 internal fun RemoteDetail(id: String, artist: Boolean, model: MusicModel, back: () -> Unit, open: (String) -> Unit, colors: Tones) {
     val cacheKey = (if (artist) "artist:" else "release:") + id
     var state by remember(cacheKey) { mutableStateOf(model.remoteDetails[cacheKey]) }
-    LaunchedEffect(cacheKey) {
+    var request by remember(cacheKey) { mutableIntStateOf(0) }
+    LaunchedEffect(cacheKey, request) {
         if (state != null) return@LaunchedEffect
         val source = model.remote
         val result = when {
@@ -979,7 +979,8 @@ internal fun RemoteDetail(id: String, artist: Boolean, model: MusicModel, back: 
     val releases = if (artist) loaded.orEmpty().filterIsInstance<Record>() else emptyList()
     val known = model.remoteRecords[id]
     val record = release?.record ?: known ?: Record(id, "", "", "", ArtKey.Jade)
-    val title = if (artist) known?.artist ?: releases.firstOrNull()?.artist.orEmpty() else record.name
+    val title = (if (artist) known?.artist ?: releases.firstOrNull()?.artist.orEmpty() else record.name)
+        .ifBlank { stringResource(if (artist) R.string.unknown_artist else R.string.home_release_untitled) }
     val metadataOnly = stringResource(R.string.mb_metadata_only)
     val edge = LocalSurfaceContinuity.current
     val list = rememberLazyListState()
@@ -990,11 +991,18 @@ internal fun RemoteDetail(id: String, artist: Boolean, model: MusicModel, back: 
         LazyColumn(Modifier.scrollAwareContinuity(list), state = list, contentPadding = edge.padding(top = 0.dp)) {
             item("cabeçalho") {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Cover(record, Modifier.fillMaxWidth(.62f).aspectRatio(1f), 20)
-                    Text(title, Modifier.padding(top = 12.dp), color = colors.ink, style = MaterialTheme.typography.headlineLarge,
+                    BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        val size = if (artist) minOf(maxWidth, 520.dp) else minOf(maxWidth * .79f, 328.dp)
+                        val artwork = Modifier.width(size).aspectRatio(if (artist) 1.18f else 1f)
+                        if (record.artworkUrl == null) PlaybackArtwork(null, artwork, 20.dp, colors)
+                        else Cover(record, artwork, 20)
+                    }
+                    Text(title, Modifier.padding(top = heroTitleGap(false)), color = colors.ink,
+                        style = MaterialTheme.typography.headlineLarge, maxLines = 2, overflow = TextOverflow.Ellipsis,
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                     val credited = release?.artist
-                    if (!artist && record.artist.isNotEmpty()) Text(record.artist, color = colors.accent, style = MaterialTheme.typography.bodyMedium,
+                    if (!artist && record.artist.isNotEmpty()) Text(record.artist, color = colors.accent,
+                        style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         modifier = if (credited == null) Modifier else Modifier.clickable {
                             model.remoteRecords[credited.id] = credited
                             open("mb-artist/${credited.id}")
@@ -1003,24 +1011,44 @@ internal fun RemoteDetail(id: String, artist: Boolean, model: MusicModel, back: 
                         listOf(release.date, release.type,
                             pluralStringResource(R.plurals.track_count, release.entries.size, release.entries.size)).filter(String::isNotEmpty).joinToString(" · "),
                         color = colors.ink, style = MaterialTheme.typography.bodySmall)
-                    Text(metadataOnly, color = colors.ink, style = MaterialTheme.typography.bodySmall)
                 }
             }
             item("fonte") {
-                SourceNote(stringResource(when {
-                    loaded != null -> R.string.mb_attribution
-                    state == null -> R.string.mb_loading
-                    else -> R.string.mb_fallback
-                }))
+                when {
+                    loaded != null -> SourceNote(stringResource(R.string.mb_attribution))
+                    state == null -> Column(
+                        Modifier.fillMaxWidth().padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        LinearProgressIndicator(Modifier.fillMaxWidth())
+                        Text(stringResource(R.string.mb_loading), style = MaterialTheme.typography.bodySmall)
+                    }
+                    state == CatalogResult.Empty -> SourceNote(stringResource(R.string.no_results))
+                    state == CatalogResult.NotConfigured -> SourceNote(stringResource(R.string.state_unavailable))
+                    else -> ContentNotice(
+                        stringResource(R.string.state_unavailable),
+                        stringResource(if (state == CatalogResult.Offline) R.string.home_releases_offline else R.string.home_releases_error),
+                        retry = { state = null; request++ }
+                    )
+                }
             }
             if (release != null) {
                 item { SectionTitle(stringResource(R.string.songs), colors) }
-                items(release.entries, key = { "mb-faixa-${it.id}" }) { entry ->
-                    val seconds = entry.track.seconds
+                item { SourceNote(metadataOnly) }
+                itemsIndexed(release.entries, key = { _, entry -> entry.id }) { index, entry ->
+                    val track = entry.track
                     ListItem(
-                        headlineContent = { Text(entry.track.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                        supportingContent = { Text(entry.track.artists.joinToString(", "), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                        trailingContent = { if (seconds > 0) Text("${seconds / 60}:${(seconds % 60).toString().padStart(2, '0')}") },
+                        modifier = Modifier.padding(horizontal = 8.dp).heightIn(min = 64.dp),
+                        leadingContent = { Text((index + 1).toString().padStart(2, '0'), color = colors.ink) },
+                        headlineContent = {
+                            Text(track.title.ifBlank { stringResource(R.string.state_unavailable) },
+                                maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        },
+                        supportingContent = {
+                            Text(track.artistLabel.ifBlank { stringResource(R.string.unknown_artist) },
+                                maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        },
+                        trailingContent = { Text(track.durationLabel) },
                         colors = ListItemDefaults.colors(containerColor = Color.Transparent, headlineColor = colors.ink,
                             supportingColor = colors.ink, trailingIconColor = colors.ink)
                     )
@@ -1031,11 +1059,6 @@ internal fun RemoteDetail(id: String, artist: Boolean, model: MusicModel, back: 
                 items(releases, key = { "mb-álbum-${it.id}" }) { item ->
                     RecordRow(item, "mb-record/${item.id}", { model.remoteRecords[item.id] = item; open(it) },
                         stringResource(R.string.album_with, metadataOnly))
-                }
-            }
-            if (state != null && loaded == null) {
-                items(model.catalog.records, key = { "simulado-${it.id}" }) { item ->
-                    RecordRow(item, "record/${item.id}", open, stringResource(R.string.album_with, item.artist))
                 }
             }
         }
