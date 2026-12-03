@@ -462,13 +462,14 @@ internal fun ExpressiveProgress(
             state = slider,
             onValueChange = { slider.value = it; model.seek(it) },
             onValueChangeFinished = { haptics.performHapticFeedback(HapticFeedbackType.SegmentTick) },
-            // 48dp touch target in both sizes; the thin track keeps its 16dp canvas centered inside it.
+            // 48dp touch target in both sizes. The M3 Slider sizes itself to max(track, thumb) and ignores the
+            // outer height, so the track canvas is 48dp tall; the drawing stays on its vertical center.
             modifier = Modifier.fillMaxWidth().height(48.dp)
                 .then(if (compact) Modifier.testTag("mini-progress") else Modifier)
                 .semantics { contentDescription = progressLabel },
             thumb = { Box(Modifier.size(if (compact) 7.dp else 12.dp).background(colors.accent, CircleShape)) },
             track = { state ->
-                Canvas(Modifier.fillMaxWidth().height(16.dp)) {
+                Canvas(Modifier.fillMaxWidth().height(48.dp)) {
                     val mid = size.height / 2f
                     val ripplePhase = phase?.value?.also { previousPhase[0] = it } ?: previousPhase[0]
                     val rtl = layoutDirection == androidx.compose.ui.unit.LayoutDirection.Rtl

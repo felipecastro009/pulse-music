@@ -30,7 +30,7 @@ class PlaybackGeometryTest {
         assertTrue("A face deve ter folga em todo o perímetro", face.left > outer.left &&
             face.right < outer.right && face.top > outer.top && face.bottom < outer.bottom)
         val slider = bounds("mini-progress")
-        assertTrue("O slider do mini player deve ter alvo de 48 dp", slider.height / density >= 47.5f)
+        assertTrue("O slider do mini player deve ter alvo de 48 dp", abs(slider.height / density - 48f) <= .5f)
         compose.onNodeWithContentDescription("Pausar").performClick()
         assertTrue("Pausa preserva o disco", face == bounds("orbital-face"))
     }
