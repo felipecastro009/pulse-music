@@ -11,7 +11,7 @@ Ponto de entrada de qualquer sessão de agente. O histórico de conversas não �
 | Princípios de engenharia | [ENGINEERING_PRINCIPLES](ENGINEERING_PRINCIPLES.md) · [ARCHITECTURE](ARCHITECTURE.md) · [PROVIDER_CONTRACTS](PROVIDER_CONTRACTS.md) |
 | Decisões | [DECISIONS](DECISIONS.md) (inclui `DEC-RAES-*`) |
 | Estado e plano | [ROADMAP](ROADMAP.md) · [VERSION_HISTORY](VERSION_HISTORY.md) · [Planos por versão](plans/) · [HANDOFF](HANDOFF.md) · [HANDOFF raiz](../HANDOFF.md) |
-| Problemas e tentativas fracassadas | [KNOWN_ISSUES](KNOWN_ISSUES.md) · [FAILURE_MEMORY](FAILURE_MEMORY.md) |
+| Problemas e tentativas fracassadas | [KNOWN_ISSUES](KNOWN_ISSUES.md) · [FAILURE_MEMORY](FAILURE_MEMORY.md) · [FM-012](FAILURE_MEMORY.md#fm-012--auditoria-diz-sem-evidência-por-ler-a-worktree-em-vez-do-checkout-principal) |
 | Requisitos e evidências | [REQUIREMENTS_TRACEABILITY](../REQUIREMENTS_TRACEABILITY.md) · [VALIDATION](VALIDATION.md) · `validation/raes/<versão>/` |
 | Referências técnicas e licenças | [TECHNICAL_REFERENCES](TECHNICAL_REFERENCES.md) · [LICENSE_REVIEW](LICENSE_REVIEW.md) · [PRISM_AUDIT](PRISM_AUDIT.md) · [BITCHORD_AUDIT](BITCHORD_AUDIT.md) |
 | Dispositivo e ADB | [ADB](ADB.md) |

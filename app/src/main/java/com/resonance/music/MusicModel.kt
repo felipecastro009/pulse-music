@@ -10,10 +10,13 @@ import kotlinx.coroutines.launch
 import java.io.File
 import java.util.Calendar
 
-class MusicModel(application: Application) : AndroidViewModel(application), PlaybackController {
-    // Library and playback stay on the simulated catalog; Buscar, Home releases and real detail pages consult MusicBrainz (debug pilot).
+class MusicModel @JvmOverloads constructor(
+    application: Application,
     val catalog: CatalogRepository = Catalog
-    val remote: CatalogRepository? = remoteSearchSource()
+) : AndroidViewModel(application), PlaybackController {
+    // Library and playback stay on the simulated catalog; Buscar, Home releases and real detail pages consult MusicBrainz (debug pilot).
+    private val simulatedFixture = catalog === AdversarialCatalog
+    val remote: CatalogRepository? = if (simulatedFixture) null else remoteSearchSource()
     // Session memory cache: real records seen (titles for detail pages) and successful detail results; failures are retried.
     val remoteRecords = mutableMapOf<String, Record>()
     val remoteDetails = mutableMapOf<String, CatalogResult<*>>()
@@ -31,14 +34,14 @@ class MusicModel(application: Application) : AndroidViewModel(application), Play
         }
     }
     // Debug-only Google session (DEC-RAES-017); null when the login flag is off (always in release).
-    val ytmSession: YouTubeMusicSession? = if (youTubeMusicLogin) YouTubeMusicSession(KeystoreSessionStore(application.noBackupFilesDir), ::clearWebSession) else null
+    val ytmSession: YouTubeMusicSession? = if (!simulatedFixture && youTubeMusicLogin) YouTubeMusicSession(KeystoreSessionStore(application.noBackupFilesDir), ::clearWebSession) else null
     // YouTube Music provider (debug flag YTM_PILOT, anonymous unless signed in); null keeps the simulated catalog.
     // Screens see only the CatalogRepository contract; the concrete provider stays here for stream resolution.
-    private val ytm = youTubeMusicSource(session = { ytmSession?.cookie() })
+    private val ytm = if (simulatedFixture) null else youTubeMusicSource(session = { ytmSession?.cookie() })
     val youtube: CatalogRepository? = ytm
     // Real Media3 engine only when the debug flag is on; it plays "ytm:" tracks from the provider and
     // other tracks from local files at filesDir/audio/<track id>.
-    private val transport = if (BuildConfig.REAL_PLAYBACK) Media3Transport(application) else null
+    private val transport = if (!simulatedFixture && BuildConfig.REAL_PLAYBACK) Media3Transport(application) else null
     private val engine: PlaybackController = SimulatedPlaybackEngine(viewModelScope, catalog).let { queue ->
         transport?.let { TransportPlaybackEngine(viewModelScope, queue, it) { track ->
             if (track.id.startsWith(YTM_PREFIX)) ytm?.streamUrl(track)

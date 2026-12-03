@@ -75,6 +75,8 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.navigation
@@ -84,7 +86,16 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 
 class MainActivity : ComponentActivity() {
-    private val music by lazy { ViewModelProvider(this)[MusicModel::class.java] }
+    private val fixture by lazy {
+        if (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0)
+            intent.getStringExtra("resonance.fixture") else null
+    }
+    private val music by lazy {
+        val factory = if (fixture == "adversarial") {
+            viewModelFactory { initializer { MusicModel(application, AdversarialCatalog) } }
+        } else defaultViewModelProviderFactory
+        ViewModelProvider(this, factory)[MusicModel::class.java]
+    }
 
     override fun attachBaseContext(newBase: android.content.Context) = super.attachBaseContext(AppLanguages.wrap(newBase))
 
@@ -94,8 +105,6 @@ class MainActivity : ComponentActivity() {
             SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
         if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
         RecomposeCounter.enabled = applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0
-        val fixture = if (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0)
-            intent.getStringExtra("resonance.fixture") else null
         val continuityMode = if (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0)
             when (intent.getStringExtra("resonance.continuity")) {
                 "off" -> ContinuityMode.Off
@@ -104,6 +113,7 @@ class MainActivity : ComponentActivity() {
             } else ContinuityMode.Hybrid
         val fixtures = DemoFixtures(music.catalog)
         if (savedInstanceState == null) when (fixture) {
+            "adversarial" -> music.play(music.catalog.tracks)
             "long" -> music.play(listOf(fixtures.longTitle))
             "missing" -> music.play(listOf(fixtures.missingArtwork))
             "blue" -> music.play(listOf(fixtures.blue))

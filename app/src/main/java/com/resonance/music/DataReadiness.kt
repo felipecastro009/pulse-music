@@ -45,6 +45,38 @@ internal class DemoFixtures(private val catalog: CatalogRepository) {
     }
 }
 
+internal object AdversarialCatalog : CatalogRepository {
+    val longTitle = "Maré ".repeat(40)
+    override val records = Catalog.records.mapIndexed { index, record ->
+        when (index) {
+            0 -> record.copy(name = longTitle, artist = "فنانون من شاطئ البحر")
+            1 -> record.copy(name = "音楽と海の物語".repeat(12), artist = "海辺の演奏家")
+            2 -> record.copy(name = "🎵🌊 ".repeat(25), artist = "Artista".repeat(30))
+            else -> record.copy(name = "", artist = "")
+        }
+    }
+    override val tracks = Catalog.tracks.mapIndexed { index, track ->
+        val record = records.first { it.id == track.record.id }
+        val adapted = track.copy(record = record, artists = listOf(record.artist).filter(String::isNotBlank))
+        when (index) {
+            0 -> adapted.copy(title = longTitle, artwork = null)
+            1 -> adapted.copy(title = "PalavraSemEspaços".repeat(12))
+            2 -> adapted.copy(title = "🎶🌊 ".repeat(30))
+            3 -> adapted.copy(title = "夜明けの音楽".repeat(25))
+            4 -> adapted.copy(title = "رحلة طويلة على الساحل ".repeat(10))
+            Catalog.tracks.lastIndex -> adapted.copy(seconds = 0, artwork = null)
+            else -> adapted
+        }
+    }
+
+    override fun tracksFor(record: Record) = tracks.filter { it.record.id == record.id }
+    override fun entriesFor(record: Record) = tracksFor(record).map { TrackEntry(it.id, it) }
+    override fun matches(query: String, metadata: String) = textMatches(query, metadata)
+    override fun search(query: String) = tracks.filter {
+        matches(query, "${it.title} ${it.artistLabel} ${it.record.name}")
+    }
+}
+
 @Composable
 internal fun ContentNotice(title: String, message: String, retry: (() -> Unit)? = null,
     modifier: Modifier = Modifier) {
