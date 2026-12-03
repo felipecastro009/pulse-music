@@ -178,4 +178,5 @@
     <string name="home_market_setting">Regione del catalogo</string>
     <string name="home_market_global">Tutto il mondo</string>
     <string name="home_rhythms_setting">Generi preferiti</string>
+    <string name="track_detail_unavailable">La scheda completa non è disponibile. I brani disponibili appaiono qui.</string>
 </resources>

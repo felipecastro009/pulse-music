@@ -397,7 +397,7 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                                     CompositionLocalProvider(LocalArtworkTransition provides ArtworkTransition(transition, this)) {
                                         Detail(record, kind == "artist", model, playback, saved, back, open, frame)
                                     }
-                                }
+                                } else UnavailableTrackDetail(back)
                             }
                             for (kind in listOf("mb-record", "mb-artist")) composable("catalog/$tab/$kind/{id}") { screen ->
                                 RemoteDetail(screen.arguments?.getString("id").orEmpty(), kind == "mb-artist", model, back, open, frame)
@@ -425,6 +425,13 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                                     { open("ytm-login") }, { session?.signOut() }, market, model::setMarket, rhythms, model::toggleRhythm)
                             }
                             composable("ytm-login") { model.ytmSession?.let { YouTubeMusicLogin(it, back) } }
+                            composable("track-detail/{kind}/{id}") { screen ->
+                                val id = screen.arguments?.getString("id")
+                                val track = model.detailTracks[id] ?: playback.queue.firstOrNull { it.id == id }
+                                if (track == null) UnavailableTrackDetail(back)
+                                else TrackDetails(track, screen.arguments?.getString("kind") == "artist",
+                                    model, playback, saved, back, open)
+                            }
                             composable("queue") { if (mediaLoaded) QueueScreen(model, playback, back) }
                             composable("lyrics") {
                                 if (mediaLoaded) LyricsScreen(model, playback, { if (!nav.popBackStack()) open("tab/0") }, frame,

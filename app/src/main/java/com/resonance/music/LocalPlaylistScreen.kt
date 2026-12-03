@@ -87,7 +87,7 @@ internal fun LocalPlaylistScreen(
 
 @Composable
 internal fun RemotePlaylistScreen(
-    id: String, model: MusicModel, playback: Playback, saved: Set<String>, back: () -> Unit
+    id: String, model: MusicModel, playback: Playback, saved: Set<String>, back: () -> Unit, album: Boolean = false
 ) {
     val provider = model.youtube ?: return
     var record by remember(id) { mutableStateOf<Record?>(null) }
@@ -117,7 +117,7 @@ internal fun RemotePlaylistScreen(
     val list = rememberLazyListState()
     val colors = tones(record)
     Column(Modifier.fillMaxSize().padding(top = edge.top)) {
-        ContentTopBar(record?.name?.ifBlank { null } ?: stringResource(R.string.playlists), colors, back)
+        ContentTopBar(record?.name?.ifBlank { null } ?: stringResource(if (album) R.string.albums else R.string.playlists), colors, back)
         LazyColumn(Modifier.fillMaxSize().scrollAwareContinuity(list), state = list, contentPadding = edge.padding(top = 0.dp)) {
             record?.let { content ->
                 item {

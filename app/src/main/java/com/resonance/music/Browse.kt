@@ -378,13 +378,25 @@ internal fun TrackMenu(
             if (track.available) DropdownMenuItem(text = { Text(stringResource(R.string.add_to_playlist)) },
                 leadingIcon = { Icon(Icons.Default.PlaylistAdd, null) }, colors = options,
                 onClick = { expanded = false; choosePlaylist = true })
-            if (open != null && !track.id.startsWith(YTM_PREFIX)) {
+            if (open != null) {
                 DropdownMenuItem(text = { Text(stringResource(R.string.open_collection)) },
                     leadingIcon = { Icon(Icons.Default.Album, null) }, colors = options,
-                    onClick = { expanded = false; open("record/${track.record.id}") })
+                    onClick = {
+                        expanded = false
+                        if (track.id.startsWith(YTM_PREFIX)) {
+                            model.detailTracks[track.id] = track
+                            open("track-detail/album/${track.id}")
+                        } else open("record/${track.record.id}")
+                    })
                 DropdownMenuItem(text = { Text(stringResource(R.string.view_artist)) },
                     leadingIcon = { Icon(Icons.Default.Person, null) }, colors = options,
-                    onClick = { expanded = false; open("artist/${track.record.id}") })
+                    onClick = {
+                        expanded = false
+                        if (track.id.startsWith(YTM_PREFIX)) {
+                            model.detailTracks[track.id] = track
+                            open("track-detail/artist/${track.id}")
+                        } else open("artist/${track.record.id}")
+                    })
             }
         }
     }

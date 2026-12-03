@@ -208,11 +208,13 @@ internal fun Player(
                 DropdownMenu(menu, onDismissRequest = { menu = false }, containerColor = colors.elevated) {
                     DropdownMenuItem(text = { Text(stringResource(R.string.open_album), color = colors.ink) }, onClick = {
                         menu = false
-                        open("record/${track.record.id}")
+                        if (track.id.startsWith(YTM_PREFIX)) open("track-detail/album/${track.id}")
+                        else open("record/${track.record.id}")
                     })
                     DropdownMenuItem(text = { Text(stringResource(R.string.view_artist), color = colors.ink) }, onClick = {
                         menu = false
-                        open("artist/${track.record.id}")
+                        if (track.id.startsWith(YTM_PREFIX)) open("track-detail/artist/${track.id}")
+                        else open("artist/${track.record.id}")
                     })
                 }
             }

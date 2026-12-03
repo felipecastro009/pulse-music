@@ -199,3 +199,6 @@ internal fun matchingRecording(track: Track, candidates: List<Track>): Track? {
     val sameAlbum = matches.filter { album.isNotEmpty() && normalized(it.record.name.trim()) == album }
     return (sameAlbum.ifEmpty { matches }).singleOrNull()
 }
+
+internal fun sameMusicCredit(first: String, second: String): Boolean =
+    first.isNotBlank() && second.isNotBlank() && normalized(first.trim()) == normalized(second.trim())

@@ -178,4 +178,5 @@
     <string name="home_market_setting">Região do catálogo</string>
     <string name="home_market_global">Mundial</string>
     <string name="home_rhythms_setting">Ritmos preferidos</string>
+    <string name="track_detail_unavailable">O detalhe completo está indisponível. As faixas disponíveis aparecem aqui.</string>
 </resources>

@@ -14,6 +14,8 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 
 class MusicModel @JvmOverloads constructor(
@@ -25,11 +27,13 @@ class MusicModel @JvmOverloads constructor(
     val remote: CatalogRepository? = if (simulatedFixture) null else remoteSearchSource()
     // Session memory cache: real records seen (titles for detail pages) and successful detail results; failures are retried.
     val remoteRecords = mutableMapOf<String, Record>()
+    internal val detailTracks = mutableMapOf<String, Track>()
     val remoteDetails = mutableMapOf<String, CatalogResult<*>>()
     // Home "Lançamentos em alta": null while loading; any non-Success keeps the simulated shelf with the fallback label.
     private val _trending = MutableStateFlow<CatalogResult<Record>?>(null)
     val trending = _trending.asStateFlow()
     private var trendingJob: Job? = null
+    private val regionalReleases = mutableMapOf<String, CatalogResult.Success<Record>>()
 
     private val homePreferences = application.getSharedPreferences("home_preferences", 0)
     private val _market = MutableStateFlow(homePreferences.getString("market", "BR").orEmpty())
@@ -54,17 +58,8 @@ class MusicModel @JvmOverloads constructor(
     internal suspend fun artistNews(artists: List<String>): List<Record> {
         if (artists.isEmpty()) return emptyList()
         val records = (remote?.recentReleases("", artists) as? CatalogResult.Success)?.items.orEmpty()
-        val source = youtube
-        val candidate = records.firstOrNull()
-        val albums = if (candidate != null && source != null) {
-            (source.searchReleases("${candidate.artist} ${candidate.name}") as? CatalogResult.Success)?.items.orEmpty()
-        } else emptyList()
-        val withArtwork = records.map { record ->
-            val album = albums.filter { album ->
-                album.name.equals(record.name, ignoreCase = true) &&
-                    album.artist.isNotBlank() && album.artist.equals(record.artist, ignoreCase = true)
-            }.singleOrNull()
-            record.copy(artworkUrl = album?.artworkUrl)
+        val withArtwork = records.mapIndexed { index, record ->
+            if (index < 2) releaseCover(record) else record
         }.sortedByDescending { it.artworkUrl != null }
         withArtwork.forEach { remoteRecords[it.id] = it }
         return withArtwork
@@ -77,14 +72,47 @@ class MusicModel @JvmOverloads constructor(
         }.distinctBy(Track::id)
     }
 
+    private suspend fun releaseCover(record: Record): Record {
+        if (record.artworkUrl != null || record.artist.isBlank() || record.name.isBlank()) return record
+        remoteRecords[record.id]?.artworkUrl?.let { return record.copy(artworkUrl = it) }
+        val source = youtube ?: return record
+        val album = withTimeoutOrNull(7_000) {
+            val result = source.searchReleases("${record.artist} ${record.name}")
+            val candidates = (result as? CatalogResult.Success)?.items.orEmpty()
+            candidates.filter { sameMusicCredit(it.name, record.name) && sameMusicCredit(it.artist, record.artist) }
+                .distinctBy(Record::id).singleOrNull()
+        }
+        return record.copy(artworkUrl = album?.artworkUrl)
+    }
+
     fun refreshTrending() {
         val source = remote ?: return
         if (trendingJob?.isActive == true) return
-        _trending.value = null
+        val requestedMarket = _market.value
+        _trending.value = regionalReleases[requestedMarket]
         trendingJob = viewModelScope.launch {
-            val result = source.recentReleases(_market.value)
-            (result as? CatalogResult.Success)?.items?.forEach { remoteRecords[it.id] = it }
-            _trending.value = result
+            var result = source.recentReleases(requestedMarket)
+            if (result == CatalogResult.ServiceUnavailable || result == CatalogResult.Offline) {
+                delay(2_000)
+                result = source.recentReleases(requestedMarket)
+            }
+            if (BuildConfig.DEBUG) android.util.Log.d("ResonanceCatalog", "regional result=${result.javaClass.simpleName}")
+            if (result is CatalogResult.Success) {
+                var releases = result.copy(items = result.items.map { known ->
+                    remoteRecords[known.id]?.artworkUrl?.let { known.copy(artworkUrl = it) } ?: known
+                })
+                regionalReleases[requestedMarket] = releases
+                releases.items.forEach { remoteRecords[it.id] = it }
+                _trending.value = releases
+                for (record in releases.items.take(4)) {
+                    val enriched = releaseCover(record)
+                    if (enriched.artworkUrl == null) continue
+                    remoteRecords[record.id] = enriched
+                    releases = releases.copy(items = releases.items.map { if (it.id == record.id) enriched else it })
+                    regionalReleases[requestedMarket] = releases
+                    _trending.value = releases
+                }
+            } else _trending.value = regionalReleases[requestedMarket] ?: result
         }
     }
 

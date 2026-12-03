@@ -178,4 +178,5 @@
     <string name="home_market_setting">Catalog region</string>
     <string name="home_market_global">Worldwide</string>
     <string name="home_rhythms_setting">Preferred genres</string>
+    <string name="track_detail_unavailable">The full detail is unavailable. Available tracks are shown here.</string>
 </resources>
