@@ -363,7 +363,12 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                                 if (record != null) ArtistTracks(record, model, playback, saved, frame, back, open)
                             }
                             }
-                            composable("settings") { AppLanguages.Settings(activity, back) }
+                            composable("settings") {
+                                val session = model.ytmSession
+                                AppLanguages.Settings(activity, back, session?.signedIn?.collectAsStateWithLifecycle()?.value,
+                                    { open("ytm-login") }, { session?.signOut() })
+                            }
+                            composable("ytm-login") { model.ytmSession?.let { YouTubeMusicLogin(it, back) } }
                             composable("queue") { QueueScreen(model, playback, back) }
                             composable("lyrics") {
                                 LyricsScreen(model, playback, { if (!nav.popBackStack()) open("tab/0") }, frame,

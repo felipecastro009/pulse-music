@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Login YouTube Music, só no build de debug (DEC-RAES-017). Texto em pt-BR, sem tradução. -->
+<resources>
+    <string name="ytm_login_title" translatable="false">Entrar no YouTube Music</string>
+    <string name="ytm_login_finishing" translatable="false">Concluindo a entrada…</string>
+    <string name="ytm_account" translatable="false">Conta do YouTube Music (debug)</string>
+    <string name="ytm_sign_in" translatable="false">Entrar com Google</string>
+    <string name="ytm_sign_out" translatable="false">Sair</string>
+    <string name="ytm_signed_in" translatable="false">Sessão ativa neste aparelho</string>
+    <string name="ytm_signed_out" translatable="false">Modo anônimo</string>
+</resources>
