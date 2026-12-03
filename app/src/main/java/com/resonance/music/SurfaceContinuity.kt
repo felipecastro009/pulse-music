@@ -4,7 +4,6 @@ import android.animation.ValueAnimator
 import android.app.ActivityManager
 import android.content.Context
 import android.os.Build
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.lazy.LazyListState
@@ -13,7 +12,9 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
@@ -192,5 +193,18 @@ internal fun translucentContrast(ink: Color, surface: Color, opacity: Float, bac
     return contrast(ink.over(composed), composed)
 }
 
-internal fun Modifier.tonalTranslucency(top: Color, bottom: Color, opacity: Float) =
-    background(Brush.verticalGradient(listOf(top.copy(alpha = opacity), bottom.copy(alpha = opacity))))
+/**
+ * Floating surface gradient at [opacity], with an opaque tonal veil of the same gradient under the labels and
+ * content (V17-03): only a [ProtectionRim] edge stays translucent, so content text behind never shows through.
+ */
+internal fun Modifier.tonalTranslucency(top: Color, bottom: Color, opacity: Float) = drawBehind {
+    drawRect(Brush.verticalGradient(listOf(top.copy(alpha = opacity), bottom.copy(alpha = opacity))))
+    if (opacity < 1f) {
+        val rim = ProtectionRim.toPx()
+        drawRoundRect(Brush.verticalGradient(listOf(top, bottom)), Offset(rim, rim),
+            Size(size.width - rim * 2, size.height - rim * 2), CornerRadius((FloatingTokens.miniRadius - ProtectionRim).toPx()))
+    }
+}
+
+/** Translucent edge kept around the opaque veil; matches the navigation padding, inside the mini player inset. */
+internal val ProtectionRim = 4.dp
