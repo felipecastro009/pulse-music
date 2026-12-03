@@ -50,7 +50,7 @@ class YouTubeMusicProviderTest {
     // DEC-RAES-019: the official cover travels on the record; the generated art (ArtKey) stays as fallback and palette.
     @Test fun searchCarriesOfficialCoverAndKeepsGeneratedArt() = runBlocking {
         val withCover = song.copy(thumbnail = "https://img.invalid/cover")
-        val tracks = (YouTubeMusicProvider(FakeBackend(songs = listOf(withCover, song))).search("x") as CatalogResult.Success).items
+        val tracks = (YouTubeMusicProvider(FakeBackend(songs = listOf(withCover, song))).searchTracks("x") as CatalogResult.Success).items
         assertEquals("https://img.invalid/cover", tracks[0].record.artworkUrl)
         assertNull(tracks[1].record.artworkUrl)
         assertEquals(ArtKey.Night, tracks[0].artwork)
