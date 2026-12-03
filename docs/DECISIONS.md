@@ -87,6 +87,10 @@ Aprovada a Adaptive Hybrid Edge-to-Edge Continuity, Opção F. A superfície ext
 
 O título editorial se transforma no título compacto ao se aproximar da linha do botão voltar. O título compartilhado fica em uma camada acima da proteção tonal, com um único elemento acessível. A decisão substitui a troca entre dois títulos e preserva a composição do hero.
 
+### Véu tonal opaco nos flutuantes (V17-03)
+
+Achados V9-04-F01, V14-07-F05 e V16-07-F02: com opacidade .99 e .985, o texto do conteúdo ainda aparecia atrás do mini player e da navegação. `tonalTranslucency` passa a desenhar, sob o rótulo e o conteúdo, um véu opaco com o mesmo gradiente tonal. Só uma borda de 4 dp (`ProtectionRim`) continua translúcida. Paleta, forma, largura máxima de 288 dp e os modos Hybrid/Off ficam iguais. No modo Off, a superfície continua opaca como antes. A verificação visual fica com a V17-06 e a V17-07.
+
 ## V9 · fronteiras e preparação
 
 Consulte [Contratos](PROVIDER_CONTRACTS.md), [Internacionalização](INTERNATIONALIZATION.md), [Cache](CACHE_STRATEGY.md), [Licenciamento](LICENSE_REVIEW.md), [Prism](PRISM_AUDIT.md), [BitChord](BITCHORD_AUDIT.md) e [Proposta V10](V10_PROPOSAL.md). A aprovação externa da V8 e o primeiro provedor permanecem pendentes.
