@@ -154,6 +154,7 @@
     <string name="simulate_download_of">Simular descarga de %1$s</string>
     <string name="remove_simulated_download_of">Quitar descarga simulada de %1$s</string>
     <string name="mix_mpb_soul">MPB y soul</string>
+    <string name="mix_mostarda_title">Mostarda &amp; Vinil</string>
     <string name="genre_hint_indie">Indie y tropical</string>
     <string name="genre_hint_classics">Clásicos y nueva escena</string>
     <string name="genre_hint_acoustic">Guitarra y voz</string>
