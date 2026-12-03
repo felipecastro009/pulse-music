@@ -165,4 +165,7 @@
     <string name="record_about_mostarda">Eine MPB-Auswahl zwischen Samba, Gitarre und Soul.</string>
     <string name="record_about_acustico">Gitarre und Stimme tragen intime Arrangements des brasilianischen Folk.</string>
     <string name="record_about_neon">Elektronische Beats und Synthesizer begleiten eine Stadt um Mitternacht.</string>
+    <string name="home_releases_offline">Verbinde dich mit dem Internet, um Neuerscheinungen zu sehen.</string>
+    <string name="home_releases_error">Neuerscheinungen konnten nicht geladen werden.</string>
+    <string name="home_release_untitled">Veröffentlichung ohne Titel</string>
 </resources>

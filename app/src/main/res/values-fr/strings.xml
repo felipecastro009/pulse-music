@@ -165,4 +165,7 @@
     <string name="record_about_mostarda">Une sélection de MPB qui voyage entre samba, guitare et soul.</string>
     <string name="record_about_acustico">Guitare et voix portent des arrangements intimistes de folk brésilien.</string>
     <string name="record_about_neon">Beats électroniques et synthés accompagnent une ville à minuit.</string>
+    <string name="home_releases_offline">Connectez-vous à Internet pour voir les sorties.</string>
+    <string name="home_releases_error">Impossible de charger les sorties.</string>
+    <string name="home_release_untitled">Sortie sans titre</string>
 </resources>

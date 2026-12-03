@@ -3,6 +3,7 @@ package com.resonance.music
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -23,16 +24,21 @@ class MusicModel @JvmOverloads constructor(
     // Home "Lançamentos em alta": null while loading; any non-Success keeps the simulated shelf with the fallback label.
     private val _trending = MutableStateFlow<CatalogResult<Record>?>(null)
     val trending = _trending.asStateFlow()
+    private var trendingJob: Job? = null
 
-    init {
-        remote?.let { source ->
-            viewModelScope.launch {
-                val result = source.latestReleases(Calendar.getInstance().get(Calendar.YEAR))
-                (result as? CatalogResult.Success)?.items?.forEach { remoteRecords[it.id] = it }
-                _trending.value = result
-            }
+    init { refreshTrending() }
+
+    fun refreshTrending() {
+        val source = remote ?: return
+        if (trendingJob?.isActive == true) return
+        _trending.value = null
+        trendingJob = viewModelScope.launch {
+            val result = source.latestReleases(Calendar.getInstance().get(Calendar.YEAR))
+            (result as? CatalogResult.Success)?.items?.forEach { remoteRecords[it.id] = it }
+            _trending.value = result
         }
     }
+
     // Debug-only Google session (DEC-RAES-017); null when the login flag is off (always in release).
     val ytmSession: YouTubeMusicSession? = if (!simulatedFixture && youTubeMusicLogin) YouTubeMusicSession(KeystoreSessionStore(application.noBackupFilesDir), ::clearWebSession) else null
     // YouTube Music provider (debug flag YTM_PILOT, anonymous unless signed in); null keeps the simulated catalog.

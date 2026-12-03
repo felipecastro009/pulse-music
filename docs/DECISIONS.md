@@ -156,3 +156,8 @@ Consulte [Contratos](PROVIDER_CONTRACTS.md), [Internacionalização](INTERNATION
   3. **Empacotamento do piloto e Letras:** decisões pendentes de Felipe.
 
 - **DEC-RAES-P03 (pendente de Felipe, V17-08-F06).** NewPipe, Media3, OkHttp e Coil são dependências de produção no Gradle. A flag do piloto fica desligada em release. Opções em avaliação: manter a proteção pela flag ou excluir do release o código do piloto e o login, movendo-os para `app/src/debug` e usando `debugImplementation` para NewPipe. Media3, OkHttp e Coil podem atender outros provedores. A autorização da DEC-RAES-013 limita o uso do piloto ao debug.
+
+- **DEC-RAES-022 (Felipe; abertura da V19 em paralelo e autorização para Letras).**
+  1. A preparação e a implementação da V19 podem começar em worktree própria enquanto a V18 conclui a validação. Esta decisão substitui a dependência dos pareceres da V18 para **iniciar** a V19. Os resultados da V18 seguem ligados ao commit e ao SHA-256 do APK medido. A integração da V19 incorpora as correções da V18 depois do fechamento e repete os gates no seu próprio APK.
+  2. Felipe autorizou seguir com Letras. A primeira opção técnica é o LRCLIB com sincronização por linha. A documentação pública confirma o acesso à API. A permissão de exibição do conteúdo de terceiros segue em verificação antes de habilitar a fonte para o catálogo real. O desenvolvimento pode avançar com letras originais ou licenciadas de teste.
+  3. A ordem das cinco entregas da DEC-RAES-020 continua válida. Letras é uma frente paralela e pode fechar depois das cinco entregas principais. Ver [plano inicial da V19](plans/V19-PLAN.md).

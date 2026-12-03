@@ -165,4 +165,7 @@
     <string name="record_about_mostarda">Uma seleção de MPB que passeia entre samba, violão e soul.</string>
     <string name="record_about_acustico">Violão e voz conduzem arranjos intimistas de folk brasileiro.</string>
     <string name="record_about_neon">Batidas eletrônicas e sintetizadores acompanham uma cidade à meia-noite.</string>
+    <string name="home_releases_offline">Conecte-se à internet para ver os lançamentos.</string>
+    <string name="home_releases_error">Não foi possível carregar os lançamentos.</string>
+    <string name="home_release_untitled">Lançamento sem título</string>
 </resources>

@@ -351,7 +351,8 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                                             recommendations = if (fixture == "home-empty") emptyList() else DemoFixtures(model.catalog).run { listOf(longTitle, missingArtwork, blue) },
                                             playTrack = { model.play(listOf(it)) })
                                         else Home(open, { model.play(model.catalog.tracksFor(it)) }, catalog = model.catalog,
-                                            pilot = model.remote != null, trending = model.trending.collectAsStateWithLifecycle().value)
+                                            pilot = model.remote != null, trending = model.trending.collectAsStateWithLifecycle().value,
+                                            retryTrending = model::refreshTrending)
                                         1 -> Search(model, playback, saved, open)
                                         2 -> Library(model, playback, saved, open)
                                     }

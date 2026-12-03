@@ -57,10 +57,9 @@ internal fun Home(open: (String) -> Unit, play: (Record) -> Unit,
     sections: List<HomeSection> = listOf(HomeSection.Recent, HomeSection.Releases, HomeSection.Mixes, HomeSection.Artists),
     catalog: CatalogRepository, records: List<Record> = catalog.records, recommendations: List<Track> = emptyList(),
     playTrack: (Track) -> Unit = {},
-    // Debug pilot: real "Lançamentos em alta"; null while loading, non-Success keeps the simulated shelf.
-    pilot: Boolean = false, trending: CatalogResult<Record>? = null
+    pilot: Boolean = false, trending: CatalogResult<Record>? = null, retryTrending: () -> Unit = {}
 ) {
-    val realReleases = (trending as? CatalogResult.Success)?.items.takeIf { pilot }
+    val realReleases = (trending as? CatalogResult.Success)?.items.orEmpty().distinctBy(Record::id)
     var mood by rememberSaveable { mutableIntStateOf(0) }
     val moods = listOf(stringResource(R.string.filter_all), stringResource(R.string.mood_relax),
         stringResource(R.string.mood_energy), stringResource(R.string.mood_focus))
@@ -137,30 +136,43 @@ internal fun Home(open: (String) -> Unit, play: (Record) -> Unit,
                 TextButton(onClick = { open("tab/1") }) { Text(stringResource(R.string.explore)) }
             }
         }
-        if (pilot) item {
-            SourceNote(stringResource(when {
-                realReleases != null -> R.string.mb_attribution
-                trending == null -> R.string.mb_loading
-                else -> R.string.mb_fallback
-            }))
-        }
-        item {
-            LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (realReleases != null) items(realReleases, key = { "mb-release-${it.id}" }) { record ->
-                    Column(Modifier.width(126.dp)) {
-                        Cover(record, Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(14.dp))
-                            .clearAndSetSemantics {}.clickable { open("mb-record/${record.id}") })
-                        RecordCaption(record, "mb-record/${record.id}", open)
-                    }
-                } else items(records.reversed().take(3), key = { "release-${it.id}" }) { record ->
-                    Column(Modifier.width(126.dp)) {
-                        val artwork = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(14.dp))
-                            .clearAndSetSemantics {}.clickable { open("record/${record.id}") }
-                        if (record.id == "neon") {
-                            Image(painterResource(R.drawable.destaque_noite), null, artwork,
-                                contentScale = ContentScale.Crop)
-                        } else Cover(record, artwork)
-                        RecordCaption(record, "record/${record.id}", open)
+        if (pilot && realReleases.isEmpty()) item {
+            when (trending) {
+                null -> Box(Modifier.fillMaxWidth().height(164.dp), contentAlignment = Alignment.Center) {
+                    LinearProgressIndicator(Modifier.width(126.dp).clearAndSetSemantics {})
+                    Text(stringResource(R.string.mb_loading), Modifier.align(Alignment.BottomCenter))
+                }
+                CatalogResult.Empty, is CatalogResult.Success -> SourceNote(stringResource(R.string.no_results))
+                CatalogResult.NotConfigured -> SourceNote(stringResource(R.string.state_unavailable))
+                else -> ContentNotice(
+                    stringResource(R.string.state_unavailable),
+                    stringResource(if (trending == CatalogResult.Offline) R.string.home_releases_offline else R.string.home_releases_error),
+                    retryTrending
+                )
+            }
+        } else {
+            if (pilot) item { SourceNote(stringResource(R.string.mb_attribution)) }
+            item {
+                LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (pilot) items(realReleases, key = { "mb-release-${it.id}" }) { record ->
+                        val route = "mb-record/${record.id}"
+                        Column(Modifier.width(126.dp)) {
+                            val artwork = Modifier.fillMaxWidth().aspectRatio(1f)
+                                .clearAndSetSemantics {}.clickable { open(route) }
+                            if (record.artworkUrl == null) PlaybackArtwork(null, artwork, 14.dp, FloatingTokens.missingArtwork)
+                            else Cover(record, artwork)
+                            RecordCaption(record, route, open)
+                        }
+                    } else items(records.reversed().take(3), key = { "release-${it.id}" }) { record ->
+                        Column(Modifier.width(126.dp)) {
+                            val artwork = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(14.dp))
+                                .clearAndSetSemantics {}.clickable { open("record/${record.id}") }
+                            if (record.id == "neon") {
+                                Image(painterResource(R.drawable.destaque_noite), null, artwork,
+                                    contentScale = ContentScale.Crop)
+                            } else Cover(record, artwork)
+                            RecordCaption(record, "record/${record.id}", open)
+                        }
                     }
                 }
             }
@@ -253,8 +265,10 @@ internal fun Filters(labels: List<String>, selected: String, tones: Tones = Neut
 @Composable
 private fun RecordCaption(record: Record, route: String, open: (String) -> Unit) {
     Column(Modifier.fillMaxWidth().clickable { open(route) }.padding(vertical = 4.dp)) {
-        Text(record.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(record.artist, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, maxLines = 1,
+        Text(record.name.ifBlank { stringResource(R.string.home_release_untitled) },
+            style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(record.artist.ifBlank { stringResource(R.string.unknown_artist) },
+            color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, maxLines = 1,
             overflow = TextOverflow.Ellipsis)
     }
 }
