@@ -30,6 +30,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.painter.BitmapPainter
+import coil3.compose.AsyncImage
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -291,9 +293,13 @@ internal fun WarmCatalogArtwork(records: List<Record>) {
 }
 
 @Composable
-internal fun CatalogArtwork(drawable: Int, modifier: Modifier = Modifier) {
+internal fun CatalogArtwork(drawable: Int, modifier: Modifier = Modifier, url: String? = null) {
     val bitmap = artworkCache[drawable]
-    if (bitmap == null) {
+    if (url != null) {
+        // Official cover (DEC-RAES-019) through Coil's memory and disk cache; the generated art shows while loading or on error.
+        val generated = if (bitmap == null) painterResource(drawable) else remember(bitmap) { BitmapPainter(bitmap) }
+        AsyncImage(url, null, modifier, placeholder = generated, error = generated, contentScale = ContentScale.Crop)
+    } else if (bitmap == null) {
         Image(painterResource(drawable), null, modifier, contentScale = ContentScale.Crop)
     } else {
         Image(bitmap, null, modifier, contentScale = ContentScale.Crop)
@@ -352,7 +358,7 @@ internal fun Cover(record: Record, modifier: Modifier = Modifier, radius: Int = 
             boundsTransform = { _, _ -> MotionSystem.spatial() }
         ).then(modifier)
     } else modifier
-    CatalogArtwork(artDrawable(record.art), artwork.clip(RoundedCornerShape(radius.dp)))
+    CatalogArtwork(artDrawable(record.art), artwork.clip(RoundedCornerShape(radius.dp)), record.artworkUrl)
 }
 
 @Composable

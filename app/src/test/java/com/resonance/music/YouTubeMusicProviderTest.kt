@@ -47,6 +47,29 @@ class YouTubeMusicProviderTest {
         assertEquals(201, track.seconds)
     }
 
+    // DEC-RAES-019: the official cover travels on the record; the generated art (ArtKey) stays as fallback and palette.
+    @Test fun searchCarriesOfficialCoverAndKeepsGeneratedArt() = runBlocking {
+        val withCover = song.copy(thumbnail = "https://img.invalid/cover")
+        val tracks = (YouTubeMusicProvider(FakeBackend(songs = listOf(withCover, song))).search("x") as CatalogResult.Success).items
+        assertEquals("https://img.invalid/cover", tracks[0].record.artworkUrl)
+        assertNull(tracks[1].record.artworkUrl)
+        assertEquals(ArtKey.Night, tracks[0].artwork)
+    }
+
+    @Test fun bestThumbnailPicksWidestWithoutResizing() {
+        val thumbs = listOf("https://img.invalid/s" to 60, "https://img.invalid/l" to 544, "https://img.invalid/m" to 226)
+        assertEquals("https://img.invalid/l", bestThumbnail(thumbs))
+        assertEquals("https://img.invalid/u", bestThumbnail(listOf("https://img.invalid/u" to -1)))
+        assertNull(bestThumbnail(emptyList()))
+        assertNull(bestThumbnail(listOf("" to 544)))
+    }
+
+    @Test fun simulatedCatalogHasNoOfficialCover() {
+        assertTrue(Catalog.records.all { it.artworkUrl == null })
+        assertTrue(Catalog.tracks.all { it.record.artworkUrl == null })
+        assertNull(youTubeMusicSource(enabled = false))
+    }
+
     @Test fun searchFailuresBecomeFallbackStates() = runBlocking {
         assertEquals(CatalogResult.Empty, YouTubeMusicProvider(FakeBackend()).searchTracks("x"))
         assertEquals(CatalogResult.Offline, YouTubeMusicProvider(FakeBackend(error = IOException())).searchTracks("x"))

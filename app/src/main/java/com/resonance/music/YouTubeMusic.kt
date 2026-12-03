@@ -14,7 +14,14 @@ import java.io.IOException
 
 const val YTM_PREFIX = "ytm:"
 
-data class YtmSong(val videoId: String, val title: String, val artists: List<String>, val album: String?, val seconds: Int)
+data class YtmSong(
+    val videoId: String, val title: String, val artists: List<String>, val album: String?, val seconds: Int,
+    val thumbnail: String? = null
+)
+
+// Widest thumbnail offered (url to width; unknown width is negative). The URL is used as is, never resized up.
+internal fun bestThumbnail(thumbnails: List<Pair<String, Int>>): String? =
+    thumbnails.filter { it.first.isNotBlank() }.maxByOrNull { it.second }?.first
 
 /** One audio format offered for a video; [drm] marks formats with DRM families, which are never played. */
 data class YtmFormat(val url: String, val mimeType: String, val bitrate: Int, val drm: Boolean)
@@ -66,7 +73,7 @@ class YouTubeMusicProvider(private val backend: YouTubeMusicBackend, private val
 
     private fun toTrack(song: YtmSong): Track {
         val artist = song.artists.joinToString(", ")
-        val record = Record("ytm-album:${song.videoId}", song.album.orEmpty(), artist, "", ArtKey.Night)
+        val record = Record("ytm-album:${song.videoId}", song.album.orEmpty(), artist, "", ArtKey.Night, song.thumbnail)
         return Track(YTM_PREFIX + song.videoId, song.title, record, song.seconds, song.artists)
     }
 }
@@ -94,7 +101,8 @@ internal object NewPipeBackend : YouTubeMusicBackend {
         extractor.fetchPage()
         extractor.initialPage.items.filterIsInstance<org.schabi.newpipe.extractor.stream.StreamInfoItem>().mapNotNull { item ->
             val id = runCatching { service.streamLHFactory.getId(item.url) }.getOrNull() ?: return@mapNotNull null
-            YtmSong(id, item.name, listOfNotNull(item.uploaderName?.takeIf(String::isNotBlank)), null, item.duration.coerceAtLeast(0L).toInt())
+            YtmSong(id, item.name, listOfNotNull(item.uploaderName?.takeIf(String::isNotBlank)), null, item.duration.coerceAtLeast(0L).toInt(),
+                bestThumbnail(item.thumbnails.map { it.url to it.width }))
         }
     }
 
