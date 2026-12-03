@@ -143,3 +143,15 @@ Consulte [Contratos](PROVIDER_CONTRACTS.md), [Internacionalização](INTERNATION
   2. **Capas oficiais autorizadas** no build de debug, atrás de `BuildConfig.YTM_PILOT`: miniatura de cada resultado do YouTube Music (URL vinda do NewPipe), com a arte gerada do app como fallback. Complementa DEC-RAES-007, que só excluía capas do MusicBrainz.
   3. **Coil autorizado** (3.6.3, a mesma do Prism e do BitChord, com `coil-network-okhttp` sobre o OkHttp 5.5.0 já fixado). Nenhuma outra dependência de imagem.
   4. Nenhuma capa é gravada em disco fora do cache do Coil, e URL de imagem nunca vai a log.
+
+## RAES · decisões pendentes de Felipe
+
+Registradas na V17-04 a partir de `validation/raes/V16/REPORT.md` e dos relatórios V16-07 e V16-08. O RAES não decide estes pontos; cada um fica PENDENTE DE FELIPE até uma resposta explícita, que então vira uma DEC-RAES numerada.
+
+- **DEC-RAES-P01 (PENDENTE DE FELIPE).** Critério 10 da V16 (arquitetura): `MusicModel.kt:3` importa `android.app.Application`, e o critério não é atendido literalmente (V16-08-F02). Opções: (a) ajustar o critério para aceitar o ViewModel Android; (b) extrair o estado de domínio para fora do ViewModel. Sem a decisão, o critério architecture não fecha integralmente.
+- **DEC-RAES-P02 (PENDENTE DE FELIPE).** Divergências de Home e Player em relação ao Stitch (`validation/raes/V16/reports/V16-07.md`, seção Fidelidade visual; V16-07-F07 e V16-07-F08). Opções: aceitar e registrar cada divergência, ou corrigi-la. Mudar ou aceitar altera a identidade visual aprovada.
+  1. Home: chips sem ícone.
+  2. Home: ausência do título 'Início', do sino e do avatar.
+  3. Home: os três cartões de Lançamentos repetem a mesma capa.
+  4. Player: a ação Favorita fica só ao lado do título, fora da faixa de ações.
+  5. Player: controles de transporte sem a cápsula do Stitch.
