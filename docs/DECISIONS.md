@@ -134,3 +134,5 @@ Consulte [Contratos](PROVIDER_CONTRACTS.md), [Internacionalização](INTERNATION
   3. **Emenda ao `AGENTS.md`:** a regra "não use WebView" trata de converter o design HTML e não se aplica a esta WebView de login, que é a única permitida.
   4. **Risco aceito por Felipe:** sessão não oficial da conta Google pode violar os termos do YouTube e levar a limitação da conta. Recomendação registrada: usar conta secundária.
   5. **Ordem:** áudio anônimo primeiro (V16-10), login em seguida (V16-11), sobre o mesmo motor. Escopo adicional de V16-10: `settings.gradle.kts` (JitPack com `includeGroup com.github.TeamNewPipe`) e `uriFor` suspenso em `Playback.kt`; fonte do Prism lida em `.raes/upstream/Prism` (somente leitura, fora do Git).
+
+- **DEC-RAES-018 (Felipe, 2026-12-03).** O teto da V16 sobe de US$ 18 para US$ 26 (`budget_extra_usd:V16` = 16,0) para concluir V16-10, V16-11 e os gates finais. Além disso, `raes/config.toml` ganhou `claude_extra_dirs` para o agente ler a cópia do Prism em `.raes/upstream` (somente leitura por convenção).
