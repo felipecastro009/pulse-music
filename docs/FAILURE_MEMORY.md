@@ -42,3 +42,8 @@ Abordagens que não funcionaram. Não repetir sem uma razão nova.
 - **V16-FIX-67973e** (1 tentativas, assinatura `None`): merge na integração falhou: Auto-merging app/src/main/java/com/resonance/music/NowPlaying.kt
 CONFLICT (content): Merge conflict in app/src/main/java/com/resonance/music/NowPlaying.kt
 Automatic merge failed; fix conflicts and the. Não repetir a mesma abordagem; replanejar com abordagem diferente.
+
+## FM-012 · Auditoria diz "sem evidência" por ler a worktree em vez do checkout principal
+- **Sintoma:** o parecer da Lens da V17-07 declarou "sem capturas e sem SHA-256", embora as 10 capturas e o `apk_identity.txt` existissem em `validation/raes/V17/evidence/` do checkout principal.
+- **Causa:** a worktree da tarefa não contém a evidência; o spec gerado pelo Atlas não trazia o caminho absoluto.
+- **Mitigação:** `report_prompt` injeta o caminho absoluto da evidência da versão e `claude_extra_dirs` libera a leitura de `validation/`. Auditorias listam essa pasta antes de concluir "sem evidência".
