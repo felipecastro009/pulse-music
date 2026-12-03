@@ -28,7 +28,7 @@ Outfit Variable é adotada em todos os papéis tipográficos do Material 3, incl
 - O AppScaffold desenha a superfície contextual por trás das barras e aplica insets do sistema, cutout e IME uma única vez. A aparência dos ícones do sistema acompanha as cores animadas da rota.
 - O player utiliza capa com moldura tonal e controles conectados. Player, Mini player, Letras e Fila compartilham o slider interativo. A expansão desenha o painel durante o arrasto. A interpolação dos limites da capa durante todo o gesto permanece pendente.
 - O catálogo e a reprodução simulada foram preservados. Transmissão e Downloads comunicam indisponibilidade.
-- Letras e Mini player foram comparados com os HTMLs originais renderizados em Chromium. [Relatório V2](../validation/ui-review-v2/REPORT.md)
+- Letras e Mini player foram comparados com os HTMLs originais renderizados em Chromium. Relatório V2: `validation/ui-review-v2/REPORT.md` (não versionado no repositório).
 
 ## Orientação temporária em retrato
 
@@ -40,20 +40,20 @@ O player é uma apresentação vinculada à entrada de origem. A origem fica mon
 
 O slider compartilhado ganha onda mais alta e traço mais espesso. Ao pausar, a fase para e a amplitude diminui. O player e a miniatura suspendem a onda decorativa quando seus controles estão ocultos.
 
-As novas artes fictícias foram produzidas para lançamentos, mixes e gêneros. Elas preservam as capas do catálogo e os estados de reprodução. Retrato temporário e targetSdk 36 foram mantidos. [Relatório V3](../validation/ui-review-v3/REPORT.md) · [Handoff](../HANDOFF.md)
+As novas artes fictícias foram produzidas para lançamentos, mixes e gêneros. Elas preservam as capas do catálogo e os estados de reprodução. Retrato temporário e targetSdk 36 foram mantidos. Relatório V3: `validation/ui-review-v3/REPORT.md` (não versionado no repositório). [Handoff](../HANDOFF.md)
 
 ## Direção técnica após o refinamento da V3
 
 - **Aprovado.** Brink orienta a direção artística e a expressividade, Stitch orienta as telas e Material 3 Expressive fundamenta o DesignSystem. Prism e BitChord são referências técnicas de estudo conforme os respectivos escopos documentados. [Referências técnicas](TECHNICAL_REFERENCES.md)
 - **Aprovado para fases futuras.** Separar as responsabilidades do domínio e preservar a independência da interface em relação aos provedores musicais. As implementações de repositórios devem permitir a substituição dos dados simulados sem reconstruir as telas. Os mocks permanecem no desenvolvimento e nos testes. Os contratos concretos e limites de módulos seguem em aberto. [Arquitetura](ARCHITECTURE.md) · [Roadmap](ROADMAP.md)
-- **Implementado na V3.** O protótipo mantém catálogo e reprodução simulados, persistência local de favoritos e buscas recentes e os refinamentos visuais e de movimento registrados no relatório. [Evidências da V3](../validation/ui-review-v3/REPORT.md)
+- **Implementado na V3.** O protótipo mantém catálogo e reprodução simulados, persistência local de favoritos e buscas recentes e os refinamentos visuais e de movimento registrados no relatório. Evidências da V3: `validation/ui-review-v3/REPORT.md` (não versionado no repositório).
 - **Escopo atual.** A fase ativa permanece em UI/UX e Motion Design. Integração com YouTube Music, autenticação, dependências de reprodução e refatoração estrutural ficam para depois. A inclusão de código de Prism ou BitChord depende de revisão de licenciamento e de aprovação explícita.
 
 ## Acabamento V4
 
 A V4 refina caixa tonal e proporções do player, slider compartilhado, tipografia de Letras, densidade de álbum e playlist e fotografia sob o inset de status no perfil do artista. O gesto mantém o progresso único da V3 e passa a congelar a acomodação ao detectar novo toque na área interativa.
 
-Os recursos locais e as paletas são preparados fora da thread principal. O caminho do slider é reaproveitado. O tamanho de verso muda por faixa de hierarquia, com ênfase cromática ainda animada. A revisão de desempenho foi feita sem gravação de tela no roteiro comparativo. [Relatório V4](../validation/ui-review-v4/REPORT.md)
+Os recursos locais e as paletas são preparados fora da thread principal. O caminho do slider é reaproveitado. O tamanho de verso muda por faixa de hierarquia, com ênfase cromática ainda animada. A revisão de desempenho foi feita sem gravação de tela no roteiro comparativo. Relatório V4: `validation/ui-review-v4/REPORT.md` (não versionado no repositório).
 
 ## V5 · listas e identidade
 
@@ -147,3 +147,15 @@ Consulte [Contratos](PROVIDER_CONTRACTS.md), [Internacionalização](INTERNATION
   2. **Capas oficiais autorizadas** no build de debug, atrás de `BuildConfig.YTM_PILOT`: miniatura de cada resultado do YouTube Music (URL vinda do NewPipe), com a arte gerada do app como fallback. Complementa DEC-RAES-007, que só excluía capas do MusicBrainz.
   3. **Coil autorizado** (3.6.3, a mesma do Prism e do BitChord, com `coil-network-okhttp` sobre o OkHttp 5.5.0 já fixado). Nenhuma outra dependência de imagem.
   4. Nenhuma capa é gravada em disco fora do cache do Coil, e URL de imagem nunca vai a log.
+
+## RAES · decisões pendentes de Felipe
+
+Registradas na V17-04 a partir de `validation/raes/V16/REPORT.md` e dos relatórios V16-07 e V16-08. O RAES não decide estes pontos; cada um fica PENDENTE DE FELIPE até uma resposta explícita, que então vira uma DEC-RAES numerada.
+
+- **DEC-RAES-P01 (PENDENTE DE FELIPE).** Critério 10 da V16 (arquitetura): `MusicModel.kt:3` importa `android.app.Application`, e o critério não é atendido literalmente (V16-08-F02). Opções: (a) ajustar o critério para aceitar o ViewModel Android; (b) extrair o estado de domínio para fora do ViewModel. Sem a decisão, o critério architecture não fecha integralmente.
+- **DEC-RAES-P02 (PENDENTE DE FELIPE).** Divergências de Home e Player em relação ao Stitch (`validation/raes/V16/reports/V16-07.md`, seção Fidelidade visual; V16-07-F07 e V16-07-F08). Opções: aceitar e registrar cada divergência, ou corrigi-la. Mudar ou aceitar altera a identidade visual aprovada.
+  1. Home: chips sem ícone.
+  2. Home: ausência do título 'Início', do sino e do avatar.
+  3. Home: os três cartões de Lançamentos repetem a mesma capa.
+  4. Player: a ação Favorita fica só ao lado do título, fora da faixa de ações.
+  5. Player: controles de transporte sem a cápsula do Stitch.
