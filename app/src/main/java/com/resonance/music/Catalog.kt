@@ -7,7 +7,8 @@ import java.util.Locale
 // Neutral artwork key: the domain names the art, the UI layer resolves it to a drawable (artDrawable).
 enum class ArtKey { Jade, Mustard, Amber, Neon, Night, Focus }
 
-data class Record(val id: String, val name: String, val artist: String, val genre: String, val art: ArtKey)
+// [artworkUrl] is the official cover (YouTube Music pilot, DEC-RAES-019); null keeps the generated art.
+data class Record(val id: String, val name: String, val artist: String, val genre: String, val art: ArtKey, val artworkUrl: String? = null)
 data class Track(
     val id: String, val title: String, val record: Record, val seconds: Int,
     val artists: List<String> = listOf(record.artist),

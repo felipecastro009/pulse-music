@@ -147,6 +147,7 @@ Consulte [Contratos](PROVIDER_CONTRACTS.md), [Internacionalização](INTERNATION
   2. **Capas oficiais autorizadas** no build de debug, atrás de `BuildConfig.YTM_PILOT`: miniatura de cada resultado do YouTube Music (URL vinda do NewPipe), com a arte gerada do app como fallback. Complementa DEC-RAES-007, que só excluía capas do MusicBrainz.
   3. **Coil autorizado** (3.6.3, a mesma do Prism e do BitChord, com `coil-network-okhttp` sobre o OkHttp 5.5.0 já fixado). Nenhuma outra dependência de imagem.
   4. Nenhuma capa é gravada em disco fora do cache do Coil, e URL de imagem nunca vai a log.
+  5. Implementação (V17-09): `NewPipeBackend.search` escolhe a miniatura mais larga (`bestThumbnail`, URL usada sem redimensionar) e a guarda em `Record.artworkUrl` (opcional, nulo no catálogo simulado e no MusicBrainz). `CatalogArtwork` usa `AsyncImage` do Coil só quando há URL, com a arte gerada (ArtKey) como placeholder e erro; a paleta continua vindo de ArtKey. Com a flag desligada não existe provedor, a URL é sempre nula e o caminho de renderização é o anterior.
 
 ## RAES · decisões pendentes de Felipe
 

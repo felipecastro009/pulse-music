@@ -131,7 +131,7 @@ internal fun MiniPlayer(
                 Box(Modifier.size(FloatingTokens.miniArtworkSize)
                     .onGloballyPositioned { coverBounds(it.resonanceBounds()) }.testTag("orbital-artwork")) {
                     if (!sharedArtwork) PlaybackArtwork(track.artwork, Modifier.fillMaxSize(),
-                        FloatingTokens.miniArtworkRadius, colors)
+                        FloatingTokens.miniArtworkRadius, colors, track.record.artworkUrl)
                 }
                 Column(Modifier.weight(1f).padding(start = 12.dp, end = 6.dp)
                     .onGloballyPositioned { titleBounds(it.resonanceBounds()) }) {
@@ -227,7 +227,7 @@ internal fun Player(
                         .then(modifier)
                         .onGloballyPositioned { coverBounds(it.resonanceBounds()) }
                     ) {
-                        if (!sharedArtwork) PlaybackArtwork(track.artwork, Modifier.fillMaxSize(), 21.dp, colors)
+                        if (!sharedArtwork) PlaybackArtwork(track.artwork, Modifier.fillMaxSize(), 21.dp, colors, track.record.artworkUrl)
                     }
                 }
                 Spacer(Modifier.height(14.dp))
@@ -322,10 +322,10 @@ private fun RowScope.PlaybackAction(
 }
 
 @Composable
-internal fun PlaybackArtwork(art: ArtKey?, modifier: Modifier, radius: Dp, colors: Tones) {
+internal fun PlaybackArtwork(art: ArtKey?, modifier: Modifier, radius: Dp, colors: Tones, url: String? = null) {
     val clipped = modifier.clip(RoundedCornerShape(radius))
     val unavailable = stringResource(R.string.artwork_unavailable)
-    if (art != null) CatalogArtwork(artDrawable(art), clipped)
+    if (art != null) CatalogArtwork(artDrawable(art), clipped, url)
     else Box(clipped.background(colors.container).semantics { contentDescription = unavailable },
         contentAlignment = Alignment.Center) {
         Icon(Icons.Default.MusicNote, null, Modifier.size(24.dp), colors.ink)

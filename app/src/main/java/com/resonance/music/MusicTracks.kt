@@ -98,7 +98,7 @@ internal fun TrackArtwork(
     val artwork = track.artwork
     val unavailable = stringResource(R.string.artwork_unavailable)
     if (artwork != null) CatalogArtwork(artDrawable(artwork),
-        if (description == null) modifier else modifier.semantics { contentDescription = description })
+        if (description == null) modifier else modifier.semantics { contentDescription = description }, track.record.artworkUrl)
     else Box(modifier.background(colors.container).semantics { contentDescription = unavailable },
         contentAlignment = Alignment.Center) {
         Icon(Icons.Default.MusicNote, null, Modifier.size(21.dp), colors.trackSecondary)
