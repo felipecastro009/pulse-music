@@ -172,4 +172,10 @@
     <string name="new_playlist_name">Nome della nuova playlist</string>
     <string name="create_playlist">Crea playlist</string>
     <string name="remove_from_playlist">Rimuovi dalla playlist</string>
+    <string name="home_new_releases">Uscite recenti</string>
+    <string name="home_market_releases">Uscite recenti · %1$s</string>
+    <string name="home_for_you">Novità per te</string>
+    <string name="home_market_setting">Regione del catalogo</string>
+    <string name="home_market_global">Tutto il mondo</string>
+    <string name="home_rhythms_setting">Generi preferiti</string>
 </resources>

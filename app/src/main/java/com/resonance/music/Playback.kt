@@ -8,6 +8,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import java.util.UUID
 
@@ -236,9 +237,11 @@ internal class TransportPlaybackEngine(
         clock?.cancel()
         clock = null
         if (active) clock = scope.launch {
-            while (true) {
-                publishPosition()
-                delay(250)
+            queue.playback.collectLatest { state ->
+                while (state.playing) {
+                    publishPosition()
+                    delay(250)
+                }
             }
         }
     }

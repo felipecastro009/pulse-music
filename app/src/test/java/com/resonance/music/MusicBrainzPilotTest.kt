@@ -32,6 +32,24 @@ class MusicBrainzPilotTest {
         assertTrue("inc=" !in url && "coverartarchive" !in url)
     }
 
+    @Test fun regionalNewsUsesRecentDatesAndTheSelectedMarket() = runBlocking {
+        val transport = FakeTransport { ok(RELEASES) }
+        catalog(transport).recentReleases("BR", today = java.time.LocalDate.parse("2026-04-01"))
+        val url = java.net.URLDecoder.decode(transport.urls.single(), "UTF-8")
+        assertTrue(url.contains("date:[2026-01-01 TO 2026-04-01]"))
+        assertTrue(url.contains("country:BR"))
+    }
+
+    @Test fun artistNewsCanSearchDifferentMarketsWithoutChangingTheRegionalShelf() = runBlocking {
+        val transport = FakeTransport { ok(RELEASES) }
+        catalog(transport).recentReleases("", listOf("Luedji Luna", "Liniker"),
+            today = java.time.LocalDate.parse("2026-04-01"))
+        val url = java.net.URLDecoder.decode(transport.urls.single(), "UTF-8")
+        assertTrue(url.contains("artist:"))
+        assertTrue(url.contains("Luedji Luna") && url.contains("Liniker"))
+        assertTrue(!url.contains("country:"))
+    }
+
     @Test fun homeAndDetailFailuresAreNotSuccessSoTheSimulatedCatalogStays() = runBlocking {
         val failures = listOf<MusicBrainzTransport>(
             FakeTransport { MusicBrainzResponse(429, "") },

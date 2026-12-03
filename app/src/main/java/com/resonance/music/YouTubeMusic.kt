@@ -38,6 +38,7 @@ data class YtmFormat(val url: String, val mimeType: String, val bitrate: Int, va
 interface YouTubeMusicBackend {
     suspend fun search(query: String): List<YtmSong>
     suspend fun searchPlaylists(query: String): List<Record> = emptyList()
+    suspend fun searchAlbums(query: String): List<Record> = emptyList()
     suspend fun playlist(id: String, cursor: CatalogCursor?): CatalogResult<RemotePlaylist> = CatalogResult.NotConfigured
     // [cookie] is the signed-in session (V16-11) or null for the anonymous path.
     suspend fun audioFormats(videoId: String, cookie: String? = null): List<YtmFormat>
@@ -66,6 +67,12 @@ class YouTubeMusicProvider(private val backend: YouTubeMusicBackend, private val
         CatalogResult.Offline
     } catch (e: Exception) {
         CatalogResult.Failure(e.javaClass.simpleName)
+    }
+
+    override suspend fun searchReleases(query: String, cursor: CatalogCursor?, limit: Int): CatalogResult<Record> = catalogCall {
+        if (cursor != null) return@catalogCall CatalogResult.Empty
+        val records = backend.searchAlbums(query).distinctBy(Record::id).take(limit)
+        if (records.isEmpty()) CatalogResult.Empty else CatalogResult.Success(records, null)
     }
 
     override suspend fun searchPlaylists(query: String): CatalogResult<Record> = catalogCall {
@@ -135,9 +142,15 @@ internal object NewPipeBackend : YouTubeMusicBackend {
         }
     }
 
-    override suspend fun searchPlaylists(query: String): List<Record> = withContext(Dispatchers.IO) {
+    override suspend fun searchPlaylists(query: String) =
+        searchCollections(query, YoutubeSearchQueryHandlerFactory.MUSIC_PLAYLISTS)
+
+    override suspend fun searchAlbums(query: String) =
+        searchCollections(query, YoutubeSearchQueryHandlerFactory.MUSIC_ALBUMS)
+
+    private suspend fun searchCollections(query: String, filter: String): List<Record> = withContext(Dispatchers.IO) {
         val service = ServiceList.YouTube
-        val extractor = service.getSearchExtractor(query, listOf(YoutubeSearchQueryHandlerFactory.MUSIC_PLAYLISTS), "")
+        val extractor = service.getSearchExtractor(query, listOf(filter), "")
         extractor.fetchPage()
         extractor.initialPage.items.filterIsInstance<PlaylistInfoItem>().mapNotNull { item ->
             val id = runCatching { service.playlistLHFactory.getId(item.url) }.getOrNull() ?: return@mapNotNull null

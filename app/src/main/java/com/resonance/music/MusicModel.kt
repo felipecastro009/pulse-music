@@ -15,7 +15,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.io.File
-import java.util.Calendar
 
 class MusicModel @JvmOverloads constructor(
     application: Application,
@@ -32,14 +31,58 @@ class MusicModel @JvmOverloads constructor(
     val trending = _trending.asStateFlow()
     private var trendingJob: Job? = null
 
-    init { refreshTrending() }
+    private val homePreferences = application.getSharedPreferences("home_preferences", 0)
+    private val _market = MutableStateFlow(homePreferences.getString("market", "BR").orEmpty())
+    val market = _market.asStateFlow()
+    private val _rhythms = MutableStateFlow(homePreferences.getStringSet("rhythms", emptySet()).orEmpty().toSet())
+    val rhythms = _rhythms.asStateFlow()
+
+    fun setMarket(value: String) {
+        if (value == _market.value) return
+        homePreferences.edit().putString("market", value).apply()
+        _market.value = value
+        trendingJob?.cancel()
+        trendingJob = null
+        refreshTrending()
+    }
+
+    fun toggleRhythm(value: String) {
+        _rhythms.update { if (value in it) it - value else it + value }
+        homePreferences.edit().putStringSet("rhythms", _rhythms.value).apply()
+    }
+
+    internal suspend fun artistNews(artists: List<String>): List<Record> {
+        if (artists.isEmpty()) return emptyList()
+        val records = (remote?.recentReleases("", artists) as? CatalogResult.Success)?.items.orEmpty()
+        val source = youtube
+        val candidate = records.firstOrNull()
+        val albums = if (candidate != null && source != null) {
+            (source.searchReleases("${candidate.artist} ${candidate.name}") as? CatalogResult.Success)?.items.orEmpty()
+        } else emptyList()
+        val withArtwork = records.map { record ->
+            val album = albums.filter { album ->
+                album.name.equals(record.name, ignoreCase = true) &&
+                    album.artist.isNotBlank() && album.artist.equals(record.artist, ignoreCase = true)
+            }.singleOrNull()
+            record.copy(artworkUrl = album?.artworkUrl)
+        }.sortedByDescending { it.artworkUrl != null }
+        withArtwork.forEach { remoteRecords[it.id] = it }
+        return withArtwork
+    }
+
+    internal suspend fun rhythmTracks(rhythms: Set<String>): List<Track> {
+        val source = youtube ?: return emptyList()
+        return rhythms.sorted().take(3).flatMap { rhythm ->
+            (source.searchTracks(rhythm) as? CatalogResult.Success)?.items.orEmpty().take(4)
+        }.distinctBy(Track::id)
+    }
 
     fun refreshTrending() {
         val source = remote ?: return
         if (trendingJob?.isActive == true) return
         _trending.value = null
         trendingJob = viewModelScope.launch {
-            val result = source.latestReleases(Calendar.getInstance().get(Calendar.YEAR))
+            val result = source.recentReleases(_market.value)
             (result as? CatalogResult.Success)?.items?.forEach { remoteRecords[it.id] = it }
             _trending.value = result
         }
@@ -67,7 +110,13 @@ class MusicModel @JvmOverloads constructor(
     }
     override val playback get() = engine.playback
     override val progress get() = engine.progress
-    override fun foreground(active: Boolean) = engine.foreground(active)
+    override fun foreground(active: Boolean) {
+        engine.foreground(active)
+        if (!active) {
+            trendingJob?.cancel()
+            trendingJob = null
+        } else if (_trending.value == null) refreshTrending()
+    }
     override fun play(tracks: List<Track>, track: Track?) = engine.play(tracks, track)
     override fun playEntries(entries: List<TrackEntry>, entryId: String?) = engine.playEntries(entries, entryId)
     override fun playQueued(entryId: String) = engine.playQueued(entryId)

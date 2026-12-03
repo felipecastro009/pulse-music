@@ -172,4 +172,10 @@
     <string name="new_playlist_name">New playlist name</string>
     <string name="create_playlist">Create playlist</string>
     <string name="remove_from_playlist">Remove from playlist</string>
+    <string name="home_new_releases">New releases</string>
+    <string name="home_market_releases">New releases · %1$s</string>
+    <string name="home_for_you">New for you</string>
+    <string name="home_market_setting">Catalog region</string>
+    <string name="home_market_global">Worldwide</string>
+    <string name="home_rhythms_setting">Preferred genres</string>
 </resources>

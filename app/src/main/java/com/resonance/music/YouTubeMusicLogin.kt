@@ -22,6 +22,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -33,6 +34,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 
@@ -50,10 +55,24 @@ internal fun clearWebSession() {
 internal fun YouTubeMusicLogin(session: YouTubeMusicSession, back: () -> Unit) {
     var progress by remember { mutableFloatStateOf(0f) }
     var finishing by remember { mutableStateOf(false) }
+    var webView by remember { mutableStateOf<WebView?>(null) }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(lifecycle, webView) {
+        val view = webView
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> view?.let { it.resumeTimers(); it.onResume() }
+                Lifecycle.Event.ON_PAUSE -> view?.let { it.onPause(); it.pauseTimers() }
+                else -> Unit
+            }
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
 
     // Signed in once the YouTube Music session cookie exists, whatever page the WebView is on.
     fun check() {
-        if (finishing) return
+        if (finishing || !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return
         val cm = CookieManager.getInstance()
         val cookie = cm.getCookie("https://music.youtube.com") ?: cm.getCookie("https://www.youtube.com")
         if (session.signIn(cookie)) {
@@ -62,12 +81,14 @@ internal fun YouTubeMusicLogin(session: YouTubeMusicSession, back: () -> Unit) {
         }
     }
 
-    LaunchedEffect(Unit) {
-        while (isActive && !finishing) {
-            check()
-            delay(500)
+    LaunchedEffect(lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (isActive && !finishing) {
+                check()
+                delay(500)
+            }
+            if (finishing) back()
         }
-        back()
     }
 
     Column(Modifier.fillMaxSize()) {
@@ -81,7 +102,12 @@ internal fun YouTubeMusicLogin(session: YouTubeMusicSession, back: () -> Unit) {
         if (progress < 1f) LinearProgressIndicator({ progress }, Modifier.fillMaxWidth(), color = Neutral.ink, trackColor = Neutral.container)
         AndroidView(
             modifier = Modifier.fillMaxSize(),
-            onRelease = { it.stopLoading(); it.destroy() },
+            onRelease = { view ->
+                webView = null
+                view.stopLoading()
+                view.resumeTimers()
+                view.destroy()
+            },
             factory = { ctx ->
                 WebView(ctx).apply {
                     layoutParams = android.view.ViewGroup.LayoutParams(
@@ -125,7 +151,7 @@ internal fun YouTubeMusicLogin(session: YouTubeMusicSession, back: () -> Unit) {
                         }
                     }
                     loadUrl(LOGIN_URL)
-                }
+                }.also { webView = it }
             }
         )
     }

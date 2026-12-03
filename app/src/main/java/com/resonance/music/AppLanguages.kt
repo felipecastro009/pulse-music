@@ -13,6 +13,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -51,7 +52,9 @@ internal object AppLanguages {
     }
 
     @Composable
-    fun Settings(activity: Activity, back: () -> Unit, signedIn: Boolean? = null, signIn: () -> Unit = {}, signOut: () -> Unit = {}) {
+    fun Settings(activity: Activity, back: () -> Unit, signedIn: Boolean?, signIn: () -> Unit, signOut: () -> Unit,
+        market: String, selectMarket: (String) -> Unit, rhythms: Set<String>, toggleRhythm: (String) -> Unit
+    ) {
         val active = selected(activity)
         val edge = LocalSurfaceContinuity.current
         val options = listOf("" to stringResource(R.string.system_language)) + languages.toList()
@@ -65,6 +68,29 @@ internal object AppLanguages {
                             headlineContent = { Text(name) },
                             trailingContent = { RadioButton(selected = tag == active, onClick = null) },
                             modifier = Modifier.fillMaxWidth().selectable(tag == active, role = Role.RadioButton) { select(activity, tag) }
+                        )
+                    }
+                }
+                item { SectionTitle(stringResource(R.string.home_market_setting)) }
+                listOf("BR", "PT", "US", "").forEach { region ->
+                    item(key = "market-$region") {
+                        val label = if (region.isEmpty()) stringResource(R.string.home_market_global)
+                            else java.util.Locale.Builder().setRegion(region).build()
+                                .getDisplayCountry(activity.resources.configuration.locales[0])
+                        ListItem(
+                            headlineContent = { Text(label) },
+                            trailingContent = { RadioButton(selected = region == market, onClick = null) },
+                            modifier = Modifier.fillMaxWidth().selectable(region == market, role = Role.RadioButton) { selectMarket(region) }
+                        )
+                    }
+                }
+                item { SectionTitle(stringResource(R.string.home_rhythms_setting)) }
+                listOf("MPB", "Samba", "Jazz", "Rock").forEach { rhythm ->
+                    item(key = "rhythm-$rhythm") {
+                        ListItem(
+                            headlineContent = { Text(rhythm) },
+                            trailingContent = { Checkbox(checked = rhythm in rhythms, onCheckedChange = null) },
+                            modifier = Modifier.fillMaxWidth().clickable { toggleRhythm(rhythm) }
                         )
                     }
                 }

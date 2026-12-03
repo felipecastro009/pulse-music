@@ -57,7 +57,8 @@ internal fun Home(open: (String) -> Unit, play: (Record) -> Unit,
     sections: List<HomeSection> = listOf(HomeSection.Recent, HomeSection.Releases, HomeSection.Mixes, HomeSection.Artists),
     catalog: CatalogRepository, records: List<Record> = catalog.records, recommendations: List<Track> = emptyList(),
     playTrack: (Track) -> Unit = {}, realPlayback: Boolean = false, signedIn: Boolean? = null,
-    pilot: Boolean = false, trending: CatalogResult<Record>? = null, retryTrending: () -> Unit = {}
+    pilot: Boolean = false, trending: CatalogResult<Record>? = null, retryTrending: () -> Unit = {},
+    marketLabel: String? = null, artistNews: List<Record> = emptyList(), rhythmTracks: List<Track> = emptyList()
 ) {
     val realReleases = (trending as? CatalogResult.Success)?.items.orEmpty().distinctBy(Record::id)
     var mood by rememberSaveable { mutableIntStateOf(0) }
@@ -151,7 +152,13 @@ internal fun Home(open: (String) -> Unit, play: (Record) -> Unit,
             HomeSection.Releases -> {
         item {
             Row(Modifier.fillMaxWidth().padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f)) { SectionTitle(stringResource(R.string.trending_releases)) }
+                Box(Modifier.weight(1f)) {
+                    SectionTitle(when {
+                        !pilot -> stringResource(R.string.trending_releases)
+                        marketLabel == null -> stringResource(R.string.home_new_releases)
+                        else -> stringResource(R.string.home_market_releases, marketLabel)
+                    })
+                }
                 TextButton(onClick = { open("tab/1") }) { Text(stringResource(R.string.explore)) }
             }
         }
@@ -228,6 +235,32 @@ internal fun Home(open: (String) -> Unit, play: (Record) -> Unit,
                     ContentNotice(stringResource(R.string.no_recommendations), stringResource(R.string.no_recommendations_hint))
                 }
                 items(recommendations, key = { "home-${it.id}" }) { track ->
+                    SearchTrackItem(track, false, false, false, Neutral, { playTrack(track) }) {}
+                }
+            }
+            HomeSection.ForYou -> {
+                item {
+                    Row(Modifier.fillMaxWidth().padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.weight(1f)) { SectionTitle(stringResource(R.string.home_for_you)) }
+                        TextButton(onClick = { open("settings") }) {
+                            Text(stringResource(R.string.home_rhythms_setting), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+                if (artistNews.isNotEmpty()) item {
+                    LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        items(artistNews.distinctBy(Record::id), key = Record::id) { record ->
+                            Column(Modifier.width(126.dp)) {
+                                val route = "mb-record/${record.id}"
+                                PlaybackArtwork(record.art.takeIf { record.artworkUrl != null },
+                                    Modifier.fillMaxWidth().aspectRatio(1f).clickable { open(route) },
+                                    14.dp, FloatingTokens.missingArtwork, record.artworkUrl)
+                                RecordCaption(record, route, open)
+                            }
+                        }
+                    }
+                }
+                items(rhythmTracks, key = { "home-rhythm-${it.id}" }) { track ->
                     SearchTrackItem(track, false, false, false, Neutral, { playTrack(track) }) {}
                 }
             }
@@ -1055,7 +1088,8 @@ internal fun RemoteDetail(id: String, artist: Boolean, model: MusicModel, back: 
     val release = loaded?.firstOrNull() as? RemoteRelease
     val releases = if (artist) loaded.orEmpty().filterIsInstance<Record>() else emptyList()
     val known = model.remoteRecords[id]
-    val record = release?.record ?: known ?: Record(id, "", "", "", ArtKey.Jade)
+    val record = release?.record?.let { it.copy(artworkUrl = known?.artworkUrl ?: it.artworkUrl) }
+        ?: known ?: Record(id, "", "", "", ArtKey.Jade)
     val title = (if (artist) known?.artist ?: releases.firstOrNull()?.artist.orEmpty() else record.name)
         .ifBlank { stringResource(if (artist) R.string.unknown_artist else R.string.home_release_untitled) }
     val metadataOnly = stringResource(R.string.mb_metadata_only)

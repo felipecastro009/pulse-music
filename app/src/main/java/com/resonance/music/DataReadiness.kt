@@ -21,7 +21,7 @@ import kotlinx.coroutines.delay
 
 internal enum class ContentState { Loading, Skeleton, Content, Empty, Error, Partial, Unavailable }
 internal enum class LyricsPresentation { Synced, Plain, Unavailable }
-internal enum class HomeSection { Recent, Releases, Mixes, Artists, Tracks, Genres }
+internal enum class HomeSection { Recent, Releases, Mixes, Artists, Tracks, Genres, ForYou }
 
 internal class DemoFixtures(private val catalog: CatalogRepository) {
     val longTitle = catalog.tracks.first().copy(

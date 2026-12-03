@@ -74,6 +74,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
@@ -352,14 +356,35 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                                             playTrack = { model.play(listOf(it)) })
                                         else {
                                             val history by model.listeningHistory.collectAsStateWithLifecycle()
+                                            val favorites by model.savedTracks.collectAsStateWithLifecycle()
+                                            val market by model.market.collectAsStateWithLifecycle()
+                                            val rhythms by model.rhythms.collectAsStateWithLifecycle()
+                                            val artists = (favorites + history).flatMap(Track::artists)
+                                                .filter(String::isNotBlank).distinct().take(4)
+                                            var forYou by remember(artists) { mutableStateOf<List<Record>?>(null) }
+                                            var rhythmPicks by remember(rhythms, artists) { mutableStateOf<List<Track>?>(null) }
+                                            val lifecycle = LocalLifecycleOwner.current.lifecycle
+                                            LaunchedEffect(artists, rhythms, lifecycle) {
+                                                if (!model.realPlayback) return@LaunchedEffect
+                                                lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                                                    if (forYou == null) forYou = model.artistNews(artists)
+                                                    if (rhythmPicks == null && (artists.size < 3 || forYou.isNullOrEmpty())) {
+                                                        rhythmPicks = model.rhythmTracks(rhythms)
+                                                    }
+                                                }
+                                            }
+                                            val locale = LocalConfiguration.current.locales[0]
+                                            val marketLabel = market.takeIf(String::isNotEmpty)
+                                                ?.let { java.util.Locale.Builder().setRegion(it).build().getDisplayCountry(locale) }
                                             Home(open, { model.play(model.catalog.tracksFor(it)) },
-                                                sections = if (model.realPlayback) listOf(HomeSection.Tracks, HomeSection.Releases)
+                                                sections = if (model.realPlayback) listOf(HomeSection.ForYou, HomeSection.Tracks, HomeSection.Releases)
                                                     else listOf(HomeSection.Recent, HomeSection.Releases, HomeSection.Mixes, HomeSection.Artists),
                                                 catalog = model.catalog, recommendations = history.take(6),
                                                 playTrack = { model.play(listOf(it)) }, realPlayback = model.realPlayback,
                                                 signedIn = model.ytmSession?.signedIn?.collectAsStateWithLifecycle()?.value,
                                                 pilot = model.remote != null, trending = model.trending.collectAsStateWithLifecycle().value,
-                                                retryTrending = model::refreshTrending)
+                                                retryTrending = model::refreshTrending, marketLabel = marketLabel,
+                                                artistNews = forYou.orEmpty(), rhythmTracks = rhythmPicks.orEmpty())
                                         }
                                         1 -> Search(model, playback, saved, open)
                                         2 -> Library(model, playback, saved, open)
@@ -394,8 +419,10 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                             }
                             composable("settings") {
                                 val session = model.ytmSession
+                                val market by model.market.collectAsStateWithLifecycle()
+                                val rhythms by model.rhythms.collectAsStateWithLifecycle()
                                 AppLanguages.Settings(activity, back, session?.signedIn?.collectAsStateWithLifecycle()?.value,
-                                    { open("ytm-login") }, { session?.signOut() })
+                                    { open("ytm-login") }, { session?.signOut() }, market, model::setMarket, rhythms, model::toggleRhythm)
                             }
                             composable("ytm-login") { model.ytmSession?.let { YouTubeMusicLogin(it, back) } }
                             composable("queue") { if (mediaLoaded) QueueScreen(model, playback, back) }

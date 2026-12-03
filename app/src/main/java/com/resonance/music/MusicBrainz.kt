@@ -78,6 +78,24 @@ suspend fun CatalogRepository.searchRemote(query: String, after: RemoteSearch.Re
 suspend fun CatalogRepository.latestReleases(year: Int, limit: Int = 10): CatalogResult<Record> =
     searchReleases("date:[$year-01-01 TO $year-12-31] AND status:official", null, limit)
 
+internal suspend fun CatalogRepository.recentReleases(
+    country: String,
+    artists: List<String> = emptyList(),
+    today: java.time.LocalDate = java.time.LocalDate.now()
+): CatalogResult<Record> {
+    require(country.isEmpty() || country.matches(Regex("[A-Z]{2}")))
+    val query = buildList {
+        add("date:[${today.minusDays(90)} TO $today]")
+        add("status:official")
+        if (country.isNotEmpty()) add("country:$country")
+        if (artists.isNotEmpty()) add(artists.take(4).joinToString(" OR ", "(", ")") { artist ->
+            val term = artist.replace("\\", "\\\\").replace("\"", "\\\"")
+            "artist:\"$term\""
+        })
+    }.joinToString(" AND ")
+    return searchReleases(query, limit = 12)
+}
+
 // Album page of a real release: CC0 metadata only, no cover (Cover Art Archive is out of scope) and no playback.
 data class RemoteRelease(val record: Record, val date: String, val type: String, val artist: Record?, val entries: List<TrackEntry>)
 
