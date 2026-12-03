@@ -144,4 +144,24 @@
     <string name="load_more_progress">Mehr laden · %1$d von %2$d</string>
     <string name="unknown_artist">Unbekannter Künstler</string>
     <string name="track_unavailable">%1$s · Nicht verfügbar</string>
+    <string name="state_unavailable">Nicht verfügbar</string>
+    <string name="state_playing">Wird wiedergegeben</string>
+    <string name="state_paused">Pausiert</string>
+    <string name="like_track">%1$s als Favorit markieren</string>
+    <string name="unlike_track">%1$s aus Favoriten entfernen</string>
+    <string name="artwork_of">Cover von %1$s</string>
+    <string name="simulated_download">Simulierter Download</string>
+    <string name="simulate_download_of">Download von %1$s simulieren</string>
+    <string name="remove_simulated_download_of">Simulierten Download von %1$s entfernen</string>
+    <string name="mix_mpb_soul">MPB und Soul</string>
+    <string name="genre_hint_indie">Indie und Tropical</string>
+    <string name="genre_hint_classics">Klassiker und neue Szene</string>
+    <string name="genre_hint_acoustic">Gitarre und Stimme</string>
+    <string name="genre_hint_club">Beats und Club</string>
+    <string name="genre_hint_instrumental">Instrumental</string>
+    <string name="genre_hint_rhythm">Rhythmus und Bewegung</string>
+    <string name="record_about_horizonte">Synthesizer und tropische Gitarren beschwören die Brise der Küste.</string>
+    <string name="record_about_mostarda">Eine MPB-Auswahl zwischen Samba, Gitarre und Soul.</string>
+    <string name="record_about_acustico">Gitarre und Stimme tragen intime Arrangements des brasilianischen Folk.</string>
+    <string name="record_about_neon">Elektronische Beats und Synthesizer begleiten eine Stadt um Mitternacht.</string>
 </resources>

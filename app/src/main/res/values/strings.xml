@@ -144,4 +144,24 @@
     <string name="load_more_progress">Load more · %1$d of %2$d</string>
     <string name="unknown_artist">Unknown artist</string>
     <string name="track_unavailable">%1$s · Unavailable</string>
+    <string name="state_unavailable">Unavailable</string>
+    <string name="state_playing">Playing</string>
+    <string name="state_paused">Paused</string>
+    <string name="like_track">Like %1$s</string>
+    <string name="unlike_track">Unlike %1$s</string>
+    <string name="artwork_of">Artwork for %1$s</string>
+    <string name="simulated_download">Simulated download</string>
+    <string name="simulate_download_of">Simulate download of %1$s</string>
+    <string name="remove_simulated_download_of">Remove simulated download of %1$s</string>
+    <string name="mix_mpb_soul">MPB and soul</string>
+    <string name="genre_hint_indie">Indie and tropical</string>
+    <string name="genre_hint_classics">Classics and new scene</string>
+    <string name="genre_hint_acoustic">Acoustic guitar and voice</string>
+    <string name="genre_hint_club">Beats and club</string>
+    <string name="genre_hint_instrumental">Instrumental</string>
+    <string name="genre_hint_rhythm">Rhythm and movement</string>
+    <string name="record_about_horizonte">Synths and tropical guitars evoke the coastal breeze.</string>
+    <string name="record_about_mostarda">A selection of MPB that wanders between samba, acoustic guitar and soul.</string>
+    <string name="record_about_acustico">Guitar and voice lead intimate Brazilian folk arrangements.</string>
+    <string name="record_about_neon">Electronic beats and synths accompany a city at midnight.</string>
 </resources>
