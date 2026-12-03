@@ -177,11 +177,11 @@ internal fun Home(open: (String) -> Unit, play: (Record) -> Unit,
                 Image(painterResource(R.drawable.destaque_foco), null,
                     Modifier.size(68.dp).clip(RoundedCornerShape(12.dp)), contentScale = ContentScale.Crop)
                 Column(Modifier.weight(1f)) {
-                    Text("Mostarda & Vinil", style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(R.string.mix_mostarda_title), style = MaterialTheme.typography.titleMedium)
                     Text(stringResource(R.string.editorial_mix, stringResource(R.string.mix_mpb_soul)), color = NeutralMuted, style = MaterialTheme.typography.bodySmall)
                 }
                 TonalPlayButton(tones(catalog.records[1]), { play(catalog.records[1]) },
-                    stringResource(R.string.play_item, "Mostarda & Vinil"))
+                    stringResource(R.string.play_item, stringResource(R.string.mix_mostarda_title)))
             }
         }
             }
