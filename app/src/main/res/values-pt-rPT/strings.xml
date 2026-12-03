@@ -36,4 +36,15 @@
     <string name="add_favorite">Adicionar aos favoritos</string>
     <string name="remove_favorite">Remover dos favoritos</string>
     <string name="artwork_unavailable">Capa indisponível</string>
+    <string name="state_playing">A reproduzir</string>
+    <string name="like_track">Adicionar %1$s aos favoritos</string>
+    <string name="unlike_track">Remover %1$s dos favoritos</string>
+    <string name="simulated_download">Transferência simulada</string>
+    <string name="simulate_download_of">Simular transferência de %1$s</string>
+    <string name="remove_simulated_download_of">Remover transferência simulada de %1$s</string>
+    <string name="genre_hint_acoustic">Guitarra e voz</string>
+    <string name="record_about_horizonte">Sintetizadores e guitarras tropicais evocam a brisa do litoral.</string>
+    <string name="record_about_mostarda">Uma seleção de MPB que passeia entre samba, guitarra e soul.</string>
+    <string name="record_about_acustico">Guitarra e voz conduzem arranjos intimistas de folk brasileiro.</string>
+    <string name="record_about_neon">Batidas eletrónicas e sintetizadores acompanham uma cidade à meia-noite.</string>
 </resources>

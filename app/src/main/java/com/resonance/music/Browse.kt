@@ -178,7 +178,7 @@ internal fun Home(open: (String) -> Unit, play: (Record) -> Unit,
                     Modifier.size(68.dp).clip(RoundedCornerShape(12.dp)), contentScale = ContentScale.Crop)
                 Column(Modifier.weight(1f)) {
                     Text("Mostarda & Vinil", style = MaterialTheme.typography.titleMedium)
-                    Text(stringResource(R.string.editorial_mix, "MPB e soul"), color = NeutralMuted, style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(R.string.editorial_mix, stringResource(R.string.mix_mpb_soul)), color = NeutralMuted, style = MaterialTheme.typography.bodySmall)
                 }
                 TonalPlayButton(tones(catalog.records[1]), { play(catalog.records[1]) },
                     stringResource(R.string.play_item, "Mostarda & Vinil"))
@@ -506,14 +506,14 @@ internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, o
                                 val label = when (index) {
                                     4 -> stringResource(R.string.mood_focus); 5 -> stringResource(R.string.mood_energy); else -> record.genre
                                 }
-                                val subtitle = when (index) {
-                                    0 -> "Indie e tropical"
-                                    1 -> "Clássicos e nova cena"
-                                    2 -> "Violão e voz"
-                                    3 -> "Batidas e club"
-                                    4 -> "Instrumental"
-                                    else -> "Ritmo e movimento"
-                                }
+                                val subtitle = stringResource(when (index) {
+                                    0 -> R.string.genre_hint_indie
+                                    1 -> R.string.genre_hint_classics
+                                    2 -> R.string.genre_hint_acoustic
+                                    3 -> R.string.genre_hint_club
+                                    4 -> R.string.genre_hint_instrumental
+                                    else -> R.string.genre_hint_rhythm
+                                })
                                 val tile = when (index) {
                                     1 -> colors.surface
                                     4 -> Color(0xFFBCD7E9)
@@ -760,12 +760,12 @@ internal fun Detail(
                             stringResource(R.string.minutes, tracks.sumOf { it.seconds } / 60),
                             color = colors.ink, style = MaterialTheme.typography.bodySmall)
                         Spacer(Modifier.height(5.dp))
-                        Text(when (record.id) {
-                            "horizonte" -> "Sintetizadores e violões tropicais evocam a brisa do litoral."
-                            "mostarda" -> "Uma seleção de MPB que passeia entre samba, violão e soul."
-                            "acustico" -> "Violão e voz conduzem arranjos intimistas de folk brasileiro."
-                            else -> "Batidas eletrônicas e sintetizadores acompanham uma cidade à meia-noite."
-                        }, color = colors.ink, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        Text(stringResource(when (record.id) {
+                            "horizonte" -> R.string.record_about_horizonte
+                            "mostarda" -> R.string.record_about_mostarda
+                            "acustico" -> R.string.record_about_acustico
+                            else -> R.string.record_about_neon
+                        }), color = colors.ink, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                             style = MaterialTheme.typography.bodySmall)
 
                     }

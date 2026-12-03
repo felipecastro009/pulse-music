@@ -144,4 +144,24 @@
     <string name="load_more_progress">Carregar mais · %1$d de %2$d</string>
     <string name="unknown_artist">Artista desconhecido</string>
     <string name="track_unavailable">%1$s · Indisponível</string>
+    <string name="state_unavailable">Indisponível</string>
+    <string name="state_playing">Em reprodução</string>
+    <string name="state_paused">Pausada</string>
+    <string name="like_track">Favoritar %1$s</string>
+    <string name="unlike_track">Desfavoritar %1$s</string>
+    <string name="artwork_of">Capa de %1$s</string>
+    <string name="simulated_download">Download simulado</string>
+    <string name="simulate_download_of">Simular download de %1$s</string>
+    <string name="remove_simulated_download_of">Remover download simulado de %1$s</string>
+    <string name="mix_mpb_soul">MPB e soul</string>
+    <string name="genre_hint_indie">Indie e tropical</string>
+    <string name="genre_hint_classics">Clássicos e nova cena</string>
+    <string name="genre_hint_acoustic">Violão e voz</string>
+    <string name="genre_hint_club">Batidas e club</string>
+    <string name="genre_hint_instrumental">Instrumental</string>
+    <string name="genre_hint_rhythm">Ritmo e movimento</string>
+    <string name="record_about_horizonte">Sintetizadores e violões tropicais evocam a brisa do litoral.</string>
+    <string name="record_about_mostarda">Uma seleção de MPB que passeia entre samba, violão e soul.</string>
+    <string name="record_about_acustico">Violão e voz conduzem arranjos intimistas de folk brasileiro.</string>
+    <string name="record_about_neon">Batidas eletrônicas e sintetizadores acompanham uma cidade à meia-noite.</string>
 </resources>

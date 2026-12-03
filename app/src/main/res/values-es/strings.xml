@@ -144,4 +144,24 @@
     <string name="load_more_progress">Cargar más · %1$d de %2$d</string>
     <string name="unknown_artist">Artista desconocido</string>
     <string name="track_unavailable">%1$s · No disponible</string>
+    <string name="state_unavailable">No disponible</string>
+    <string name="state_playing">Reproduciendo</string>
+    <string name="state_paused">En pausa</string>
+    <string name="like_track">Marcar %1$s como favorita</string>
+    <string name="unlike_track">Quitar %1$s de favoritas</string>
+    <string name="artwork_of">Portada de %1$s</string>
+    <string name="simulated_download">Descarga simulada</string>
+    <string name="simulate_download_of">Simular descarga de %1$s</string>
+    <string name="remove_simulated_download_of">Quitar descarga simulada de %1$s</string>
+    <string name="mix_mpb_soul">MPB y soul</string>
+    <string name="genre_hint_indie">Indie y tropical</string>
+    <string name="genre_hint_classics">Clásicos y nueva escena</string>
+    <string name="genre_hint_acoustic">Guitarra y voz</string>
+    <string name="genre_hint_club">Ritmos y club</string>
+    <string name="genre_hint_instrumental">Instrumental</string>
+    <string name="genre_hint_rhythm">Ritmo y movimiento</string>
+    <string name="record_about_horizonte">Sintetizadores y guitarras tropicales evocan la brisa del litoral.</string>
+    <string name="record_about_mostarda">Una selección de MPB que recorre el samba, la guitarra y el soul.</string>
+    <string name="record_about_acustico">Guitarra y voz guían arreglos íntimos de folk brasileño.</string>
+    <string name="record_about_neon">Ritmos electrónicos y sintetizadores acompañan una ciudad a medianoche.</string>
 </resources>

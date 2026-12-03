@@ -144,4 +144,24 @@
     <string name="load_more_progress">Charger plus · %1$d sur %2$d</string>
     <string name="unknown_artist">Artiste inconnu</string>
     <string name="track_unavailable">%1$s · Indisponible</string>
+    <string name="state_unavailable">Indisponible</string>
+    <string name="state_playing">En cours de lecture</string>
+    <string name="state_paused">En pause</string>
+    <string name="like_track">Ajouter %1$s aux favoris</string>
+    <string name="unlike_track">Retirer %1$s des favoris</string>
+    <string name="artwork_of">Pochette de %1$s</string>
+    <string name="simulated_download">Téléchargement simulé</string>
+    <string name="simulate_download_of">Simuler le téléchargement de %1$s</string>
+    <string name="remove_simulated_download_of">Supprimer le téléchargement simulé de %1$s</string>
+    <string name="mix_mpb_soul">MPB et soul</string>
+    <string name="genre_hint_indie">Indie et tropical</string>
+    <string name="genre_hint_classics">Classiques et nouvelle scène</string>
+    <string name="genre_hint_acoustic">Guitare et voix</string>
+    <string name="genre_hint_club">Beats et club</string>
+    <string name="genre_hint_instrumental">Instrumental</string>
+    <string name="genre_hint_rhythm">Rythme et mouvement</string>
+    <string name="record_about_horizonte">Synthés et guitares tropicales évoquent la brise du littoral.</string>
+    <string name="record_about_mostarda">Une sélection de MPB qui voyage entre samba, guitare et soul.</string>
+    <string name="record_about_acustico">Guitare et voix portent des arrangements intimistes de folk brésilien.</string>
+    <string name="record_about_neon">Beats électroniques et synthés accompagnent une ville à minuit.</string>
 </resources>

@@ -51,12 +51,15 @@ private fun TrackSurface(
     val interaction = if (selection != null) Modifier.toggleable(
         value = selection, enabled = track.available, role = Role.Checkbox, onValueChange = { onClick() }
     ) else Modifier.clickable(enabled = track.available, role = Role.Button, onClick = onClick)
+    val unavailable = stringResource(R.string.state_unavailable)
+    val playingState = stringResource(R.string.state_playing)
+    val pausedState = stringResource(R.string.state_paused)
     Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
         Row(
             Modifier.fillMaxWidth().heightIn(min = height).clip(TrackShape).background(fill)
                 .then(interaction).semantics {
-                    if (!track.available) stateDescription = "Indisponível"
-                    else if (active) stateDescription = if (playing) "Em reprodução" else "Pausada"
+                    if (!track.available) stateDescription = unavailable
+                    else if (active) stateDescription = if (playing) playingState else pausedState
                 }.padding(horizontal = 4.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             content = body
@@ -143,7 +146,7 @@ internal fun TrackAction(icon: ImageVector, label: String, color: Color, onClick
 private fun TrackFavorite(track: Track, saved: Boolean, colors: Tones, onClick: () -> Unit) {
     TrackAction(
         if (saved) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-        if (saved) "Desfavoritar ${track.title}" else "Favoritar ${track.title}",
+        stringResource(if (saved) R.string.unlike_track else R.string.like_track, track.title),
         if (saved) colors.accent else colors.trackSecondary, onClick
     )
 }
@@ -154,7 +157,7 @@ internal fun SearchTrackItem(
     onClick: () -> Unit, menu: @Composable () -> Unit
 ) {
     TrackSurface(track, colors, active, playing, 64.dp, onClick) {
-        TrackArtwork(track, colors, description = "Capa de ${track.title}")
+        TrackArtwork(track, colors, description = stringResource(R.string.artwork_of, track.title))
         TrackLabel(track, colors, Modifier.weight(1f).padding(horizontal = 9.dp), active, titleLines = 2)
         if (active) Equalizer(playing, colors.accent)
         TrackDownloadBadge(downloaded, colors)
@@ -166,7 +169,7 @@ internal fun SearchTrackItem(
 @Composable
 private fun TrackDownloadBadge(downloaded: Boolean, colors: Tones) {
     Box(Modifier.width(20.dp), contentAlignment = Alignment.Center) {
-        if (downloaded) Icon(Icons.Default.DownloadDone, "Download simulado", Modifier.size(17.dp), colors.accent)
+        if (downloaded) Icon(Icons.Default.DownloadDone, stringResource(R.string.simulated_download), Modifier.size(17.dp), colors.accent)
     }
 }
 
@@ -190,7 +193,7 @@ internal fun AlbumTrackItem(
         if (selection == null) {
             if (track.available) TrackAction(
                 if (downloaded) Icons.Default.DownloadDone else Icons.Default.FileDownload,
-                if (downloaded) "Remover download simulado de ${track.title}" else "Simular download de ${track.title}",
+                stringResource(if (downloaded) R.string.remove_simulated_download_of else R.string.simulate_download_of, track.title),
                 if (downloaded) colors.accent else colors.trackSecondary, onDownload
             ) else Spacer(Modifier.width(48.dp))
             TrackFavorite(track, saved, colors, onFavorite)
