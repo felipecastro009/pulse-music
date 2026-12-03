@@ -37,3 +37,7 @@ O MusicBrainz fornece metadados de lançamentos, artistas e faixas. A busca no Y
 A biblioteca usa Room com migração dos identificadores de favoritos do armazenamento anterior. Favoritos reais guardam metadados locais para consulta offline. Playlists locais podem ser criadas a partir do menu de uma faixa e preservam a ordem de inclusão. O piloto usa os resultados reais em Início, Buscar e Fila. As rotas de fixture e o APK de regressão continuam usando o catálogo determinístico.
 
 A tela de Letras lê versos com marcação em milissegundos na validação com material original. No piloto, faixas reais exibem a indisponibilidade de Letras até a aprovação da fonte de conteúdo.
+
+## Critérios de regressão registrados no OPPO
+
+A [DEC-RAES-023](../DECISIONS.md) consolida os ajustes solicitados por Felipe. Conferir vidro do mini player e da barra sobre conteúdo em rolagem, nitidez da capa ampliada, filtro Artistas e abertura do perfil, ausência do rótulo de fonte nos resultados normais, e detalhe de lançamento com a hierarquia de Álbum e Playlist. Confirmar a disponibilidade do login no APK de uso, com busca, capas e áudio real habilitados.

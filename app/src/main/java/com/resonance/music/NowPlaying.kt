@@ -114,12 +114,15 @@ internal fun MiniPlayer(
     primaryBounds: (Rect) -> Unit, sharedPrimary: Boolean
 ) {
     val track = playback.track
+    val continuity = LocalSurfaceContinuity.current
+    val glass = continuity.floatingGlass && miniLabelsLegible(colors, continuity.miniOpacity)
     val opacity = (1f - progress * 4f).coerceIn(0f, 1f)
     val shape = RoundedCornerShape(FloatingTokens.miniRadius)
     Column(
         Modifier.fillMaxWidth().onGloballyPositioned { panelBounds(it.resonanceBounds()) }
             .then(modifier).clip(shape).graphicsLayer { alpha = opacity }
-            .tonalTranslucency(FloatingTokens.miniTop(colors), miniPlayerBase(colors), LocalSurfaceContinuity.current.miniOpacity)
+            .tonalTranslucency(FloatingTokens.miniTop(colors), miniPlayerBase(colors),
+                if (glass) continuity.miniOpacity else if (continuity.enabled) MiniTranslucency else 1f, tonalVeil = !glass)
             .border(1.dp, colors.ink.copy(alpha = .075f), shape)
             .then(if (progress >= .25f) Modifier.clearAndSetSemantics { hideFromAccessibility() } else Modifier)
     ) {

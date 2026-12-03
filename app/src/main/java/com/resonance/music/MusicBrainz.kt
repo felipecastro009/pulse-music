@@ -66,10 +66,12 @@ suspend fun CatalogRepository.searchRemote(query: String, after: RemoteSearch.Re
         else -> null
     }
     val first = if (after != null && after.releasesNext == null) CatalogResult.Empty else searchReleases(query, after?.releasesNext, limit)
-    val r = items(first) ?: return RemoteSearch.Fallback(first)
+    val r = items(first)
     val second = if (after != null && after.artistsNext == null) CatalogResult.Empty else searchArtists(query, after?.artistsNext, limit)
-    val a = items(second) ?: return RemoteSearch.Fallback(second)
-    return RemoteSearch.Real(r.first, a.first, r.second, a.second)
+    val a = items(second)
+    if (r == null && a?.first.isNullOrEmpty()) return RemoteSearch.Fallback(first)
+    if (a == null && r?.first.isNullOrEmpty()) return RemoteSearch.Fallback(second)
+    return RemoteSearch.Real(r?.first.orEmpty(), a?.first.orEmpty(), r?.second, a?.second)
 }
 
 // Home "Lançamentos em alta": official releases dated in the given year.

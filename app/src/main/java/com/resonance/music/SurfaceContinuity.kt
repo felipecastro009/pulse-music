@@ -46,12 +46,14 @@ internal data class SurfaceContinuity(
     val lower: Color,
     val hero: Boolean = false,
     val keyboard: Boolean = false,
-    val floatingProtection: Float = 1f
+    val floatingProtection: Float = 1f,
+    val glassSupported: Boolean = false
 ) {
     val enabled get() = mode != ContinuityMode.Off
     val bottom get() = if (keyboard) 0.dp else navigationInset + floatingHeight
-    val miniOpacity get() = if (enabled) MiniTranslucency else 1f
-    val navigationOpacity get() = if (enabled) NavigationTranslucency else 1f
+    val floatingGlass get() = glassSupported && mode == ContinuityMode.Hybrid && !keyboard
+    val miniOpacity get() = if (floatingGlass) .89f else if (enabled) MiniTranslucency else 1f
+    val navigationOpacity get() = if (floatingGlass) .87f else if (enabled) NavigationTranslucency else 1f
 
     fun padding(top: Dp = this.top, bottom: Dp = this.bottom,
         start: Dp = 0.dp, end: Dp = 0.dp) =
@@ -87,6 +89,13 @@ internal fun lowerBackdropActive(lowerHeightPx: Float, canScrollForward: Boolean
     lowerHeightPx > 0f && canScrollForward && (floatingHeight > 0.dp || lowerControls > 0.dp)
 
 @Composable
+internal fun supportsFloatingGlass(): Boolean {
+    val context = LocalContext.current
+    val manager = remember(context) { context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager }
+    return Build.VERSION.SDK_INT >= 31 && manager?.isLowRamDevice == false && ValueAnimator.areAnimatorsEnabled()
+}
+
+@Composable
 internal fun Modifier.scrollAwareContinuity(
     state: LazyListState,
     elevatedHeader: Dp = 0.dp,
@@ -95,14 +104,14 @@ internal fun Modifier.scrollAwareContinuity(
 ): Modifier {
     val edge = LocalSurfaceContinuity.current
     if (!edge.enabled && collapsingHeader == null) return this
-    val context = LocalContext.current
-    val manager = remember(context) { context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager }
-    val blur = edge.mode == ContinuityMode.Hybrid && !edge.keyboard &&
-        Build.VERSION.SDK_INT >= 31 && manager?.isLowRamDevice == false && ValueAnimator.areAnimatorsEnabled()
+    val blur = edge.floatingGlass
     val density = LocalDensity.current
     val effects = if (blur) remember(density) {
         with(density) { listOf(2.dp, 4.dp, 6.dp).map { BlurEffect(it.toPx(), it.toPx(), TileMode.Clamp) } }
     } else emptyList()
+    val lowerEffect = if (blur) remember(density) {
+        with(density) { BlurEffect(18.dp.toPx(), 18.dp.toPx(), TileMode.Clamp) }
+    } else null
     val source = if (blur) rememberGraphicsLayer() else null
     val stripe = if (blur) rememberGraphicsLayer() else null
     val feather = if (blur) rememberGraphicsLayer() else null
@@ -130,12 +139,12 @@ internal fun Modifier.scrollAwareContinuity(
                 if (w <= 0 || h <= 0) return
                 val extent = IntSize(w, h)
                 stripLayer.record(drawScope, layoutDirection, extent) { translate(top = -y) { drawLayer(source) } }
-                stripLayer.renderEffect = effects[(strength * (effects.size - 1)).roundToInt()]
+                stripLayer.renderEffect = if (top) effects[(strength * (effects.size - 1)).roundToInt()] else lowerEffect
                 stripLayer.clip = true
                 maskLayer.compositingStrategy = CompositingStrategy.Offscreen
                 maskLayer.record(drawScope, layoutDirection, extent) {
                     drawLayer(stripLayer)
-                    val solid = Color.White.copy(alpha = (.15f + strength * .33f))
+                    val solid = Color.White.copy(alpha = if (top) .15f + strength * .33f else .92f)
                     drawRect(Brush.verticalGradient(
                         if (top) listOf(solid, Color.Transparent) else listOf(Color.Transparent, solid)
                     ), blendMode = BlendMode.DstIn)
@@ -194,12 +203,11 @@ internal fun translucentContrast(ink: Color, surface: Color, opacity: Float, bac
 }
 
 /**
- * Floating surface gradient at [opacity], with an opaque tonal veil of the same gradient under the labels and
- * content (V17-03): only a [ProtectionRim] edge stays translucent, so content text behind never shows through.
+ * Floating surface gradient over the blurred content. The opaque tonal veil is the fallback when blur is unavailable.
  */
-internal fun Modifier.tonalTranslucency(top: Color, bottom: Color, opacity: Float) = drawBehind {
+internal fun Modifier.tonalTranslucency(top: Color, bottom: Color, opacity: Float, tonalVeil: Boolean) = drawBehind {
     drawRect(Brush.verticalGradient(listOf(top.copy(alpha = opacity), bottom.copy(alpha = opacity))))
-    if (opacity < 1f) {
+    if (tonalVeil && opacity < 1f) {
         val rim = ProtectionRim.toPx()
         drawRoundRect(Brush.verticalGradient(listOf(top, bottom)), Offset(rim, rim),
             Size(size.width - rim * 2, size.height - rim * 2), CornerRadius((FloatingTokens.miniRadius - ProtectionRim).toPx()))

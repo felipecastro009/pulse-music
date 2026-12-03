@@ -55,6 +55,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.net.URI
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.sin
 
@@ -302,12 +303,50 @@ internal fun WarmCatalogArtwork(records: List<Record>) {
     }
 }
 
+private val googleArtworkSize = Regex("""^w(\d+)-h(\d+)(?=-|$)|^s(\d+)(?=-|$)""")
+private val videoArtwork = Regex("""^/(vi|vi_webp)/([A-Za-z0-9_-]{11})/(?:default|mqdefault|hqdefault|sddefault)\.(jpg|webp)$""")
+
+private fun preferredArtworkUrl(url: String, pixels: Int): String {
+    val uri = runCatching { URI(url) }.getOrNull() ?: return url
+    if (uri.scheme != "https" || uri.rawQuery != null || uri.rawFragment != null) return url
+    if (uri.host == "i.ytimg.com" && pixels > 640) {
+        val match = videoArtwork.matchEntire(uri.rawPath) ?: return url
+        return "https://i.ytimg.com/${match.groupValues[1]}/${match.groupValues[2]}/maxresdefault.${match.groupValues[3]}"
+    }
+    val host = uri.host ?: return url
+    if (!host.endsWith(".googleusercontent.com") && host != "yt3.ggpht.com") return url
+    val separator = url.lastIndexOf('=')
+    if (separator <= url.lastIndexOf('/')) return url
+    val transform = url.substring(separator + 1)
+    val size = googleArtworkSize.find(transform) ?: return url
+    val width = size.groupValues[1].toIntOrNull() ?: size.groupValues[3].toIntOrNull() ?: return url
+    if (width <= 0 || width >= pixels) return url
+    val height = size.groupValues[2].toIntOrNull()
+    val replacement = if (height == null) "s$pixels" else
+        "w$pixels-h${(height.toDouble() / width * pixels).toInt().coerceIn(1, 1440)}"
+    return url.substring(0, separator + 1) + replacement + transform.substring(size.value.length)
+}
+
 @Composable
 internal fun CatalogArtwork(drawable: Int, modifier: Modifier = Modifier, url: String? = null) {
     val bitmap = artworkCache[drawable]
     if (url != null) {
-        val placeholder = ColorPainter(FloatingTokens.missingArtwork.container)
-        AsyncImage(url, null, modifier, placeholder = placeholder, error = placeholder, contentScale = ContentScale.Crop)
+        BoxWithConstraints(modifier) {
+            val pixels = with(LocalDensity.current) { maxWidth.toPx() }
+            val requestedSize = when {
+                pixels <= 160 -> 160
+                pixels <= 320 -> 320
+                pixels <= 640 -> 640
+                pixels <= 960 -> 960
+                else -> 1080
+            }
+            val preferred = remember(url, requestedSize) { preferredArtworkUrl(url, requestedSize) }
+            var preferredFailed by remember(url, preferred) { mutableStateOf(false) }
+            val placeholder = ColorPainter(FloatingTokens.missingArtwork.container)
+            AsyncImage(if (preferredFailed) url else preferred, null, Modifier.matchParentSize(),
+                placeholder = placeholder, error = placeholder, contentScale = ContentScale.Crop,
+                onError = { if (preferred != url) preferredFailed = true })
+        }
     } else if (bitmap == null) {
         Image(painterResource(drawable), null, modifier, contentScale = ContentScale.Crop)
     } else {

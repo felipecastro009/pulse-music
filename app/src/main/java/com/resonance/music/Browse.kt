@@ -170,7 +170,6 @@ internal fun Home(open: (String) -> Unit, play: (Record) -> Unit,
                 )
             }
         } else {
-            if (pilot) item { SourceNote(stringResource(R.string.mb_attribution)) }
             item {
                 LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (pilot) items(realReleases, key = { "mb-release-${it.id}" }) { record ->
@@ -402,10 +401,18 @@ internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, o
             remotePlaylists = model.youtube?.searchPlaylists(query)
         }
     }
-    LaunchedEffect(query) {
+    var retryRemote by remember { mutableIntStateOf(0) }
+    val artistFilter = filter == SearchFilter.Artists
+    LaunchedEffect(query, artistFilter, retryRemote) {
         remote = null
         val source = model.remote ?: return@LaunchedEffect
-        if (query.isNotBlank()) remote = source.searchRemote(query)
+        if (query.isNotBlank()) remote = if (artistFilter) {
+            when (val result = source.searchArtists(query)) {
+                is CatalogResult.Success -> RemoteSearch.Real(emptyList(), result.items, null, result.next)
+                CatalogResult.Empty -> RemoteSearch.Real(emptyList(), emptyList(), null, null)
+                else -> RemoteSearch.Fallback(result)
+            }
+        } else source.searchRemote(query)
     }
     val edge = LocalSurfaceContinuity.current
     val density = LocalDensity.current
@@ -447,9 +454,16 @@ internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, o
                         }
                     }
                     when {
-                        real != null -> item("atribuição") { SourceNote(stringResource(R.string.mb_attribution)) }
                         model.remote != null && simulated -> item("fallback") { SourceNote(stringResource(R.string.mb_fallback)) }
-                        model.remote != null -> item("carregando") { SourceNote(stringResource(R.string.mb_loading)) }
+                        model.remote != null && remote == null -> item("carregando") {
+                            LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp))
+                        }
+                        remote is RemoteSearch.Fallback && (artistFilter || !sectionTracks) -> item("falha na busca") {
+                            val reason = (remote as RemoteSearch.Fallback).reason
+                            ContentNotice(stringResource(R.string.state_unavailable),
+                                stringResource(if (reason == CatalogResult.Offline) R.string.home_releases_offline else R.string.home_releases_error),
+                                retry = { retryRemote++ })
+                        }
                     }
                     if (suggestions.isNotEmpty()) {
                         item { SectionTitle(stringResource(R.string.suggestions)) }
@@ -1083,9 +1097,8 @@ internal fun RemoteDetail(id: String, artist: Boolean, model: MusicModel, back: 
                         color = colors.ink, style = MaterialTheme.typography.bodySmall)
                 }
             }
-            item("fonte") {
+            if (loaded == null) item("estado") {
                 when {
-                    loaded != null -> SourceNote(stringResource(R.string.mb_attribution))
                     state == null -> Column(
                         Modifier.fillMaxWidth().padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)

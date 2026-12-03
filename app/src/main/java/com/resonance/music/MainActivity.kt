@@ -252,7 +252,7 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
         val continuity = SurfaceContinuity(
             if (p >= .96f) ContinuityMode.Off else continuityMode, statusInset, navigationInset,
             footerPadding, frame.surface, lowerTint, hero = artistHero, keyboard = imeVisible,
-            floatingProtection = floating.navigationOpacity
+            floatingProtection = floating.navigationOpacity, glassSupported = supportsFloatingGlass()
         )
         CompositionLocalProvider(LocalSurfaceContinuity provides continuity) {
         BoxWithConstraints(Modifier.fillMaxSize().clipToBounds()) {
@@ -563,6 +563,7 @@ internal fun FloatingNavigation(selected: Int, context: Tones, music: Tones? = n
     val ink = colors.ink
     val selection = colors.selection
     val selectedInk = colors.selectedInk
+    val continuity = LocalSurfaceContinuity.current
     BoxWithConstraints(
         Modifier.layout { measurable, constraints ->
             val width = FloatingTokens.navigationWidth(constraints.maxWidth.toDp()).roundToPx()
@@ -570,7 +571,7 @@ internal fun FloatingNavigation(selected: Int, context: Tones, music: Tones? = n
             layout(placeable.width, placeable.height) { placeable.place(0, 0) }
         }.testTag("floating-navigation")
             .clip(CircleShape)
-            .tonalTranslucency(lerp(surface, ink, .045f), surface, LocalSurfaceContinuity.current.navigationOpacity)
+            .tonalTranslucency(lerp(surface, ink, .045f), surface, continuity.navigationOpacity, tonalVeil = !continuity.floatingGlass)
             .border(1.dp, ink.copy(alpha = .055f), CircleShape)
             .padding(4.dp).selectableGroup()
     ) {
