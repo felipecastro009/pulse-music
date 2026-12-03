@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Resonance
 // Anonymous YouTube Music provider (DEC-RAES-013/016/017): debug only, behind BuildConfig.YTM_PILOT.
 // Uses the NewPipeExtractor v0.26.5 library (GPL-3.0, https://github.com/TeamNewPipe/NewPipeExtractor) as the
-// anonymous path of the Prism@38b926d082 ladder; no Prism source is copied in this file.
+// anonymous fallback of the Prism@38b926d082 ladder; the visionOS direct step derived from Prism is in VisionOs.kt.
 package com.resonance.music
 
 import kotlinx.coroutines.CancellationException
@@ -86,11 +86,23 @@ internal object NewPipeBackend : YouTubeMusicBackend {
         }
     }
 
+    private val visionOs = VisionOsClient(HTTP)
+
+    // Prism's anonymous ladder: visionOS direct first (no deciphering), NewPipe when it gives no audio or fails.
     override suspend fun audioFormats(videoId: String): List<YtmFormat> = withContext(Dispatchers.IO) {
+        val direct = try {
+            visionOsAudio(visionOs.player(videoId))
+        } catch (_: Exception) {
+            emptyList()
+        }
+        direct.filterNot { it.isProtected() }.ifEmpty { newPipeFormats(videoId) }
+    }
+
+    private fun newPipeFormats(videoId: String): List<YtmFormat> {
         val info = org.schabi.newpipe.extractor.stream.StreamInfo.getInfo(
             org.schabi.newpipe.extractor.ServiceList.YouTube, "https://www.youtube.com/watch?v=$videoId"
         )
-        info.audioStreams.map { stream ->
+        return info.audioStreams.map { stream ->
             YtmFormat(
                 url = stream.content,
                 mimeType = stream.format?.mimeType.orEmpty(),
@@ -102,11 +114,13 @@ internal object NewPipeBackend : YouTubeMusicBackend {
     }
 }
 
+private val HTTP = okhttp3.OkHttpClient.Builder()
+    .readTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
+    .build()
+
 // NewPipe Downloader over OkHttp 5.5.0. Requests and responses are never logged.
 private class OkHttpDownloader : org.schabi.newpipe.extractor.downloader.Downloader() {
-    private val client = okhttp3.OkHttpClient.Builder()
-        .readTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
-        .build()
+    private val client = HTTP
 
     override fun execute(request: org.schabi.newpipe.extractor.downloader.Request): org.schabi.newpipe.extractor.downloader.Response {
         val data = request.dataToSend()

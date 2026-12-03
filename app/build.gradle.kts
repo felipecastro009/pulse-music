@@ -47,6 +47,7 @@ dependencies {
     implementation(libs.media3.session)
     implementation(libs.newpipe.extractor)
     implementation(libs.okhttp)
+    implementation(libs.serialization.json)
     implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.10.0")
     implementation("androidx.compose.ui:ui-tooling-preview")
     debugImplementation("androidx.compose.ui:ui-tooling")
