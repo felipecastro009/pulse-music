@@ -1,6 +1,6 @@
 # Continuidade entre agentes
 
-A V3 de UI/UX e Motion Design continua como fase ativa. O handoff da raiz tem o ponto de partida técnico, os comandos de verificação e as pendências da V3. [Handoff da implementação](../HANDOFF.md) · [Relatório V3](../validation/ui-review-v3/REPORT.md)
+A V3 de UI/UX e Motion Design continua como fase ativa. O handoff da raiz tem o ponto de partida técnico, os comandos de verificação e as pendências da V3. [Handoff da implementação](../HANDOFF.md) · Relatório V3: `validation/ui-review-v3/REPORT.md` (não versionado no repositório).
 
 | Estado | Informação para a retomada |
 | --- | --- |
@@ -12,15 +12,15 @@ Para retomar em Codex, Claude Code ou outro agente, ler as instruções do proje
 
 ## Registro da V4
 
-O handoff da raiz inclui o acabamento V4, a matriz de acessibilidade, as métricas e as pendências de 120 Hz. A direção futura permanece no roadmap aprovado, com catálogo e reprodução simulados durante a preparação da interface. [Handoff da raiz](../HANDOFF.md) · [Relatório V4](../validation/ui-review-v4/REPORT.md)
+O handoff da raiz inclui o acabamento V4, a matriz de acessibilidade, as métricas e as pendências de 120 Hz. A direção futura permanece no roadmap aprovado, com catálogo e reprodução simulados durante a preparação da interface. [Handoff da raiz](../HANDOFF.md) · Relatório V4: `validation/ui-review-v4/REPORT.md` (não versionado no repositório).
 
 ## Registro da V5
 
-A anatomia das linhas foi separada por contexto. O handoff da raiz registra as variantes, as identidades de catálogo e fila, as evidências e as pendências da validação física. [Handoff V5](../HANDOFF.md) · [Relatório V5](../validation/ui-review-v5/REPORT.md)
+A anatomia das linhas foi separada por contexto. O handoff da raiz registra as variantes, as identidades de catálogo e fila, as evidências e as pendências da validação física. [Handoff V5](../HANDOFF.md) · Relatório V5: `validation/ui-review-v5/REPORT.md` (não versionado no repositório).
 
 ## V6
 
-O handoff da raiz registra os tokens das superfícies flutuantes, a anatomia da fila, a confirmação de limpeza e as evidências da investigação de Buffer Stuffing. [Handoff](../HANDOFF.md) · [Relatório V6](../validation/ui-review-v6/REPORT.md)
+O handoff da raiz registra os tokens das superfícies flutuantes, a anatomia da fila, a confirmação de limpeza e as evidências da investigação de Buffer Stuffing. [Handoff](../HANDOFF.md) · Relatório V6: `validation/ui-review-v6/REPORT.md` (não versionado no repositório).
 
 
 ## V8 consolidada e continuidade das superfícies
