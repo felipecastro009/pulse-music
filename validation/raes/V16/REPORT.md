@@ -1,9 +1,9 @@
 # Relatório executivo V16: Fechamento das pendências V9-V15: dívida de arquitetura e i18n, contraste e acessibilidade, Design Freeze sobre o HEAD e inventário InnerTube
 
-Gerado pelo RAES em 2026-12-02T22:33:44+00:00 a partir do banco de evidências.
+Gerado pelo RAES em 2026-12-03T08:55:18+00:00 a partir do banco de evidências.
 
 **Objetivo:** Zerar a dívida herdada de V9 a V15 (meta da DEC-RAES-013) e abrir os dois portões. Os portões são o Design Freeze e a Integration Readiness, medidos sobre um único APK identificado pelo SHA-256 e pelo commit do HEAD de raes/integration. Em paralelo, preparar a integração com o YouTube Music com o inventário por arquivo do Prism e do BitChord exigido pelas DEC-RAES-006 e 013, sem incorporar código.
-**Resultado:** `failed`
+**Resultado:** `passed_with_blocked`
 
 ## Tarefas
 
@@ -13,22 +13,24 @@ Gerado pelo RAES em 2026-12-02T22:33:44+00:00 a partir do banco de evidências.
 | V16-02 | forma | DONE | 1 | mergeada em raes/integration |
 | V16-03 | archivist | DONE | 1 | mergeada em raes/integration |
 | V16-04 | scout | DONE | 1 | 9 achados, 0 regressões confirmadas |
-| V16-05 | sentinel | BLOCKED | 0 | dependência bloqueada |
-| V16-06 | sentinel | BLOCKED | 0 | dependência bloqueada |
-| V16-07 | lens | PENDING | 0 | dependência reaberta |
-| V16-08 | nexus | PENDING | 0 | dependência reaberta |
+| V16-05 | sentinel | DONE | 0 | build=pass, unit=pass, lint=pass, androidtest_build=pass, secrets_scan=pass, scope_guard=p |
+| V16-06 | sentinel | DONE | 0 | smoke=pass, instrumented=fail, perf_gfxinfo=pass, perf_hybrid_off=pass, fontscale_captures |
+| V16-07 | lens | DONE | 1 | 10 achados, 0 regressões confirmadas |
+| V16-08 | nexus | DONE | 1 | 11 achados, 1 regressões confirmadas |
 | V16-09 | forge | DONE | 3 | mergeada em raes/integration |
-| V16-10 | forge | BLOCKED | 3 | tentativas esgotadas (3) |
-| V16-11 | forge | BLOCKED | 0 | dependência bloqueada |
+| V16-10 | forge | DONE | 1 | mergeada em raes/integration |
+| V16-11 | forge | DONE | 1 | mergeada em raes/integration |
+| V16-FIX-67973e | forge | BLOCKED | 1 | merge na integração falhou: Auto-merging app/src/main/java/com/resonance/music/NowPlaying. |
+| V16-FIX-a0bb0e | forge | DONE | 1 | mergeada em raes/integration |
 
 ## Quality Gates (objetivos separados dos subjetivos)
 
 | Critério | Tipo | Obrigatório | Status | Evidência |
 |---|---|---|---|---|
-| build | objective | sim | fail | /Users/felipe.castro/Workspace/youtube-music-client/validation/raes/V16/evidence |
-| automated_tests | objective | sim | fail | /Users/felipe.castro/Workspace/youtube-music-client/validation/raes/V16/evidence |
-| functional_tests | device | não | not_measured |  |
-| regressions | objective | não | fail | /Users/felipe.castro/Workspace/youtube-music-client/validation/raes/V16/evidence |
+| build | objective | sim | pass | /Users/felipe.castro/Workspace/youtube-music-client/validation/raes/V16/evidence |
+| automated_tests | objective | sim | pass | /Users/felipe.castro/Workspace/youtube-music-client/validation/raes/V16/evidence |
+| functional_tests | device | não | fail | /Users/felipe.castro/Workspace/youtube-music-client/validation/raes/V16/evidence |
+| regressions | objective | não | pass | /Users/felipe.castro/Workspace/youtube-music-client/validation/raes/V16/evidence |
 | security | objective | sim | pass |  |
 | documentation | objective | não | pass |  |
 | architecture | subjective | não | not_measured |  |
@@ -39,21 +41,47 @@ Gerado pelo RAES em 2026-12-02T22:33:44+00:00 a partir do banco de evidências.
 | i18n | subjective | não | not_measured |  |
 | persistence | subjective | não | not_measured |  |
 | traceability | subjective | não | not_measured |  |
-| performance | device | não | not_measured |  |
+| performance | device | não | pass | /Users/felipe.castro/Workspace/youtube-music-client/validation/raes/V16/evidence |
 
 `not_measured` e `pending` nunca contam como aprovação. Critérios `subjective` não substituem gates objetivos.
 
 ## Consumo
 
-- Chamadas a agentes: 42
-- Custo reportado (Claude): US$ 16.14
-- Tokens: 1443423
-- Tempo de agente: 61.0 min
+- Chamadas a agentes: 55
+- Custo reportado (Claude): US$ 23.76
+- Tokens: 2066579
+- Tempo de agente: 80.6 min
 
 ## Avaliação do Atlas (subjetiva)
 
-V16 failed. 5 of 11 tasks are DONE (01, 02, 03, 04, 09), 4 are BLOCKED (05, 06, 10, 11) and 2 are PENDING (07, 08). Build, automated tests and regressions are measured as fail. Only security and documentation passed. 10 of 15 criteria are not_measured. Under the conservative rule, neither Design Freeze nor Integration Readiness can be declared. The root cause is the broken build at the integration HEAD. It blocks the V16-05 gates, and those block V16-06, V16-07 and V16-08 in a chain. This repeats the pattern from V12 to V15, where audits never get an identified APK. V16-10 (anonymous audio via Prism/NewPipe, authorized by DEC-RAES-016) used up its 3 attempts, which also holds back V16-11 (debug-only WebView login, DEC-RAES-017). Under V16-PLAN.md:37, V17 must not incorporate GPLv3 code until V16-07 and V16-08 declare the gates ready or Felipe accepts the blockers. That condition is not met. Limitation: Bash was denied in this session, so this evaluation did not reproduce the build or the tests. It rests on the measured data provided and on reading docs/DECISIONS.md, FAILURE_MEMORY.md, KNOWN_ISSUES.md, ARCHITECTURE.md and plans/V16-PLAN.md. No human intervention is needed now, because the blockers are technical and within the scope already authorized.
+A V16 não está pronta para Design Freeze nem para Integration Readiness. A matriz deixa 8 critérios em not_measured (arquitetura, fidelidade visual, motion, contraste, acessibilidade, i18n, persistência e rastreabilidade), e functional_tests=fail. Pela regra conservadora, isso basta para negar as duas prontidões.
 
-- Design Freeze: não pronto; bloqueios: ['V16-07 (Lens, Design Freeze opinion) is PENDING and never ran (FAILURE_MEMORY.md:53, dependency blocked). validation/raes/V16/reports/V16-07.md does not exist as V16-PLAN.md:14 requires.', 'visual_fidelity, motion_design, contrast and accessibility are not_measured. The V16-02 contrast fix (61b0706) has no measured evidence.', 'There is no identified APK (SHA-256) for the substitute reference in DEC-RAES-008. V16-05 (apk_identity gate) is BLOCKED, so FM-011 is repeating.', 'build=fail: there is no valid APK to audit, so a freeze cannot be declared.', 'V16-06 (device gates: wm density, ResonanceRecompose) is BLOCKED, so there are no on-device captures to compare with the Stitch PNGs.']
-- Integration Readiness: não pronta; bloqueios: ['build=fail at the HEAD of raes/integration after the merges of V16-01, V16-02 and V16-09 (Media3). Prime suspect: V16-09 dependencies/scope combined with the partial changes from V16-10.', 'automated_tests=fail and regressions=fail. KI V13-04-G-androidtest_build and V14-01-F01 (instrumented runs a stale test APK when androidtest_build fails) are still open and can hide regressions.', 'V16-08 (Nexus, Integration Readiness audit) is PENDING. architecture, i18n, persistence, traceability and performance are not_measured.', 'Leftover domain debt: Record.art is still an Int from R.drawable (Catalog.kt:7, Design.kt:242). V9-03-F01 is to be reconfirmed in V16-08 (ARCHITECTURE.md:46), which conflicts with the V16-01 commit message that claims a domain free of Android resources.', 'V16-05 gates (smoke, instrumented, perf_gfxinfo, perf_hybrid_off, fontscale, tour, apk_identity) are BLOCKED.', 'V16-10 (anonymous audio, DEC-RAES-016/017) used up its 3 attempts (signature 4eb3e8a8b9dc9062). V16-11 (WebView login) depends on it and is BLOCKED. The real-stream path is unproven at runtime.']
-- Foco seguinte: V16 stabilization round, with no new features: (1) a fix task to restore the build and androidtest_build at the HEAD of raes/integration. Isolate whether the failure comes from V16-09 (Media3) or from leftovers of V16-10, and revert or fix the smallest set needed. Verify with assembleDebug, unit tests and androidtest_build green. (2) Rerun V16-05 with apk_identity recording the SHA-256 and commit. (3) Rerun V16-06 on the device. (4) Run V16-07 (Lens) and V16-08 (Nexus) on the same APK, and confirm or refute that Record.art is still in the domain. (5) Only after that, replan V16-10 with a different approach from signature 4eb3e8a8b9dc9062. Suggested approach: isolate the extractor (NewPipe via JitPack) in a debug-only module, checked with a JVM test that resolves a stream before touching Playback.kt. V16-11 waits for V16-10.
+Os relatórios V16-07 (Lens) e V16-08 (Nexus) agora estão em disco. Ambos dão parecer NÃO PRONTO sobre o APK do commit 20f0c63, SHA-256 14290e1b…6c27, e assim fecham a pendência de gravação do V15-07-F07.
+
+O V16-FIX-a0bb0e, que corrige o alvo de 48 dp do slider, foi integrado (f388276 e bf4bc9a). Mesmo assim, nenhuma evidência no aparelho mostra o instrumented verde depois da correção. O V16-FIX-67973e está BLOCKED.
+
+Também falta auditar o HEAD atual. Ele inclui o V16-10 e o V16-11 (provedor YouTube Music e login por WebView, ambos só em debug), posteriores ao APK auditado.
+
+Há dois pontos positivos: build, testes automatizados, regressões, segurança, documentação e desempenho passaram, e a identidade do APK ficou consistente entre a V16-05 e a V16-06, o que interrompe a repetição do FM-011.
+
+Uma limitação desta avaliação: o Bash foi negado no meio da sessão. Por isso não inspecionei o diff do f388276 nem localizei a causa do bloqueio do 67973e.
+
+- Design Freeze: não pronto; bloqueios: ['Os critérios visual_fidelity, motion_design, contrast e accessibility estão not_measured na matriz da V16. Pela regra conservadora, isso basta para impedir o freeze.', 'functional_tests=fail: o gate instrumented da V16-06 registrou 18 testes e 2 falhas (instrumentation.txt:305-325). Uma é o slider de 48 dp do mini player (PlaybackGeometryTest.kt:33).', 'O V16-FIX-a0bb0e (slider de 48 dp) consta como DONE no commit f388276, mas nenhum instrumented foi reexecutado no aparelho com um APK novo e identificado por SHA-256. O V9-07-F02 continua sem evidência de fechamento.', 'O V16-FIX-67973e está BLOCKED.', 'O contraste segue aberto (V9-04-F01, V14-07-F05): o conteúdo aparece por trás do mini player e da navegação em 07-mini-player.png e fonte-1.5-home.png, com opacidades .99 e .985 em Design.kt:210-211.', 'Falta a saída de `wm density` na V16-06, então nenhuma conversão de px para dp foi medida.', 'A V16-06 só registra estados finais, sem quadros intermediários de motion (V9-04-F04 a F07 e V12-07-F05), e não há captura do detalhe de playlist.', "Seis telas do Stitch não foram comparadas (biblioteca, busca, fila, artista, playlist e letras). A Home e o Player têm divergências sem decisão registrada: chips sem ícone, ausência do título 'Início', do sino e do avatar, capa repetida em Lançamentos, Favorita fora da faixa de ações e transporte sem cápsula.", 'A referência é a substituta da DEC-RAES-008, não os originais da V8. Os PNG não têm SHA-256 individual.']
+- Integration Readiness: não pronta; bloqueios: ['Os critérios architecture, i18n, persistence e traceability estão not_measured na matriz, o que impede declarar a integração pronta.', "O instrumented falhou (2 de 18 testes). O CatalogNavigationTest falhou com 'Failed to inject touch input', provavelmente por causa do ambiente, e precisa ser reexecutado. Não há reexecução depois do V16-FIX-a0bb0e.", 'Na arquitetura, MusicModel.kt:3 importa android.app.Application, e o critério 10 do V16-PLAN não foi atendido literalmente. Felipe precisa decidir: ajustar o critério ou extrair o estado de domínio.', 'No i18n, pelo menos 23 textos visíveis ou de acessibilidade estão fixos no código (Browse.kt:180-184, 510-515, 759, 764-767 e MusicTracks.kt:58-193). As 7 strings de strings_ytm_login.xml não têm tradução.', 'Na persistência, não foi medido se os favoritos sobrevivem a force-stop e relançamento (V15-03-F07).', 'Na rastreabilidade, KNOWN_ISSUES.md só registra KI-001 a KI-005, sem os achados V9-06-F01 a F04, V15-03-F07 e V15-08-F01/F05/F06 nem a falha do instrumented. O V16-03 terminou com request_changes.', 'Na recomposição, o logcat da V16-06 cobre cerca de 1 s e não tem nenhuma linha ResonanceRecompose, então o V9-06-F03 não pode ser classificado. Os achados V9-06-F01/F02 não podem ser verificados só com os agregados do gfxinfo.', 'O V16-FIX-67973e está BLOCKED, e o motivo não foi localizado nos documentos do worktree.', 'O código do V16-10 e do V16-11 (provedor YouTube Music e login por WebView, ambos em debug) entrou depois do APK auditado (commit 20f0c63 e posteriores). Nenhuma auditoria cobre o HEAD bf4bc9a.']
+- Foco seguinte: Rodada de estabilização da V16, sem funcionalidades novas, em quatro passos.
+
+1. Diagnosticar o V16-FIX-67973e e desbloquear o que for independente.
+2. Gerar o APK no HEAD bf4bc9a e registrar SHA-256 e commit (apk_identity). No mesmo APK, reexecutar a V16-06 no aparelho com:
+   - o instrumented completo, para confirmar o slider de 48 dp e reexecutar o CatalogNavigationTest;
+   - `wm density`;
+   - os quadros intermediários de motion;
+   - a captura do detalhe de playlist;
+   - `adb logcat -s ResonanceRecompose` durante o tour;
+   - um favorito seguido de force-stop e relançamento.
+3. Em paralelo, criar tarefas de correção para:
+   - os 23 textos fixos, passando-os para R.string com traduções;
+   - o KNOWN_ISSUES com os achados herdados, para fechar o V16-03;
+   - a opacidade do mini player e da navegação (contraste V9-04-F01).
+4. Repetir a V16-07 e a V16-08 sobre esse APK. A V16-07 deve abrir todos os PNG do Stitch.
+
+Há uma decisão pendente de Felipe: o critério 10 da V16 (MusicModel.kt:3 importa android.app.Application). As opções são ajustar o critério para aceitar o ViewModel ou extrair o estado de domínio. As divergências de Home e Player em relação ao Stitch também precisam de registro em DECISIONS.md ou de correção.

@@ -37,3 +37,8 @@ Abordagens que não funcionaram. Não repetir sem uma razão nova.
 - **Sintoma:** V12, V13 e V14 ficaram sem Design Freeze porque a Lens não achou o SHA-256 do APK, exigido pela DEC-RAES-008 para a referência substituta.
 - **Causa:** o gate `build` só compila e a tarefa `gates` não grava nada; os agentes de auditoria não tinham ferramenta de escrita (FM-008).
 - **Mitigação:** gate builtin `apk_identity` grava `apk_identity.txt` (SHA-256, commit, tamanho) na evidência da tarefa e entra nos gates padrão de tarefas `gates` (`gates.py`, `planner.py`). Falha se o APK não existe.
+
+## V16: abordagens que não funcionaram
+- **V16-FIX-67973e** (1 tentativas, assinatura `None`): merge na integração falhou: Auto-merging app/src/main/java/com/resonance/music/NowPlaying.kt
+CONFLICT (content): Merge conflict in app/src/main/java/com/resonance/music/NowPlaying.kt
+Automatic merge failed; fix conflicts and the. Não repetir a mesma abordagem; replanejar com abordagem diferente.
