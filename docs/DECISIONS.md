@@ -137,3 +137,9 @@ Consulte [Contratos](PROVIDER_CONTRACTS.md), [Internacionalização](INTERNATION
   6. **Implementação V16-11 (agente).** Flag `youTubeMusicLogin` = `BuildConfig.DEBUG && BuildConfig.YTM_PILOT` (sem mudar o Gradle, fora do escopo). Sessão cifrada com AES-GCM e chave do Android Keystore em `noBackupFilesDir/ytm-session.bin`, pasta que o Android exclui de backup e de transferência entre aparelhos; por isso não foi preciso `dataExtractionRules` (exigiria `res/xml`, fora do escopo). Ao detectar a sessão, os cookies e o armazenamento web da WebView são apagados, e a sessão fica só no arquivo cifrado. "Sair" apaga o arquivo e os cookies da WebView. Só a resolução de stream (cliente visionOS) usa a sessão, com `Cookie` e `SAPISIDHASH`; a busca e o recuo NewPipe continuam anônimos. Fora do modelo do Prism: colar cookie, adicionar conta e buscar dados da conta.
 
 - **DEC-RAES-018 (Felipe, 2026-12-03).** O teto da V16 sobe de US$ 18 para US$ 26 (`budget_extra_usd:V16` = 16,0) para concluir V16-10, V16-11 e os gates finais. Além disso, `raes/config.toml` ganhou `claude_extra_dirs` para o agente ler a cópia do Prism em `.raes/upstream` (somente leitura por convenção).
+
+- **DEC-RAES-019 (Felipe, 2026-12-03; resultado do teste de áudio e pedido de capas oficiais).**
+  1. O teste manual no OPPO confirmou áudio real pelo caminho anônimo (`validation/raes/V16/manual-audio-pilot.md`).
+  2. **Capas oficiais autorizadas** no build de debug, atrás de `BuildConfig.YTM_PILOT`: miniatura de cada resultado do YouTube Music (URL vinda do NewPipe), com a arte gerada do app como fallback. Complementa DEC-RAES-007, que só excluía capas do MusicBrainz.
+  3. **Coil autorizado** (3.6.3, a mesma do Prism e do BitChord, com `coil-network-okhttp` sobre o OkHttp 5.5.0 já fixado). Nenhuma outra dependência de imagem.
+  4. Nenhuma capa é gravada em disco fora do cache do Coil, e URL de imagem nunca vai a log.
