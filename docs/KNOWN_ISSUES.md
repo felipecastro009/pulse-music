@@ -2,8 +2,6 @@
 
 Gerado pelo RAES. IDs estáveis `KI-<tarefa>-F<nn>`. Só entram achados confirmados ou ainda não verificados (marcados).
 
-Estados: `confirmed`, `unverified` e `closed` (fechado com evidência em disco, citada na coluna Correção). Correção `-` indica que nenhuma tarefa trata o achado; "pendente de Felipe" remete a uma decisão aberta em [DECISIONS.md](DECISIONS.md). Tarefas V17 conforme [V17-PLAN](plans/V17-PLAN.md).
-
 | ID | Severidade | Estado | Título | Correção |
 |---|---|---|---|---|
 | V9-05-F01 | critical | unverified | Prism e BitChord são GPL-3.0, e o Prism ainda depende do NewPipe Extractor (GPL-3.0) | - |
@@ -23,14 +21,21 @@ Estados: `confirmed`, `unverified` e `closed` (fechado com evidência em disco, 
 | V15-06-G-instrumented | high | confirmed | Gate instrumented falhou na linha de base | V15-FIX-625201 |
 | V16-04-F01 | high | unverified | O caminho de stream funciona sem sessão Google nos dois projetos, contrariando a premissa  | - |
 | V16-04-F02 | high | unverified | A geração de PoToken via BotGuard no BitChord contorna um controle de acesso e deve ficar  | - |
-| V16-06-G-instrumented | high | confirmed | Gate instrumented falhou na linha de base | V17-01 (substitui V16-FIX-67973e, BLOCKED por conflito de merge em NowPlaying.kt) |
-| V16-07-F02 | high | unverified | Texto do conteúdo legível através do mini player e da navegação (V9-04-F01 e V14-07-F05 co | V17-03 |
-| V16-07-F03 | high | unverified | Saída de wm density ausente na evidência da V16-06 | V17-06 |
-| V16-07-F04 | high | unverified | Sem quadros intermediários de animação: motion_design not_measured | V17-06 |
-| V16-08-F01 | high | confirmed | Slider do mini player falha o alvo de 48 dp no dispositivo | V16-FIX-a0bb0e (integrado); verificação no aparelho: V17-06 |
-| V16-08-F02 | high | unverified | Import android.* em MusicModel.kt contra o critério de arquitetura | - (pendente de Felipe: DEC-RAES-P01) |
-| V16-08-F03 | high | unverified | KNOWN_ISSUES não lista os achados herdados (V16-03 não concluída) | V17-04 |
-| V16-08-F04 | high | closed | Relatório V16-08 não gravado em disco (V15-08-F06 se repete) | fechado: validation/raes/V16/reports/V16-08.md |
+| V16-06-G-instrumented | high | confirmed | Gate instrumented falhou na linha de base | V16-FIX-67973e |
+| V16-07-F02 | high | unverified | Texto do conteúdo legível através do mini player e da navegação (V9-04-F01 e V14-07-F05 co | - |
+| V16-07-F03 | high | unverified | Saída de wm density ausente na evidência da V16-06 | - |
+| V16-07-F04 | high | unverified | Sem quadros intermediários de animação: motion_design not_measured | - |
+| V16-08-F01 | high | confirmed | Slider do mini player falha o alvo de 48 dp no dispositivo | V16-FIX-a0bb0e |
+| V16-08-F02 | high | unverified | Import android.* em MusicModel.kt contra o critério de arquitetura | - |
+| V16-08-F03 | high | unverified | KNOWN_ISSUES não lista os achados herdados (V16-03 não concluída) | - |
+| V16-08-F04 | high | unverified | Relatório V16-08 não gravado em disco (V15-08-F06 se repete) | - |
+| V17-06-G-instrumented | high | confirmed | Gate instrumented falhou na linha de base | V17-FIX-9d9d9f |
+| V17-07-F01 | high | unverified | Evidência da V17-05 e da V17-06 ausente: freeze não avaliável | - |
+| V17-07-F02 | high | unverified | SHA-256 do APK da V17 não registrado | - |
+| V17-07-F03 | high | unverified | Contraste da V17-03 sem verificação em pixels | - |
+| V17-07-F04 | high | unverified | Motion e slider de 48 dp sem medição no aparelho | - |
+| V17-08-F01 | high | confirmed | UI acessa provedores concretos fora do CatalogRepository | V17-FIX-10b9a6 |
+| V17-08-F02 | high | unverified | V17-05 e V17-06 inexistentes: persistência e recomposição não medidas | - |
 | V9-04-F01 | high | unverified | Translucidez da navegação e do mini player deixa o texto do conteúdo legível atrás dos rót | - |
 | V9-05-F02 | high | unverified | As políticas do YouTube impedem usar a Data API como fonte de áudio de um cliente de músic | - |
 | V12-01-F06 | info | unverified | Canário não executado: o caminho de escrita e o gate filtrado dependem de permissões e cam | - |
@@ -41,14 +46,16 @@ Estados: `confirmed`, `unverified` e `closed` (fechado com evidência em disco, 
 | V14-07-F08 | info | unverified | Home sem diferença perceptível entre a V13 e a V14 | - |
 | V14-08-F06 | info | unverified | "Janky frames (legacy)" passa de 10% em 5 de 6 janelas; DEC-RAES-009 não define qual métri | - |
 | V14-08-F07 | info | unverified | V9-06-F03 (recomposição da raiz durante gestos) continua como hipótese | - |
-| V15-03-F07 | info | unverified | Persistência: favoritos sobrevivem ao reinício pelo código, sem medição no dispositivo | V17-06 |
+| V15-03-F07 | info | unverified | Persistência: favoritos sobrevivem ao reinício pelo código, sem medição no dispositivo | - |
 | V15-07-F06 | info | unverified | Corrigidos: V14-07-F06 (capa do Álbum), V14-07-F07 (histórico de teste), V9-04-F08 no Álbu | - |
-| V15-07-F07 | info | closed | Relatório não gravado em disco | fechado: validation/raes/V16/reports/V16-07.md e V16-08.md em disco (REPORT V16) |
-| V15-08-F05 | info | unverified | DEC-RAES-009: o jank legacy passa de 10% em 7 das 8 janelas lidas, e a escolha da métrica  | - (métrica definida em DEC-RAES-015, item 3) |
-| V15-08-F06 | info | closed | O relatório V15-08.md não foi gravado em disco | fechado: validation/raes/V15/reports/V15-08.md |
+| V15-07-F07 | info | unverified | Relatório não gravado em disco | - |
+| V15-08-F05 | info | unverified | DEC-RAES-009: o jank legacy passa de 10% em 7 das 8 janelas lidas, e a escolha da métrica  | - |
+| V15-08-F06 | info | unverified | O relatório V15-08.md não foi gravado em disco | - |
 | V16-04-F09 | info | unverified | Não consegui gravar docs/reports/YTM_INVENTORY.md nesta sessão | - |
-| V16-07-F10 | info | unverified | Gate instrumented com 2 falhas no mesmo APK | V17-01; reexecução: V17-06 |
+| V16-07-F10 | info | unverified | Gate instrumented com 2 falhas no mesmo APK | - |
 | V16-08-F11 | info | unverified | UI acessa o catálogo só via CatalogRepository | - |
+| V17-07-F06 | info | unverified | Divergências de Home e Player registradas como pendentes (DEC-RAES-P02) | - |
+| V17-08-F08 | info | unverified | YouTube Music e login em conformidade com as DEC-RAES-013/015/016/017 | - |
 | V9-03-F08 | info | unverified | Documentação desatualizada em ARCHITECTURE.md | - |
 | V9-03-F09 | info | unverified | Pontos conformes: simulação identificada, fixtures restritas ao debug, persistência local | - |
 | V9-04-F09 | info | unverified | Decisões da V8 que conferem com as capturas | - |
@@ -85,10 +92,14 @@ Estados: `confirmed`, `unverified` e `closed` (fechado com evidência em disco, 
 | V15-08-F04 | low | unverified | V9-06-F01 (Buffer Stuffing) e V9-06-F02 (blur no RenderThread) continuam não verificados | - |
 | V16-04-F07 | low | unverified | As licenças de parte dos transitivos continuam sem verificação (V12-09-F04 segue aberta) | - |
 | V16-04-F08 | low | unverified | O BitChord baixa a configuração do cipher em tempo de execução | - |
-| V16-07-F08 | low | unverified | Home: diferenças de composição em relação ao Stitch | - (pendente de Felipe: DEC-RAES-P02) |
+| V16-07-F08 | low | unverified | Home: diferenças de composição em relação ao Stitch | - |
 | V16-07-F09 | low | unverified | Álbum: espaçamento vertical do cabeçalho mais folgado que no Stitch; destaque da faixa ati | - |
-| V16-08-F09 | low | unverified | Strings do login YTM só em values e marcadas como translatable | V17-02 |
+| V16-08-F09 | low | unverified | Strings do login YTM só em values e marcadas como translatable | - |
 | V16-08-F10 | low | unverified | V9-06-F01 e F02 continuam não verificáveis pelo gfxinfo | - |
+| V17-07-F05 | low | unverified | Letras sincronizadas sem PNG de referência | - |
+| V17-08-F05 | low | unverified | Strings do login YTM só em pt-BR e textos fixos residuais | - |
+| V17-08-F06 | low | unverified | NewPipe, Media3 e OkHttp entram no APK de release | - |
+| V17-08-F07 | low | unverified | Cabeçalho de origem incompleto em YouTubeMusic.kt | - |
 | V9-03-F04 | low | unverified | A cobertura de i18n é baixa: há textos fixos no domínio e na UI | - |
 | V9-03-F05 | low | unverified | O motor simulado depende do tamanho e da ordem do catálogo | - |
 | V9-03-F06 | low | unverified | Chamar next() depois de Ended não retoma a reprodução | - |
@@ -99,7 +110,7 @@ Estados: `confirmed`, `unverified` e `closed` (fechado com evidência em disco, 
 | V9-04-F08 | low | unverified | Faixa ativa em SearchTrackItem com fundo de cartão forte e cor fora da paleta da faixa | - |
 | V9-05-F04 | low | unverified | O Media3 é Apache 2.0, mas as extensões de decoder trazem bibliotecas nativas com licença  | - |
 | V9-05-F05 | low | unverified | TECHNICAL_REFERENCES.md aponta para a raiz dos repositórios em vez do LICENSE fixado no co | - |
-| V9-06-F03 | low | unverified | Risco de recomposição da raiz a cada quadro durante o arrasto e o assentamento do player ( | V17-06 (logcat ResonanceRecompose) |
+| V9-06-F03 | low | unverified | Risco de recomposição da raiz a cada quadro durante o arrasto e o assentamento do player ( | - |
 | V9-06-F04 | low | unverified | Lacunas nas medições impedem conclusões sobre taxa de atualização e latência | - |
 | V9-07-F02 | low | unverified | Slider compacto do mini player com altura declarada de 20dp | - |
 | V9-07-F03 | low | unverified | Versos clicáveis das letras sem role nem onClickLabel | - |
@@ -125,22 +136,24 @@ Estados: `confirmed`, `unverified` e `closed` (fechado com evidência em disco, 
 | V15-03-F01 | medium | unverified | V9-03-F02 aberto: IDs de drawable Android no domínio e no adaptador MusicBrainz | - |
 | V15-03-F02 | medium | unverified | V9-03-F03 resolvido só em parte: o mini player mantém "· Simulação" fixo em pt-BR | - |
 | V15-03-F03 | medium | unverified | V9-03-F04 aberto: pelo menos 67 textos visíveis fixos em pt-BR contra 12 usos de R.string | - |
-| V15-03-F04 | medium | unverified | Traceability: KNOWN_ISSUES.md não registra os achados abertos e tem KIs sem tarefa | V17-04 |
+| V15-03-F04 | medium | unverified | Traceability: KNOWN_ISSUES.md não registra os achados abertos e tem KIs sem tarefa | - |
 | V15-07-F01 | medium | unverified | V9-04-F01 / V14-07-F05: texto do conteúdo continua legível através do mini player e da nav | - |
 | V15-07-F02 | medium | unverified | Contraste em pixels e conversão para dp: not_measured | - |
-| V15-08-F01 | medium | unverified | V9-06-F03 segue não verificada: a V15-06 não capturou nenhum log ResonanceRecompose | V17-06 |
+| V15-08-F01 | medium | unverified | V9-06-F03 segue não verificada: a V15-06 não capturou nenhum log ResonanceRecompose | - |
 | V15-08-F02 | medium | unverified | O jank atual cresce entre V13, V14 e V15 nos dois modos, mas fica abaixo do limite de 10% | - |
 | V16-04-F03 | medium | unverified | A decifração de signatureCipher e do parâmetro n executa o JS do player do YouTube e preci | - |
 | V16-04-F04 | medium | unverified | O BitChord usa Media3 1.11.0, não a 1.11.1 citada na DEC-RAES-015 | - |
 | V16-04-F05 | medium | unverified | Nenhum arquivo candidato tem cabeçalho de licença (confirma V12-09-F03) | - |
 | V16-04-F06 | medium | unverified | O Prism grava cookie e visitorData em DataStore sem cifra | - |
-| V16-07-F05 | medium | unverified | Detalhe de playlist sem captura (V9-04-F07 e Stitch de playlist em not_measured) | V17-06 |
-| V16-07-F06 | medium | closed | Relatório V16-07.md não foi gravado em disco (V15-07-F07 reaberto) | fechado: validation/raes/V16/reports/V16-07.md |
-| V16-07-F07 | medium | unverified | Player: a ação Favorita saiu da faixa de ações, diferente do Stitch | - (pendente de Felipe: DEC-RAES-P02) |
-| V16-08-F05 | medium | unverified | CatalogNavigationTest falha por injeção de toque | V17-01 |
-| V16-08-F06 | medium | unverified | Ainda há textos visíveis fixos em pt-BR (pelo menos 23) | V17-02 |
-| V16-08-F07 | medium | unverified | V9-06-F03 não pode ser classificada: logcat sem ResonanceRecompose | V17-06 |
-| V16-08-F08 | medium | unverified | Persistência: migração testada, sobrevivência ao reinício não medida | V17-06 |
+| V16-07-F05 | medium | unverified | Detalhe de playlist sem captura (V9-04-F07 e Stitch de playlist em not_measured) | - |
+| V16-07-F06 | medium | unverified | Relatório V16-07.md não foi gravado em disco (V15-07-F07 reaberto) | - |
+| V16-07-F07 | medium | unverified | Player: a ação Favorita saiu da faixa de ações, diferente do Stitch | - |
+| V16-08-F05 | medium | unverified | CatalogNavigationTest falha por injeção de toque | - |
+| V16-08-F06 | medium | unverified | Ainda há textos visíveis fixos em pt-BR (pelo menos 23) | - |
+| V16-08-F07 | medium | unverified | V9-06-F03 não pode ser classificada: logcat sem ResonanceRecompose | - |
+| V16-08-F08 | medium | unverified | Persistência: migração testada, sobrevivência ao reinício não medida | - |
+| V17-08-F03 | medium | unverified | MusicModel.kt segue pendente de decisão (DEC-RAES-P01) | - |
+| V17-08-F04 | medium | unverified | KNOWN_ISSUES desatualizado depois da V17-04 | - |
 | V9-03-F01 | medium | unverified | A UI ainda acessa o singleton Catalog diretamente, fora de CatalogRepository | - |
 | V9-03-F02 | medium | unverified | O modelo de domínio ainda carrega IDs de recursos Android e o tipo Record agregado | - |
 | V9-03-F03 | medium | unverified | A etiqueta de reprodução simulada está fixa em pt-BR, e o recurso traduzido não é usado | - |

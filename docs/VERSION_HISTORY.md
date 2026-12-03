@@ -14,3 +14,7 @@ Entradas V1 a V9 resumidas a partir de [HANDOFF](../HANDOFF.md). Entradas poster
 ## V16 · Fechamento das pendências V9-V15: dívida de arquitetura e i18n, contraste e acessibilidade, Design Freeze sobre o HEAD e inventário InnerTube · passed_with_blocked
 
 Fechada em 2026-12-03T08:55:18+00:00. 12/13 tarefas concluídas. Relatório: [REPORT](../validation/raes/V16/REPORT.md).
+
+## V17 · Estabilização da V16: desbloquear o instrumented, fechar i18n, contraste e rastreabilidade e reauditar o HEAD com um APK identificado · passed_with_pending
+
+Fechada em 2026-12-03T09:17:53+00:00. 11/12 tarefas concluídas. Relatório: [REPORT](../validation/raes/V17/REPORT.md).
