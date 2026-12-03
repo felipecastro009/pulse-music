@@ -168,4 +168,8 @@
     <string name="home_releases_offline">Connettiti a Internet per vedere le uscite.</string>
     <string name="home_releases_error">Impossibile caricare le uscite.</string>
     <string name="home_release_untitled">Uscita senza titolo</string>
+    <string name="add_to_playlist">Aggiungi a una playlist</string>
+    <string name="new_playlist_name">Nome della nuova playlist</string>
+    <string name="create_playlist">Crea playlist</string>
+    <string name="remove_from_playlist">Rimuovi dalla playlist</string>
 </resources>

@@ -24,6 +24,7 @@ data class TrackEntry(val id: String, val track: Track)
 
 data class CatalogPage<T>(val items: List<T>, val nextOffset: Int?)
 
+data class RemotePlaylist(val record: Record, val entries: List<TrackEntry>)
 data class CatalogSearch(val tracks: List<Track>, val collections: List<Record>, val artists: List<Record>)
 
 // Opaque continuation token: callers only hand it back to the repository that produced it.
@@ -111,6 +112,11 @@ interface CatalogRepository {
     suspend fun searchArtists(query: String, cursor: CatalogCursor? = null, limit: Int = CATALOG_PAGE_SIZE): CatalogResult<Record> =
         localPage(cursor, limit) { records.filter { matches(query, it.artist) } }
 
+    suspend fun searchPlaylists(query: String): CatalogResult<Record> = CatalogResult.NotConfigured
+
+    suspend fun playlist(id: String, cursor: CatalogCursor? = null): CatalogResult<RemotePlaylist> =
+        CatalogResult.NotConfigured
+
     // Release page with credits and entries; only remote providers carry these metadata.
     suspend fun release(releaseId: String): CatalogResult<RemoteRelease> = CatalogResult.NotConfigured
 }
@@ -177,3 +183,19 @@ fun textMatches(query: String, metadata: String): Boolean {
 
 private fun normalized(value: String) =
     Normalizer.normalize(value.lowercase(Locale.ROOT), Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "")
+
+// A recording match needs title, shared artist credit and compatible playing time.
+internal fun matchingRecording(track: Track, candidates: List<Track>): Track? {
+    if (track.seconds <= 0 || track.title.isBlank() || track.artists.none(String::isNotBlank)) return null
+    val title = normalized(track.title.trim())
+    val artists = track.artists.filter(String::isNotBlank).map { normalized(it.trim()) }.toSet()
+    val matches = candidates.filter { candidate ->
+        candidate.available && candidate.seconds > 0 &&
+            kotlin.math.abs(candidate.seconds - track.seconds) <= 3 &&
+            normalized(candidate.title.trim()) == title &&
+            candidate.artists.any { normalized(it.trim()) in artists }
+    }.distinctBy(Track::id)
+    val album = normalized(track.record.name.trim())
+    val sameAlbum = matches.filter { album.isNotEmpty() && normalized(it.record.name.trim()) == album }
+    return (sameAlbum.ifEmpty { matches }).singleOrNull()
+}

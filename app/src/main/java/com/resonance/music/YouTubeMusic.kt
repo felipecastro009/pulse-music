@@ -13,6 +13,11 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.RequestBody.Companion.toRequestBody
+import org.schabi.newpipe.extractor.Page
+import org.schabi.newpipe.extractor.ServiceList
+import org.schabi.newpipe.extractor.playlist.PlaylistInfoItem
+import org.schabi.newpipe.extractor.services.youtube.linkHandler.YoutubeSearchQueryHandlerFactory
+import org.schabi.newpipe.extractor.stream.StreamInfoItem
 import java.io.IOException
 
 const val YTM_PREFIX = "ytm:"
@@ -32,6 +37,8 @@ data class YtmFormat(val url: String, val mimeType: String, val bitrate: Int, va
 /** Network side of the provider; the app uses NewPipe, JVM tests use a fake (no real network). */
 interface YouTubeMusicBackend {
     suspend fun search(query: String): List<YtmSong>
+    suspend fun searchPlaylists(query: String): List<Record> = emptyList()
+    suspend fun playlist(id: String, cursor: CatalogCursor?): CatalogResult<RemotePlaylist> = CatalogResult.NotConfigured
     // [cookie] is the signed-in session (V16-11) or null for the anonymous path.
     suspend fun audioFormats(videoId: String, cookie: String? = null): List<YtmFormat>
 }
@@ -61,6 +68,24 @@ class YouTubeMusicProvider(private val backend: YouTubeMusicBackend, private val
         CatalogResult.Failure(e.javaClass.simpleName)
     }
 
+    override suspend fun searchPlaylists(query: String): CatalogResult<Record> = catalogCall {
+        val records = backend.searchPlaylists(query).distinctBy(Record::id)
+        if (records.isEmpty()) CatalogResult.Empty else CatalogResult.Success(records, null)
+    }
+
+    override suspend fun playlist(id: String, cursor: CatalogCursor?): CatalogResult<RemotePlaylist> =
+        catalogCall { backend.playlist(id, cursor) }
+
+    private suspend fun <T> catalogCall(load: suspend () -> CatalogResult<T>): CatalogResult<T> = try {
+        load()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: IOException) {
+        CatalogResult.Offline
+    } catch (e: Exception) {
+        CatalogResult.Failure(e.javaClass.simpleName)
+    }
+
     // Highest-bitrate unprotected audio URL, or null (the engine then marks the track as failed).
     suspend fun streamUrl(track: Track): String? {
         if (!track.id.startsWith(YTM_PREFIX)) return null
@@ -77,7 +102,8 @@ class YouTubeMusicProvider(private val backend: YouTubeMusicBackend, private val
     private fun toTrack(song: YtmSong): Track {
         val artist = song.artists.joinToString(", ")
         val record = Record("ytm-album:${song.videoId}", song.album.orEmpty(), artist, "", ArtKey.Night, song.thumbnail)
-        return Track(YTM_PREFIX + song.videoId, song.title, record, song.seconds, song.artists)
+        return Track(YTM_PREFIX + song.videoId, song.title, record, song.seconds, song.artists,
+            artwork = record.art.takeIf { record.artworkUrl != null })
     }
 }
 
@@ -107,6 +133,53 @@ internal object NewPipeBackend : YouTubeMusicBackend {
             YtmSong(id, item.name, listOfNotNull(item.uploaderName?.takeIf(String::isNotBlank)), null, item.duration.coerceAtLeast(0L).toInt(),
                 bestThumbnail(item.thumbnails.map { it.url to it.width }))
         }
+    }
+
+    override suspend fun searchPlaylists(query: String): List<Record> = withContext(Dispatchers.IO) {
+        val service = ServiceList.YouTube
+        val extractor = service.getSearchExtractor(query, listOf(YoutubeSearchQueryHandlerFactory.MUSIC_PLAYLISTS), "")
+        extractor.fetchPage()
+        extractor.initialPage.items.filterIsInstance<PlaylistInfoItem>().mapNotNull { item ->
+            val id = runCatching { service.playlistLHFactory.getId(item.url) }.getOrNull() ?: return@mapNotNull null
+            Record(id, item.name, item.uploaderName.orEmpty(), "", ArtKey.Night,
+                bestThumbnail(item.thumbnails.map { it.url to it.width }))
+        }
+    }
+
+    // Page objects live only in the anonymous catalog adapter. The UI receives an opaque local cursor.
+    private data class PlaylistPage(val playlistId: String, val record: Record, val page: Page, val offset: Int)
+    private val playlistPages = mutableMapOf<CatalogCursor, PlaylistPage>()
+
+    override suspend fun playlist(id: String, cursor: CatalogCursor?): CatalogResult<RemotePlaylist> = withContext(Dispatchers.IO) {
+        val service = ServiceList.YouTube
+        val previous = cursor?.let { synchronized(playlistPages) { playlistPages[it] } }
+        if (cursor != null && previous?.playlistId != id) return@withContext CatalogResult.NotConfigured
+        val extractor = service.getPlaylistExtractor(service.playlistLHFactory.fromId(id))
+        val record = previous?.record ?: run {
+            extractor.fetchPage()
+            Record(id, extractor.name, extractor.uploaderName.orEmpty(), "", ArtKey.Night,
+                bestThumbnail(extractor.thumbnails.map { it.url to it.width }))
+        }
+        val page = if (previous == null) extractor.initialPage else extractor.getPage(previous.page)
+        val offset = previous?.offset ?: 0
+        val entries = page.items.mapIndexedNotNull { index, item: StreamInfoItem ->
+            val videoId = runCatching { service.streamLHFactory.getId(item.url) }.getOrNull() ?: return@mapIndexedNotNull null
+            val url = bestThumbnail(item.thumbnails.map { it.url to it.width })
+            val artists = listOfNotNull(item.uploaderName?.takeIf(String::isNotBlank))
+            val track = Track(YTM_PREFIX + videoId, item.name, record.copy(artworkUrl = url),
+                item.duration.coerceAtLeast(0L).toInt(), artists, artwork = ArtKey.Night.takeIf { url != null })
+            TrackEntry("$id:${offset + index}", track)
+        }
+        val next = page.nextPage?.takeIf(Page::isValid)?.let {
+            val nextOffset = offset + page.items.size
+            val key = CatalogCursor("$id:$nextOffset")
+            synchronized(playlistPages) {
+                if (playlistPages.size >= 64) playlistPages.remove(playlistPages.keys.first())
+                playlistPages[key] = PlaylistPage(id, record, it, nextOffset)
+            }
+            key
+        }
+        CatalogResult.Success(listOf(RemotePlaylist(record, entries)), next)
     }
 
     private val visionOs = VisionOsClient(HTTP)

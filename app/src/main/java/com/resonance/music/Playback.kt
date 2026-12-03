@@ -24,7 +24,7 @@ data class Playback(
     val entryIds: List<String> = queue.indices.map { "queue:$it" }
 ) {
     val playing get() = phase == PlaybackPhase.Playing
-    val hasStarted get() = phase != PlaybackPhase.Idle && phase != PlaybackPhase.Ended
+    val hasStarted get() = queue.isNotEmpty() && phase != PlaybackPhase.Idle && phase != PlaybackPhase.Ended
     val track get() = queue[index]
     val entryId get() = entryIds[index]
 
@@ -39,6 +39,7 @@ data class Playback(
     fun clearUpcoming(): Playback = copy(queue = queue.take(index + 1), entryIds = entryIds.take(index + 1))
 
     fun advance(automatic: Boolean): Playback = when {
+        queue.isEmpty() -> this
         automatic && repeat == RepeatMode.One -> this
         index < queue.lastIndex -> copy(index = index + 1, history = listOf(track) + history)
         repeat == RepeatMode.All || !automatic -> copy(index = 0, history = listOf(track) + history)
@@ -69,11 +70,13 @@ internal class SimulatedPlaybackEngine(
     private val scope: CoroutineScope,
     private val catalog: CatalogRepository,
     private val nowMs: () -> Long = SystemClock::elapsedRealtime,
-    private val publishProgress: () -> Boolean = PlaybackProbe::updateProgress
+    private val publishProgress: () -> Boolean = PlaybackProbe::updateProgress,
+    startEmpty: Boolean = false
 ) : PlaybackController {
     // Starts at the last release's first track, whatever the catalog size.
     private val initialStart = catalog.tracks.indexOfFirst { it.record == catalog.records.lastOrNull() }.coerceAtLeast(0)
-    private val initialQueue = (catalog.tracks.drop(initialStart) + catalog.tracks.take(initialStart)).filter { it.available }
+    private val initialQueue = if (startEmpty) emptyList()
+        else (catalog.tracks.drop(initialStart) + catalog.tracks.take(initialStart)).filter { it.available }
     private val _playback = MutableStateFlow(Playback(initialQueue))
     // Entry order before shuffling, restored when shuffle is turned off.
     private var originalOrder = _playback.value.entryIds
@@ -135,6 +138,7 @@ internal class SimulatedPlaybackEngine(
     }
 
     override fun toggle() {
+        if (_playback.value.queue.isEmpty()) return
         if (_progress.value >= 1f) seek(0f)
         lastTick = nowMs()
         _playback.update { it.copy(phase = if (it.playing) PlaybackPhase.Paused else PlaybackPhase.Playing) }
@@ -159,13 +163,14 @@ internal class SimulatedPlaybackEngine(
         publishPosition()
     }
 
-    private fun simulatedDurationMs() = (_playback.value.track.seconds.takeIf { it > 0 } ?: 180) * 1000L
+    private fun simulatedDurationMs() = (_playback.value.queue.getOrNull(_playback.value.index)?.seconds?.takeIf { it > 0 } ?: 180) * 1000L
 
     private fun publishPosition() {
         _progress.value = (elapsedMs / simulatedDurationMs().toFloat()).coerceIn(0f, 1f)
     }
 
     override fun shuffle() = _playback.update {
+        if (it.queue.isEmpty()) return@update it
         val upcoming = (it.index + 1)..it.queue.lastIndex
         val ordered = if (it.shuffled) upcoming.sortedBy { index -> originalOrder.indexOf(it.entryIds[index]) }
             else upcoming.shuffled()
@@ -238,22 +243,43 @@ internal class TransportPlaybackEngine(
         }
     }
 
-    override fun play(tracks: List<Track>, track: Track?) { queue.play(tracks, track); restart() }
-    override fun playEntries(entries: List<TrackEntry>, entryId: String?) { queue.playEntries(entries, entryId); restart() }
-    override fun playQueued(entryId: String) { queue.playQueued(entryId); restart() }
-    override fun next() { queue.next(); restart() }
+    override fun play(tracks: List<Track>, track: Track?) {
+        _progress.value = 0f
+        queue.play(tracks, track)
+        restart()
+    }
+
+    override fun playEntries(entries: List<TrackEntry>, entryId: String?) {
+        _progress.value = 0f
+        queue.playEntries(entries, entryId)
+        restart()
+    }
+
+    override fun playQueued(entryId: String) {
+        _progress.value = 0f
+        queue.playQueued(entryId)
+        restart()
+    }
+
+    override fun next() {
+        _progress.value = 0f
+        queue.next()
+        restart()
+    }
 
     override fun previous() {
         // The queue's own 3 s rule reads its simulated position, so it gets the real one first.
         queue.seek(if (transport.positionMs < 3000) 0f else 1f)
+        _progress.value = 0f
         queue.previous()
         restart()
     }
 
     override fun toggle() {
         if (_progress.value >= 1f) transport.seekTo(0)
+        val retry = queue.playback.value.phase == PlaybackPhase.Failed
         queue.toggle()
-        apply()
+        if (retry) restart() else apply()
     }
 
     override fun seek(fraction: Float) {
@@ -269,7 +295,7 @@ internal class TransportPlaybackEngine(
     private fun restart() {
         resolving?.cancel()
         val current = queue.playback.value
-        if (current.phase == PlaybackPhase.Ended) return apply()
+        if (current.queue.isEmpty() || current.phase == PlaybackPhase.Ended) return apply()
         resolving = scope.launch {
             val uri = uriFor(current.track)
             if (uri != null && uri == loaded) transport.seekTo(0) else {

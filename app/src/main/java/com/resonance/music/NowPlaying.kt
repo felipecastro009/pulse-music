@@ -137,7 +137,12 @@ internal fun MiniPlayer(
                     .onGloballyPositioned { titleBounds(it.resonanceBounds()) }) {
                     Text(track.title, color = colors.ink, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    Text(stringResource(R.string.simulation_suffix, displayArtist(track)), color = lerp(colors.ink, colors.container, .12f),
+                    Text(
+                        when {
+                            playback.phase == PlaybackPhase.Failed -> stringResource(R.string.state_unavailable)
+                            model.realPlayback -> displayArtist(track)
+                            else -> stringResource(R.string.simulation_suffix, displayArtist(track))
+                        }, color = lerp(colors.ink, colors.container, .12f),
                         style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
@@ -252,12 +257,14 @@ internal fun Player(
                             maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Text("${displayArtist(track)} · ${track.record.name}", color = colors.ink.copy(alpha = .81f),
                             style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.clickable { open("artist/${track.record.id}") }
+                            modifier = if (model.realPlayback) Modifier.heightIn(min = 48.dp)
+                                .wrapContentHeight(Alignment.CenterVertically)
+                            else Modifier.clickable { open("artist/${track.record.id}") }
                                 .heightIn(min = 48.dp).wrapContentHeight(Alignment.CenterVertically))
                     }
-                    FilledTonalIconToggleButton(
+                    if (!model.realPlayback) FilledTonalIconToggleButton(
                         checked = libraryKey(LibraryKind.Track, track.id) in saved,
-                        onCheckedChange = { model.save(libraryKey(LibraryKind.Track, track.id)) },
+                        onCheckedChange = { model.save(libraryKey(LibraryKind.Track, track.id), track) },
                         modifier = Modifier.size(48.dp).then(chromeLayer),
                         colors = IconButtonDefaults.filledTonalIconToggleButtonColors(
                             containerColor = colors.container, contentColor = colors.ink,
@@ -269,11 +276,21 @@ internal fun Player(
                             stringResource(if (favorite) R.string.remove_favorite else R.string.add_favorite))
                     }
                 }
-                Text(stringResource(R.string.simulation), Modifier.align(Alignment.Start).graphicsLayer {
-                    alpha = ((progress - .82f) / .18f).coerceIn(0f, 1f)
-                }, color = colors.ink.copy(alpha = .79f), style = MaterialTheme.typography.labelSmall)
+                if (!model.realPlayback || playback.phase == PlaybackPhase.Failed) Text(
+                    if (playback.phase == PlaybackPhase.Failed) stringResource(R.string.state_unavailable)
+                    else stringResource(R.string.simulation),
+                    Modifier.align(Alignment.Start).graphicsLayer {
+                        alpha = ((progress - .82f) / .18f).coerceIn(0f, 1f)
+                    }, color = colors.ink.copy(alpha = .79f), style = MaterialTheme.typography.labelSmall)
                 Spacer(Modifier.heightIn(min = 5.dp).weight(.28f))
                 Row(Modifier.fillMaxWidth().then(chromeLayer).clip(RoundedCornerShape(18.dp)).background(colors.container)) {
+                    if (model.realPlayback) {
+                        val favoriteId = libraryKey(LibraryKind.Track, track.id)
+                        val favorite = favoriteId in saved
+                        PlaybackAction(if (favorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                            stringResource(if (favorite) R.string.remove_favorite else R.string.add_favorite),
+                            if (favorite) colors.accent else colors.ink, isSelected = favorite) { model.save(favoriteId, track) }
+                    }
                     PlaybackAction(Icons.Default.Lyrics, stringResource(R.string.lyrics), colors.ink) { open("lyrics") }
                     PlaybackAction(Icons.Default.Shuffle, stringResource(R.string.order), if (playback.shuffled) colors.accent else colors.ink,
                         stringResource(if (playback.shuffled) R.string.order_shuffled else R.string.order_original),
@@ -318,7 +335,8 @@ private fun RowScope.PlaybackAction(
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center
     ) {
         Icon(icon, null, Modifier.size(22.dp), tint)
-        Text(label, Modifier.clearAndSetSemantics {}, color = tint, style = MaterialTheme.typography.labelLarge)
+        Text(label, Modifier.clearAndSetSemantics {}, color = tint, style = MaterialTheme.typography.labelLarge,
+            maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     }
 }
 
@@ -376,7 +394,8 @@ private fun PlayerControls(model: MusicModel, playing: Boolean, colors: Tones,
         val height = (width * .71f).coerceAtLeast(60.dp)
         val side = (width * .57f).coerceAtLeast(48.dp)
         val toggleLabel = stringResource(if (playing) R.string.pause else R.string.play)
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(gap)) {
+        val capsule = if (model.realPlayback) Modifier.background(colors.container, CircleShape) else Modifier
+        Row(capsule, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(gap)) {
             SidePlaybackButton(width, side, true, colors, model::previous)
             Box(Modifier.width(width).height(height).clip(RoundedCornerShape(corner))
                 .clickable(role = Role.Button, onClick = model::toggle)
@@ -550,6 +569,7 @@ private fun PlaybackTimeLabels(fraction: State<Float>, seconds: Int, tint: Color
 internal fun QueueScreen(model: MusicModel, playback: Playback, back: () -> Unit) {
     var tab by rememberSaveable { mutableStateOf("Fila atual") }
     val haptics = LocalHapticFeedback.current
+    val history by model.listeningHistory.collectAsStateWithLifecycle()
     val currentColors = tones(playback.track.record)
     // Internal tab keys stay stable; only the visible labels are localized.
     val destinations = listOf("Fila atual", "Histórico", "Recomendações")
@@ -671,7 +691,8 @@ internal fun QueueScreen(model: MusicModel, playback: Playback, back: () -> Unit
                     }
                 }
             } else {
-                val tracks = if (tab == "Histórico") playback.history else model.catalog.tracks.filter { it !in playback.queue }
+                val tracks = if (tab == "Histórico") (playback.history + history).distinctBy(Track::id)
+                    else if (model.realPlayback) emptyList() else model.catalog.tracks.filter { it !in playback.queue }
                 if (tracks.isEmpty()) item { Text(stringResource(R.string.no_tracks_here), Modifier.padding(16.dp)) }
                 items(tracks) { track ->
                     QueueTrackItem(track, Neutral, onClick = { model.play(model.catalog.tracksFor(track.record), track) }) {
@@ -788,19 +809,26 @@ private fun RowScope.QueueToggle(icon: ImageVector, label: String, active: Boole
     }
 }
 
-private val verses = listOf(
-    "Quando a cidade apaga", "Resta uma luz no cais", "O vento atravessa a janela",
-    "E muda o rumo dos sinais", "Há um caminho sob a água", "Que a maré deixou escrever",
-    "Se a noite demora na areia", "Deixo o silêncio responder", "O céu se dobra no espelho",
-    "A madrugada chega devagar", "Guardo um pedaço do horizonte", "Até a luz voltar"
-)
-
 @Composable
 internal fun LyricsScreen(model: MusicModel, playback: Playback, back: () -> Unit, colors: Tones,
-    presentation: LyricsPresentation = LyricsPresentation.Synced
+    presentation: LyricsPresentation? = null
 ) {
     val fraction = model.progress.collectAsStateWithLifecycle()
-    val active by remember { derivedStateOf { (fraction.value * verses.size).toInt().coerceIn(verses.indices) } }
+    val track = playback.track
+    val durationMs = (track.seconds.takeIf { it > 0 } ?: 180) * 1000L
+    val lyrics = remember(track, presentation, model.realPlayback) {
+        val fixture = { originalLyrics.forTrack(track) as Lyrics.Synced }
+        when (presentation) {
+            LyricsPresentation.Synced -> fixture()
+            LyricsPresentation.Plain -> Lyrics.Plain(fixture().lines.map(LyricLine::text))
+            LyricsPresentation.Unavailable -> Lyrics.Unavailable
+            null -> if (model.realPlayback) Lyrics.Unavailable else fixture()
+        }
+    }
+    val lines = (lyrics as? Lyrics.Synced)?.lines.orEmpty()
+    val active by remember(lines, durationMs) {
+        derivedStateOf { activeLyricLine(lines, (fraction.value * durationMs).toLong()) }
+    }
     var sync by rememberSaveable(playback.track.id) { mutableStateOf(true) }
     val list = rememberLazyListState()
     LaunchedEffect(list) {
@@ -825,13 +853,13 @@ internal fun LyricsScreen(model: MusicModel, playback: Playback, back: () -> Uni
             Spacer(Modifier.weight(1f))
             Spacer(Modifier.width(48.dp))
         }
-        if (presentation == LyricsPresentation.Unavailable) {
+        if (lyrics == Lyrics.Unavailable) {
             ContentNotice(stringResource(R.string.lyrics_unavailable), stringResource(R.string.lyrics_unavailable_hint), modifier = Modifier.weight(1f))
-        } else if (presentation == LyricsPresentation.Plain) {
+        } else if (lyrics is Lyrics.Plain) {
             LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 22.dp, vertical = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 item { Text(stringResource(R.string.lyrics_unsynced), color = colors.accent, style = MaterialTheme.typography.labelLarge) }
-                items(verses) { Text(it, color = colors.ink, style = MaterialTheme.typography.titleLarge) }
+                items(lyrics.lines) { Text(it, color = colors.ink, style = MaterialTheme.typography.titleLarge) }
             }
         } else BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             val readingSpace = (maxHeight * .27f).coerceIn(24.dp, 152.dp)
@@ -847,7 +875,7 @@ internal fun LyricsScreen(model: MusicModel, playback: Playback, back: () -> Uni
                 contentPadding = PaddingValues(start = 22.dp, end = 22.dp, top = readingSpace, bottom = readingSpace * 1.7f),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                itemsIndexed(verses) { index, verse ->
+                itemsIndexed(lines) { index, line ->
                     val distance = abs(index - active)
                     val current = distance == 0
                     val size = when (distance) { 0 -> 36; 1 -> 23; 2 -> 20; else -> 18 }
@@ -858,9 +886,9 @@ internal fun LyricsScreen(model: MusicModel, playback: Playback, back: () -> Uni
                         else if (contrast(muted, colors.container) >= 4.5f) muted else colors.ink,
                         tween(MotionSystem.state), label = "verso ativo"
                     )
-                    Text(verse, Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                    Text(line.text, Modifier.fillMaxWidth().heightIn(min = 48.dp)
                         .clickable(onClickLabel = stringResource(R.string.seek_to_verse), role = Role.Button) {
-                            model.seek(index / verses.size.toFloat()); sync = true
+                            model.seek(line.atMs / durationMs.toFloat()); sync = true
                         }
                         .semantics { selected = current }
                         .wrapContentHeight(Alignment.CenterVertically),
@@ -878,7 +906,7 @@ internal fun LyricsScreen(model: MusicModel, playback: Playback, back: () -> Uni
                 ))
             }
         }
-        if (!sync && presentation == LyricsPresentation.Synced) FilledTonalButton(
+        if (!sync && lyrics is Lyrics.Synced) FilledTonalButton(
             onClick = { sync = true }, modifier = Modifier.align(Alignment.CenterHorizontally),
             colors = ButtonDefaults.filledTonalButtonColors(containerColor = colors.selected, contentColor = colors.ink)
         ) { Text(stringResource(R.string.resume_sync)) }
@@ -886,7 +914,7 @@ internal fun LyricsScreen(model: MusicModel, playback: Playback, back: () -> Uni
             .clip(RoundedCornerShape(22.dp)).background(Brush.verticalGradient(
                 listOf(colors.container.copy(alpha = .66f), colors.elevated)
             )).padding(horizontal = 10.dp, vertical = 7.dp)) {
-            Text(stringResource(R.string.lyrics_simulation),Modifier.padding(start = 8.dp),
+            if (lyrics != Lyrics.Unavailable) Text(stringResource(R.string.lyrics_simulation),Modifier.padding(start = 8.dp),
                 color = colors.ink.copy(alpha = .80f), style = MaterialTheme.typography.labelSmall)
             ExpressiveProgress(model, playback, colors)
             PlayerControls(model, playback.playing, colors)

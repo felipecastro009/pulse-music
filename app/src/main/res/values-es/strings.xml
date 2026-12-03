@@ -168,4 +168,8 @@
     <string name="home_releases_offline">Conéctate a Internet para ver los lanzamientos.</string>
     <string name="home_releases_error">No se pudieron cargar los lanzamientos.</string>
     <string name="home_release_untitled">Lanzamiento sin título</string>
+    <string name="add_to_playlist">Añadir a una lista</string>
+    <string name="new_playlist_name">Nombre de la lista nueva</string>
+    <string name="create_playlist">Crear lista</string>
+    <string name="remove_from_playlist">Quitar de la lista</string>
 </resources>

@@ -6,6 +6,7 @@ import android.animation.ValueAnimator
 import android.content.res.Resources
 import android.os.Trace
 import androidx.annotation.DrawableRes
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.SharedTransitionScope
@@ -32,9 +33,16 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import coil3.compose.AsyncImage
+import coil3.imageLoader
+import coil3.request.ImageRequest
+import coil3.request.SuccessResult
+import coil3.request.allowHardware
+import coil3.toBitmap
+import androidx.compose.ui.graphics.painter.ColorPainter
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -171,6 +179,7 @@ internal object FloatingTokens {
 
 private val NeutralOutline = Color(0xFF838B99)
 private val paletteCache = ConcurrentHashMap<Int, Tones>()
+private val remotePaletteCache = LinkedHashMap<String, Tones>()
 private val artworkCache = ConcurrentHashMap<Int, ImageBitmap>()
 
 internal fun contrast(a: Color, b: Color): Float {
@@ -247,27 +256,28 @@ private fun loadTones(resources: Resources, record: Record): Tones =
         Trace.beginSection("Resonance.palette")
         try {
             val bitmap = BitmapFactory.decodeResource(resources, drawable, BitmapFactory.Options().apply { inSampleSize = 16 })
-            if (bitmap == null) Neutral else {
-                var red = 0f
-                var green = 0f
-                var blue = 0f
-                var total = 0f
-                for (y in 0 until bitmap.height) for (x in 0 until bitmap.width) {
-                    val pixel = Color(bitmap.getPixel(x, y))
-                    val spread = maxOf(pixel.red, pixel.green, pixel.blue) - minOf(pixel.red, pixel.green, pixel.blue)
-                    val weight = spread * spread + .02f
-                    red += pixel.red * weight
-                    green += pixel.green * weight
-                    blue += pixel.blue * weight
-                    total += weight
-                }
-                bitmap.recycle()
-                contextual(Color(red / total, green / total, blue / total), record.art == ArtKey.Mustard)
-            }
+            if (bitmap == null) Neutral else sampleTones(bitmap, record.art == ArtKey.Mustard).also { bitmap.recycle() }
         } finally {
             Trace.endSection()
         }
     }
+
+private fun sampleTones(bitmap: Bitmap, light: Boolean): Tones {
+    var red = 0f
+    var green = 0f
+    var blue = 0f
+    var total = 0f
+    for (y in 0 until bitmap.height) for (x in 0 until bitmap.width) {
+        val pixel = Color(bitmap.getPixel(x, y))
+        val spread = maxOf(pixel.red, pixel.green, pixel.blue) - minOf(pixel.red, pixel.green, pixel.blue)
+        val weight = (spread * spread + .02f) * pixel.alpha
+        red += pixel.red * weight
+        green += pixel.green * weight
+        blue += pixel.blue * weight
+        total += weight
+    }
+    return if (total == 0f) Neutral else contextual(Color(red / total, green / total, blue / total), light)
+}
 
 @Composable
 internal fun WarmCatalogArtwork(records: List<Record>) {
@@ -296,9 +306,8 @@ internal fun WarmCatalogArtwork(records: List<Record>) {
 internal fun CatalogArtwork(drawable: Int, modifier: Modifier = Modifier, url: String? = null) {
     val bitmap = artworkCache[drawable]
     if (url != null) {
-        // Official cover (DEC-RAES-019) through Coil's memory and disk cache; the generated art shows while loading or on error.
-        val generated = if (bitmap == null) painterResource(drawable) else remember(bitmap) { BitmapPainter(bitmap) }
-        AsyncImage(url, null, modifier, placeholder = generated, error = generated, contentScale = ContentScale.Crop)
+        val placeholder = ColorPainter(FloatingTokens.missingArtwork.container)
+        AsyncImage(url, null, modifier, placeholder = placeholder, error = placeholder, contentScale = ContentScale.Crop)
     } else if (bitmap == null) {
         Image(painterResource(drawable), null, modifier, contentScale = ContentScale.Crop)
     } else {
@@ -309,9 +318,29 @@ internal fun CatalogArtwork(drawable: Int, modifier: Modifier = Modifier, url: S
 @Composable
 internal fun tones(record: Record?, fallback: Tones = Neutral): Tones {
     val resources = LocalResources.current
-    val raw by produceState(record?.let { paletteCache[artDrawable(it.art)] } ?: fallback, record, fallback) {
-        value = if (record == null) fallback else paletteCache[artDrawable(record.art)] ?: withContext(Dispatchers.Default) {
-            loadTones(resources, record)
+    val context = LocalContext.current
+    val url = record?.artworkUrl
+    val cached = if (url == null) record?.let { paletteCache[artDrawable(it.art)] }
+        else synchronized(remotePaletteCache) { remotePaletteCache[url] }
+    val raw by key(record, fallback) {
+        produceState(cached ?: fallback, record, fallback) {
+            value = when {
+                cached != null -> cached
+                url != null -> {
+                    val request = ImageRequest.Builder(context).data(url).size(48).allowHardware(false).build()
+                    val result = context.imageLoader.execute(request) as? SuccessResult
+                    if (result == null) fallback else withContext(Dispatchers.Default) {
+                        sampleTones(result.image.toBitmap(), light = false).also {
+                            synchronized(remotePaletteCache) {
+                                if (remotePaletteCache.size >= 64) remotePaletteCache.remove(remotePaletteCache.keys.first())
+                                remotePaletteCache[url] = it
+                            }
+                        }
+                    }
+                }
+                record != null -> withContext(Dispatchers.Default) { loadTones(resources, record) }
+                else -> fallback
+            }
         }
     }
     if (PlaybackProbe.arm == PlaybackProbe.Arm.Color) return raw

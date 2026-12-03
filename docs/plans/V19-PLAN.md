@@ -29,3 +29,11 @@ Ao fechar a V19, gerar e instalar um APK de debug de uso com `RESONANCE_YTM_PILO
 - Conferir busca no YouTube Music, resultados com capas oficiais e fallback tonal quando uma capa está indisponível.
 - Reproduzir uma faixa no aparelho e conferir pausa, retomada, avanço e fila. Registrar separadamente o resultado anônimo e o resultado após o login.
 - Confirmar que a opção de login aparece no build de debug. Felipe faz o login Google manualmente na WebView e testa busca, capas e áudio com a própria sessão. A validação automatizada usa apenas dados e sessões de teste.
+
+## Validação dos provedores
+
+O MusicBrainz fornece metadados de lançamentos, artistas e faixas. A busca no YouTube Music fornece faixas e capas oficiais atrás da flag do piloto. Para tocar uma faixa a partir de um lançamento do MusicBrainz, a V19 exige correspondência de título, crédito de artista e duração e recusa resultados ambíguos. A biblioteca persiste playlists locais em Room. O filtro Playlists de Buscar usa o contrato de playlists remotas do provedor de debug e carrega o detalhe por identificador, com paginação. A sessão real inicia com a fila vazia. O histórico aparece após a reprodução avançar.
+
+A biblioteca usa Room com migração dos identificadores de favoritos do armazenamento anterior. Favoritos reais guardam metadados locais para consulta offline. Playlists locais podem ser criadas a partir do menu de uma faixa e preservam a ordem de inclusão. O piloto usa os resultados reais em Início, Buscar e Fila. As rotas de fixture e o APK de regressão continuam usando o catálogo determinístico.
+
+A tela de Letras lê versos com marcação em milissegundos na validação com material original. No piloto, faixas reais exibem a indisponibilidade de Letras até a aprovação da fonte de conteúdo.

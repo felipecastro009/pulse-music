@@ -173,7 +173,7 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
         val family = destination.substringBefore('/')
         if (family == "tab") selectTab(destination.substringAfter('/').toInt())
         else {
-            val target = if (family in listOf("record", "artist", "popular", "mb-record", "mb-artist"))
+            val target = if (family in listOf("record", "artist", "popular", "mb-record", "mb-artist", "local-playlist", "ytm-playlist"))
                 "catalog/${selected ?: 0}/$destination" else destination
             nav.navigate(target) { launchSingleTop = true }
         }
@@ -184,15 +184,15 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
     val detailRecord = entry?.arguments?.getString("id")?.let { id -> model.catalog.records.find { it.id == id } }
     val browseVisible = selected != null
     val artistHero = route == "artist/{id}" && detailRecord != null
-    val track = playback.track
+    val track = playback.queue.getOrNull(playback.index)
     val paletteRecord = remember(track) {
-        track.artwork?.let { art ->
+        track?.artwork?.let { art ->
             if (track.record.id == "mostarda" && track.record == model.catalog.records[1]) track.record
             else track.record.copy(art = art)
         }
     }
     val playerTones = tones(paletteRecord, FloatingTokens.missingArtwork)
-    val mediaLoaded = playback.hasStarted || PlaybackProbe.enabled
+    val mediaLoaded = playback.hasStarted || (PlaybackProbe.enabled && track != null)
     val frame = if (route == "lyrics") playerTones else tones(detailRecord)
     val density = LocalDensity.current
     val imeVisible = WindowInsets.ime.getBottom(density) > 0
@@ -350,9 +350,17 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                                             records = model.catalog.records.take(3),
                                             recommendations = if (fixture == "home-empty") emptyList() else DemoFixtures(model.catalog).run { listOf(longTitle, missingArtwork, blue) },
                                             playTrack = { model.play(listOf(it)) })
-                                        else Home(open, { model.play(model.catalog.tracksFor(it)) }, catalog = model.catalog,
-                                            pilot = model.remote != null, trending = model.trending.collectAsStateWithLifecycle().value,
-                                            retryTrending = model::refreshTrending)
+                                        else {
+                                            val history by model.listeningHistory.collectAsStateWithLifecycle()
+                                            Home(open, { model.play(model.catalog.tracksFor(it)) },
+                                                sections = if (model.realPlayback) listOf(HomeSection.Tracks, HomeSection.Releases)
+                                                    else listOf(HomeSection.Recent, HomeSection.Releases, HomeSection.Mixes, HomeSection.Artists),
+                                                catalog = model.catalog, recommendations = history.take(6),
+                                                playTrack = { model.play(listOf(it)) }, realPlayback = model.realPlayback,
+                                                signedIn = model.ytmSession?.signedIn?.collectAsStateWithLifecycle()?.value,
+                                                pilot = model.remote != null, trending = model.trending.collectAsStateWithLifecycle().value,
+                                                retryTrending = model::refreshTrending)
+                                        }
                                         1 -> Search(model, playback, saved, open)
                                         2 -> Library(model, playback, saved, open)
                                     }
@@ -369,6 +377,16 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                             for (kind in listOf("mb-record", "mb-artist")) composable("catalog/$tab/$kind/{id}") { screen ->
                                 RemoteDetail(screen.arguments?.getString("id").orEmpty(), kind == "mb-artist", model, back, open, frame)
                             }
+                            composable("catalog/$tab/ytm-playlist/{id}") { screen ->
+                                screen.arguments?.getString("id")?.let { id ->
+                                    RemotePlaylistScreen(id, model, playback, saved, back)
+                                }
+                            }
+                            composable("catalog/$tab/local-playlist/{id}") { screen ->
+                                screen.arguments?.getString("id")?.toLongOrNull()?.let { id ->
+                                    LocalPlaylistScreen(id, model, playback, saved, back)
+                                }
+                            }
                             composable("catalog/$tab/popular/{id}") { screen ->
                                 val record = model.catalog.records.find { it.id == screen.arguments?.getString("id") }
                                 if (record != null) ArtistTracks(record, model, playback, saved, frame, back, open)
@@ -380,13 +398,13 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                                     { open("ytm-login") }, { session?.signOut() })
                             }
                             composable("ytm-login") { model.ytmSession?.let { YouTubeMusicLogin(it, back) } }
-                            composable("queue") { QueueScreen(model, playback, back) }
+                            composable("queue") { if (mediaLoaded) QueueScreen(model, playback, back) }
                             composable("lyrics") {
-                                LyricsScreen(model, playback, { if (!nav.popBackStack()) open("tab/0") }, frame,
+                                if (mediaLoaded) LyricsScreen(model, playback, { if (!nav.popBackStack()) open("tab/0") }, frame,
                                     when (fixture) {
                                         "lyrics-plain" -> LyricsPresentation.Plain
                                         "lyrics-missing" -> LyricsPresentation.Unavailable
-                                        else -> LyricsPresentation.Synced
+                                        else -> null
                                     })
                             }
                             composable("fixture") {

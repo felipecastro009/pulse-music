@@ -168,4 +168,8 @@
     <string name="home_releases_offline">Connect to the internet to see releases.</string>
     <string name="home_releases_error">Could not load releases.</string>
     <string name="home_release_untitled">Untitled release</string>
+    <string name="add_to_playlist">Add to playlist</string>
+    <string name="new_playlist_name">New playlist name</string>
+    <string name="create_playlist">Create playlist</string>
+    <string name="remove_from_playlist">Remove from playlist</string>
 </resources>

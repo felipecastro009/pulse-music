@@ -7,6 +7,12 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.distinctUntilChangedBy
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.io.File
 import java.util.Calendar
@@ -48,7 +54,8 @@ class MusicModel @JvmOverloads constructor(
     // Real Media3 engine only when the debug flag is on; it plays "ytm:" tracks from the provider and
     // other tracks from local files at filesDir/audio/<track id>.
     private val transport = if (!simulatedFixture && BuildConfig.REAL_PLAYBACK) Media3Transport(application) else null
-    private val engine: PlaybackController = SimulatedPlaybackEngine(viewModelScope, catalog).let { queue ->
+    val realPlayback = transport != null
+    private val engine: PlaybackController = SimulatedPlaybackEngine(viewModelScope, catalog, startEmpty = realPlayback).let { queue ->
         transport?.let { TransportPlaybackEngine(viewModelScope, queue, it) { track ->
             if (track.id.startsWith(YTM_PREFIX)) ytm?.streamUrl(track)
             else File(application.filesDir, "audio/${track.id}").takeIf(File::exists)?.toURI()?.toString()
@@ -76,20 +83,54 @@ class MusicModel @JvmOverloads constructor(
     override fun remove(index: Int) = engine.remove(index)
 
     private val preferences = application.getSharedPreferences("library", 0)
-    private val _saved = MutableStateFlow(
-        preferences.getStringSet("saved", setOf("horizonte", "mostarda", "artist-acustico", "neon-0")).orEmpty()
-            .map { typedLibraryKey(it, catalog.records) }.toSet()
-    )
-    val saved = _saved.asStateFlow()
-    private val _recent = MutableStateFlow(preferences.getString("searches", "Cidade à Meia-Noite\nLucas Veloso\nMostarda & Vinil").orEmpty().lines().filter(String::isNotBlank))
+    private val legacyFavorites = preferences
+        .getStringSet("saved", if (BuildConfig.YTM_PILOT) emptySet() else setOf("horizonte", "mostarda", "artist-acustico", "neon-0"))
+        .orEmpty().map { typedLibraryKey(it, catalog.records) }.toSet()
+    private val library = LocalLibrary.get(application, legacyFavorites).dao()
+    private val favorites = library.favorites()
+        .stateIn(viewModelScope, SharingStarted.Eagerly, legacyFavorites.map { LibraryFavorite(it) })
+    val saved = favorites.map { entries -> entries.mapTo(mutableSetOf(), LibraryFavorite::id) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, legacyFavorites)
+    val savedTracks = favorites.map { entries -> entries.mapNotNull { it.snapshot?.let(::libraryTrack) } }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    internal val playlists = library.playlists().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val listeningHistory = library.history().map { entries -> entries.map { libraryTrack(it.snapshot) } }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    init {
+        if (transport != null && !simulatedFixture) viewModelScope.launch {
+            playback.combine(progress) { state, fraction -> state.takeIf { it.playing && fraction > 0f } }
+                .filter { it != null }.map { checkNotNull(it) }
+                .distinctUntilChangedBy { it.entryId to it.track.id }.collect {
+                library.recordPlayback(LibraryHistory(it.track.id, it.track.librarySnapshot(), System.currentTimeMillis()))
+            }
+        }
+    }
+
+    private val _recent = MutableStateFlow(preferences.getString("searches",
+        if (BuildConfig.YTM_PILOT) "" else "Cidade à Meia-Noite\nLucas Veloso\nMostarda & Vinil").orEmpty().lines().filter(String::isNotBlank))
     private val _downloaded = MutableStateFlow(
         preferences.getStringSet("simulated-downloads", emptySet()).orEmpty().toSet()
     )
     val downloaded = _downloaded.asStateFlow()
     val recent = _recent.asStateFlow()
-    fun save(id: String) {
-        _saved.update { if (id in it) it - id else it + id }
-        preferences.edit().putStringSet("saved", _saved.value).apply()
+    fun save(id: String, track: Track? = null) {
+        if (simulatedFixture) return
+        viewModelScope.launch { library.toggleFavorite(LibraryFavorite(id, track?.librarySnapshot())) }
+    }
+
+    internal fun playlistEntries(id: Long) = library.entries(id)
+    fun addToPlaylist(id: Long, track: Track) {
+        viewModelScope.launch { library.addEntry(LocalPlaylistEntry(playlistId = id, snapshot = track.librarySnapshot())) }
+    }
+
+    fun createPlaylist(name: String, track: Track) {
+        if (name.isBlank()) return
+        viewModelScope.launch { library.createPlaylistWithTrack(name.trim(), track.librarySnapshot()) }
+    }
+
+    fun removePlaylistEntry(playlistId: Long, entryId: Long) {
+        viewModelScope.launch { library.removeEntry(playlistId, entryId) }
     }
 
     fun toggleSimulatedDownload(id: String) {

@@ -56,7 +56,7 @@ import kotlinx.coroutines.launch
 internal fun Home(open: (String) -> Unit, play: (Record) -> Unit,
     sections: List<HomeSection> = listOf(HomeSection.Recent, HomeSection.Releases, HomeSection.Mixes, HomeSection.Artists),
     catalog: CatalogRepository, records: List<Record> = catalog.records, recommendations: List<Track> = emptyList(),
-    playTrack: (Track) -> Unit = {},
+    playTrack: (Track) -> Unit = {}, realPlayback: Boolean = false, signedIn: Boolean? = null,
     pilot: Boolean = false, trending: CatalogResult<Record>? = null, retryTrending: () -> Unit = {}
 ) {
     val realReleases = (trending as? CatalogResult.Success)?.items.orEmpty().distinctBy(Record::id)
@@ -77,6 +77,19 @@ internal fun Home(open: (String) -> Unit, play: (Record) -> Unit,
         contentPadding = edge.padding(top = edge.top + 8.dp, bottom = edge.bottom + 16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
+        if (realPlayback) item {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) { Text(stringResource(R.string.nav_home), style = MaterialTheme.typography.titleLarge) }
+                Icon(Icons.Default.NotificationsNone, null, tint = NeutralMuted)
+                if (signedIn != null) {
+                    Glyph(
+                        if (signedIn) Icons.Default.AccountCircle else Icons.Default.PersonOutline,
+                        stringResource(if (signedIn) R.string.ytm_account else R.string.ytm_sign_in),
+                        Neutral.ink
+                    ) { open(if (signedIn) "settings" else "ytm-login") }
+                }
+            }
+        }
         item {
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 16.dp),
@@ -88,9 +101,12 @@ internal fun Home(open: (String) -> Unit, play: (Record) -> Unit,
                         style = MaterialTheme.typography.labelMedium, letterSpacing = 1.sp)
                     Text(stringResource(R.string.greeting), style = MaterialTheme.typography.headlineLarge)
                 }
-                FilledTonalButton(
-                    onClick = { picks.randomOrNull()?.let(play) },
-                    enabled = picks.isNotEmpty(),
+                if (!realPlayback || recommendations.isNotEmpty()) FilledTonalButton(
+                    onClick = {
+                        if (realPlayback) recommendations.randomOrNull()?.let(playTrack)
+                        else picks.randomOrNull()?.let(play)
+                    },
+                    enabled = realPlayback || picks.isNotEmpty(),
                     contentPadding = PaddingValues(horizontal = 10.dp)
                 ) {
                     Icon(Icons.Default.Radio, null, Modifier.size(16.dp))
@@ -99,7 +115,10 @@ internal fun Home(open: (String) -> Unit, play: (Record) -> Unit,
                 }
             }
         }
-        item { Filters(moods, moods[mood]) { mood = moods.indexOf(it) } }
+        if (!realPlayback) item {
+            Filters(moods, moods[mood], icons = listOf(Icons.Default.MusicNote, Icons.Default.Spa,
+                Icons.Default.Bolt, Icons.Default.Headphones)) { mood = moods.indexOf(it) }
+        }
         sections.forEach { section -> when (section) {
             HomeSection.Recent -> {
         item {
@@ -203,8 +222,10 @@ internal fun Home(open: (String) -> Unit, play: (Record) -> Unit,
                     stringResource(R.string.artist_with, "Folk"), catalog.records[2].artist) }
             }
             HomeSection.Tracks -> {
-                item { SectionTitle(stringResource(R.string.track_recommendations)) }
-                if (recommendations.isEmpty()) item {
+                if (!realPlayback || recommendations.isNotEmpty()) item {
+                    SectionTitle(stringResource(if (realPlayback) R.string.listen_again else R.string.track_recommendations))
+                }
+                if (!realPlayback && recommendations.isEmpty()) item {
                     ContentNotice(stringResource(R.string.no_recommendations), stringResource(R.string.no_recommendations_hint))
                 }
                 items(recommendations, key = { "home-${it.id}" }) { track ->
@@ -234,14 +255,18 @@ internal fun SectionTitle(title: String, colors: Tones = Neutral) {
 }
 
 @Composable
-internal fun Filters(labels: List<String>, selected: String, tones: Tones = Neutral, onChange: (String) -> Unit) {
+internal fun Filters(labels: List<String>, selected: String, tones: Tones = Neutral,
+    icons: List<androidx.compose.ui.graphics.vector.ImageVector> = emptyList(), onChange: (String) -> Unit
+) {
     val selectedTone = lerp(tones.container, tones.accent, .18f)
     val labelTone = if (contrast(tones.ink, selectedTone) >= 4.5f) tones.ink else tones.onAccent
     LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        items(labels, key = { it }) { title ->
+        itemsIndexed(labels, key = { _, title -> title }) { index, title ->
+            val icon = icons.getOrNull(index)
             FilterChip(
                 selected = title == selected,
                 onClick = { onChange(title) },
+                leadingIcon = icon?.let { { Icon(it, null, Modifier.size(16.dp)) } },
                 label = { Text(title, style = MaterialTheme.typography.labelMedium) },
                 shapes = FilterChipDefaults.shapes(
                     shape = RoundedCornerShape(12.dp),
@@ -299,6 +324,8 @@ internal fun TrackMenu(
     downloaded: Boolean? = null
 ) {
     var expanded by remember { mutableStateOf(false) }
+    var choosePlaylist by remember { mutableStateOf(false) }
+    if (choosePlaylist) AddToPlaylistDialog(track, model) { choosePlaylist = false }
     Box {
         TrackAction(Icons.Default.MoreVert, stringResource(R.string.options_for, track.title), colors.ink) { expanded = true }
         DropdownMenu(expanded, onDismissRequest = { expanded = false },
@@ -307,7 +334,7 @@ internal fun TrackMenu(
             val key = libraryKey(LibraryKind.Track, track.id)
             DropdownMenuItem(text = { Text(stringResource(if (key in saved) R.string.remove_favorite else R.string.add_favorite)) },
                 leadingIcon = { Icon(Icons.Default.FavoriteBorder, null) }, colors = options,
-                onClick = { model.save(key); expanded = false })
+                onClick = { model.save(key, track); expanded = false })
             if (downloaded != null && track.available) DropdownMenuItem(
                 text = { Text(stringResource(if (downloaded) R.string.remove_simulated_download else R.string.simulate_download)) },
                 leadingIcon = { Icon(Icons.Default.Download, null) }, colors = options,
@@ -316,7 +343,10 @@ internal fun TrackMenu(
             if (track.available) DropdownMenuItem(text = { Text(stringResource(R.string.add_to_queue)) },
                 leadingIcon = { Icon(Icons.Default.Add, null) }, colors = options,
                 onClick = { model.enqueue(track); expanded = false })
-            if (open != null) {
+            if (track.available) DropdownMenuItem(text = { Text(stringResource(R.string.add_to_playlist)) },
+                leadingIcon = { Icon(Icons.Default.PlaylistAdd, null) }, colors = options,
+                onClick = { expanded = false; choosePlaylist = true })
+            if (open != null && !track.id.startsWith(YTM_PREFIX)) {
                 DropdownMenuItem(text = { Text(stringResource(R.string.open_collection)) },
                     leadingIcon = { Icon(Icons.Default.Album, null) }, colors = options,
                     onClick = { expanded = false; open("record/${track.record.id}") })
@@ -345,9 +375,9 @@ internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, o
     val focusManager = LocalFocusManager.current
     val recent by model.recent.collectAsStateWithLifecycle()
     val downloaded by model.downloaded.collectAsStateWithLifecycle()
-    val suggestions = remember(input, recent, focus) {
+    val suggestions = remember(input, recent, focus, model.realPlayback) {
         val term = input.trim()
-        if (!focus) emptyList() else model.catalog.suggestions(term, recent, limit = 2)
+        if (!focus || model.realPlayback) emptyList() else model.catalog.suggestions(term, recent, limit = 2)
     }
     LaunchedEffect(input) {
         if (input.isNotBlank()) delay(MotionSystem.state.toLong())
@@ -365,6 +395,13 @@ internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, o
         val youtube = model.youtube ?: return@LaunchedEffect
         if (query.isNotBlank()) ytmTracks = (youtube.searchTracks(query) as? CatalogResult.Success)?.items.orEmpty()
     }
+    var remotePlaylists by remember { mutableStateOf<CatalogResult<Record>?>(null) }
+    LaunchedEffect(query, filter) {
+        remotePlaylists = null
+        if (query.isNotBlank() && filter == SearchFilter.Playlists) {
+            remotePlaylists = model.youtube?.searchPlaylists(query)
+        }
+    }
     LaunchedEffect(query) {
         remote = null
         val source = model.remote ?: return@LaunchedEffect
@@ -381,7 +418,7 @@ internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, o
         }, label = "resultados") { results ->
             if (results) {
                 val real = remote as? RemoteSearch.Real
-                val simulated = model.remote == null || remote is RemoteSearch.Fallback
+                val simulated = !model.realPlayback && (model.remote == null || remote is RemoteSearch.Fallback)
                 val found = remember(query, model.catalog, real, simulated, ytmTracks) {
                     when {
                         real != null -> CatalogSearch(emptyList(), real.releases, real.artists)
@@ -431,7 +468,8 @@ internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, o
                         }
                     }
                     if ((real != null || simulated) && !sectionTracks && albumsShown.isEmpty() && playlistsShown.isEmpty() && artistsShown.isEmpty()) {
-                        item { SectionTitle(stringResource(R.string.no_results)) }
+                        if (filter != SearchFilter.Playlists || model.youtube == null ||
+                            remotePlaylists == CatalogResult.Empty) item { SectionTitle(stringResource(R.string.no_results)) }
                     }
                     if (sectionTracks) item { SectionTitle(stringResource(R.string.songs)) }
                     items(tracksShown, key = { "faixa-${it.id}" }) { track ->
@@ -477,6 +515,20 @@ internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, o
                             Text(stringResource(R.string.mb_load_more))
                         }
                     }
+                    if (filter == SearchFilter.Playlists && model.youtube != null) {
+                        val remoteItems = (remotePlaylists as? CatalogResult.Success)?.items.orEmpty()
+                        when {
+                            remoteItems.isNotEmpty() -> {
+                                item { SectionTitle(stringResource(R.string.playlists)) }
+                                items(remoteItems, key = { "ytm-playlist-${it.id}" }) { record ->
+                                    RecordRow(record, "ytm-playlist/${record.id}", onOpen, record.artist)
+                                }
+                            }
+                            remotePlaylists == null -> item { LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) }
+                            remotePlaylists == CatalogResult.Empty -> Unit
+                            else -> item { SourceNote(stringResource(R.string.state_unavailable)) }
+                        }
+                    }
                     if (playlistsShown.isNotEmpty()) item { SectionTitle(stringResource(R.string.playlists)) }
                     items(playlistsShown, key = { "playlist-${it.id}" }) { record ->
                         val count = model.catalog.tracksFor(record).size
@@ -497,7 +549,7 @@ internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, o
                             }
                         }
                         items(recent) { value ->
-                            val track = model.catalog.search(value).firstOrNull()
+                            val track = if (model.realPlayback) null else model.catalog.search(value).firstOrNull()
                             ListItem(
                                 leadingContent = {
                                     if (track != null) TrackArtwork(track, Neutral, 36.dp)
@@ -510,8 +562,8 @@ internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, o
                             ) { Text(value, style = MaterialTheme.typography.titleMedium) }
                         }
                     }
-                    item { SectionTitle(stringResource(R.string.explore_genres_moods)) }
-                    val picks = listOf(3, 1, 0, 4, 2, 5)
+                    if (!model.realPlayback) item { SectionTitle(stringResource(R.string.explore_genres_moods)) }
+                    val picks = if (model.realPlayback) emptyList() else listOf(3, 1, 0, 4, 2, 5)
                     items(picks.chunked(2), key = { it.first() }) { pair ->
                         Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             pair.forEach { index ->
@@ -585,8 +637,10 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
     var grid by rememberSaveable { mutableStateOf(false) }
     var alphabetical by rememberSaveable { mutableStateOf(false) }
     val downloaded by model.downloaded.collectAsStateWithLifecycle()
+    val playlists by model.playlists.collectAsStateWithLifecycle()
+    val visiblePlaylists = if (filter in listOf("Tudo", "Playlists")) playlists else emptyList()
     val records = model.catalog.records.filter {
-        libraryKey(LibraryKind.Album, it.id) in saved && when (filter) {
+        !model.realPlayback && libraryKey(LibraryKind.Album, it.id) in saved && when (filter) {
             "Playlists" -> it.id == "mostarda"
             "Álbuns" -> it.id != "mostarda"
             "Artistas", "Favoritas", "Downloads" -> false
@@ -594,7 +648,9 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
         }
     }
     val visibleRecords = if (alphabetical) records.sortedBy { it.name } else records
-    val favorites = model.catalog.tracks.filter { libraryKey(LibraryKind.Track, it.id) in saved }.let { tracks ->
+    val savedTracks by model.savedTracks.collectAsStateWithLifecycle()
+    val favorites = (savedTracks + model.catalog.tracks.filter { !model.realPlayback && libraryKey(LibraryKind.Track, it.id) in saved })
+        .distinctBy(Track::id).let { tracks ->
         if (alphabetical) tracks.sortedBy { it.title } else tracks
     }
     val visibleTracks = when (filter) {
@@ -604,7 +660,7 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
         }
         else -> emptyList()
     }
-    val artists = model.catalog.records.filter { libraryKey(LibraryKind.Artist, it.artist) in saved }.distinctBy { it.artist }.let { entries ->
+    val artists = model.catalog.records.filter { !model.realPlayback && libraryKey(LibraryKind.Artist, it.artist) in saved }.distinctBy { it.artist }.let { entries ->
         if (alphabetical) entries.sortedBy { it.artist } else entries
     }
     val edge = LocalSurfaceContinuity.current
@@ -695,6 +751,13 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
                 }
             }
         }
+        items(visiblePlaylists, key = { "local-playlist-${it.id}" }) { playlist ->
+            ListItem(
+                leadingContent = { Icon(Icons.Default.QueueMusic, null) },
+                modifier = Modifier.clickable { open("local-playlist/${playlist.id}") }.heightIn(min = 48.dp),
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent)
+            ) { Text(playlist.name, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        }
         if (filter == "Tudo" || filter == "Artistas") {
             items(artists, key = { "artist-${it.id}" }) { RecordRow(it, "artist/${it.id}", open, stringResource(R.string.artist), it.artist) }
         }
@@ -707,7 +770,7 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
                 TrackMenu(track, model, saved, Neutral, open, isDownloaded)
             }
         }
-        val empty = records.isEmpty() && (filter !in listOf("Tudo", "Artistas") || artists.isEmpty()) &&
+        val empty = records.isEmpty() && visiblePlaylists.isEmpty() && (filter !in listOf("Tudo", "Artistas") || artists.isEmpty()) &&
             visibleTracks.isEmpty()
         if (empty) item {
             Text(stringResource(if (filter == "Downloads") R.string.library_empty_downloads else R.string.library_empty),
@@ -982,6 +1045,13 @@ internal fun RemoteDetail(id: String, artist: Boolean, model: MusicModel, back: 
     val title = (if (artist) known?.artist ?: releases.firstOrNull()?.artist.orEmpty() else record.name)
         .ifBlank { stringResource(if (artist) R.string.unknown_artist else R.string.home_release_untitled) }
     val metadataOnly = stringResource(R.string.mb_metadata_only)
+    val canResolve = model.realPlayback && model.youtube != null
+    val scope = rememberCoroutineScope()
+    var resolvingId by remember(cacheKey) { mutableStateOf<String?>(null) }
+    var unavailableId by remember(cacheKey) { mutableStateOf<String?>(null) }
+    var artistPage by remember(cacheKey) { mutableStateOf<CatalogResult<Record>?>(null) }
+    var extraReleases by remember(cacheKey) { mutableStateOf(emptyList<Record>()) }
+    var requestingPage by remember(cacheKey) { mutableStateOf(false) }
     val edge = LocalSurfaceContinuity.current
     val list = rememberLazyListState()
     Column(Modifier.fillMaxSize().background(
@@ -1034,7 +1104,7 @@ internal fun RemoteDetail(id: String, artist: Boolean, model: MusicModel, back: 
             }
             if (release != null) {
                 item { SectionTitle(stringResource(R.string.songs), colors) }
-                item { SourceNote(metadataOnly) }
+                if (!canResolve) item { SourceNote(metadataOnly) }
                 itemsIndexed(release.entries, key = { _, entry -> entry.id }) { index, entry ->
                     val track = entry.track
                     ListItem(
@@ -1048,17 +1118,71 @@ internal fun RemoteDetail(id: String, artist: Boolean, model: MusicModel, back: 
                             Text(track.artistLabel.ifBlank { stringResource(R.string.unknown_artist) },
                                 maxLines = 1, overflow = TextOverflow.Ellipsis)
                         },
-                        trailingContent = { Text(track.durationLabel) },
+                        trailingContent = {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(track.durationLabel)
+                                if (canResolve) {
+                                    val label = stringResource(R.string.play_item, track.title)
+                                    IconButton(
+                                        enabled = resolvingId == null,
+                                        onClick = {
+                                            val provider = model.youtube ?: return@IconButton
+                                            resolvingId = entry.id
+                                            unavailableId = null
+                                            scope.launch {
+                                                try {
+                                                    val query = listOf(track.title, track.artistLabel, record.name).joinToString(" ")
+                                                    val results = (provider.searchTracks(query) as? CatalogResult.Success)?.items.orEmpty()
+                                                    val matched = matchingRecording(track, results)
+                                                    if (matched == null) unavailableId = entry.id else model.play(listOf(matched))
+                                                } finally {
+                                                    resolvingId = null
+                                                }
+                                            }
+                                        }
+                                    ) {
+                                        if (resolvingId == entry.id) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                                        else Icon(Icons.Default.PlayArrow, label)
+                                    }
+                                }
+                            }
+                        },
                         colors = ListItemDefaults.colors(containerColor = Color.Transparent, headlineColor = colors.ink,
                             supportingColor = colors.ink, trailingIconColor = colors.ink)
                     )
+                    if (unavailableId == entry.id) SourceNote(stringResource(R.string.track_unavailable, track.title))
                 }
             }
             if (releases.isNotEmpty()) {
                 item { SectionTitle(stringResource(R.string.albums_singles), colors) }
-                items(releases, key = { "mb-álbum-${it.id}" }) { item ->
+                items((releases + extraReleases).distinctBy(Record::id), key = { "mb-álbum-${it.id}" }) { item ->
                     RecordRow(item, "mb-record/${item.id}", { model.remoteRecords[item.id] = item; open(it) },
                         stringResource(R.string.album_with, metadataOnly))
+                }
+                val next = when (artistPage) {
+                    CatalogResult.Empty -> null
+                    is CatalogResult.Success -> (artistPage as CatalogResult.Success).next
+                    else -> (state as? CatalogResult.Success<*>)?.next
+                }
+                if (next != null) item {
+                    TextButton(enabled = !requestingPage, onClick = {
+                        val source = model.remote ?: return@TextButton
+                        requestingPage = true
+                        scope.launch {
+                            try {
+                                when (val page = source.artistReleases(id, next, 25)) {
+                                    is CatalogResult.Success -> {
+                                        extraReleases = extraReleases + page.items
+                                        artistPage = page
+                                    }
+                                    CatalogResult.Empty -> artistPage = page
+                                    else -> Unit
+                                }
+                            } finally {
+                                requestingPage = false
+                            }
+                        }
+                    }) { Text(stringResource(R.string.mb_load_more)) }
                 }
             }
         }
