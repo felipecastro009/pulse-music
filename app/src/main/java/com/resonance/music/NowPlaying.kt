@@ -300,7 +300,55 @@ internal fun Player(
             label = "player-ambient-phase"
         ).value
     } else 0f
+    val coverStyle by model.playerCoverStyle.collectAsStateWithLifecycle()
+    val immersiveCover = coverStyle == PlayerCoverStyle.Immersive && !videoMode
     Box(Modifier.fillMaxSize()) {
+        // Optional Immersive full-bleed artwork melting into dominant surface color
+        if (immersiveCover && progress > .15f) {
+            Box(
+                Modifier.fillMaxWidth()
+                    .fillMaxHeight(0.58f)
+                    .align(Alignment.TopCenter)
+                    .graphicsLayer {
+                        scaleX = queueDepthScale
+                        scaleY = queueDepthScale
+                        alpha = chrome * queueDepthAlpha
+                    }
+                    .then(panelClip)
+            ) {
+                Crossfade(
+                    track.artwork to track.record.artworkUrl,
+                    animationSpec = if (MotionSystem.reducedMotion()) snap() else tween(MotionSystem.color),
+                    label = "immersive-player-art"
+                ) { (art, url) ->
+                    PlaybackArtwork(art, Modifier.fillMaxSize(), 0.dp, colors, url)
+                }
+                // Top scrim for guaranteed contrast behind status bar & header pills
+                Box(
+                    Modifier.fillMaxWidth()
+                        .fillMaxHeight(0.28f)
+                        .align(Alignment.TopCenter)
+                        .background(
+                            Brush.verticalGradient(
+                                0f to Color.Black.copy(alpha = .38f),
+                                1f to Color.Transparent
+                            )
+                        )
+                )
+                // Bottom 4-stop smooth melt into dominant surface color
+                Box(
+                    Modifier.fillMaxSize()
+                        .background(
+                            Brush.verticalGradient(
+                                0.36f to Color.Transparent,
+                                0.66f to colors.surface.copy(alpha = .72f),
+                                0.88f to colors.surface.copy(alpha = .96f),
+                                1f to colors.surface
+                            )
+                        )
+                )
+            }
+        }
         // Subtle live ambient breathing halos driven by artwork palette (stops when paused or reduced motion)
         if (progress > .35f) {
             Canvas(Modifier.fillMaxSize().then(panelClip).graphicsLayer { alpha = chrome * .85f }) {
@@ -530,7 +578,7 @@ internal fun Player(
                             else Color.Transparent
                         )
                         .then(
-                            if (videoMode) Modifier
+                            if (videoMode || immersiveCover) Modifier
                             else Modifier
                                 .background(Brush.verticalGradient(listOf(lerp(colors.surface, colors.container, .28f), colors.highlight)))
                                 .padding(artworkSize * .035f)
@@ -538,7 +586,7 @@ internal fun Player(
                         .then(modifier)
                         .onGloballyPositioned { coverBounds(it.resonanceBounds()) }
                     ) {
-                        if (!sharedArtwork) {
+                        if (!sharedArtwork && !immersiveCover) {
                             Crossfade(
                                 track.artwork to track.record.artworkUrl,
                                 animationSpec = if (reducedMotion) snap() else tween(MotionSystem.color),

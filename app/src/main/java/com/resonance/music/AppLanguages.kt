@@ -45,10 +45,13 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.CleaningServices
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.CropSquare
 import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.filled.Wallpaper
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Public
@@ -135,6 +138,8 @@ internal object AppLanguages {
         selectMarket: (String) -> Unit,
         themeMode: ThemeMode = ThemeMode.Dark,
         selectTheme: (ThemeMode) -> Unit = {},
+        playerCoverStyle: PlayerCoverStyle = PlayerCoverStyle.Studio,
+        selectPlayerCoverStyle: (PlayerCoverStyle) -> Unit = {},
         sleepSeconds: Int? = null,
         setSleepTimer: (Int?) -> Unit = {},
         playbackSpeed: Float = 1f,
@@ -178,6 +183,7 @@ internal object AppLanguages {
         var geminiInput by remember { mutableStateOf("") }
         var geminiTesting by remember { mutableStateOf(false) }
         var geminiStatus by remember { mutableStateOf<Pair<Boolean, String?>?>(null) }
+        var showGeminiInfo by remember { mutableStateOf(false) }
         val listState = rememberLazyListState()
         var sectionIndex = 0
         fun nextIndex(): String {
@@ -302,6 +308,63 @@ internal object AppLanguages {
                                             .selectable(selected, interactionSource = interaction, indication = ripple(), role = Role.RadioButton) {
                                                 haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                                                 selectTheme(mode)
+                                            }
+                                            .padding(horizontal = 8.dp, vertical = 10.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(icon, null, Modifier.size(18.dp), fgColor)
+                                        Text(
+                                            label,
+                                            color = fgColor,
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                            }
+                            HorizontalDivider(Modifier.padding(vertical = 2.dp), thickness = Dp.Hairline, color = Neutral.ink.copy(alpha = .09f))
+                            Text(
+                                stringResource(R.string.settings_player_cover_style),
+                                color = Neutral.ink,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            val coverOptions = listOf(
+                                Triple(PlayerCoverStyle.Studio, stringResource(R.string.settings_cover_studio), Icons.Default.CropSquare),
+                                Triple(PlayerCoverStyle.Immersive, stringResource(R.string.settings_cover_immersive), Icons.Default.Wallpaper)
+                            )
+                            Row(
+                                Modifier.fillMaxWidth()
+                                    .clip(RoundedCornerShape(RadiusTokens.pill))
+                                    .background(Neutral.surface)
+                                    .padding(4.dp),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                coverOptions.forEach { (style, label, icon) ->
+                                    val selected = playerCoverStyle == style
+                                    val interaction = remember { MutableInteractionSource() }
+                                    val bgColor by androidx.compose.animation.animateColorAsState(
+                                        if (selected) Neutral.selected else Neutral.surface,
+                                        segSpec,
+                                        label = "cover-seg-bg"
+                                    )
+                                    val fgColor by androidx.compose.animation.animateColorAsState(
+                                        if (selected) Neutral.accent else Neutral.ink.copy(alpha = .78f),
+                                        segSpec,
+                                        label = "cover-seg-fg"
+                                    )
+                                    Row(
+                                        Modifier.weight(1f)
+                                            .heightIn(min = 48.dp)
+                                            .tactilePress(interaction, .96f)
+                                            .clip(RoundedCornerShape(RadiusTokens.pill))
+                                            .background(bgColor)
+                                            .selectable(selected, interactionSource = interaction, indication = ripple(), role = Role.RadioButton) {
+                                                haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                                                selectPlayerCoverStyle(style)
                                             }
                                             .padding(horizontal = 8.dp, vertical = 10.dp),
                                         horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
@@ -497,6 +560,51 @@ internal object AppLanguages {
                                         stringResource(if (geminiConfigured) R.string.ai_status_ready else R.string.ai_status_off),
                                         color = if (geminiConfigured) Neutral.accent else NeutralMuted,
                                         style = MaterialTheme.typography.bodySmall
+                                    )
+                                }
+                                IconButton(
+                                    onClick = {
+                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        showGeminiInfo = !showGeminiInfo
+                                    },
+                                    modifier = Modifier.size(48.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Default.Info,
+                                        contentDescription = stringResource(R.string.ai_info_label),
+                                        tint = if (showGeminiInfo) Neutral.accent else NeutralMuted
+                                    )
+                                }
+                            }
+                            AnimatedVisibility(
+                                visible = showGeminiInfo,
+                                enter = if (MotionSystem.reducedMotion()) androidx.compose.animation.fadeIn(androidx.compose.animation.core.snap())
+                                    else androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(MotionSystem.state)) +
+                                        androidx.compose.animation.expandVertically(androidx.compose.animation.core.tween(MotionSystem.state)),
+                                exit = if (MotionSystem.reducedMotion()) androidx.compose.animation.fadeOut(androidx.compose.animation.core.snap())
+                                    else androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(MotionSystem.feedback)) +
+                                        androidx.compose.animation.shrinkVertically(androidx.compose.animation.core.tween(MotionSystem.feedback))
+                            ) {
+                                val tipShape = RoundedCornerShape(14.dp)
+                                Column(
+                                    Modifier.fillMaxWidth()
+                                        .clip(tipShape)
+                                        .background(Neutral.surface)
+                                        .border(1.dp, Neutral.accent.copy(alpha = .24f), tipShape)
+                                        .padding(14.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Text(
+                                        stringResource(R.string.ai_info_label),
+                                        color = Neutral.accent,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                    Text(
+                                        stringResource(R.string.ai_info_tooltip),
+                                        color = Neutral.ink.copy(alpha = .86f),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        lineHeight = 19.sp
                                     )
                                 }
                             }

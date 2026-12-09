@@ -140,6 +140,18 @@ class MusicModel @JvmOverloads constructor(
         _themeMode.value = mode
     }
 
+    private val _playerCoverStyle = MutableStateFlow(
+        runCatching { PlayerCoverStyle.valueOf(homePreferences.getString("player_cover_style", PlayerCoverStyle.Studio.name).orEmpty()) }
+            .getOrDefault(PlayerCoverStyle.Studio)
+    )
+    val playerCoverStyle = _playerCoverStyle.asStateFlow()
+
+    fun setPlayerCoverStyle(style: PlayerCoverStyle) {
+        if (style == _playerCoverStyle.value) return
+        homePreferences.edit().putString("player_cover_style", style.name).apply()
+        _playerCoverStyle.value = style
+    }
+
     private val _homeModuleOrder = MutableStateFlow(
         homePreferences.getString("home_module_order", null)
             ?.split(",")

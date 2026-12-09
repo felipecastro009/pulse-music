@@ -902,6 +902,7 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                                 val sleepSeconds by model.sleepTimerSeconds.collectAsStateWithLifecycle()
                                 val playbackSpeed by model.playbackSpeed.collectAsStateWithLifecycle()
                                 val geminiConfigured by model.geminiConfigured.collectAsStateWithLifecycle()
+                                val playerCoverStyle by model.playerCoverStyle.collectAsStateWithLifecycle()
                                 AppLanguages.Settings(
                                     activity = activity,
                                     back = back,
@@ -912,6 +913,8 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                                     selectMarket = model::setMarket,
                                     themeMode = themeMode,
                                     selectTheme = model::setThemeMode,
+                                    playerCoverStyle = playerCoverStyle,
+                                    selectPlayerCoverStyle = model::setPlayerCoverStyle,
                                     sleepSeconds = sleepSeconds,
                                     setSleepTimer = model::setSleepTimer,
                                     playbackSpeed = playbackSpeed,

@@ -141,6 +141,7 @@ internal data class Tones(val surface: Color, val container: Color, val ink: Col
 }
 
 enum class ThemeMode { System, Dark, Light }
+enum class PlayerCoverStyle { Studio, Immersive }
 
 internal val NeutralDark = Tones(Color(0xFF111318), Color(0xFF252932), Color(0xFFE2E2E9), Color(0xFFA8C7FA), Color(0xFF083063))
 internal val NeutralLight = Tones(Color(0xFFECEADF), Color(0xFFF7F5EE), Color(0xFF1A1715), Color(0xFF1D49C8), Color(0xFFFFFFFF))

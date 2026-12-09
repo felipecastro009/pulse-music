@@ -2,6 +2,15 @@
 
 All notable changes to **Pulse Music** are documented here.
 
+## [v0.3-alpha] — 2026-12-09
+
+### Added
+- **Player Cover Style (`Studio` | `Immersive`):** new selector in **Settings → Appearance** letting you pick between the centered framed Studio cover (default) and an edge-to-edge full-bleed Immersive cover melting into the dominant surface color, with top contrast scrim and clean handoff to `16:9` video mode.
+- **Gemini API Info Tooltip:** added an interactive `(i)` button in **Settings → Advanced & AI** explaining what the optional Gemini API key currently unlocks (live lyric translation, Home discovery, podcast summaries, and AI-assisted search).
+
+### Changed
+- **Cleaner Screen Eyebrows:** removed repetitive `· STUDIO` suffixes from Podcasts, Search, Library, and Welcome headers across all 7 languages (`325/325` strings at 100% parity).
+
 ## [v0.2-alpha] — 2026-12-09
 
 ### Added
