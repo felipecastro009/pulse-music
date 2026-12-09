@@ -261,6 +261,7 @@ internal fun parseJson(text: String): Any? = JsonReader(text).run {
 
 private class JsonReader(private val s: String) {
     var i = 0
+    private var depth = 0
 
     fun skipWs() { while (i < s.length && s[i].isWhitespace()) i++ }
 
@@ -268,14 +269,24 @@ private class JsonReader(private val s: String) {
         skipWs()
         if (i >= s.length) invalid()
         return when (s[i]) {
-            '{' -> obj()
-            '[' -> arr()
+            '{' -> {
+                if (++depth > MAX_DEPTH) invalid()
+                try { obj() } finally { depth-- }
+            }
+            '[' -> {
+                if (++depth > MAX_DEPTH) invalid()
+                try { arr() } finally { depth-- }
+            }
             '"' -> str()
             't' -> word("true", true)
             'f' -> word("false", false)
             'n' -> word("null", null)
             else -> num()
         }
+    }
+
+    private companion object {
+        const val MAX_DEPTH = 64
     }
 
     private fun word(w: String, v: Any?): Any? {

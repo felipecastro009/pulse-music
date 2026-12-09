@@ -45,9 +45,17 @@ private const val LOGIN_URL = "https://accounts.google.com/ServiceLogin?continue
 
 /** Removes every WebView cookie and web storage entry, so the session survives only in the encrypted store. */
 internal fun clearWebSession() {
-    CookieManager.getInstance().removeAllCookies(null)
-    CookieManager.getInstance().flush()
+    val cm = CookieManager.getInstance()
+    cm.removeAllCookies { cm.flush() }
     WebStorage.getInstance().deleteAllData()
+}
+
+private fun isAllowedLoginHost(host: String): Boolean {
+    val h = host.lowercase()
+    return h == "youtube.com" || h.endsWith(".youtube.com") ||
+        h == "google.com" || h.endsWith(".google.com") ||
+        h == "gstatic.com" || h.endsWith(".gstatic.com") ||
+        h == "googleapis.com" || h.endsWith(".googleapis.com")
 }
 
 @SuppressLint("SetJavaScriptEnabled")
@@ -105,6 +113,9 @@ internal fun YouTubeMusicLogin(session: YouTubeMusicSession, back: () -> Unit) {
             onRelease = { view ->
                 webView = null
                 view.stopLoading()
+                view.clearCache(true)
+                view.clearHistory()
+                clearWebSession()
                 view.resumeTimers()
                 view.destroy()
             },
@@ -115,6 +126,9 @@ internal fun YouTubeMusicLogin(session: YouTubeMusicSession, back: () -> Unit) {
                     )
                     settings.javaScriptEnabled = true
                     settings.domStorageEnabled = true
+                    settings.allowFileAccess = false
+                    settings.allowContentAccess = false
+                    settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
                     // Google blocks sign-in from user agents flagged as embedded web views.
                     settings.userAgentString = settings.userAgentString.replace("; wv", "")
                     CookieManager.getInstance().setAcceptCookie(true)
@@ -126,9 +140,10 @@ internal fun YouTubeMusicLogin(session: YouTubeMusicSession, back: () -> Unit) {
                         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                             check()
                             if (finishing) return true
-                            // App-link schemes (intent://, vnd.youtube://) would dead-end: stay on YouTube Music.
-                            val scheme = request.url.scheme ?: return false
-                            if (scheme != "http" && scheme != "https") {
+                            // Only allow HTTPS navigations on Google / YouTube auth domains.
+                            val scheme = request.url.scheme?.lowercase()
+                            val host = request.url.host.orEmpty()
+                            if (scheme != "https" || !isAllowedLoginHost(host)) {
                                 view.loadUrl("https://music.youtube.com/")
                                 return true
                             }
@@ -141,9 +156,9 @@ internal fun YouTubeMusicLogin(session: YouTubeMusicSession, back: () -> Unit) {
                             check()
                             if (finishing) return
                             // Signed in but left on another YouTube or Google page: hop to Music so its cookies get set.
-                            val host = android.net.Uri.parse(url).host.orEmpty()
+                            val host = android.net.Uri.parse(url).host.orEmpty().lowercase()
                             val cm = CookieManager.getInstance()
-                            val strayYouTube = host.endsWith("youtube.com") && host != "music.youtube.com" &&
+                            val strayYouTube = (host == "youtube.com" || host.endsWith(".youtube.com")) && host != "music.youtube.com" &&
                                 cm.getCookie("https://www.youtube.com")?.contains("SID=") == true
                             val strayGoogle = (host == "myaccount.google.com" || host == "www.google.com") &&
                                 cm.getCookie("https://accounts.google.com")?.contains("SID=") == true

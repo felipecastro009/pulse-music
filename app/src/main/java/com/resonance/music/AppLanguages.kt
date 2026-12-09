@@ -6,20 +6,92 @@ import android.content.Context
 import android.content.res.Configuration
 import android.os.Build
 import android.os.LocaleList
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Checkbox
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccountCircle
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Bedtime
+import androidx.compose.material.icons.filled.BrightnessAuto
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.CleaningServices
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.LightMode
+import androidx.compose.material.icons.filled.Public
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import kotlinx.coroutines.launch
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlin.math.abs
 
 internal object AppLanguages {
     private val languages = linkedMapOf(
@@ -51,61 +123,738 @@ internal object AppLanguages {
         }
     }
 
+    @OptIn(ExperimentalMaterial3Api::class)
     @Composable
-    fun Settings(activity: Activity, back: () -> Unit, signedIn: Boolean?, signIn: () -> Unit, signOut: () -> Unit,
-        market: String, selectMarket: (String) -> Unit, rhythms: Set<String>, toggleRhythm: (String) -> Unit
+    fun Settings(
+        activity: Activity,
+        back: () -> Unit,
+        signedIn: Boolean?,
+        signIn: () -> Unit,
+        signOut: () -> Unit,
+        market: String,
+        selectMarket: (String) -> Unit,
+        themeMode: ThemeMode = ThemeMode.Dark,
+        selectTheme: (ThemeMode) -> Unit = {},
+        sleepSeconds: Int? = null,
+        setSleepTimer: (Int?) -> Unit = {},
+        playbackSpeed: Float = 1f,
+        setPlaybackSpeed: (Float) -> Unit = {},
+        clearCache: () -> Unit = {},
+        geminiConfigured: Boolean = false,
+        saveGeminiKey: (String) -> Boolean = { false },
+        clearGeminiKey: () -> Unit = {},
+        testGeminiKey: suspend (String?) -> Pair<Boolean, String?> = { false to null },
+        accountProfile: AccountProfile? = null
     ) {
-        val active = selected(activity)
+        val activeLang = selected(activity)
         val edge = LocalSurfaceContinuity.current
-        val options = listOf("" to stringResource(R.string.system_language)) + languages.toList()
-        Column {
+        val haptics = LocalHapticFeedback.current
+        val scope = rememberCoroutineScope()
+        val langOptions = listOf("" to stringResource(R.string.system_language)) + languages.toList()
+        val activeLangLabel = langOptions.firstOrNull { it.first == activeLang }?.second ?: stringResource(R.string.system_language)
+        val displayLocale = activity.resources.configuration.locales[0]
+        val globalLabel = stringResource(R.string.home_market_global)
+        val activeMarketLabel = remember(market, displayLocale, globalLabel) {
+            if (market.isBlank()) "${countryFlag("")} $globalLabel"
+            else {
+                val name = java.util.Locale.Builder().setRegion(market).build().getDisplayCountry(displayLocale)
+                "${countryFlag(market)} $name"
+            }
+        }
+        var showLanguages by remember { mutableStateOf(false) }
+        var showRegions by remember { mutableStateOf(false) }
+        var cacheCleared by remember { mutableStateOf(false) }
+        var selectedSleepPreset by remember { mutableStateOf<Int?>(null) }
+        LaunchedEffect(sleepSeconds) {
+            if (sleepSeconds == null) selectedSleepPreset = null
+        }
+        LaunchedEffect(cacheCleared) {
+            if (cacheCleared) {
+                kotlinx.coroutines.delay(3000)
+                cacheCleared = false
+            }
+        }
+        var geminiInput by remember { mutableStateOf("") }
+        var geminiTesting by remember { mutableStateOf(false) }
+        var geminiStatus by remember { mutableStateOf<Pair<Boolean, String?>?>(null) }
+        val listState = rememberLazyListState()
+        var sectionIndex = 0
+        fun nextIndex(): String {
+            sectionIndex += 1
+            return sectionIndex.toString().padStart(2, '0')
+        }
+
+        Column(Modifier.fillMaxSize().background(Neutral.surface)) {
             ContentTopBar(stringResource(R.string.settings), Neutral, back)
-            androidx.compose.foundation.lazy.LazyColumn(Modifier.selectableGroup(), contentPadding = edge.padding(top = 0.dp)) {
-                item { ListItem(headlineContent = { Text(stringResource(R.string.language)) }) }
-                options.forEach { (tag, name) ->
-                    item(key = tag) {
-                        ListItem(
-                            headlineContent = { Text(name) },
-                            trailingContent = { RadioButton(selected = tag == active, onClick = null) },
-                            modifier = Modifier.fillMaxWidth().selectable(tag == active, role = Role.RadioButton) { select(activity, tag) }
-                        )
-                    }
-                }
-                item { SectionTitle(stringResource(R.string.home_market_setting)) }
-                listOf("BR", "PT", "US", "").forEach { region ->
-                    item(key = "market-$region") {
-                        val label = if (region.isEmpty()) stringResource(R.string.home_market_global)
-                            else java.util.Locale.Builder().setRegion(region).build()
-                                .getDisplayCountry(activity.resources.configuration.locales[0])
-                        ListItem(
-                            headlineContent = { Text(label) },
-                            trailingContent = { RadioButton(selected = region == market, onClick = null) },
-                            modifier = Modifier.fillMaxWidth().selectable(region == market, role = Role.RadioButton) { selectMarket(region) }
-                        )
-                    }
-                }
-                item { SectionTitle(stringResource(R.string.home_rhythms_setting)) }
-                listOf("MPB", "Samba", "Jazz", "Rock").forEach { rhythm ->
-                    item(key = "rhythm-$rhythm") {
-                        ListItem(
-                            headlineContent = { Text(rhythm) },
-                            trailingContent = { Checkbox(checked = rhythm in rhythms, onCheckedChange = null) },
-                            modifier = Modifier.fillMaxWidth().clickable { toggleRhythm(rhythm) }
-                        )
-                    }
-                }
-                // Debug-only YouTube Music account (DEC-RAES-017); null hides it.
+            LazyColumn(
+                Modifier.fillMaxSize().scrollAwareContinuity(listState),
+                state = listState,
+                contentPadding = edge.padding(top = 8.dp, bottom = edge.bottom + 24.dp),
+                verticalArrangement = Arrangement.spacedBy(18.dp)
+            ) {
                 if (signedIn != null) {
-                    item { ListItem(headlineContent = { Text(stringResource(R.string.ytm_account)) }) }
-                    item(key = "ytm-session") {
-                        ListItem(
-                            headlineContent = { Text(stringResource(if (signedIn) R.string.ytm_sign_out else R.string.ytm_sign_in)) },
-                            supportingContent = { Text(stringResource(if (signedIn) R.string.ytm_signed_in else R.string.ytm_signed_out)) },
-                            modifier = Modifier.fillMaxWidth().clickable(onClick = if (signedIn) signOut else signIn)
+                    val idx = nextIndex()
+                    item("account-card") {
+                        val avatarUrl = accountProfile?.avatarUrl?.takeIf { signedIn && it.startsWith("https://") }
+                        val profileName = accountProfile?.name?.takeIf { signedIn && it.isNotBlank() }
+                        val profileHandle = accountProfile?.handle?.takeIf { signedIn && it.isNotBlank() }
+                        SettingsSection(stringResource(R.string.ytm_account), index = idx) {
+                            Row(
+                                Modifier.fillMaxWidth().padding(16.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(14.dp)
+                            ) {
+                                Box(
+                                    Modifier.size(44.dp).clip(CircleShape)
+                                        .background(if (signedIn) Neutral.selected else Neutral.surface),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    if (avatarUrl != null) {
+                                        PlaybackArtwork(ArtKey.Night, Modifier.fillMaxSize(), 22.dp, FloatingTokens.missingArtwork, avatarUrl)
+                                    } else {
+                                        Icon(
+                                            Icons.Default.AccountCircle,
+                                            null,
+                                            Modifier.size(26.dp),
+                                            if (signedIn) Neutral.accent else NeutralMuted
+                                        )
+                                    }
+                                }
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(
+                                        profileName ?: "YouTube Music",
+                                        color = Neutral.ink,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        profileHandle ?: stringResource(if (signedIn) R.string.ytm_signed_in else R.string.ytm_signed_out),
+                                        color = NeutralMuted,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                FilledTonalButton(
+                                    onClick = {
+                                        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                                        if (signedIn) signOut() else signIn()
+                                    },
+                                    colors = ButtonDefaults.filledTonalButtonColors(
+                                        containerColor = if (signedIn) Neutral.surface else Neutral.accent,
+                                        contentColor = if (signedIn) Neutral.ink else Neutral.onAccent
+                                    )
+                                ) {
+                                    Text(stringResource(if (signedIn) R.string.ytm_sign_out else R.string.ytm_sign_in))
+                                }
+                            }
+                        }
+                    }
+                }
+
+                val appearanceIdx = nextIndex()
+                item("appearance-card") {
+                    SettingsSection(stringResource(R.string.settings_appearance), index = appearanceIdx) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Text(
+                                stringResource(R.string.settings_app_theme),
+                                color = Neutral.ink,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            val modes = listOf(
+                                Triple(ThemeMode.System, stringResource(R.string.settings_theme_system), Icons.Default.BrightnessAuto),
+                                Triple(ThemeMode.Dark, stringResource(R.string.settings_theme_dark), Icons.Default.DarkMode),
+                                Triple(ThemeMode.Light, stringResource(R.string.settings_theme_light), Icons.Default.LightMode)
+                            )
+                            val segSpec: androidx.compose.animation.core.AnimationSpec<Color> =
+                                if (MotionSystem.reducedMotion()) androidx.compose.animation.core.snap()
+                                else androidx.compose.animation.core.tween(MotionSystem.state)
+                            Row(
+                                Modifier.fillMaxWidth()
+                                    .clip(RoundedCornerShape(RadiusTokens.pill))
+                                    .background(Neutral.surface)
+                                    .padding(4.dp),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                modes.forEach { (mode, label, icon) ->
+                                    val selected = themeMode == mode
+                                    val interaction = remember { MutableInteractionSource() }
+                                    val bgColor by androidx.compose.animation.animateColorAsState(
+                                        if (selected) Neutral.selected else Neutral.surface,
+                                        segSpec,
+                                        label = "theme-seg-bg"
+                                    )
+                                    val fgColor by androidx.compose.animation.animateColorAsState(
+                                        if (selected) Neutral.accent else Neutral.ink.copy(alpha = .78f),
+                                        segSpec,
+                                        label = "theme-seg-fg"
+                                    )
+                                    Row(
+                                        Modifier.weight(1f)
+                                            .heightIn(min = 48.dp)
+                                            .tactilePress(interaction, .96f)
+                                            .clip(RoundedCornerShape(RadiusTokens.pill))
+                                            .background(bgColor)
+                                            .selectable(selected, interactionSource = interaction, indication = ripple(), role = Role.RadioButton) {
+                                                haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                                                selectTheme(mode)
+                                            }
+                                            .padding(horizontal = 8.dp, vertical = 10.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(icon, null, Modifier.size(18.dp), fgColor)
+                                        Text(
+                                            label,
+                                            color = fgColor,
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                val playbackIdx = nextIndex()
+                item("playback-card") {
+                    SettingsSection(stringResource(R.string.settings_playback_audio), index = playbackIdx) {
+                        Column {
+                            SettingsRowHeader(
+                                icon = Icons.Default.Bedtime,
+                                title = stringResource(R.string.settings_sleep_timer),
+                                subtitle = sleepSeconds?.let { formatTime(it) } ?: stringResource(R.string.settings_off),
+                                monospaceSubtitle = sleepSeconds != null
+                            )
+                            Row(
+                                Modifier.fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState())
+                                    .padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                listOf(null to stringResource(R.string.settings_off), 15 to "15 min", 30 to "30 min", 45 to "45 min", 60 to "60 min").forEach { (mins, label) ->
+                                    val selected = if (mins == null) {
+                                        sleepSeconds == null
+                                    } else {
+                                        sleepSeconds != null && (selectedSleepPreset == mins || (selectedSleepPreset == null && (sleepSeconds + 59) / 60 == mins))
+                                    }
+                                    FilterChip(
+                                        selected = selected,
+                                        onClick = {
+                                            haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                                            selectedSleepPreset = mins
+                                            setSleepTimer(mins)
+                                        },
+                                        label = { Text(label, style = MaterialTheme.typography.labelMedium) },
+                                        shape = RoundedCornerShape(RadiusTokens.pill),
+                                        colors = FilterChipDefaults.filterChipColors(
+                                            containerColor = Neutral.surface,
+                                            labelColor = Neutral.ink,
+                                            selectedContainerColor = Neutral.selected,
+                                            selectedLabelColor = Neutral.accent
+                                        )
+                                    )
+                                }
+                            }
+                            SettingsDivider()
+                            SettingsRowHeader(
+                                icon = Icons.Default.Speed,
+                                title = stringResource(R.string.settings_podcast_speed),
+                                subtitle = if (playbackSpeed == 1f) stringResource(R.string.settings_speed_normal) else "${playbackSpeed}x",
+                                monospaceSubtitle = playbackSpeed != 1f
+                            )
+                            Row(
+                                Modifier.fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState())
+                                    .padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                listOf(1f to "1x", 1.25f to "1.25x", 1.5f to "1.5x", 2f to "2x").forEach { (speed, label) ->
+                                    val selected = abs(playbackSpeed - speed) < 0.05f
+                                    FilterChip(
+                                        selected = selected,
+                                        onClick = {
+                                            haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                                            setPlaybackSpeed(speed)
+                                        },
+                                        label = { Text(label, style = MaterialTheme.typography.labelMedium) },
+                                        shape = RoundedCornerShape(RadiusTokens.pill),
+                                        colors = FilterChipDefaults.filterChipColors(
+                                            containerColor = Neutral.surface,
+                                            labelColor = Neutral.ink,
+                                            selectedContainerColor = Neutral.selected,
+                                            selectedLabelColor = Neutral.accent
+                                        )
+                                    )
+                                }
+                            }
+                            SettingsDivider()
+                            val cacheInteraction = remember { MutableInteractionSource() }
+                            Row(
+                                Modifier.fillMaxWidth()
+                                    .tactilePress(cacheInteraction, .98f)
+                                    .clickable(interactionSource = cacheInteraction, indication = ripple(), role = Role.Button) {
+                                        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                                        clearCache()
+                                        cacheCleared = true
+                                    }
+                                    .padding(16.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(14.dp)
+                            ) {
+                                SettingsIconBadge(if (cacheCleared) Icons.Default.Check else Icons.Default.CleaningServices)
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(stringResource(R.string.settings_clear_cache), color = Neutral.ink, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium)
+                                    Text(
+                                        stringResource(if (cacheCleared) R.string.settings_cache_cleared else R.string.settings_clear_cache_desc),
+                                        color = if (cacheCleared) Neutral.accent else NeutralMuted,
+                                        style = MaterialTheme.typography.bodySmall
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                val regionIdx = nextIndex()
+                item("region-card") {
+                    SettingsSection(stringResource(R.string.settings_language_discovery), index = regionIdx) {
+                        Column {
+                            Row(
+                                Modifier.fillMaxWidth()
+                                    .clickable(role = Role.Button) {
+                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        showLanguages = true
+                                    }
+                                    .padding(16.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(14.dp)
+                            ) {
+                                SettingsIconBadge(Icons.Default.Language)
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(stringResource(R.string.language), color = Neutral.ink, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium)
+                                    Text(activeLangLabel, color = NeutralMuted, style = MaterialTheme.typography.bodySmall)
+                                }
+                                Icon(Icons.Default.ChevronRight, null, tint = NeutralMuted)
+                            }
+                            SettingsDivider()
+                            Row(
+                                Modifier.fillMaxWidth()
+                                    .clickable(role = Role.Button) {
+                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        showRegions = true
+                                    }
+                                    .padding(16.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(14.dp)
+                            ) {
+                                SettingsIconBadge(Icons.Default.Public)
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(stringResource(R.string.home_market_setting), color = Neutral.ink, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium)
+                                    Text(activeMarketLabel, color = NeutralMuted, style = MaterialTheme.typography.bodySmall)
+                                }
+                                Icon(Icons.Default.ChevronRight, null, tint = NeutralMuted)
+                            }
+                        }
+                    }
+                }
+
+                val aiIdx = nextIndex()
+                item("ai-card") {
+                    SettingsSection(stringResource(R.string.settings_advanced_ai), index = aiIdx) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(14.dp)
+                            ) {
+                                Box(
+                                    Modifier.size(42.dp).clip(CircleShape)
+                                        .background(if (geminiConfigured) Neutral.selected else Neutral.surface),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        Icons.Default.AutoAwesome,
+                                        null,
+                                        Modifier.size(22.dp),
+                                        if (geminiConfigured) Neutral.accent else NeutralMuted
+                                    )
+                                }
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(
+                                        stringResource(R.string.ai_provider_name),
+                                        color = Neutral.ink,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                    Text(
+                                        stringResource(if (geminiConfigured) R.string.ai_status_ready else R.string.ai_status_off),
+                                        color = if (geminiConfigured) Neutral.accent else NeutralMuted,
+                                        style = MaterialTheme.typography.bodySmall
+                                    )
+                                }
+                            }
+                            OutlinedTextField(
+                                value = geminiInput,
+                                onValueChange = { geminiInput = it; geminiStatus = null },
+                                modifier = Modifier.fillMaxWidth(),
+                                placeholder = {
+                                    Text(
+                                        stringResource(R.string.ai_key_hint),
+                                        color = NeutralMuted,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                },
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Password),
+                                visualTransformation = PasswordVisualTransformation(),
+                                shape = RoundedCornerShape(RadiusTokens.compactCard),
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedContainerColor = Neutral.surface,
+                                    unfocusedContainerColor = Neutral.surface,
+                                    focusedBorderColor = Neutral.accent.copy(alpha = .6f),
+                                    unfocusedBorderColor = Neutral.ink.copy(alpha = .10f),
+                                    focusedTextColor = Neutral.ink,
+                                    unfocusedTextColor = Neutral.ink
+                                )
+                            )
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                FilledTonalButton(
+                                    onClick = {
+                                        if (saveGeminiKey(geminiInput)) {
+                                            haptics.performHapticFeedback(HapticFeedbackType.ToggleOn)
+                                            geminiInput = ""
+                                            geminiStatus = true to null
+                                        }
+                                    },
+                                    enabled = geminiInput.trim().length >= 16,
+                                    colors = ButtonDefaults.filledTonalButtonColors(
+                                        containerColor = Neutral.accent,
+                                        contentColor = Neutral.onAccent
+                                    )
+                                ) {
+                                    Text(stringResource(R.string.ai_save_key))
+                                }
+                                FilledTonalButton(
+                                    onClick = {
+                                        if (geminiTesting) return@FilledTonalButton
+                                        geminiTesting = true
+                                        geminiStatus = null
+                                        val candidate = geminiInput.trim().takeIf(String::isNotBlank)
+                                        scope.launch {
+                                            geminiStatus = testGeminiKey(candidate)
+                                            geminiTesting = false
+                                        }
+                                    },
+                                    enabled = !geminiTesting && (geminiConfigured || geminiInput.trim().length >= 16),
+                                    colors = ButtonDefaults.filledTonalButtonColors(
+                                        containerColor = Neutral.surface,
+                                        contentColor = Neutral.ink
+                                    )
+                                ) {
+                                    Text(stringResource(R.string.ai_test_key))
+                                }
+                                if (geminiConfigured) {
+                                    Spacer(Modifier.weight(1f))
+                                    TextButton(onClick = {
+                                        haptics.performHapticFeedback(HapticFeedbackType.ToggleOff)
+                                        clearGeminiKey()
+                                        geminiStatus = null
+                                    }) {
+                                        Text(stringResource(R.string.ai_remove_key), color = NeutralMuted)
+                                    }
+                                }
+                            }
+                            geminiStatus?.let { (ok, _) ->
+                                Text(
+                                    stringResource(if (ok) R.string.ai_test_ok else R.string.ai_test_fail),
+                                    color = if (ok) Neutral.accent else NeutralMuted,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontWeight = FontWeight.Medium
+                                )
+                            }
+                        }
+                    }
+                }
+
+                val aboutIdx = nextIndex()
+                item("about-card") {
+                    SettingsSection(stringResource(R.string.settings_about), index = aboutIdx) {
+                        Row(
+                            Modifier.fillMaxWidth().padding(16.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
+                            ResonantPMark(
+                                size = 44.dp,
+                                containerColor = if (isAppLightTheme) Color(0xFF111013) else Color(0xFF1E1D24),
+                                markColor = Color.White
+                            )
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    "Pulse Music ${BuildConfig.VERSION_NAME}",
+                                    color = Neutral.ink,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    stringResource(R.string.settings_about_subtitle),
+                                    color = NeutralMuted,
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if (showLanguages) {
+            ModalBottomSheet(
+                onDismissRequest = { showLanguages = false },
+                shape = RoundedCornerShape(topStart = RadiusTokens.sheet, topEnd = RadiusTokens.sheet),
+                containerColor = Neutral.container,
+                contentColor = Neutral.ink
+            ) {
+                Column(
+                    Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = 16.dp)
+                ) {
+                    Text(
+                        stringResource(R.string.language),
+                        Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
+                        color = Neutral.ink,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    langOptions.forEach { (tag, name) ->
+                        val isSelected = tag == activeLang
+                        Row(
+                            Modifier.fillMaxWidth()
+                                .selectable(isSelected, role = Role.RadioButton) {
+                                    haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                                    showLanguages = false
+                                    select(activity, tag)
+                                }
+                                .padding(horizontal = 20.dp, vertical = 13.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                name,
+                                Modifier.weight(1f),
+                                color = if (isSelected) Neutral.accent else Neutral.ink,
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal
+                            )
+                            if (isSelected) Icon(Icons.Default.Check, null, Modifier.size(20.dp), Neutral.accent)
+                        }
+                    }
+                }
+            }
+        }
+        if (showRegions) {
+            val allRegions = remember(displayLocale, globalLabel) {
+                val sorted = YTM_REGIONS.map { code ->
+                    val name = java.util.Locale.Builder().setRegion(code).build().getDisplayCountry(displayLocale)
+                    code to name
+                }.sortedBy { it.second.lowercase(displayLocale) }
+                listOf("" to globalLabel) + sorted
+            }
+            var regionQuery by remember { mutableStateOf("") }
+            val filteredRegions = remember(allRegions, regionQuery) {
+                val q = regionQuery.trim().lowercase(displayLocale)
+                if (q.isEmpty()) allRegions
+                else allRegions.filter { (code, name) ->
+                    name.lowercase(displayLocale).contains(q) || code.lowercase(displayLocale) == q
+                }
+            }
+            ModalBottomSheet(
+                onDismissRequest = { showRegions = false },
+                shape = RoundedCornerShape(topStart = RadiusTokens.sheet, topEnd = RadiusTokens.sheet),
+                containerColor = Neutral.container,
+                contentColor = Neutral.ink
+            ) {
+                Column(
+                    Modifier.fillMaxWidth().fillMaxHeight(0.78f).navigationBarsPadding()
+                ) {
+                    Text(
+                        stringResource(R.string.home_market_setting),
+                        Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+                        color = Neutral.ink,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    OutlinedTextField(
+                        value = regionQuery,
+                        onValueChange = { regionQuery = it },
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+                        singleLine = true,
+                        leadingIcon = { Icon(Icons.Default.Search, null, tint = NeutralMuted) },
+                        trailingIcon = if (regionQuery.isNotEmpty()) {
+                            {
+                                IconButton(onClick = { regionQuery = "" }) {
+                                    Icon(Icons.Default.Close, stringResource(R.string.clear_search), tint = NeutralMuted)
+                                }
+                            }
+                        } else null,
+                        placeholder = { Text(stringResource(R.string.nav_search), color = NeutralMuted) },
+                        shape = RoundedCornerShape(RadiusTokens.pill),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedContainerColor = Neutral.surface,
+                            unfocusedContainerColor = Neutral.surface,
+                            focusedTextColor = Neutral.ink,
+                            unfocusedTextColor = Neutral.ink,
+                            focusedBorderColor = Neutral.accent,
+                            unfocusedBorderColor = Neutral.ink.copy(alpha = .12f)
                         )
+                    )
+                    LazyColumn(
+                        Modifier.fillMaxWidth().weight(1f),
+                        contentPadding = PaddingValues(vertical = 6.dp)
+                    ) {
+                        items(filteredRegions.size, key = { idx -> "reg-${filteredRegions[idx].first}" }) { idx ->
+                            val (code, name) = filteredRegions[idx]
+                            val isSelected = code == market
+                            Row(
+                                Modifier.fillMaxWidth()
+                                    .selectable(isSelected, role = Role.RadioButton) {
+                                        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                                        selectMarket(code)
+                                        showRegions = false
+                                    }
+                                    .padding(horizontal = 20.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Text(countryFlag(code), style = MaterialTheme.typography.titleMedium)
+                                Text(
+                                    name,
+                                    Modifier.weight(1f),
+                                    color = if (isSelected) Neutral.accent else Neutral.ink,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                if (isSelected) Icon(Icons.Default.Check, null, Modifier.size(20.dp), Neutral.accent)
+                            }
+                        }
                     }
                 }
             }
         }
     }
+}
+
+private fun countryFlag(isoCode: String): String {
+    if (isoCode.length != 2) return "\uD83C\uDF0D"
+    val first = Character.codePointAt(isoCode.uppercase(), 0) - 0x41 + 0x1F1E6
+    val second = Character.codePointAt(isoCode.uppercase(), 1) - 0x41 + 0x1F1E6
+    return String(Character.toChars(first)) + String(Character.toChars(second))
+}
+
+// All ~100 YouTube Music supported country/region codes (ISO 3166-1 alpha-2).
+private val YTM_REGIONS = listOf(
+    "AE", "AR", "AT", "AU", "AZ", "BA", "BD", "BE", "BG", "BH",
+    "BO", "BR", "BY", "CA", "CH", "CL", "CO", "CR", "CY", "CZ",
+    "DE", "DK", "DO", "DZ", "EC", "EE", "EG", "ES", "FI", "FR",
+    "GB", "GE", "GH", "GR", "GT", "HK", "HN", "HR", "HU", "ID",
+    "IE", "IL", "IN", "IQ", "IS", "IT", "JM", "JO", "JP", "KE",
+    "KH", "KR", "KW", "KZ", "LA", "LB", "LI", "LK", "LT", "LU",
+    "LV", "LY", "MA", "ME", "MK", "MT", "MX", "MY", "NG", "NI",
+    "NL", "NO", "NP", "NZ", "OM", "PA", "PE", "PG", "PH", "PK",
+    "PL", "PR", "PT", "PY", "QA", "RO", "RS", "RU", "SA", "SE",
+    "SG", "SI", "SK", "SN", "SV", "TH", "TN", "TR", "TW", "TZ",
+    "UA", "UG", "US", "UY", "VE", "VN", "YE", "ZA", "ZW"
+)
+
+@Composable
+private fun SettingsSection(title: String, index: String? = null, content: @Composable () -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            Modifier.padding(start = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            if (!index.isNullOrBlank()) {
+                Text(
+                    index,
+                    color = Neutral.accent,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                        fontFeatureSettings = "tnum",
+                        fontWeight = FontWeight.Bold
+                    )
+                )
+            }
+            Text(
+                title.uppercase(),
+                color = Neutral.ink.copy(alpha = .72f),
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                    letterSpacing = 1.2.sp
+                ),
+                fontWeight = FontWeight.SemiBold
+            )
+        }
+        val shape = RoundedCornerShape(RadiusTokens.recap)
+        Box(
+            Modifier.fillMaxWidth()
+                .clip(shape)
+                .background(Neutral.container)
+                .border(1.dp, Neutral.ink.copy(alpha = .07f), shape)
+        ) {
+            content()
+        }
+    }
+}
+
+@Composable
+private fun SettingsIconBadge(icon: ImageVector) {
+    Box(
+        Modifier.size(38.dp).clip(CircleShape).background(Neutral.surface),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(icon, null, Modifier.size(20.dp), Neutral.accent)
+    }
+}
+
+@Composable
+private fun SettingsRowHeader(icon: ImageVector, title: String, subtitle: String?, monospaceSubtitle: Boolean = false) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        SettingsIconBadge(icon)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(title, color = Neutral.ink, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium)
+            if (!subtitle.isNullOrBlank()) {
+                Text(
+                    subtitle,
+                    color = if (monospaceSubtitle) Neutral.accent else NeutralMuted,
+                    style = if (monospaceSubtitle) {
+                        MaterialTheme.typography.bodySmall.copy(
+                            fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                            fontFeatureSettings = "tnum",
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    } else MaterialTheme.typography.bodySmall
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingsDivider() {
+    HorizontalDivider(Modifier.padding(horizontal = 16.dp), thickness = Dp.Hairline, color = Neutral.ink.copy(alpha = .09f))
 }

@@ -1,0 +1,17 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Pulse — Resonant P (small-size cut optimized for 24dp status bar & media notification) -->
+    <group
+        android:scaleX="0.09375"
+        android:scaleY="0.09375">
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M77,32 L132,32 A74,74 0 1,1 138,180 A21,21 0 0,1 136,138 A32,32 0 1,0 132,74 L104,74 A6,6 0 0,0 98,80 L98,203 A21,21 0 0,1 56,203 L56,53 A21,21 0 0,1 77,32 Z" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M132,87 A19,19 0 1,0 132,125 A19,19 0 1,0 132,87 Z" />
+    </group>
+</vector>

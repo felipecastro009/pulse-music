@@ -1,48 +1,116 @@
 package com.resonance.music
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.QueueMusic
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.launch
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun AddToPlaylistDialog(track: Track, model: MusicModel, close: () -> Unit) {
     val playlists by model.playlists.collectAsStateWithLifecycle()
     var name by remember { mutableStateOf("") }
-    AlertDialog(
+    ModalBottomSheet(
         onDismissRequest = close,
-        title = { Text(stringResource(R.string.add_to_playlist)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (playlists.isNotEmpty()) LazyColumn(Modifier.heightIn(max = 192.dp)) {
+        containerColor = Neutral.container,
+        contentColor = Neutral.ink,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+    ) {
+        Column(
+            Modifier.fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text(
+                stringResource(R.string.add_to_playlist),
+                color = Neutral.ink,
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold
+            )
+            if (playlists.isNotEmpty()) {
+                LazyColumn(
+                    Modifier.heightIn(max = 220.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
                     itemsIndexed(playlists, key = { _, playlist -> playlist.id }) { _, playlist ->
-                        ListItem(
-                            modifier = Modifier.clickable { model.addToPlaylist(playlist.id, track); close() }
-                                .heightIn(min = 48.dp)
-                        ) { Text(playlist.name, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                        val shape = RoundedCornerShape(14.dp)
+                        Row(
+                            Modifier.fillMaxWidth()
+                                .heightIn(min = 52.dp)
+                                .clip(shape)
+                                .background(Neutral.surface)
+                                .border(1.dp, Neutral.ink.copy(alpha = .06f), shape)
+                                .clickable { model.addToPlaylist(playlist.id, track); close() }
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Icon(Icons.Default.QueueMusic, null, Modifier.size(20.dp), Neutral.accent)
+                            Text(
+                                playlist.name,
+                                color = Neutral.ink,
+                                style = MaterialTheme.typography.titleSmall,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
                 }
-                OutlinedTextField(name, { name = it }, singleLine = true,
-                    label = { Text(stringResource(R.string.new_playlist_name)) })
             }
-        },
-        confirmButton = {
-            TextButton(enabled = name.isNotBlank(), onClick = { model.createPlaylist(name, track); close() }) {
-                Text(stringResource(R.string.create_playlist))
+            OutlinedTextField(
+                value = name,
+                onValueChange = { name = it },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                label = { Text(stringResource(R.string.new_playlist_name)) },
+                shape = RoundedCornerShape(14.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedContainerColor = Neutral.surface,
+                    unfocusedContainerColor = Neutral.surface,
+                    focusedBorderColor = Neutral.accent,
+                    unfocusedBorderColor = Neutral.ink.copy(alpha = .12f),
+                    focusedTextColor = Neutral.ink,
+                    unfocusedTextColor = Neutral.ink
+                )
+            )
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)
+            ) {
+                TextButton(onClick = close) {
+                    Text(stringResource(R.string.cancel), color = NeutralMuted)
+                }
+                Button(
+                    enabled = name.isNotBlank(),
+                    onClick = { model.createPlaylist(name, track); close() },
+                    shape = RoundedCornerShape(RadiusTokens.pill),
+                    colors = ButtonDefaults.buttonColors(containerColor = Neutral.accent, contentColor = Neutral.onAccent)
+                ) {
+                    Text(stringResource(R.string.create_playlist))
+                }
             }
-        },
-        dismissButton = { TextButton(onClick = close) { Text(stringResource(R.string.cancel)) } }
-    )
+        }
+    }
 }
 
 @Composable
@@ -55,30 +123,77 @@ internal fun LocalPlaylistScreen(
         stored.map { TrackEntry("playlist:${it.id}", libraryTrack(it.snapshot)) }
     }
     val title = playlists.firstOrNull { it.id == id }?.name ?: stringResource(R.string.playlists)
-    val edge = LocalSurfaceContinuity.current
-    val list = rememberLazyListState()
-    Column(Modifier.fillMaxSize().padding(top = edge.top)) {
-        ContentTopBar(title, Neutral, back)
-        LazyColumn(Modifier.fillMaxSize().scrollAwareContinuity(list), state = list,
-            contentPadding = edge.padding(top = 0.dp)) {
-            item {
-                Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { model.playEntries(entries) }, enabled = entries.isNotEmpty()) {
-                        Text(stringResource(R.string.play))
-                    }
-                    TextButton(onClick = { model.playEntries(entries.shuffled()) }, enabled = entries.isNotEmpty()) {
-                        Text(stringResource(R.string.shuffle))
+    val artwork = entries.firstOrNull { it.track.record.artworkUrl != null }?.track
+    val colors = tones(artwork?.record, FloatingTokens.missingArtwork)
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val undoLabel = stringResource(R.string.undo)
+    val removedMsg = stringResource(R.string.remove_from_playlist)
+    Box(Modifier.fillMaxSize()) {
+        EditorialDetail(title, DetailKind.Playlist, colors, back, hero = { anchor ->
+            val count = androidx.compose.ui.res.pluralStringResource(R.plurals.track_count, entries.size, entries.size)
+            EditorialHero(DetailKind.Playlist, title, colors, anchor, metadata = count) { mod, radius ->
+                PlaybackArtwork(artwork?.artwork, mod, radius.dp, colors, artwork?.record?.artworkUrl, sharedKey = "local-playlist-$id")
+            }
+        }) {
+            if (entries.isNotEmpty()) item { CollectionActions(model, entries, colors) }
+            else item { ContentNotice(stringResource(R.string.playlists), stringResource(R.string.no_results), colors = colors) }
+            itemsIndexed(entries, key = { _, entry -> entry.id }) { index, entry ->
+                val active = playback.hasStarted && playback.entryId == entry.id
+                PlaylistTrackItem(entry.track, index + 1, active, playback.playing, false, null, colors,
+                    { if (active) model.toggle() else model.playEntries(entries, entry.id) }) {
+                    TrackMenu(entry.track, model, saved, colors, null)
+                    Glyph(Icons.Default.Close, removedMsg, colors.ink.copy(alpha = .72f)) {
+                        val removedTrack = entry.track
+                        model.removePlaylistEntry(id, stored[index].id)
+                        scope.launch {
+                            snackbarHostState.currentSnackbarData?.dismiss()
+                            val res = snackbarHostState.showSnackbar(
+                                message = "$removedMsg · ${removedTrack.title}",
+                                actionLabel = undoLabel,
+                                duration = SnackbarDuration.Short
+                            )
+                            if (res == SnackbarResult.ActionPerformed) {
+                                model.addToPlaylist(id, removedTrack)
+                            }
+                        }
                     }
                 }
             }
-            itemsIndexed(entries, key = { _, entry -> entry.id }) { index, entry ->
-                val active = playback.hasStarted && playback.entryId == entry.id
-                PlaylistTrackItem(entry.track, index + 1, active, playback.playing, false, null, Neutral,
-                    { if (active) model.toggle() else model.playEntries(entries, entry.id) }) {
-                    Glyph(Icons.Default.Close, stringResource(R.string.remove_from_playlist), Neutral.ink) {
-                        model.removePlaylistEntry(id, stored[index].id)
-                    }
-                    TrackMenu(entry.track, model, saved, Neutral, null)
+        }
+        SnackbarHost(
+            hostState = snackbarHostState,
+            modifier = Modifier.align(Alignment.BottomCenter)
+                .padding(bottom = LocalSurfaceContinuity.current.bottom + 8.dp, start = 16.dp, end = 16.dp)
+        )
+    }
+}
+
+@Composable
+internal fun CollectionActions(model: MusicModel, entries: List<TrackEntry>, colors: Tones) {
+    var menu by remember { mutableStateOf(false) }
+    val shuffle = { model.playEntries(entries.shuffled()) }
+    Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+        MusicActionGroup(colors, false, { model.playEntries(entries) }, null, shuffle) { compact ->
+            Box {
+                Glyph(Icons.Default.MoreVert, stringResource(R.string.more_options), colors.ink) { menu = true }
+                DropdownMenu(
+                    menu,
+                    onDismissRequest = { menu = false },
+                    shape = RoundedCornerShape(18.dp),
+                    containerColor = colors.elevated
+                ) {
+                    if (compact) DropdownMenuItem(
+                        text = { Text(stringResource(R.string.play_shuffled), color = colors.ink) },
+                        onClick = { menu = false; shuffle() }
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.add_to_queue), color = colors.ink) },
+                        onClick = {
+                            menu = false
+                            entries.forEach { model.enqueue(it.track) }
+                        }
+                    )
                 }
             }
         }
@@ -88,9 +203,14 @@ internal fun LocalPlaylistScreen(
 @Composable
 internal fun RemotePlaylistScreen(
     id: String, model: MusicModel, playback: Playback, saved: Set<String>, back: () -> Unit, album: Boolean = false,
-    initial: CatalogResult.Success<RemotePlaylist>? = null
+    initial: CatalogResult.Success<RemotePlaylist>? = null,
+    fallback: Tones = FloatingTokens.missingArtwork
 ) {
-    val provider = model.youtube ?: return
+    val provider = model.youtube
+    if (provider == null) {
+        UnavailableTrackDetail(back)
+        return
+    }
     var record by remember(id) { mutableStateOf(initial?.items?.singleOrNull()?.record) }
     var entries by remember(id) { mutableStateOf(initial?.items?.singleOrNull()?.entries.orEmpty()) }
     var cursor by remember(id) { mutableStateOf(initial?.next) }
@@ -103,7 +223,16 @@ internal fun RemotePlaylistScreen(
             when (val result = provider.playlist(id, cursor)) {
                 is CatalogResult.Success -> {
                     val details = result.items.single()
-                    record = details.record
+                    val incoming = details.record
+                    record = when {
+                        record == null -> incoming
+                        incoming.name.isNotBlank() || incoming.artworkUrl != null -> record!!.copy(
+                            name = incoming.name.ifBlank { record!!.name },
+                            artist = incoming.artist.ifBlank { record!!.artist },
+                            artworkUrl = incoming.artworkUrl ?: record!!.artworkUrl
+                        )
+                        else -> record
+                    }
                     entries = (entries + details.entries).distinctBy(TrackEntry::id)
                     cursor = result.next
                     failed = false
@@ -115,46 +244,73 @@ internal fun RemotePlaylistScreen(
             requesting = false
         }
     }
-    val edge = LocalSurfaceContinuity.current
-    val list = rememberLazyListState()
-    val colors = tones(record)
-    Column(Modifier.fillMaxSize().padding(top = edge.top)) {
-        ContentTopBar(record?.name?.ifBlank { null } ?: stringResource(if (album) R.string.albums else R.string.playlists), colors, back)
-        LazyColumn(Modifier.fillMaxSize().scrollAwareContinuity(list), state = list, contentPadding = edge.padding(top = 0.dp)) {
-            record?.let { content ->
-                item {
-                    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                        horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
-                        PlaybackArtwork(content.art.takeIf { content.artworkUrl != null },
-                            Modifier.widthIn(max = 254.dp).fillMaxWidth(.72f).aspectRatio(1f),
-                            20.dp, colors, content.artworkUrl)
-                        Text(content.name, Modifier.padding(top = heroTitleGap(true)),
-                            color = colors.ink, style = MaterialTheme.typography.headlineLarge,
-                            maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        if (content.artist.isNotBlank()) Text(content.artist, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        if (entries.isNotEmpty() && model.realPlayback) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Button(onClick = { model.playEntries(entries) }) { Text(stringResource(R.string.play)) }
-                            TextButton(onClick = { model.playEntries(entries.shuffled()) }) { Text(stringResource(R.string.shuffle)) }
-                        }
-                    }
-                }
-            }
+    val kind = if (album) DetailKind.Album else DetailKind.Playlist
+    val downloaded by model.downloaded.collectAsStateWithLifecycle()
+    val current = record
+    val cached = model.remoteRecords[id]
+    val title = current?.name?.ifBlank { null }
+        ?: cached?.name?.ifBlank { null }
+        ?: stringResource(if (album) R.string.albums else R.string.playlists)
+    val paletteRecord = current?.takeIf { it.artworkUrl != null } ?: cached?.takeIf { it.artworkUrl != null }
+    val colors = tones(paletteRecord, fallback)
+    EditorialDetail(title, kind, colors, back, hero = { anchor ->
+        val count = if (entries.isEmpty()) "" else
+            androidx.compose.ui.res.pluralStringResource(R.plurals.track_count, entries.size, entries.size)
+        EditorialHero(kind, title, colors, anchor, current?.artist.orEmpty(), count) { mod, radius ->
+            PlaybackArtwork(
+                current?.art?.takeIf { current.artworkUrl != null },
+                mod, radius.dp, colors, current?.artworkUrl,
+                sharedKey = if (album) "ytm-album-$id" else "ytm-playlist-$id"
+            )
+        }
+    }) {
+            if (entries.isNotEmpty() && model.realPlayback) item { CollectionActions(model, entries, colors) }
             itemsIndexed(entries, key = { _, entry -> entry.id }) { index, entry ->
                 val active = playback.hasStarted && playback.entryId == entry.id
-                PlaylistTrackItem(entry.track, index + 1, active, playback.playing, false, null, colors,
-                    { if (model.realPlayback) { if (active) model.toggle() else model.playEntries(entries, entry.id) } }) {
+                val trackKey = libraryKey(LibraryKind.Track, entry.track.id)
+                val onTap: () -> Unit = {
+                    if (model.realPlayback) {
+                        if (active) model.toggle() else model.playEntries(entries, entry.id)
+                    }
+                }
+                if (album) AlbumTrackItem(
+                    entry.track, index + 1, active, playback.playing, trackKey in saved,
+                    entry.track.id in downloaded, null, colors, onTap,
+                    { model.save(trackKey, entry.track) }, { model.toggleSimulatedDownload(entry.track.id) }
+                ) {
+                    if (model.realPlayback) TrackMenu(entry.track, model, saved, colors, null)
+                } else PlaylistTrackItem(entry.track, index + 1, active, playback.playing, false, null, colors, onTap) {
                     if (model.realPlayback) TrackMenu(entry.track, model, saved, colors, null)
                 }
             }
             if (requesting || failed || cursor != null || entries.isEmpty()) item {
                 when {
-                    requesting -> LinearProgressIndicator(Modifier.fillMaxWidth().padding(16.dp))
-                    failed || cursor != null -> TextButton(onClick = { requesting = true; request++ }) {
-                        Text(stringResource(if (failed) R.string.retry else R.string.mb_load_more))
+                    requesting -> Column(
+                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        repeat(4) {
+                            ShimmerBox(Modifier.fillMaxWidth().height(56.dp), colors, RoundedCornerShape(14.dp))
+                        }
                     }
-                    else -> Text(stringResource(R.string.no_results), Modifier.padding(16.dp))
+                    failed -> ContentNotice(
+                        stringResource(R.string.state_unavailable),
+                        stringResource(R.string.track_detail_unavailable),
+                        retry = { requesting = true; request++ },
+                        colors = colors
+                    )
+                    cursor != null -> TextButton(
+                        onClick = { requesting = true; request++ },
+                        colors = ButtonDefaults.textButtonColors(contentColor = colors.accent)
+                    ) {
+                        Text(stringResource(R.string.mb_load_more))
+                    }
+                    else -> ContentNotice(
+                        stringResource(if (album) R.string.albums else R.string.playlists),
+                        stringResource(R.string.no_results),
+                        colors = colors
+                    )
                 }
             }
-        }
     }
 }

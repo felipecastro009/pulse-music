@@ -27,16 +27,20 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private val TrackShape = RoundedCornerShape(15.dp)
+private val TrackShape = RoundedCornerShape(16.dp)
 
 @Composable
 private fun TrackSurface(
@@ -44,8 +48,19 @@ private fun TrackSurface(
     onClick: () -> Unit, selection: Boolean? = null, divide: Boolean = true,
     body: @Composable RowScope.() -> Unit
 ) {
+    val isTonalDetail = colors.surface != Neutral.surface
+    val cardRestFill = if (isTonalDetail) {
+        if (readableOn(colors.surface) == Color.White) lerp(colors.surface, Color.Black, .24f)
+        else lerp(colors.container, Color.White, .38f)
+    } else {
+        Color.Transparent
+    }
     val fill by animateColorAsState(
-        if (active || selection == true) colors.selected else Color.Transparent,
+        when {
+            selection == true -> colors.selected
+            active -> colors.highlight
+            else -> cardRestFill
+        },
         tween(MotionSystem.state), label = "superfície da faixa"
     )
     val interaction = if (selection != null) Modifier.toggleable(
@@ -54,17 +69,17 @@ private fun TrackSurface(
     val unavailable = stringResource(R.string.state_unavailable)
     val playingState = stringResource(R.string.state_playing)
     val pausedState = stringResource(R.string.state_paused)
-    Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = if (isTonalDetail) 16.dp else 12.dp)) {
         Row(
             Modifier.fillMaxWidth().heightIn(min = height).clip(TrackShape).background(fill)
                 .then(interaction).semantics {
                     if (!track.available) stateDescription = unavailable
                     else if (active) stateDescription = if (playing) playingState else pausedState
-                }.padding(horizontal = 4.dp, vertical = 4.dp),
+                }.padding(horizontal = if (isTonalDetail) 8.dp else 4.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             content = body
         )
-        if (divide) HorizontalDivider(
+        if (divide && !isTonalDetail) HorizontalDivider(
             Modifier.padding(horizontal = 8.dp), thickness = Dp.Hairline,
             color = if (active || selection == true) Color.Transparent else colors.ink.copy(alpha = .16f)
         )
@@ -75,13 +90,18 @@ private fun TrackSurface(
 private fun TrackIndex(
     number: Int, padded: Boolean, active: Boolean, playing: Boolean, colors: Tones, selection: Boolean? = null
 ) {
-    Box(Modifier.width(30.dp), contentAlignment = Alignment.Center) {
+    Box(Modifier.widthIn(min = 30.dp), contentAlignment = Alignment.Center) {
         when {
             selection == true -> Icon(Icons.Default.Check, null, Modifier.size(19.dp), colors.accent)
             active && selection == null -> Equalizer(playing, colors.accent)
             else -> Text(
                 if (padded) number.toString().padStart(2, '0') else number.toString(),
-                color = colors.trackSecondary, style = MaterialTheme.typography.bodySmall,
+                color = colors.trackSecondary,
+                style = MaterialTheme.typography.bodySmall.copy(
+                    fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                    fontFeatureSettings = "tnum",
+                    fontWeight = FontWeight.SemiBold
+                ),
                 maxLines = 1, overflow = TextOverflow.Ellipsis
             )
         }
@@ -94,7 +114,7 @@ private val Tones.trackSecondary get() = lerp(ink, surface, .20f)
 internal fun TrackArtwork(
     track: Track, colors: Tones, size: Dp = 44.dp, description: String? = null
 ) {
-    val modifier = Modifier.size(size).clip(RoundedCornerShape(8.dp))
+    val modifier = Modifier.size(size).clip(RoundedCornerShape(10.dp))
     val artwork = track.artwork
     val unavailable = stringResource(R.string.artwork_unavailable)
     if (artwork != null) CatalogArtwork(artDrawable(artwork),
@@ -117,13 +137,14 @@ internal fun TrackLabel(
     track: Track, colors: Tones, modifier: Modifier = Modifier,
     active: Boolean = false, showDuration: Boolean = false, titleLines: Int = 1
 ) {
+    val effectiveLines = if (LocalDensity.current.fontScale >= 1.3f) maxOf(titleLines, 2) else titleLines
     Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
         TrackText(track.title, MaterialTheme.typography.titleMedium.copy(fontSize = 16.sp),
-            if (active) colors.accent else colors.ink, titleLines)
+            if (active) colors.accent else colors.ink, effectiveLines)
         val artist = displayArtist(track)
         val subtitle = when {
             !track.available -> stringResource(R.string.track_unavailable, artist)
-            showDuration -> "$artist · ${track.durationLabel}"
+            showDuration && track.seconds > 0 -> "$artist · ${track.durationLabel}"
             else -> artist
         }
         TrackText(subtitle, MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp), colors.trackSecondary)
@@ -144,11 +165,15 @@ internal fun TrackAction(icon: ImageVector, label: String, color: Color, onClick
 
 @Composable
 private fun TrackFavorite(track: Track, saved: Boolean, colors: Tones, onClick: () -> Unit) {
+    val haptics = LocalHapticFeedback.current
     TrackAction(
         if (saved) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
         stringResource(if (saved) R.string.unlike_track else R.string.like_track, track.title),
-        if (saved) colors.accent else colors.trackSecondary, onClick
-    )
+        if (saved) colors.accent else colors.trackSecondary
+    ) {
+        haptics.performHapticFeedback(if (saved) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn)
+        onClick()
+    }
 }
 
 @Composable
@@ -177,7 +202,9 @@ private fun TrackDownloadBadge(downloaded: Boolean, colors: Tones) {
 private fun TrackDuration(duration: String, colors: Tones) {
     Text(duration, Modifier.padding(start = 2.dp).widthIn(min = 34.dp),
         color = colors.trackSecondary, style = MaterialTheme.typography.bodySmall.copy(
-            fontFeatureSettings = "tnum", textAlign = TextAlign.End
+            fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+            fontFeatureSettings = "tnum",
+            textAlign = TextAlign.End
         ), maxLines = 1)
 }
 
@@ -212,7 +239,7 @@ internal fun PlaylistTrackItem(
         TrackArtwork(track, colors)
         TrackLabel(track, colors, Modifier.weight(1f).padding(horizontal = 9.dp), active)
         TrackDownloadBadge(downloaded, colors)
-        TrackDuration(track.durationLabel, colors)
+        TrackDuration(track.durationLabel.takeIf { track.seconds > 0 }.orEmpty(), colors)
         if (selection == null) menu()
     }
 }

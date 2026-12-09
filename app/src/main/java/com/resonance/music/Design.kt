@@ -8,11 +8,19 @@ import android.os.Trace
 import androidx.annotation.DrawableRes
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.*
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.*
+import androidx.compose.foundation.interaction.InteractionSource
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -37,12 +45,14 @@ import coil3.imageLoader
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
 import coil3.request.allowHardware
+import coil3.request.crossfade
 import coil3.toBitmap
-import androidx.compose.ui.graphics.painter.ColorPainter
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -54,37 +64,95 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.net.URI
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.sin
 
+internal val LocalDecorativeMotionAllowed = compositionLocalOf { true }
+
 internal object MotionSystem {
-    const val feedback = 130
-    const val state = 260
-    const val immersive = 420
-    const val color = 380
-    fun <T> spatial(): SpringSpec<T> = spring(dampingRatio = 0.86f, stiffness = Spring.StiffnessMediumLow)
+    const val feedback = 120
+    const val state = 200
+    const val color = 260
+    fun reducedMotion(): Boolean = !ValueAnimator.areAnimatorsEnabled()
+    fun <T> spatial(visibilityThreshold: T? = null): SpringSpec<T> =
+        spring(dampingRatio = 0.86f, stiffness = Spring.StiffnessMediumLow, visibilityThreshold = visibilityThreshold)
+    fun <T> tactile(): SpringSpec<T> =
+        spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMedium)
+    fun <T> spatialSpec(visibilityThreshold: T? = null): FiniteAnimationSpec<T> =
+        if (reducedMotion()) snap() else spatial(visibilityThreshold)
 
     @Composable
     fun decorative(active: Boolean): Boolean {
         val lifecycle = LocalLifecycleOwner.current.lifecycle
         val state by lifecycle.currentStateFlow.collectAsState()
-        return active && state == Lifecycle.State.RESUMED && ValueAnimator.areAnimatorsEnabled()
+        return active && LocalDecorativeMotionAllowed.current &&
+            state == Lifecycle.State.RESUMED && ValueAnimator.areAnimatorsEnabled()
     }
+}
+
+@Composable
+internal fun Modifier.tactilePress(
+    interactionSource: InteractionSource,
+    pressedScale: Float = .955f
+): Modifier {
+    val pressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed && !MotionSystem.reducedMotion()) pressedScale else 1f,
+        animationSpec = if (MotionSystem.reducedMotion()) snap() else MotionSystem.tactile(),
+        label = "tactile-press"
+    )
+    return graphicsLayer {
+        scaleX = scale
+        scaleY = scale
+    }
+}
+
+@Composable
+internal fun ShimmerBox(
+    modifier: Modifier,
+    colors: Tones = Neutral,
+    shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(14.dp)
+) {
+    val animate = MotionSystem.decorative(true)
+    val alpha = if (animate) {
+        rememberInfiniteTransition(label = "shimmer").animateFloat(
+            initialValue = .55f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(tween(900, easing = FastOutSlowInEasing), androidx.compose.animation.core.RepeatMode.Reverse),
+            label = "shimmer-alpha"
+        )
+    } else rememberUpdatedState(.78f)
+    Box(
+        modifier
+            .clip(shape)
+            .graphicsLayer { this.alpha = alpha.value }
+            .background(lerp(colors.container, colors.ink, .06f))
+    )
 }
 
 internal data class Tones(val surface: Color, val container: Color, val ink: Color, val accent: Color, val onAccent: Color) {
     val selected get() = lerp(container, accent, .17f)
     val elevated get() = lerp(container, ink, .055f)
     val highlight get() = lerp(container, accent, .075f)
-    val scrim get() = surface.copy(alpha = .92f)
     val depth get() = Brush.verticalGradient(0f to container, .46f to highlight, 1f to surface)
 }
 
-internal val Neutral = Tones(Color(0xFF111318), Color(0xFF252932), Color(0xFFE2E2E9), Color(0xFFA8C7FA), Color(0xFF083063))
-internal val NeutralSelection = Color(0xFF343E4F)
-internal val NeutralMuted = Color(0xFFBDC3CE)
+enum class ThemeMode { System, Dark, Light }
+
+internal val NeutralDark = Tones(Color(0xFF111318), Color(0xFF252932), Color(0xFFE2E2E9), Color(0xFFA8C7FA), Color(0xFF083063))
+internal val NeutralLight = Tones(Color(0xFFECEADF), Color(0xFFF7F5EE), Color(0xFF1A1715), Color(0xFF1D49C8), Color(0xFFFFFFFF))
+internal val NeutralSelectionDark = Color(0xFF343E4F)
+internal val NeutralSelectionLight = Color(0xFFDCD8CC)
+internal val NeutralMutedDark = Color(0xFFBDC3CE)
+internal val NeutralMutedLight = Color(0xFF5D5850)
+
+internal var isAppLightTheme by mutableStateOf(false)
+internal val Neutral get() = if (isAppLightTheme) NeutralLight else NeutralDark
+internal val NeutralSelection get() = if (isAppLightTheme) NeutralSelectionLight else NeutralSelectionDark
+internal val NeutralMuted get() = if (isAppLightTheme) NeutralMutedLight else NeutralMutedDark
 
 internal object DetailTokens {
     val editorialLabelGap = 12.dp
@@ -102,8 +170,19 @@ internal fun activeTrackTones(base: Tones, music: Tones): Tones {
     val tinted = quiet.copy(accent = music.accent)
     return if (contrast(tinted.accent, tinted.selected) >= 4.5f) tinted else quiet
 }
+internal object RadiusTokens {
+    val thumb = 10.dp
+    val card = 14.dp
+    val compactCard = 18.dp
+    val mini = 20.dp
+    val feature = 22.dp
+    val recap = 24.dp
+    val pill = 28.dp
+    val sheet = 28.dp
+}
+
 internal object FloatingTokens {
-    val miniRadius = 22.dp
+    val miniRadius = RadiusTokens.mini
     val miniArtworkRadius = 12.dp
     val miniArtworkSize = 48.dp
     val miniInset = 10.dp
@@ -112,7 +191,9 @@ internal object FloatingTokens {
     val graphite = Color(0xFF25272B)
     val graphiteSelected = Color(0xFF3E4147)
     val graphiteInk = Color(0xFFE3E5E9)
-    val missingArtwork = Tones(Color(0xFF121416), graphite, graphiteInk, graphiteInk, Color(0xFF25272B))
+    private val missingArtworkDark = Tones(Color(0xFF121416), graphite, graphiteInk, graphiteInk, Color(0xFF25272B))
+    private val missingArtworkLight = Tones(Color(0xFFECEADF), Color(0xFFE2DFD3), Color(0xFF1A1715), Color(0xFF1D49C8), Color.White)
+    val missingArtwork get() = if (isAppLightTheme) missingArtworkLight else missingArtworkDark
     val navigationHeight = 48.dp
     val navigationMaxWidth = 288.dp
     val navigationPadding = 4.dp
@@ -126,8 +207,8 @@ internal object FloatingTokens {
         val slot = (width - navigationPadding * 2) / labels.size - navigationTabPadding * 2
         return labels.map { kotlin.math.ceil(it / slot).toInt() }
     }
-    val surface = Color(0xFF252628)
-    val outline = Color(0xFF363739)
+    val surface get() = if (isAppLightTheme) Color(0xFFFFFFFF) else Color(0xFF252628)
+    val outline get() = if (isAppLightTheme) Color(0xFFD5DCE8) else Color(0xFF363739)
 
     fun navigationSurface(context: Tones) =
         if (readableOn(context.surface) == Color.White) graphite else Color(0xFFF3F0EB)
@@ -161,7 +242,9 @@ internal object FloatingTokens {
     }
 
     fun orbitalSurface(music: Tones) = lerp(music.surface, music.container, .32f)
-    fun sideControl(music: Tones) = lerp(music.surface, Color.Black, .40f)
+    fun sideControl(music: Tones) =
+        if (readableOn(music.surface) == Color.White) lerp(music.surface, Color.Black, .40f)
+        else lerp(music.surface, music.ink, .08f)
     fun primaryControl(music: Tones) = music.accent
 
     fun navigationSelection(context: Tones): Color {
@@ -173,6 +256,7 @@ internal object FloatingTokens {
 
     fun queue(music: Tones): Tones {
         val accent = if (contrast(music.accent, surface) >= 4.5f) music.accent
+            else if (isAppLightTheme) NeutralLight.accent
             else lerp(music.container, Color.White, .48f)
         return Tones(Neutral.surface, surface, Neutral.ink, accent, readableOn(accent))
     }
@@ -187,6 +271,24 @@ internal fun contrast(a: Color, b: Color): Float {
     val first = a.luminance()
     val second = b.luminance()
     return (maxOf(first, second) + .05f) / (minOf(first, second) + .05f)
+}
+
+internal fun contextualLight(seed: Color): Tones {
+    val channelMin = minOf(seed.red, seed.green, seed.blue)
+    val channelMax = maxOf(seed.red, seed.green, seed.blue)
+    val range = (channelMax - channelMin).coerceAtLeast(.01f)
+    val chroma = if (range < .06f) NeutralLight.accent else Color(
+        (seed.red - channelMin) / range,
+        (seed.green - channelMin) / range,
+        (seed.blue - channelMin) / range
+    )
+    val surface = lerp(Color(0xFFECEADF), chroma, .08f)
+    val container = lerp(Color(0xFFF7F5EE), chroma, .10f)
+    val ink = Color(0xFF1A1715)
+    val accent = (0..8).map { step ->
+        lerp(chroma, Color(0xFF101522), .30f + step * .08f)
+    }.firstOrNull { contrast(it, container) >= 4.5f } ?: NeutralLight.accent
+    return Tones(surface, container, ink, accent, readableOn(accent))
 }
 
 internal fun contextual(seed: Color, light: Boolean): Tones {
@@ -303,49 +405,66 @@ internal fun WarmCatalogArtwork(records: List<Record>) {
     }
 }
 
-private val googleArtworkSize = Regex("""^w(\d+)-h(\d+)(?=-|$)|^s(\d+)(?=-|$)""")
-private val videoArtwork = Regex("""^/(vi|vi_webp)/([A-Za-z0-9_-]{11})/(?:default|mqdefault|hqdefault|sddefault)\.(jpg|webp)$""")
+private val googleArtworkSize = Regex("""=(w\d+-h\d+|s\d+)[^/]*$""")
+private val videoArtwork = Regex("""^/(vi|vi_webp)/([A-Za-z0-9_-]{11})/([a-z0-9_]+default)\.(jpg|webp)$""")
 
-private fun preferredArtworkUrl(url: String, pixels: Int): String {
+internal fun preferredArtworkUrl(url: String, pixels: Int): String {
     val uri = runCatching { URI(url) }.getOrNull() ?: return url
-    if (uri.scheme != "https" || uri.rawQuery != null || uri.rawFragment != null) return url
-    if (uri.host == "i.ytimg.com" && pixels > 640) {
-        val match = videoArtwork.matchEntire(uri.rawPath) ?: return url
-        return "https://i.ytimg.com/${match.groupValues[1]}/${match.groupValues[2]}/maxresdefault.${match.groupValues[3]}"
-    }
+    if (uri.scheme != "https" || uri.rawFragment != null) return url
     val host = uri.host ?: return url
-    if (!host.endsWith(".googleusercontent.com") && host != "yt3.ggpht.com") return url
-    val separator = url.lastIndexOf('=')
-    if (separator <= url.lastIndexOf('/')) return url
-    val transform = url.substring(separator + 1)
-    val size = googleArtworkSize.find(transform) ?: return url
-    val width = size.groupValues[1].toIntOrNull() ?: size.groupValues[3].toIntOrNull() ?: return url
-    if (width <= 0 || width >= pixels) return url
-    val height = size.groupValues[2].toIntOrNull()
-    val replacement = if (height == null) "s$pixels" else
-        "w$pixels-h${(height.toDouble() / width * pixels).toInt().coerceIn(1, 1440)}"
-    return url.substring(0, separator + 1) + replacement + transform.substring(size.value.length)
+    if (host == "i.ytimg.com") {
+        val match = videoArtwork.matchEntire(uri.rawPath) ?: return url
+        val variant = if (pixels > 640) "sddefault" else "hqdefault"
+        return "https://i.ytimg.com/vi/${match.groupValues[2]}/$variant.jpg"
+    }
+    if (uri.rawQuery != null) return url
+    if (!host.endsWith(".googleusercontent.com") && !host.endsWith(".ggpht.com") && host != "yt3.ggpht.com") return url
+    val target = pixels.coerceAtLeast(544)
+    return if (googleArtworkSize.containsMatchIn(url)) {
+        url.replace(googleArtworkSize, "=w$target-h$target-l90-rj")
+    } else {
+        "$url=w$target-h$target-l90-rj"
+    }
 }
 
 @Composable
 internal fun CatalogArtwork(drawable: Int, modifier: Modifier = Modifier, url: String? = null) {
     val bitmap = artworkCache[drawable]
     if (url != null) {
+        val context = LocalContext.current
+        val fadeMs = if (MotionSystem.reducedMotion()) 0 else MotionSystem.state
         BoxWithConstraints(modifier) {
             val pixels = with(LocalDensity.current) { maxWidth.toPx() }
             val requestedSize = when {
-                pixels <= 160 -> 160
-                pixels <= 320 -> 320
-                pixels <= 640 -> 640
+                pixels <= 544 -> 544
                 pixels <= 960 -> 960
                 else -> 1080
             }
             val preferred = remember(url, requestedSize) { preferredArtworkUrl(url, requestedSize) }
-            var preferredFailed by remember(url, preferred) { mutableStateOf(false) }
-            val placeholder = ColorPainter(FloatingTokens.missingArtwork.container)
-            AsyncImage(if (preferredFailed) url else preferred, null, Modifier.matchParentSize(),
-                placeholder = placeholder, error = placeholder, contentScale = ContentScale.Crop,
-                onError = { if (preferred != url) preferredFailed = true })
+            var useFallback by remember(url, preferred) { mutableStateOf(false) }
+            val activeUrl = if (useFallback) url else preferred
+            val request = remember(context, activeUrl, fadeMs) {
+                ImageRequest.Builder(context).data(activeUrl).crossfade(fadeMs).build()
+            }
+            val iconSize = (maxWidth * .28f).coerceIn(18.dp, 40.dp)
+            Box(
+                Modifier.matchParentSize().background(FloatingTokens.missingArtwork.container),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    Icons.Default.MusicNote,
+                    null,
+                    Modifier.size(iconSize),
+                    FloatingTokens.missingArtwork.ink.copy(alpha = .55f)
+                )
+            }
+            AsyncImage(
+                model = request,
+                contentDescription = null,
+                modifier = Modifier.matchParentSize(),
+                contentScale = ContentScale.Crop,
+                onError = { if (!useFallback && preferred != url) useFallback = true }
+            )
         }
     } else if (bitmap == null) {
         Image(painterResource(drawable), null, modifier, contentScale = ContentScale.Crop)
@@ -358,57 +477,88 @@ internal fun CatalogArtwork(drawable: Int, modifier: Modifier = Modifier, url: S
 internal fun tones(record: Record?, fallback: Tones = Neutral): Tones {
     val resources = LocalResources.current
     val context = LocalContext.current
+    val light = isAppLightTheme
     val url = record?.artworkUrl
-    val cached = if (url == null) record?.let { paletteCache[artDrawable(it.art)] }
-        else synchronized(remotePaletteCache) { remotePaletteCache[url] }
-    val raw by key(record, fallback) {
-        produceState(cached ?: fallback, record, fallback) {
-            value = when {
-                cached != null -> cached
-                url != null -> {
-                    val request = ImageRequest.Builder(context).data(url).size(48).allowHardware(false).build()
-                    val result = context.imageLoader.execute(request) as? SuccessResult
-                    if (result == null) fallback else withContext(Dispatchers.Default) {
-                        sampleTones(result.image.toBitmap(), light = false).also {
-                            synchronized(remotePaletteCache) {
-                                if (remotePaletteCache.size >= 64) remotePaletteCache.remove(remotePaletteCache.keys.first())
-                                remotePaletteCache[url] = it
-                            }
+    val cacheKey = url?.let { "$it:$light" }
+    val artKey: Any? = cacheKey ?: (record?.art to light)
+    val cached = if (cacheKey == null) if (light) null else record?.let { paletteCache[artDrawable(it.art)] }
+        else synchronized(remotePaletteCache) { remotePaletteCache[cacheKey] }
+    var raw by remember(light) { mutableStateOf(cached ?: fallback) }
+    LaunchedEffect(artKey, fallback, light) {
+        raw = when {
+            cached != null -> cached
+            url != null && cacheKey != null -> {
+                val request = ImageRequest.Builder(context).data(url).size(48).allowHardware(false).build()
+                val result = context.imageLoader.execute(request) as? SuccessResult
+                if (result == null) fallback else withContext(Dispatchers.Default) {
+                    val sampled = sampleTones(result.image.toBitmap(), light = false)
+                    (if (light) contextualLight(sampled.accent) else sampled).also {
+                        synchronized(remotePaletteCache) {
+                            if (remotePaletteCache.size >= 64) remotePaletteCache.remove(remotePaletteCache.keys.first())
+                            remotePaletteCache[cacheKey] = it
                         }
                     }
                 }
-                record != null -> withContext(Dispatchers.Default) { loadTones(resources, record) }
-                else -> fallback
             }
+            record != null -> withContext(Dispatchers.Default) {
+                if (light) NeutralLight else loadTones(resources, record)
+            }
+            else -> fallback
         }
     }
     if (PlaybackProbe.arm == PlaybackProbe.Arm.Color) return raw
-    val surface by animateColorAsState(raw.surface, tween(MotionSystem.color), label = "surface")
-    val container by animateColorAsState(raw.container, tween(MotionSystem.color), label = "container")
-    val accent by animateColorAsState(raw.accent, tween(MotionSystem.color), label = "accent")
-    return Tones(surface, container, readableOn(container), accent, readableOn(accent))
+    return key(light) {
+        val colorSpec: AnimationSpec<Color> = if (MotionSystem.reducedMotion()) snap() else tween(MotionSystem.color)
+        val surface by animateColorAsState(raw.surface, colorSpec, label = "surface")
+        val container by animateColorAsState(raw.container, colorSpec, label = "container")
+        val accent by animateColorAsState(raw.accent, colorSpec, label = "accent")
+        Tones(surface, container, readableOn(container), accent, readableOn(accent))
+    }
 }
 
 internal fun readableOn(background: Color): Color =
     if (contrast(Color(0xFF101010), background) >= 4.5f) Color(0xFF101010) else Color.White
 
 @Composable
-internal fun ResonanceTheme(content: @Composable () -> Unit) {
+internal fun ResonanceTheme(mode: ThemeMode = ThemeMode.Dark, content: @Composable () -> Unit) {
+    val light = when (mode) {
+        ThemeMode.Light -> true
+        ThemeMode.Dark -> false
+        ThemeMode.System -> !androidx.compose.foundation.isSystemInDarkTheme()
+    }
+    isAppLightTheme = light
+    val scheme = if (light) {
+        lightColorScheme(
+            surface = NeutralLight.surface, background = NeutralLight.surface, onSurface = NeutralLight.ink,
+            onBackground = NeutralLight.ink, primary = NeutralLight.accent, onPrimary = NeutralLight.onAccent,
+            primaryContainer = NeutralSelectionLight, onPrimaryContainer = NeutralLight.ink,
+            secondary = NeutralMutedLight, onSecondary = Color.White,
+            secondaryContainer = NeutralSelectionLight, onSecondaryContainer = NeutralLight.ink,
+            tertiary = NeutralLight.accent, onTertiary = NeutralLight.onAccent,
+            tertiaryContainer = NeutralSelectionLight, onTertiaryContainer = NeutralLight.ink,
+            surfaceVariant = NeutralLight.container, onSurfaceVariant = NeutralMutedLight,
+            surfaceContainerLow = Color(0xFFF0F2F8), surfaceContainer = NeutralLight.container,
+            surfaceContainerHigh = Color(0xFFDFE5F0), surfaceContainerHighest = NeutralSelectionLight,
+            outline = Color(0xFF7B8494), outlineVariant = Color(0xFFCFD6E4)
+        )
+    } else {
+        darkColorScheme(
+            surface = NeutralDark.surface, background = NeutralDark.surface, onSurface = NeutralDark.ink,
+            onBackground = NeutralDark.ink, primary = NeutralDark.accent, onPrimary = NeutralDark.onAccent,
+            primaryContainer = NeutralSelectionDark, onPrimaryContainer = NeutralDark.ink,
+            secondary = NeutralMutedDark, onSecondary = NeutralDark.surface,
+            secondaryContainer = NeutralSelectionDark, onSecondaryContainer = NeutralDark.ink,
+            tertiary = NeutralDark.accent, onTertiary = NeutralDark.onAccent,
+            tertiaryContainer = NeutralSelectionDark, onTertiaryContainer = NeutralDark.ink,
+            surfaceVariant = NeutralDark.container, onSurfaceVariant = NeutralMutedDark,
+            surfaceContainerLow = Color(0xFF1A1E26), surfaceContainer = NeutralDark.container,
+            surfaceContainerHigh = Color(0xFF2B303B), surfaceContainerHighest = NeutralSelectionDark,
+            outline = NeutralOutline, outlineVariant = NeutralSelectionDark
+        )
+    }
     MaterialExpressiveTheme(
         motionScheme = MotionScheme.expressive(),
-        colorScheme = darkColorScheme(
-            surface = Neutral.surface, background = Neutral.surface, onSurface = Neutral.ink,
-            onBackground = Neutral.ink, primary = Neutral.accent, onPrimary = Neutral.onAccent,
-            primaryContainer = NeutralSelection, onPrimaryContainer = Neutral.ink,
-            secondary = NeutralMuted, onSecondary = Neutral.surface,
-            secondaryContainer = NeutralSelection, onSecondaryContainer = Neutral.ink,
-            tertiary = Neutral.accent, onTertiary = Neutral.onAccent,
-            tertiaryContainer = NeutralSelection, onTertiaryContainer = Neutral.ink,
-            surfaceVariant = Neutral.container, onSurfaceVariant = NeutralMuted,
-            surfaceContainerLow = Color(0xFF1A1E26), surfaceContainer = Neutral.container,
-            surfaceContainerHigh = Color(0xFF2B303B), surfaceContainerHighest = NeutralSelection,
-            outline = NeutralOutline, outlineVariant = NeutralSelection
-        ),
+        colorScheme = scheme,
         typography = ResonanceTypography, content = content
     )
 }
@@ -441,8 +591,9 @@ internal fun TonalPlayButton(
     colors: Tones, onClick: () -> Unit, label: String, modifier: Modifier = Modifier,
     playing: Boolean = false, shape: androidx.compose.ui.graphics.Shape = CircleShape
 ) {
+    val interaction = remember { MutableInteractionSource() }
     val fill = lerp(colors.container, colors.accent, .78f)
-    IconButton(onClick, modifier.size(48.dp)) {
+    IconButton(onClick, modifier.size(48.dp).tactilePress(interaction, .90f), interactionSource = interaction) {
         Box(Modifier.size(38.dp).background(fill, shape), contentAlignment = Alignment.Center) {
             Icon(if (playing) Icons.Default.Pause else Icons.Default.PlayArrow, label,
                 Modifier.size(22.dp), readableOn(fill))
@@ -472,37 +623,333 @@ internal fun ContentTopBar(
 
 @Composable
 internal fun MusicActionGroup(
-    colors: Tones, saved: Boolean, play: () -> Unit, save: () -> Unit, shuffle: () -> Unit,
-    more: @Composable (secondaryInMenu: Boolean) -> Unit
+    colors: Tones,
+    saved: Boolean,
+    play: () -> Unit,
+    save: (() -> Unit)?,
+    shuffle: () -> Unit,
+    primaryLabel: String? = null,
+    primaryIcon: ImageVector = Icons.Default.PlayArrow,
+    more: (@Composable (secondaryInMenu: Boolean) -> Unit)? = null
 ) {
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val fontScale = LocalDensity.current.fontScale
-        val compact = maxWidth < (164 * fontScale + 144).dp
-        val primaryWidth = (maxWidth * .54f).coerceAtMost(maxWidth - 152.dp)
-        Row(
-            Modifier.fillMaxWidth().heightIn(min = 56.dp)
-                .background(colors.container, RoundedCornerShape(28.dp)).padding(4.dp),
-            verticalAlignment = Alignment.CenterVertically
+    val haptics = LocalHapticFeedback.current
+    val circleFill = lerp(colors.surface, colors.ink, if (readableOn(colors.surface) == Color.White) .14f else .09f)
+    val circleBorder = colors.ink.copy(alpha = .10f)
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            Modifier.size(52.dp)
+                .clip(CircleShape)
+                .background(circleFill)
+                .border(0.75.dp, circleBorder, CircleShape),
+            contentAlignment = Alignment.Center
         ) {
-            Button(
-                onClick = play,
-                modifier = (if (compact) Modifier.weight(1f) else Modifier.width(primaryWidth)).heightIn(min = 48.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent),
-                contentPadding = PaddingValues(horizontal = 8.dp)
-            ) {
-                Icon(Icons.Default.PlayArrow, null)
-                Spacer(Modifier.width(4.dp))
-                Text(androidx.compose.ui.res.stringResource(R.string.play))
-            }
-            if (!compact) {
-                Spacer(Modifier.weight(1f))
-                Glyph(Icons.Default.Shuffle, androidx.compose.ui.res.stringResource(R.string.play_shuffled), colors.ink, shuffle)
-                Glyph(if (saved) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-                    androidx.compose.ui.res.stringResource(if (saved) R.string.remove_from_library else R.string.save_to_library),
-                    colors.ink, save)
-            }
-            more(compact)
+            Glyph(Icons.Default.Shuffle, androidx.compose.ui.res.stringResource(R.string.play_shuffled), colors.ink, shuffle)
         }
+        val primaryInteraction = remember { MutableInteractionSource() }
+        Button(
+            onClick = play,
+            modifier = Modifier.widthIn(min = 128.dp)
+                .height(60.dp)
+                .tactilePress(primaryInteraction, .95f),
+            shape = RoundedCornerShape(30.dp),
+            interactionSource = primaryInteraction,
+            colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent),
+            contentPadding = PaddingValues(horizontal = 24.dp)
+        ) {
+            val resolvedLabel = primaryLabel
+            AnimatedContent(
+                targetState = primaryIcon to resolvedLabel,
+                transitionSpec = {
+                    if (MotionSystem.reducedMotion()) fadeIn(snap()) togetherWith fadeOut(snap())
+                    else (fadeIn(tween(MotionSystem.feedback)) + scaleIn(initialScale = .90f, animationSpec = tween(MotionSystem.feedback)))
+                        .togetherWith(fadeOut(tween(MotionSystem.feedback)))
+                },
+                label = "primary-action-morph"
+            ) { (icon, text) ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(icon, androidx.compose.ui.res.stringResource(R.string.play), Modifier.size(28.dp))
+                    if (!text.isNullOrBlank()) {
+                        Spacer(Modifier.width(6.dp))
+                        Text(text, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+            }
+        }
+        if (save != null) {
+            Box(
+                Modifier.size(52.dp)
+                    .clip(CircleShape)
+                    .background(if (saved) colors.accent.copy(alpha = .18f) else circleFill)
+                    .border(0.75.dp, if (saved) colors.accent.copy(alpha = .40f) else circleBorder, CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                IconButton(
+                    onClick = {
+                        haptics.performHapticFeedback(
+                            if (saved) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn
+                        )
+                        save()
+                    },
+                    modifier = Modifier.size(52.dp)
+                ) {
+                    AnimatedContent(
+                        targetState = saved,
+                        transitionSpec = {
+                            (fadeIn(tween(MotionSystem.feedback)) + scaleIn(initialScale = .82f, animationSpec = tween(MotionSystem.feedback)))
+                                .togetherWith(fadeOut(tween(MotionSystem.feedback)))
+                        },
+                        label = "save-morph"
+                    ) { isSaved ->
+                        Icon(
+                            if (isSaved) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                            androidx.compose.ui.res.stringResource(
+                                if (isSaved) R.string.remove_from_library else R.string.save_to_library
+                            ),
+                            tint = if (isSaved) colors.accent else colors.ink
+                        )
+                    }
+                }
+            }
+        }
+        if (more != null) {
+            Box(
+                Modifier.size(52.dp)
+                    .clip(CircleShape)
+                    .background(circleFill)
+                    .border(0.75.dp, circleBorder, CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                more(false)
+            }
+        }
+    }
+}
+
+@Composable
+internal fun ResonantPMark(
+    size: Dp = 56.dp,
+    containerColor: Color = Color(0xFF111013),
+    markColor: Color = Color.White,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier
+            .size(size)
+            .clip(RoundedCornerShape(percent = 24))
+            .background(containerColor),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            painter = painterResource(R.drawable.ic_sona_foreground),
+            contentDescription = null,
+            tint = markColor,
+            modifier = Modifier.fillMaxSize()
+        )
+    }
+}
+
+@Composable
+internal fun PulseLaunchEntrance(onFinished: () -> Unit) {
+    val latestFinished by rememberUpdatedState(onFinished)
+    val bg = Neutral.surface
+    val accent = Neutral.accent
+    val ink = Neutral.ink
+    val isLight = isAppLightTheme
+
+    val ring1 = remember { Animatable(0f) }
+    val ring2 = remember { Animatable(0f) }
+    val markScale = remember { Animatable(0.90f) }
+    val wordAlpha = remember { Animatable(0f) }
+    val wordOffset = remember { Animatable(10f) }
+    val exitAlpha = remember { Animatable(1f) }
+    val exitScale = remember { Animatable(1f) }
+
+    LaunchedEffect(Unit) {
+        if (MotionSystem.reducedMotion()) {
+            latestFinished()
+            return@LaunchedEffect
+        }
+        kotlinx.coroutines.coroutineScope {
+            launch {
+                markScale.animateTo(
+                    1.05f,
+                    spring(dampingRatio = 0.62f, stiffness = Spring.StiffnessMedium)
+                )
+                markScale.animateTo(
+                    1f,
+                    spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMediumLow)
+                )
+            }
+            launch {
+                ring1.animateTo(1f, tween(560, easing = FastOutSlowInEasing))
+            }
+            launch {
+                kotlinx.coroutines.delay(120)
+                ring2.animateTo(1f, tween(540, easing = FastOutSlowInEasing))
+            }
+            launch {
+                kotlinx.coroutines.delay(140)
+                launch { wordAlpha.animateTo(1f, tween(280, easing = FastOutSlowInEasing)) }
+                launch { wordOffset.animateTo(0f, tween(320, easing = FastOutSlowInEasing)) }
+            }
+        }
+        kotlinx.coroutines.delay(110)
+        kotlinx.coroutines.coroutineScope {
+            launch { exitScale.animateTo(1.06f, tween(240, easing = FastOutSlowInEasing)) }
+            launch { exitAlpha.animateTo(0f, tween(220, easing = FastOutSlowInEasing)) }
+        }
+        latestFinished()
+    }
+
+    Box(
+        Modifier.fillMaxSize()
+            .graphicsLayer {
+                alpha = exitAlpha.value
+                scaleX = exitScale.value
+                scaleY = exitScale.value
+            }
+            .background(bg),
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(Modifier.size(280.dp)) {
+            val center = Offset(size.width / 2f, size.height / 2f)
+            val baseRadius = 48.dp.toPx()
+            val maxRadius = size.minDimension / 2f
+            // Subtle studio halo behind mark
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(accent.copy(alpha = if (isLight) .14f else .22f), Color.Transparent),
+                    center = center,
+                    radius = baseRadius * 2.4f
+                ),
+                radius = baseRadius * 2.4f,
+                center = center
+            )
+            // Acoustic wave ring 1
+            val p1 = ring1.value
+            if (p1 > 0f && p1 < 1f) {
+                val r1 = baseRadius + (maxRadius - baseRadius) * p1
+                drawCircle(
+                    color = accent.copy(alpha = (1f - p1) * (if (isLight) .34f else .46f)),
+                    radius = r1,
+                    center = center,
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = (2.2f - 1.2f * p1).dp.toPx())
+                )
+            }
+            // Acoustic wave ring 2
+            val p2 = ring2.value
+            if (p2 > 0f && p2 < 1f) {
+                val r2 = baseRadius + (maxRadius * 0.88f - baseRadius) * p2
+                drawCircle(
+                    color = ink.copy(alpha = (1f - p2) * (if (isLight) .18f else .26f)),
+                    radius = r2,
+                    center = center,
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = (1.6f - 0.8f * p2).dp.toPx())
+                )
+            }
+        }
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(20.dp)
+        ) {
+            ResonantPMark(
+                size = 104.dp,
+                containerColor = if (isLight) Color(0xFF111013) else Color(0xFF1C1B21),
+                markColor = Color.White,
+                modifier = Modifier.graphicsLayer {
+                    scaleX = markScale.value
+                    scaleY = markScale.value
+                }
+            )
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.graphicsLayer {
+                    alpha = wordAlpha.value
+                    translationY = wordOffset.value
+                }
+            ) {
+                Text(
+                    "PULSE",
+                    color = ink,
+                    style = MaterialTheme.typography.labelLarge.copy(
+                        fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                        letterSpacing = 6.sp
+                    )
+                )
+                Box(
+                    Modifier.width(24.dp)
+                        .height(2.dp)
+                        .clip(CircleShape)
+                        .background(accent)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+internal fun StudioScreenHeader(
+    eyebrow: String,
+    title: String,
+    subtitle: String? = null,
+    modifier: Modifier = Modifier,
+    trailing: @Composable RowScope.() -> Unit = {}
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp)
+            .padding(top = 12.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(7.dp)
+            ) {
+                Box(
+                    Modifier.size(6.dp)
+                        .clip(CircleShape)
+                        .background(Neutral.accent)
+                )
+                Text(
+                    eyebrow.uppercase(),
+                    color = Neutral.accent,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                        letterSpacing = 1.6.sp,
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                        fontFeatureSettings = "tnum"
+                    ),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Text(
+                title,
+                color = Neutral.ink,
+                style = MaterialTheme.typography.headlineMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (!subtitle.isNullOrBlank()) {
+                Text(
+                    subtitle,
+                    color = Neutral.ink.copy(alpha = .66f),
+                    style = MaterialTheme.typography.bodySmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+        trailing()
     }
 }
 
@@ -511,15 +958,22 @@ internal fun formatTime(seconds: Int) =
 
 @Composable
 internal fun Equalizer(playing: Boolean, color: Color) {
-    val phase = if (MotionSystem.decorative(playing)) {
-        rememberInfiniteTransition(label = "equalizador").animateFloat(
-            0f, 6.2831855f, infiniteRepeatable(tween(750, easing = LinearEasing)), label = "barras"
-        )
-    } else rememberUpdatedState(0f)
+    val active = MotionSystem.decorative(playing)
+    val phase = remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(active) {
+        if (!active) return@LaunchedEffect
+        var lastNanos = withFrameNanos { it }
+        while (true) {
+            val now = withFrameNanos { it }
+            val dt = ((now - lastNanos) / 1_000_000_000f).coerceIn(0f, .05f)
+            lastNanos = now
+            phase.floatValue = (phase.floatValue + dt * 8.37758f) % 6.2831855f
+        }
+    }
     Canvas(Modifier.size(28.dp)) {
         for (bar in 0..2) {
             val x = size.width * (.25f + bar * .25f)
-            val height = size.height * (.48f + .16f * sin(phase.value + bar * 2f))
+            val height = size.height * (.48f + .16f * sin(phase.floatValue + bar * 2f))
             drawLine(color, Offset(x, size.height * .76f), Offset(x, size.height * .76f - height), 3.dp.toPx())
         }
     }

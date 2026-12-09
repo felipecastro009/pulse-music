@@ -1,24 +1,310 @@
 package com.resonance.music
 
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.clickable
+import androidx.compose.material3.ripple
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.PersonAdd
+import androidx.compose.material.icons.filled.Radio
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 @Composable
 internal fun UnavailableTrackDetail(back: () -> Unit) {
     val edge = LocalSurfaceContinuity.current
-    Column(Modifier.fillMaxSize().padding(top = edge.top)) {
+    Column(Modifier.fillMaxSize().background(Neutral.surface).padding(top = edge.top, bottom = edge.bottom)) {
         ContentTopBar(stringResource(R.string.state_unavailable), Neutral, back)
         ContentNotice(stringResource(R.string.no_results), stringResource(R.string.track_detail_unavailable))
+    }
+}
+
+@Composable
+internal fun RemoteArtistScreen(
+    id: String,
+    model: MusicModel,
+    playback: Playback,
+    saved: Set<String>,
+    back: () -> Unit,
+    open: (String) -> Unit,
+    initial: RemoteArtistPage? = null,
+    fallback: Tones = FloatingTokens.missingArtwork
+) {
+    val youtube = model.youtube
+    if (youtube == null && initial == null) {
+        UnavailableTrackDetail(back)
+        return
+    }
+    var page by remember(id) { mutableStateOf(initial) }
+    var loading by remember(id) { mutableStateOf(initial == null) }
+    var failed by remember(id) { mutableStateOf(false) }
+    var attempt by remember(id) { mutableIntStateOf(0) }
+    var aboutExpanded by rememberSaveable(id) { mutableStateOf(false) }
+    var menu by remember { mutableStateOf(false) }
+    val haptics = LocalHapticFeedback.current
+    LaunchedEffect(id, attempt) {
+        if (page != null && attempt == 0) {
+            loading = false
+            return@LaunchedEffect
+        }
+        loading = true
+        failed = false
+        when (val result = youtube?.artistPage(id)) {
+            is CatalogResult.Success -> page = result.items.singleOrNull()
+            else -> if (page == null) failed = true
+        }
+        loading = false
+    }
+    val cached = model.remoteRecords[id]
+    val title = page?.name?.ifBlank { null }
+        ?: cached?.artist?.ifBlank { null }
+        ?: stringResource(R.string.unknown_artist)
+    val heroUrl = page?.artworkUrl ?: cached?.artworkUrl
+    val paletteRecord = heroUrl?.let { Record(id, "", title, "", ArtKey.Night, it) }
+        ?: page?.albums?.firstOrNull { it.artworkUrl != null }
+    val colors = tones(paletteRecord, fallback)
+    val downloaded by model.downloaded.collectAsStateWithLifecycle()
+    val followKey = libraryKey(LibraryKind.Artist, title)
+    val following = followKey in saved
+    EditorialDetail(title, DetailKind.Artist, colors, back, hero = { anchor ->
+        EditorialHero(
+            kind = DetailKind.Artist,
+            title = title,
+            colors = colors,
+            titleModifier = anchor,
+            metadata = page?.subtitle.orEmpty().ifBlank { cached?.genre.orEmpty() },
+            eyebrow = stringResource(R.string.artist),
+            hasArtwork = heroUrl != null
+        ) { mod, radius ->
+            PlaybackArtwork(
+                ArtKey.Night.takeIf { heroUrl != null },
+                mod, radius.dp, colors, heroUrl
+            )
+        }
+    }) {
+        val current = page
+        if (loading) {
+            item("loading") {
+                Column(
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    repeat(4) {
+                        ShimmerBox(Modifier.fillMaxWidth().height(56.dp), colors, RoundedCornerShape(14.dp))
+                    }
+                }
+            }
+        } else if (failed || current == null) {
+            item("error") {
+                ContentNotice(
+                    stringResource(R.string.state_unavailable),
+                    stringResource(R.string.track_detail_unavailable),
+                    retry = { attempt++ },
+                    colors = colors
+                )
+            }
+        } else {
+            val hasSongs = current.songs.isNotEmpty() && model.realPlayback
+            item("actions") {
+                val toggleFollow = {
+                    haptics.performHapticFeedback(if (following) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn)
+                    model.save(followKey)
+                }
+                if (hasSongs) {
+                    val shuffle = { model.play(current.songs.shuffled()) }
+                    Box(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+                        MusicActionGroup(
+                            colors = colors,
+                            saved = following,
+                            play = toggleFollow,
+                            save = null,
+                            shuffle = shuffle,
+                            primaryLabel = stringResource(if (following) R.string.following else R.string.follow),
+                            primaryIcon = if (following) Icons.Default.Check else Icons.Default.PersonAdd
+                        ) { compact ->
+                            if (!compact) {
+                                Glyph(Icons.Default.Radio, stringResource(R.string.radio), colors.ink) {
+                                    model.play(current.songs)
+                                }
+                            } else {
+                                Box {
+                                    Glyph(Icons.Default.MoreVert, stringResource(R.string.more_options), colors.ink) { menu = true }
+                                    DropdownMenu(
+                                        menu,
+                                        onDismissRequest = { menu = false },
+                                        shape = RoundedCornerShape(18.dp),
+                                        containerColor = colors.elevated
+                                    ) {
+                                        DropdownMenuItem(
+                                            text = { Text(stringResource(R.string.radio), color = colors.ink) },
+                                            onClick = { menu = false; model.play(current.songs) }
+                                        )
+                                        DropdownMenuItem(
+                                            text = { Text(stringResource(R.string.play_shuffled), color = colors.ink) },
+                                            onClick = { menu = false; shuffle() }
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), contentAlignment = Alignment.Center) {
+                        Button(
+                            onClick = toggleFollow,
+                            modifier = Modifier.widthIn(min = 140.dp).height(52.dp),
+                            shape = RoundedCornerShape(26.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
+                        ) {
+                            Icon(if (following) Icons.Default.Check else Icons.Default.PersonAdd, null, Modifier.size(20.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text(stringResource(if (following) R.string.following else R.string.follow))
+                        }
+                    }
+                }
+            }
+            if (hasSongs) {
+                item("songs-title") { SectionTitle(stringResource(R.string.popular_songs), colors) }
+                itemsIndexed(current.songs.take(10), key = { _, song -> "artist-song-${song.id}" }) { index, song ->
+                    val active = playback.hasStarted && playback.track.id == song.id
+                    val trackKey = libraryKey(LibraryKind.Track, song.id)
+                    ArtistPopularTrackItem(
+                        song, index + 1, active, playback.playing, trackKey in saved, colors,
+                        onClick = { if (active) model.toggle() else model.play(current.songs, song) },
+                        onFavorite = { model.save(trackKey, song) }
+                    ) {
+                        TrackMenu(song, model, saved, colors, open, song.id in downloaded)
+                    }
+                }
+            }
+            if (current.albums.isNotEmpty()) {
+                item("albums-title") { SectionTitle(stringResource(R.string.albums_singles), colors) }
+                item("albums-row") {
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        items(current.albums, key = { "artist-album-${it.id}" }) { album ->
+                            val route = "ytm-album/${album.id}"
+                            val albumInteraction = remember { MutableInteractionSource() }
+                            Column(
+                                Modifier.width(146.dp)
+                                    .tactilePress(albumInteraction, .96f)
+                                    .clickable(interactionSource = albumInteraction, indication = ripple()) {
+                                        model.remoteRecords[album.id] = album
+                                        open(route)
+                                    }
+                            ) {
+                                PlaybackArtwork(
+                                    album.art.takeIf { album.artworkUrl != null },
+                                    Modifier.fillMaxWidth().aspectRatio(1f),
+                                    14.dp, colors, album.artworkUrl, sharedKey = "ytm-album-${album.id}"
+                                )
+                                RecordCaption(album, route, {
+                                    model.remoteRecords[album.id] = album
+                                    open(it)
+                                }, colors)
+                            }
+                        }
+                    }
+                }
+            }
+            if (current.description.isNotBlank()) {
+                item("about") {
+                    Column(
+                        Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(colors.container.copy(alpha = .72f))
+                            .animateContentSize(MotionSystem.spatialSpec())
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            title,
+                            color = colors.ink,
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                        Text(
+                            current.description,
+                            color = colors.ink.copy(alpha = .78f),
+                            style = MaterialTheme.typography.bodySmall,
+                            maxLines = if (aboutExpanded) Int.MAX_VALUE else 4,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        if (current.description.length > 180) {
+                            TextButton(
+                                onClick = { aboutExpanded = !aboutExpanded },
+                                colors = ButtonDefaults.textButtonColors(contentColor = colors.accent),
+                                contentPadding = PaddingValues(horizontal = 0.dp)
+                            ) {
+                                Text(stringResource(if (aboutExpanded) R.string.show_less else R.string.see_all))
+                            }
+                        }
+                    }
+                }
+            }
+            if (current.relatedArtists.isNotEmpty()) {
+                item("related-title") { SectionTitle(stringResource(R.string.artists), colors) }
+                item("related-row") {
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        items(current.relatedArtists, key = { "related-${it.id}" }) { related ->
+                            Column(
+                                Modifier.width(96.dp).clickable {
+                                    model.remoteRecords[related.id] = related
+                                    open("ytm-artist/${related.id}")
+                                },
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                PlaybackArtwork(
+                                    related.art.takeIf { related.artworkUrl != null },
+                                    Modifier.size(84.dp).clip(CircleShape),
+                                    42.dp, colors, related.artworkUrl
+                                )
+                                Text(
+                                    related.artist,
+                                    color = colors.ink,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                    textAlign = TextAlign.Center
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -31,13 +317,43 @@ internal fun TrackDetails(
     val title = if (artist) credit else track.record.name.ifBlank { track.title }
     var resolved by remember(track, artist) { mutableStateOf<Record?>(null) }
     var sourceAlbum by remember(track, artist) { mutableStateOf<CatalogResult.Success<RemotePlaylist>?>(null) }
+    var sourceArtist by remember(track, artist) { mutableStateOf<RemoteArtistPage?>(null) }
     var tracks by remember(track, artist) { mutableStateOf(listOf(track)) }
+    var artistAlbums by remember(track, artist) { mutableStateOf(emptyList<Record>()) }
     var loading by remember(track, artist) { mutableStateOf(true) }
     var attempt by remember(track, artist) { mutableIntStateOf(0) }
     LaunchedEffect(track, artist, attempt) {
         loading = true
         val remote = model.remote
         val youtube = model.youtube
+        if (artist && youtube != null) {
+            val directId = youtube.artistIdFor(track.id)
+            val result = when {
+                directId != null -> youtube.artistPage(directId)
+                credit.isNotBlank() -> youtube.resolveArtistPageByName(credit)
+                else -> CatalogResult.Empty
+            }
+            val page = (result as? CatalogResult.Success)?.items?.singleOrNull()
+            if (page != null) {
+                sourceArtist = page
+                loading = false
+                return@LaunchedEffect
+            }
+        }
+        if (!artist && youtube != null) {
+            val directAlbumId = youtube.albumIdFor(track.id)
+                ?: track.record.id.takeIf { it.startsWith("MPREb_") }
+            if (directAlbumId != null) {
+                val result = youtube.playlist(directAlbumId) as? CatalogResult.Success
+                val details = result?.items?.singleOrNull()
+                if (result != null && details != null && details.entries.isNotEmpty()) {
+                    sourceAlbum = result
+                    resolved = details.record
+                    loading = false
+                    return@LaunchedEffect
+                }
+            }
+        }
         if (artist && credit.isNotBlank() && remote != null) {
             val candidates = (remote.searchArtists(credit) as? CatalogResult.Success)?.items.orEmpty()
             for (candidate in candidates.filter { sameMusicCredit(it.artist, credit) }.distinctBy(Record::id).take(2)) {
@@ -50,11 +366,12 @@ internal fun TrackDetails(
                 }
             }
         } else if (!artist && title.isNotBlank() && credit.isNotBlank()) {
-            val candidates = (youtube?.searchReleases("$credit $title") as? CatalogResult.Success)?.items.orEmpty()
-            val album = candidates.filter {
-                sameMusicCredit(it.name, title) && sameMusicCredit(it.artist, credit)
-            }.distinctBy(Record::id).singleOrNull()
-            if (album != null && youtube != null) {
+            val knownAlbum = track.record.name
+            val query = if (knownAlbum.isBlank()) credit else "$credit $knownAlbum"
+            val candidates = (youtube?.searchReleases(query) as? CatalogResult.Success)?.items.orEmpty()
+                .filter { sameMusicCredit(it.artist, credit) && (knownAlbum.isBlank() || sameMusicCredit(it.name, knownAlbum)) }
+                .distinctBy(Record::id)
+            if (youtube != null) for (album in candidates.take(5)) {
                 val result = youtube.playlist(album.id) as? CatalogResult.Success
                 val details = result?.items?.singleOrNull()
                 if (result != null && details != null && details.entries.isNotEmpty() &&
@@ -64,6 +381,7 @@ internal fun TrackDetails(
                     val record = details.record.copy(artworkUrl = details.record.artworkUrl ?: album.artworkUrl)
                     sourceAlbum = result.copy(items = listOf(details.copy(record = record)))
                     resolved = record
+                    break
                 }
             }
             if (resolved == null && remote != null) {
@@ -82,6 +400,8 @@ internal fun TrackDetails(
             }
         }
         if (resolved == null && artist && credit.isNotBlank()) {
+            val editions = (youtube?.searchReleases(credit) as? CatalogResult.Success)?.items.orEmpty()
+            artistAlbums = editions.filter { sameMusicCredit(it.artist, credit) }.distinctBy(Record::id)
             val result = youtube?.searchTracks(credit)
             val listed = (result as? CatalogResult.Success)?.items.orEmpty().filter { candidate ->
                 candidate.artists.any { sameMusicCredit(it, credit) }
@@ -90,38 +410,79 @@ internal fun TrackDetails(
         }
         loading = false
     }
+    val trackTones = tones(track.record.takeIf { it.artworkUrl != null }, FloatingTokens.missingArtwork)
+    sourceArtist?.let { artistPage ->
+        RemoteArtistScreen(artistPage.id, model, playback, saved, back, open, initial = artistPage, fallback = trackTones)
+        return
+    }
     val item = resolved
     if (item != null) {
         val album = sourceAlbum
-        if (album == null) RemoteDetail(item.id, artist, model, back, open, Neutral)
-        else RemotePlaylistScreen(item.id, model, playback, saved, back, album = true, initial = album)
+        if (album == null) RemoteDetail(item.id, artist, model, back, open, trackTones)
+        else RemotePlaylistScreen(item.id, model, playback, saved, back, album = true, initial = album, fallback = trackTones)
         return
     }
-    val edge = LocalSurfaceContinuity.current
-    val colors = tones(track.record.takeIf { it.artworkUrl != null })
-    Column(Modifier.fillMaxSize().padding(top = edge.top)) {
-        ContentTopBar(title.ifBlank { stringResource(R.string.state_unavailable) }, colors, back)
-        LazyColumn(contentPadding = edge.padding(top = 0.dp)) {
-            item {
-                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally) {
-                    PlaybackArtwork(track.artwork, Modifier.widthIn(max = 254.dp).fillMaxWidth(.72f).aspectRatio(1f),
-                        20.dp, colors, track.record.artworkUrl)
-                    Text(title.ifBlank { track.title }, Modifier.padding(top = 8.dp),
-                        style = MaterialTheme.typography.headlineLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    val name = title.ifBlank { track.title }
+    val kind = if (artist) DetailKind.Artist else DetailKind.Album
+    val palette = if (artist) artistAlbums.firstOrNull { it.artworkUrl != null } else track.record
+    val colors = tones(palette?.takeIf { it.artworkUrl != null }, trackTones)
+    EditorialDetail(name, kind, colors, back, hero = { anchor ->
+        EditorialHero(
+            kind, name, colors, anchor,
+            subtitle = credit,
+            metadata = if (artist && artistAlbums.isNotEmpty())
+                androidx.compose.ui.res.pluralStringResource(R.plurals.track_count, tracks.size, tracks.size)
+            else "",
+            hasArtwork = !artist && track.record.artworkUrl != null
+        ) { mod, radius ->
+            PlaybackArtwork(track.artwork.takeUnless { artist }, mod, radius.dp, colors,
+                track.record.artworkUrl.takeUnless { artist })
+        }
+    }) {
+        item {
+            if (loading) Column(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                repeat(4) {
+                    ShimmerBox(Modifier.fillMaxWidth().height(56.dp), colors, RoundedCornerShape(14.dp))
+                }
+            } else if (tracks.isNotEmpty() && model.realPlayback) {
+                val entries = remember(tracks) { tracks.map { TrackEntry("detail:${it.id}", it) } }
+                CollectionActions(model, entries, colors)
+            }
+        }
+        if (!loading && artistAlbums.isEmpty()) item {
+            ContentNotice(
+                stringResource(R.string.state_unavailable),
+                stringResource(R.string.track_detail_unavailable),
+                retry = { attempt++ },
+                colors = colors
+            )
+        }
+        if (artistAlbums.isNotEmpty()) {
+            item { SectionTitle(stringResource(R.string.albums_singles), colors) }
+            items(artistAlbums.chunked(2), key = { row -> row.joinToString { it.id } }) { row ->
+                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    row.forEach { album ->
+                        val route = "ytm-album/${album.id}"
+                        Column(Modifier.weight(1f)) {
+                            PlaybackArtwork(album.art.takeIf { album.artworkUrl != null },
+                                Modifier.fillMaxWidth().aspectRatio(1f).clickable { open(route) },
+                                14.dp, colors, album.artworkUrl, sharedKey = "ytm-album-${album.id}")
+                            RecordCaption(album, route, open, colors)
+                        }
+                    }
+                    if (row.size == 1) Spacer(Modifier.weight(1f))
                 }
             }
-            item {
-                if (loading) LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp))
-                else ContentNotice(stringResource(R.string.state_unavailable), stringResource(R.string.track_detail_unavailable),
-                    retry = { attempt++ })
-            }
-            items(tracks, key = Track::id) { song ->
-                val active = playback.hasStarted && playback.track.id == song.id
-                SearchTrackItem(song, active, playback.playing, false, colors,
-                    { if (active) model.toggle() else model.play(tracks, song) }) {
-                    TrackMenu(song, model, saved, colors, null)
-                }
+            item { SectionTitle(stringResource(R.string.songs), colors) }
+        }
+        items(tracks, key = Track::id) { song ->
+            val active = playback.hasStarted && playback.track.id == song.id
+            SearchTrackItem(song, active, playback.playing, false, colors,
+                { if (active) model.toggle() else model.play(tracks, song) }) {
+                TrackMenu(song, model, saved, colors, open)
             }
         }
     }

@@ -1,9 +1,9 @@
 package com.resonance.music
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyListState
@@ -12,6 +12,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -22,13 +23,16 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.lerp
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 
@@ -47,9 +51,10 @@ internal class CollapsingHeaderState(
     private var hero by mutableStateOf<TitleSlot?>(null)
     private var dock by mutableStateOf<TitleSlot?>(null)
     private var overlayOrigin by mutableStateOf(Offset.Zero)
-    private var titleHeight by mutableStateOf(0)
+    private var titleHeight by mutableIntStateOf(0)
 
     val ready by derivedStateOf { dock != null && (hero != null || list.firstVisibleItemIndex > titleItemIndex) }
+    val titleMeasured by derivedStateOf { titleHeight > 0 }
     val progress by derivedStateOf {
         val start = hero
         val end = dock
@@ -64,7 +69,7 @@ internal class CollapsingHeaderState(
     fun heroAnchor() = Modifier
         .onGloballyPositioned { hero = it.titleSlot() }
         .clearAndSetSemantics {}
-        .drawWithContent {}
+        .drawWithContent { if (!ready || !titleMeasured) drawContent() }
 
     fun dockAnchor() = Modifier.onGloballyPositioned { dock = it.titleSlot() }
     fun overlayAnchor() = Modifier.onGloballyPositioned { overlayOrigin = it.positionInRoot() }
@@ -76,12 +81,13 @@ internal class CollapsingHeaderState(
         return interpolate(startWidth, end.size.width.toFloat(), progress)
     }
 
-    fun position(): IntOffset {
+    fun position(rtl: Boolean = false): IntOffset {
         val end = dock ?: return IntOffset.Zero
         val start = hero ?: end
         val fraction = progress
-        // Left-aligned hero titles clear the back target before rising into its row.
-        val horizontal = if (start.origin.x < end.origin.x) (fraction / .4f).coerceAtMost(1f) else fraction
+        // Start-aligned hero titles clear the back target before rising into its row.
+        val clearsBack = if (rtl) start.origin.x > end.origin.x else start.origin.x < end.origin.x
+        val horizontal = if (clearsBack) (fraction / .4f).coerceAtMost(1f) else fraction
         val x = interpolate(start.origin.x, end.origin.x, horizontal)
         val y = interpolate(start.centerY, end.centerY, fraction) - titleHeight / 2f
         return IntOffset((x - overlayOrigin.x).roundToInt(), (y - overlayOrigin.y).roundToInt())
@@ -100,20 +106,33 @@ internal fun rememberCollapsingHeader(list: LazyListState, titleItemIndex: Int):
 }
 
 @Composable
-internal fun AdaptiveCollapsingHeader(title: String, colors: Tones, back: () -> Unit, state: CollapsingHeaderState) {
+internal fun AdaptiveCollapsingHeader(
+    title: String,
+    colors: Tones,
+    back: () -> Unit,
+    state: CollapsingHeaderState,
+    textAlign: TextAlign = TextAlign.Start,
+    heroMaxLines: Int = 2,
+    heroTitleStyle: androidx.compose.ui.text.TextStyle = MaterialTheme.typography.headlineLarge
+) {
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     Box(state.overlayAnchor().fillMaxWidth()) {
         if (state.ready) {
             val progress = state.progress
             val width = with(LocalDensity.current) { state.width(progress).toDp() }
+            val docked = progress >= .85f
+            val centered = textAlign == TextAlign.Center && !docked
             Text(
                 title,
-                Modifier.offset { state.position() }
-                    .widthIn(max = width)
+                Modifier.absoluteOffset { state.position(rtl) }
+                    .widthIn(min = if (centered) width else 0.dp, max = width)
                     .then(state.measureTitle())
+                    .drawWithContent { if (state.titleMeasured) drawContent() }
                     .semantics { heading() },
                 color = colors.ink,
-                style = lerp(MaterialTheme.typography.headlineLarge, MaterialTheme.typography.titleLarge, progress),
-                maxLines = if (progress == 1f) 1 else Int.MAX_VALUE,
+                style = lerp(heroTitleStyle, MaterialTheme.typography.titleLarge, progress),
+                textAlign = if (docked) TextAlign.Start else textAlign,
+                maxLines = if (docked) 1 else heroMaxLines,
                 overflow = TextOverflow.Ellipsis
             )
         }

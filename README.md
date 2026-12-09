@@ -1,6 +1,71 @@
-# Resonance Expressive
-Cliente Android autoral inspirado no Brink, para futura integração musical. Protótipo nativo Kotlin e Jetpack Compose com catálogo fictício e reprodução simulada.
-## Começar
-O [relatório de validação](docs/VALIDATION.md) registra o estado do build e contém os comandos para compilar, testar e instalar no OPPO Find X9 Ultra. O [roteiro ADB](docs/ADB.md) detalha as condições de autorização e a coleta de evidências.
-## Referências
-Exportação Stitch (3): 10 HTMLs, 8 PNGs de telas, 3 documentos de design históricos e imagem de inspiração. Letras e mini player têm apenas HTML; não invente captura de referência. A imagem Brink original está em references/brink/original.webp. Os docs daqui consolidam as decisões e corrigem conflitos de acessibilidade e geometria.
+<p align="center">
+  <img src="docs/assets/pulse-icon.png" alt="Pulse Music icon" width="88" height="88" />
+</p>
+
+<h1 align="center">Pulse Music</h1>
+
+<p align="center">
+  A native Android client for YouTube Music &amp; Podcasts, built with Kotlin, Jetpack Compose, and Media3.<br />
+  <sub>Currently in <strong>v0.1-alpha</strong> — actively built and tested on real hardware.</sub>
+</p>
+
+---
+
+## Why I built this
+
+Most mobile music players either drown you in algorithmic clutter or feel like a thin wrapper over a web feed. Pulse Music started as an experiment to build a player that feels calm, tactile, and deliberate — closer to a physical studio deck than a social feed.
+
+The interface follows a warm, high-contrast studio palette (`#ECEADF` paper surface in light mode, deep matte charcoal `#111013` in dark mode, cobalt accent, and tabular monospace metadata) paired with physics-based motion that stays out of the way when you just want to listen.
+
+## What works in v0.1-alpha
+
+- **YouTube Music playback &amp; account sync** — Sign in with your YouTube Music account (or browse anonymously), stream audio via Media3 ExoPlayer, and switch smoothly between music and synchronized `16:9` music videos (including fullscreen).
+- **Modular Home** — Customize which shelves appear and in what order (*Voltar a ouvir*, *Estações para você*, *Destaque do dia*, *Lançamentos*, *Fora do óbvio*, *Vídeos de Música*, *Descobertas diárias*, *Da comunidade*).
+- **Now Playing, Queue &amp; Synced Lyrics** — Dynamic artwork-tinted player with an in-player depth push-back queue (drag-to-reorder, recommendations, history), synchronized lyrics, and optional on-device-key Gemini lyric translation.
+- **Podcasts** — Dedicated tab with resume progress, playback speed controls (`1x`–`2x`), skip `-10s / +30s`, and show pages.
+- **Library &amp; Local Playlists** — Favorites, local playlists with Room persistence, undoable track removal, and grid/list views.
+- **Multilingual UI** — English, Portuguese (BR &amp; PT), Spanish, French, German, and Italian.
+
+## Download
+
+Grab the latest alpha APK from the [Releases](https://github.com/felipecastro009/pulse-music/releases) page.
+
+> **Note:** This is an early alpha (`v0.1-alpha`). Expect rough edges, layout tweaks, and breaking changes as things settle.
+
+## Building from source
+
+Requirements:
+- Android Studio (or Gradle + JDK 17+)
+- Android SDK `compileSdk 37` / `minSdk 26`
+
+```bash
+git clone https://github.com/felipecastro009/pulse-music.git
+cd pulse-music
+
+# Run unit tests, lint, and build the debug APK with real playback enabled
+RESONANCE_REAL_PLAYBACK=1 RESONANCE_YTM_PILOT=1 ./gradlew testDebugUnitTest lintDebug assembleDebug
+```
+
+The generated APK will be at:
+```text
+app/build/outputs/apk/debug/app-debug.apk
+```
+
+### Optional AI features
+If you want lyric translation or AI-assisted discovery, you can add your own Gemini API key inside **Settings → Advanced &amp; AI**. The key is stored locally on your device and never shipped in the repository.
+
+## Tech stack
+
+- **UI:** Jetpack Compose + Material 3 Expressive
+- **Audio / Video:** AndroidX Media3 (`ExoPlayer` + `MediaSessionService`)
+- **Networking &amp; Extraction:** InnerTube + OkHttp + NewPipe Extractor
+- **Images:** Coil 3
+- **Persistence:** Room + Kotlin Serialization
+
+## Disclaimer
+
+Pulse Music is an independent open-source project and is not affiliated with, endorsed by, or connected to Google or YouTube.
+
+## License
+
+Licensed under the [GNU General Public License v3.0](LICENSE).

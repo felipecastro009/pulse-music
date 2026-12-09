@@ -13,7 +13,8 @@ data class Track(
     val id: String, val title: String, val record: Record, val seconds: Int,
     val artists: List<String> = listOf(record.artist),
     val artwork: ArtKey? = record.art,
-    val available: Boolean = true
+    val available: Boolean = true,
+    val isPodcast: Boolean = false
 ) {
     // Blank when no artist is credited; the UI shows the localized fallback (R.string.unknown_artist).
     val artistLabel get() = artists.joinToString(", ")
@@ -21,6 +22,24 @@ data class Track(
 }
 
 data class TrackEntry(val id: String, val track: Track)
+
+data class EpisodeContext(
+    val description: String? = null,
+    val chapters: List<String> = emptyList(),
+    val transcript: String? = null
+)
+
+data class RemoteMoodGenre(
+    val title: String,
+    val colorArgb: Long,
+    val params: String? = null
+)
+
+data class AccountProfile(
+    val name: String,
+    val handle: String? = null,
+    val avatarUrl: String? = null
+)
 
 data class CatalogPage<T>(val items: List<T>, val nextOffset: Int?)
 
@@ -119,6 +138,30 @@ interface CatalogRepository {
 
     // Release page with credits and entries; only remote providers carry these metadata.
     suspend fun release(releaseId: String): CatalogResult<RemoteRelease> = CatalogResult.NotConfigured
+
+    fun artistIdFor(trackId: String): String? = null
+    fun albumIdFor(trackId: String): String? = null
+    suspend fun artistPage(browseId: String): CatalogResult<RemoteArtistPage> = CatalogResult.NotConfigured
+    suspend fun resolveArtistPageByName(name: String): CatalogResult<RemoteArtistPage> = CatalogResult.NotConfigured
+    suspend fun homeFeed(params: String? = null, forceRefresh: Boolean = false): RemoteHomeFeed = RemoteHomeFeed()
+    suspend fun podcastsFeed(forceRefresh: Boolean = false): RemoteHomeFeed = RemoteHomeFeed()
+    suspend fun accountPodcasts(): List<Record> = emptyList()
+    suspend fun searchPodcasts(query: String): List<Record> = emptyList()
+    suspend fun episodeContext(trackId: String): EpisodeContext? = null
+    suspend fun moodsAndGenres(): List<RemoteMoodGenre> = emptyList()
+    suspend fun genreTracks(title: String, params: String? = null): List<Track> = emptyList()
+    suspend fun accountProfile(): AccountProfile? = null
+    suspend fun accountHistory(): List<Track> = emptyList()
+    suspend fun accountPlaylists(): List<Record> = emptyList()
+    suspend fun accountAlbums(): List<Record> = emptyList()
+    suspend fun accountArtists(): List<Record> = emptyList()
+    suspend fun themeFeed(theme: String): RemoteHomeFeed = RemoteHomeFeed()
+    suspend fun recommendations(trackId: String): List<Track> = emptyList()
+    suspend fun curatedRecommendations(
+        seeds: List<Track>,
+        excludeIds: Set<String> = emptySet(),
+        limit: Int = 12
+    ): List<Track> = emptyList()
 }
 
 // Deterministic offline provider used by the prototype and its fixtures.

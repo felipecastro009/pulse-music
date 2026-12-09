@@ -52,7 +52,7 @@ class YouTubeMusicSession(private val store: SessionStore, private val clearWebC
     /** Keeps [cookieHeader] only when it is a signed-in session; returns whether it was kept. */
     fun signIn(cookieHeader: String?): Boolean {
         if (cookieHeader == null || !hasYtmSession(cookieHeader)) return false
-        store.write(cookieHeader)
+        if (runCatching { store.write(cookieHeader) }.isFailure) return false
         cached = cookieHeader
         _signedIn.value = true
         return true
@@ -78,7 +78,8 @@ class KeystoreSessionStore(dir: File) : SessionStore {
         (keyStore.getKey(ALIAS, null) as? SecretKey)?.let { return it }
         val spec = android.security.keystore.KeyGenParameterSpec.Builder(
             ALIAS, android.security.keystore.KeyProperties.PURPOSE_ENCRYPT or android.security.keystore.KeyProperties.PURPOSE_DECRYPT
-        ).setBlockModes(android.security.keystore.KeyProperties.BLOCK_MODE_GCM)
+        ).setKeySize(256)
+            .setBlockModes(android.security.keystore.KeyProperties.BLOCK_MODE_GCM)
             .setEncryptionPaddings(android.security.keystore.KeyProperties.ENCRYPTION_PADDING_NONE)
             .build()
         return KeyGenerator.getInstance(android.security.keystore.KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
@@ -87,15 +88,30 @@ class KeystoreSessionStore(dir: File) : SessionStore {
 
     override fun read(): String? {
         if (!file.exists()) return null
-        val bytes = file.readBytes()
-        val cipher = Cipher.getInstance(TRANSFORMATION)
-        cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, bytes, 0, IV))
-        return String(cipher.doFinal(bytes, IV, bytes.size - IV))
+        return runCatching {
+            val bytes = file.readBytes()
+            if (bytes.size <= IV + GCM_TAG_BYTES) {
+                file.delete()
+                return null
+            }
+            val cipher = Cipher.getInstance(TRANSFORMATION)
+            cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, bytes, 0, IV))
+            String(cipher.doFinal(bytes, IV, bytes.size - IV))
+        }.getOrElse {
+            file.delete()
+            null
+        }
     }
 
     override fun write(cookie: String) {
         val cipher = Cipher.getInstance(TRANSFORMATION).apply { init(Cipher.ENCRYPT_MODE, key()) }
-        file.writeBytes(cipher.iv + cipher.doFinal(cookie.toByteArray()))
+        val payload = cipher.iv + cipher.doFinal(cookie.toByteArray())
+        val tmp = File(file.parentFile, "${file.name}.tmp")
+        tmp.writeBytes(payload)
+        if (!tmp.renameTo(file)) {
+            file.writeBytes(payload)
+            tmp.delete()
+        }
     }
 
     override fun clear() {
@@ -106,5 +122,6 @@ class KeystoreSessionStore(dir: File) : SessionStore {
         const val ALIAS = "resonance-ytm-session"
         const val TRANSFORMATION = "AES/GCM/NoPadding"
         const val IV = 12
+        const val GCM_TAG_BYTES = 16
     }
 }

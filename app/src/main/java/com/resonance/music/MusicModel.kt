@@ -13,10 +13,32 @@ import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
+
+internal val homeRhythms = listOf("MPB", "Samba", "Jazz", "Rock")
+
+enum class HomeModule(val key: String) {
+    QuickGrid("quick_grid"),
+    Stations("stations"),
+    EditorialHero("editorial_hero"),
+    Releases("releases"),
+    Discovery("discovery"),
+    MusicVideos("music_videos"),
+    DailyDiscover("daily_discover"),
+    Community("community");
+
+    companion object {
+        val defaultOrder: List<HomeModule> = listOf(
+            QuickGrid, Stations, EditorialHero, Releases, Discovery, MusicVideos, DailyDiscover, Community
+        )
+        fun fromKey(key: String): HomeModule? = entries.firstOrNull { it.key == key }
+    }
+}
 
 class MusicModel @JvmOverloads constructor(
     application: Application,
@@ -26,7 +48,7 @@ class MusicModel @JvmOverloads constructor(
     private val simulatedFixture = catalog === AdversarialCatalog
     val remote: CatalogRepository? = if (simulatedFixture) null else remoteSearchSource()
     // Session memory cache: real records seen (titles for detail pages) and successful detail results; failures are retried.
-    val remoteRecords = mutableMapOf<String, Record>()
+    val remoteRecords = androidx.compose.runtime.mutableStateMapOf<String, Record>()
     internal val detailTracks = mutableMapOf<String, Track>()
     val remoteDetails = mutableMapOf<String, CatalogResult<*>>()
     // Home "Lançamentos em alta": null while loading; any non-Success keeps the simulated shelf with the fallback label.
@@ -36,10 +58,139 @@ class MusicModel @JvmOverloads constructor(
     private val regionalReleases = mutableMapOf<String, CatalogResult.Success<Record>>()
 
     private val homePreferences = application.getSharedPreferences("home_preferences", 0)
+    internal val homeFeedCache = HomeFeedDiskCache(application)
+    internal val playStats = MonthlyPlayStats(homePreferences)
+    internal val podcastStore = PodcastStore(application.getSharedPreferences("podcasts_store", 0))
+    private val _podcastsFeed = MutableStateFlow(RemoteHomeFeed())
+    internal val podcastsFeed = _podcastsFeed.asStateFlow()
+    private val _accountPodcasts = MutableStateFlow<List<Record>>(emptyList())
+    internal val accountPodcasts = _accountPodcasts.asStateFlow()
+    internal val personalMixes = mutableMapOf<String, PersonalMixSummary>()
+    internal val stationSpecs = mutableMapOf<String, StationSpec>()
+    internal val genreSpecs = mutableMapOf<String, GenreSpec>()
+
+    private val profilePrefs by lazy { getApplication<Application>().getSharedPreferences("account_profile", 0) }
+    private val _accountProfile = MutableStateFlow<AccountProfile?>(null)
+    internal val accountProfile = _accountProfile.asStateFlow()
+    private var profileJob: Job? = null
+
+    init {
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            val saved = profilePrefs.getString("name", null)?.takeIf(String::isNotBlank)?.let { name ->
+                AccountProfile(
+                    name = name,
+                    handle = profilePrefs.getString("handle", null),
+                    avatarUrl = profilePrefs.getString("avatar", null)
+                )
+            }
+            if (saved != null && _accountProfile.value == null) {
+                _accountProfile.value = saved
+            }
+        }
+    }
+
+    internal fun refreshAccountProfile(signedIn: Boolean) {
+        profileJob?.cancel()
+        profileJob = null
+        if (!signedIn) {
+            _accountProfile.value = null
+            viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                profilePrefs.edit().clear().apply()
+            }
+            return
+        }
+        val yt = youtube ?: return
+        profileJob = viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            val loaded = yt.accountProfile()
+            if (loaded != null && ytmSession?.signedIn?.value != false) {
+                _accountProfile.value = loaded
+                profilePrefs.edit()
+                    .putString("name", loaded.name)
+                    .putString("handle", loaded.handle)
+                    .putString("avatar", loaded.avatarUrl)
+                    .apply()
+            }
+        }
+    }
+
+    internal suspend fun loadPodcasts(signedIn: Boolean, forceRefresh: Boolean = false) {
+        val yt = youtube ?: return
+        if (!forceRefresh && _podcastsFeed.value.shelves.isNotEmpty()) return
+        coroutineScope {
+            val f = async { yt.podcastsFeed(forceRefresh) }
+            val a = async { if (signedIn) yt.accountPodcasts() else emptyList() }
+            val freshFeed = f.await()
+            if (freshFeed.shelves.isNotEmpty() || forceRefresh) _podcastsFeed.value = freshFeed
+            _accountPodcasts.value = a.await()
+        }
+    }
     private val _market = MutableStateFlow(homePreferences.getString("market", "BR").orEmpty())
     val market = _market.asStateFlow()
     private val _rhythms = MutableStateFlow(homePreferences.getStringSet("rhythms", emptySet()).orEmpty().toSet())
     val rhythms = _rhythms.asStateFlow()
+    private val _themeMode = MutableStateFlow(
+        runCatching { ThemeMode.valueOf(homePreferences.getString("theme_mode", ThemeMode.Dark.name).orEmpty()) }
+            .getOrDefault(ThemeMode.Dark)
+    )
+    val themeMode = _themeMode.asStateFlow()
+
+    fun setThemeMode(mode: ThemeMode) {
+        if (mode == _themeMode.value) return
+        homePreferences.edit().putString("theme_mode", mode.name).apply()
+        _themeMode.value = mode
+    }
+
+    private val _homeModuleOrder = MutableStateFlow(
+        homePreferences.getString("home_module_order", null)
+            ?.split(",")
+            ?.mapNotNull(HomeModule::fromKey)
+            ?.let { saved -> (saved + HomeModule.defaultOrder).distinct() }
+            ?: HomeModule.defaultOrder
+    )
+    val homeModuleOrder = _homeModuleOrder.asStateFlow()
+
+    private val _hiddenHomeModules = MutableStateFlow(
+        homePreferences.getStringSet("home_hidden_modules", emptySet())
+            .orEmpty()
+            .mapNotNull(HomeModule::fromKey)
+            .toSet()
+    )
+    val hiddenHomeModules = _hiddenHomeModules.asStateFlow()
+
+    fun moveHomeModule(module: HomeModule, delta: Int) {
+        val list = _homeModuleOrder.value.toMutableList()
+        val idx = list.indexOf(module)
+        if (idx < 0) return
+        val target = (idx + delta).coerceIn(0, list.lastIndex)
+        if (target == idx) return
+        list.removeAt(idx)
+        list.add(target, module)
+        _homeModuleOrder.value = list
+        homePreferences.edit().putString("home_module_order", list.joinToString(",") { it.key }).apply()
+    }
+
+    fun toggleHomeModule(module: HomeModule) {
+        val current = _hiddenHomeModules.value
+        val next = if (module in current) current - module else current + module
+        if (next.size >= HomeModule.entries.size) return // Keep at least one module visible
+        _hiddenHomeModules.value = next
+        homePreferences.edit().putStringSet("home_hidden_modules", next.mapTo(mutableSetOf()) { it.key }).apply()
+    }
+
+    fun resetHomeLayout() {
+        _homeModuleOrder.value = HomeModule.defaultOrder
+        _hiddenHomeModules.value = emptySet()
+        homePreferences.edit()
+            .remove("home_module_order")
+            .remove("home_hidden_modules")
+            .apply()
+    }
+
+    fun clearCaches() {
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) { homeFeedCache.clear() }
+        ytm?.clearCache()
+        synchronized(videoStreamsCache) { videoStreamsCache.clear() }
+    }
 
     fun setMarket(value: String) {
         if (value == _market.value) return
@@ -116,6 +267,63 @@ class MusicModel @JvmOverloads constructor(
         }
     }
 
+    private val geminiKeyStore = if (simulatedFixture) null else GeminiKeyStore(application.noBackupFilesDir)
+    @Volatile private var cachedGeminiKey: String? = null
+    private val _geminiConfigured = MutableStateFlow(false)
+    val geminiConfigured = _geminiConfigured.asStateFlow()
+    val hasGeminiKey: Boolean get() = _geminiConfigured.value
+
+    init {
+        if (geminiKeyStore != null) {
+            viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                val loaded = geminiKeyStore.read()
+                cachedGeminiKey = loaded
+                _geminiConfigured.value = loaded != null
+            }
+        }
+    }
+
+    fun geminiApiKey(): String? = cachedGeminiKey
+
+    fun saveGeminiKey(apiKey: String): Boolean {
+        val clean = apiKey.trim()
+        val ok = geminiKeyStore?.write(clean) == true
+        if (ok) {
+            cachedGeminiKey = clean
+            _geminiConfigured.value = true
+        }
+        return ok
+    }
+
+    fun clearGeminiKey() {
+        cachedGeminiKey = null
+        geminiKeyStore?.clear()
+        _geminiConfigured.value = false
+        _aiDiscoveryTracks.value = emptyList()
+    }
+
+    private val _aiDiscoveryTracks = MutableStateFlow<List<Track>>(emptyList())
+    internal val aiDiscoveryTracks = _aiDiscoveryTracks.asStateFlow()
+    private var aiDiscoverySeedKey: String? = null
+
+    internal suspend fun loadAiDiscovery(recentArtists: List<String>, languageTag: String, forceRefresh: Boolean = false) {
+        val apiKey = geminiApiKey() ?: return
+        val yt = youtube ?: return
+        val key = recentArtists.take(5).joinToString("|")
+        if (key.isBlank() || (!forceRefresh && key == aiDiscoverySeedKey && _aiDiscoveryTracks.value.isNotEmpty())) return
+        val queries = GeminiClient.discoverOutsideBubble(apiKey, recentArtists, languageTag)
+        if (queries.isEmpty()) return
+        val tracks = coroutineScope {
+            queries.take(8).map { q ->
+                async { (yt.searchTracks(q, limit = 1) as? CatalogResult.Success)?.items?.firstOrNull() }
+            }.map { it.await() }.filterNotNull().distinctBy(Track::id)
+        }
+        if (tracks.isNotEmpty()) {
+            aiDiscoverySeedKey = key
+            _aiDiscoveryTracks.value = tracks
+        }
+    }
+
     // Debug-only Google session (DEC-RAES-017); null when the login flag is off (always in release).
     val ytmSession: YouTubeMusicSession? = if (!simulatedFixture && youTubeMusicLogin) YouTubeMusicSession(KeystoreSessionStore(application.noBackupFilesDir), ::clearWebSession) else null
     // YouTube Music provider (debug flag YTM_PILOT, anonymous unless signed in); null keeps the simulated catalog.
@@ -129,11 +337,258 @@ class MusicModel @JvmOverloads constructor(
     private val engine: PlaybackController = SimulatedPlaybackEngine(viewModelScope, catalog, startEmpty = realPlayback).let { queue ->
         transport?.let { TransportPlaybackEngine(viewModelScope, queue, it) { track ->
             if (track.id.startsWith(YTM_PREFIX)) ytm?.streamUrl(track)
-            else File(application.filesDir, "audio/${track.id}").takeIf(File::exists)?.toURI()?.toString()
+            else resolveLocalAudioUri(application.filesDir, track.id)
         } } ?: queue
     }
 
+    private val _sleepTimerSeconds = MutableStateFlow<Int?>(null)
+    val sleepTimerSeconds = _sleepTimerSeconds.asStateFlow()
+    private var sleepTimerJob: Job? = null
+
+    private val _playbackSpeed = MutableStateFlow(1f)
+    val playbackSpeed = _playbackSpeed.asStateFlow()
+    private val _realDurationSeconds = MutableStateFlow(0)
+    val realDurationSeconds = _realDurationSeconds.asStateFlow()
+    private var resumeSeekJob: Job? = null
+
+    init {
+        if (transport != null) {
+            PlaybackServiceBridge.onSkipNext = { next() }
+            PlaybackServiceBridge.onSkipPrevious = { previous() }
+            PlaybackServiceBridge.onSetPlaying = { wantPlay ->
+                if (playback.value.playing != wantPlay) toggle()
+            }
+        }
+        viewModelScope.launch {
+            var lastSavedMs = 0L
+            var lastTrackId: String? = null
+            var wasPlaying = false
+            combine(playback, progress) { state, frac -> state to frac }.collect { (state, frac) ->
+                if (!state.hasStarted) {
+                    _realDurationSeconds.value = 0
+                    wasPlaying = false
+                    return@collect
+                }
+                val track = state.track
+                if (track.id != lastTrackId) {
+                    lastTrackId = track.id
+                    _realDurationSeconds.value = track.seconds
+                }
+                val realSec = ((transport?.durationMs ?: 0L) / 1_000L).toInt()
+                if (realSec > 0 && realSec != _realDurationSeconds.value) {
+                    _realDurationSeconds.value = realSec
+                }
+                if (!track.isPodcast && _playbackSpeed.value != 1f) {
+                    setPlaybackSpeed(1f)
+                }
+                if (track.isPodcast && frac > 0f) {
+                    val now = System.currentTimeMillis()
+                    val justPaused = wasPlaying && !state.playing
+                    if (justPaused || (state.playing && now - lastSavedMs >= 3_000L) || frac >= 0.95f) {
+                        val effectiveTrack = if (realSec > 0 && track.seconds <= 0) track.copy(seconds = realSec) else track
+                        podcastStore.saveProgress(effectiveTrack, frac)
+                        lastSavedMs = now
+                    }
+                }
+                if (lastVideoTrackId != null && state.hasStarted && state.track.id != lastVideoTrackId) {
+                    videoSwitchJob?.cancel()
+                    resumeVideoOnForeground = false
+                    _videoMode.value = false
+                    _videoLoading.value = false
+                    _videoUnavailable.value = false
+                    lastVideoTrackId = null
+                }
+                wasPlaying = state.playing
+            }
+        }
+    }
+
+    private val _videoMode = MutableStateFlow(false)
+    val videoMode = _videoMode.asStateFlow()
+    private val _videoLoading = MutableStateFlow(false)
+    val videoLoading = _videoLoading.asStateFlow()
+    private val _videoUnavailable = MutableStateFlow(false)
+    val videoUnavailable = _videoUnavailable.asStateFlow()
+    private val _videoAvailable = MutableStateFlow<Boolean?>(null)
+    val videoAvailable = _videoAvailable.asStateFlow()
+    private data class CachedVideoStreams(val streams: YtmVideoStreams?, val cachedAtMs: Long)
+    private val videoStreamsCache = LinkedHashMap<String, CachedVideoStreams>()
+    private var videoProbeJob: kotlinx.coroutines.Job? = null
+    private var videoSwitchJob: kotlinx.coroutines.Job? = null
+    private var lastVideoTrackId: String? = null
+    private var resumeVideoOnForeground: Boolean = false
+
+    private fun getCachedVideoStreams(trackId: String): Pair<Boolean, YtmVideoStreams?> {
+        val now = System.currentTimeMillis()
+        synchronized(videoStreamsCache) {
+            val entry = videoStreamsCache[trackId] ?: return false to null
+            val ttl = if (entry.streams != null) 30L * 60_000L else 2L * 60_000L
+            if (now - entry.cachedAtMs > ttl) {
+                videoStreamsCache.remove(trackId)
+                return false to null
+            }
+            return true to entry.streams
+        }
+    }
+
+    private fun putCachedVideoStreams(trackId: String, streams: YtmVideoStreams?) {
+        synchronized(videoStreamsCache) {
+            if (videoStreamsCache.size >= 32 && !videoStreamsCache.containsKey(trackId)) {
+                val first = videoStreamsCache.keys.firstOrNull()
+                if (first != null) videoStreamsCache.remove(first)
+            }
+            videoStreamsCache[trackId] = CachedVideoStreams(streams, System.currentTimeMillis())
+        }
+    }
+
+    fun videoPlayer(): androidx.media3.exoplayer.ExoPlayer? = transport?.videoPlayer
+
+    fun checkVideoAvailability(trackId: String) {
+        if (!trackId.startsWith(YTM_PREFIX) || ytm == null) {
+            _videoAvailable.value = false
+            return
+        }
+        val (hit, cached) = getCachedVideoStreams(trackId)
+        if (hit) {
+            _videoAvailable.value = cached != null
+            return
+        }
+        _videoAvailable.value = null
+        videoProbeJob?.cancel()
+        videoProbeJob = viewModelScope.launch {
+            val streams = ytm.videoStreams(trackId)
+            putCachedVideoStreams(trackId, streams)
+            if (playback.value.track.id == trackId) {
+                _videoAvailable.value = streams != null
+            }
+        }
+    }
+
+    fun setVideoMode(enabled: Boolean) {
+        videoSwitchJob?.cancel()
+        if (!enabled) {
+            resumeVideoOnForeground = false
+            val wasVideo = _videoMode.value
+            _videoMode.value = false
+            _videoLoading.value = false
+            _videoUnavailable.value = false
+            if (wasVideo) transport?.switchToAudioOnly()
+            return
+        }
+        val state = playback.value
+        val track = state.track
+        val yt = ytm
+        val media3 = transport
+        if (!state.hasStarted || !track.id.startsWith(YTM_PREFIX) || yt == null || media3 == null) {
+            _videoMode.value = false
+            _videoUnavailable.value = true
+            return
+        }
+        if (_videoMode.value && lastVideoTrackId == track.id) return
+        _videoLoading.value = true
+        _videoUnavailable.value = false
+        lastVideoTrackId = track.id
+        videoSwitchJob = viewModelScope.launch {
+            val (hit, cached) = getCachedVideoStreams(track.id)
+            val streams = if (hit && cached != null) cached else yt.videoStreams(track.id).also { loaded ->
+                putCachedVideoStreams(track.id, loaded)
+            }
+            if (playback.value.track.id != track.id) {
+                _videoLoading.value = false
+                return@launch
+            }
+            _videoAvailable.value = streams != null
+            if (streams != null && media3.switchToVideo(streams.videoUrl, streams.audioUrl, track)) {
+                _videoMode.value = true
+                _videoLoading.value = false
+            } else {
+                _videoMode.value = false
+                _videoLoading.value = false
+                _videoUnavailable.value = true
+                kotlinx.coroutines.delay(2_500L)
+                _videoUnavailable.value = false
+            }
+        }
+    }
+
+    fun setPlaybackSpeed(speed: Float) {
+        val clamped = speed.coerceIn(0.5f, 3f)
+        _playbackSpeed.value = clamped
+        transport?.setSpeed(clamped)
+    }
+
+    fun seekBySeconds(deltaSeconds: Int) {
+        val state = playback.value
+        if (!state.hasStarted) return
+        val realDuration = transport?.durationMs?.takeIf { it > 0L }
+        val durationMs = realDuration ?: (state.track.seconds.coerceAtLeast(1) * 1_000L)
+        val currentMs = if (realDuration != null) transport.positionMs else (progress.value * durationMs).toLong()
+        val targetMs = (currentMs + deltaSeconds * 1_000L).coerceIn(0L, durationMs)
+        seek((targetMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f))
+    }
+
+    fun playPodcastEpisode(episodes: List<Track>, episode: Track) {
+        val normalized = episodes.map { if (it.isPodcast) it else it.copy(isPodcast = true) }
+        val target = normalized.firstOrNull { it.id == episode.id } ?: episode.copy(isPodcast = true)
+        val savedFrac = podcastStore.savedFraction(target.id)
+        play(normalized, target)
+        transport?.setSpeed(_playbackSpeed.value)
+        resumeSeekJob?.cancel()
+        if (savedFrac != null && savedFrac in 0.02f..0.94f) {
+            resumeSeekJob = viewModelScope.launch {
+                if (transport != null) {
+                    repeat(30) {
+                        if (transport.durationMs > 0L) {
+                            seek(savedFrac)
+                            return@launch
+                        }
+                        delay(150L)
+                    }
+                }
+                seek(savedFrac)
+            }
+        }
+    }
+
+    fun setSleepTimer(minutes: Int?) {
+        sleepTimerJob?.cancel()
+        sleepTimerJob = null
+        if (minutes == null || minutes <= 0) {
+            _sleepTimerSeconds.value = null
+            return
+        }
+        _sleepTimerSeconds.value = minutes * 60
+        sleepTimerJob = viewModelScope.launch {
+            while ((_sleepTimerSeconds.value ?: 0) > 0) {
+                kotlinx.coroutines.delay(1_000L)
+                val next = (_sleepTimerSeconds.value ?: 1) - 1
+                _sleepTimerSeconds.value = next.takeIf { it > 0 }
+            }
+            if (playback.value.playing) toggle()
+        }
+    }
+
+    fun signOut() {
+        profileJob?.cancel()
+        profileJob = null
+        videoProbeJob?.cancel()
+        videoSwitchJob?.cancel()
+        ytmSession?.signOut()
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            homeFeedCache.clear()
+            profilePrefs.edit().clear().apply()
+        }
+        ytm?.clearCache()
+        synchronized(videoStreamsCache) { videoStreamsCache.clear() }
+        _accountProfile.value = null
+    }
+
     override fun onCleared() {
+        profileJob?.cancel()
+        videoProbeJob?.cancel()
+        videoSwitchJob?.cancel()
+        sleepTimerJob?.cancel()
+        resumeSeekJob?.cancel()
         transport?.release()
     }
     override val playback get() = engine.playback
@@ -141,9 +596,24 @@ class MusicModel @JvmOverloads constructor(
     override fun foreground(active: Boolean) {
         engine.foreground(active)
         if (!active) {
+            videoProbeJob?.cancel()
+            videoSwitchJob?.cancel()
+            if (_videoMode.value || _videoLoading.value) {
+                resumeVideoOnForeground = true
+                val wasVideo = _videoMode.value
+                _videoMode.value = false
+                _videoLoading.value = false
+                if (wasVideo) transport?.switchToAudioOnly()
+            }
             trendingJob?.cancel()
             trendingJob = null
-        } else if (_trending.value == null) refreshTrending()
+        } else {
+            if (resumeVideoOnForeground) {
+                resumeVideoOnForeground = false
+                setVideoMode(true)
+            }
+            if (_trending.value == null) refreshTrending()
+        }
     }
     override fun play(tracks: List<Track>, track: Track?) = engine.play(tracks, track)
     override fun playEntries(entries: List<TrackEntry>, entryId: String?) = engine.playEntries(entries, entryId)
@@ -176,10 +646,11 @@ class MusicModel @JvmOverloads constructor(
 
     init {
         if (transport != null && !simulatedFixture) viewModelScope.launch {
-            playback.combine(progress) { state, fraction -> state.takeIf { it.playing && fraction > 0f } }
+            playback.combine(progress) { state, fraction -> state.takeIf { it.playing && fraction > 0f && !it.track.isPodcast } }
                 .filter { it != null }.map { checkNotNull(it) }
                 .distinctUntilChangedBy { it.entryId to it.track.id }.collect {
                 library.recordPlayback(LibraryHistory(it.track.id, it.track.librarySnapshot(), System.currentTimeMillis()))
+                playStats.recordPlay(it.track.id)
             }
         }
     }
@@ -206,6 +677,17 @@ class MusicModel @JvmOverloads constructor(
         viewModelScope.launch { library.createPlaylistWithTrack(name.trim(), track.librarySnapshot()) }
     }
 
+    fun createPlaylistWithTracks(name: String, tracks: List<Track>) {
+        val clean = name.trim()
+        if (clean.isBlank() || tracks.isEmpty()) return
+        viewModelScope.launch {
+            val id = library.insertPlaylist(LocalPlaylist(name = clean))
+            tracks.forEach { track ->
+                library.addEntry(LocalPlaylistEntry(playlistId = id, snapshot = track.librarySnapshot()))
+            }
+        }
+    }
+
     fun removePlaylistEntry(playlistId: Long, entryId: Long) {
         viewModelScope.launch { library.removeEntry(playlistId, entryId) }
     }
@@ -226,6 +708,15 @@ class MusicModel @JvmOverloads constructor(
         _recent.value = emptyList()
         preferences.edit().putString("searches", "").apply()
     }
+}
+
+// Resolves local audio strictly inside filesDir/audio/ to prevent path traversal.
+private val SAFE_LOCAL_TRACK_ID = Regex("^[A-Za-z0-9._-]+$")
+internal fun resolveLocalAudioUri(filesDir: File, trackId: String): String? {
+    if (!SAFE_LOCAL_TRACK_ID.matches(trackId) || ".." in trackId) return null
+    val audioDir = File(filesDir, "audio").canonicalFile
+    val candidate = File(audioDir, trackId).canonicalFile
+    return candidate.takeIf { it.parentFile == audioDir && it.isFile }?.toURI()?.toString()
 }
 
 // Migrates persisted favorites to track:/album:/artist: keys without dropping any entry: legacy untyped ids,

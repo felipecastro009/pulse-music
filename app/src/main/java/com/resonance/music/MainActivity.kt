@@ -9,19 +9,22 @@ import android.view.Window
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
-import androidx.activity.compose.BackHandler
+import androidx.activity.compose.PredictiveBackHandler
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.*
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.*
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -47,7 +50,6 @@ import androidx.compose.foundation.gestures.awaitVerticalTouchSlopOrCancellation
 import androidx.compose.foundation.gestures.verticalDrag
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.positionChange
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import kotlin.math.roundToInt
 import androidx.compose.ui.Modifier
@@ -62,6 +64,7 @@ import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.clipToBounds
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import androidx.core.view.WindowCompat
@@ -103,8 +106,22 @@ class MainActivity : ComponentActivity() {
 
     override fun attachBaseContext(newBase: android.content.Context) = super.attachBaseContext(AppLanguages.wrap(newBase))
 
+    private val notificationPermission = registerForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
+    ) {}
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            splashScreen.setOnExitAnimationListener { splashView ->
+                splashView.remove()
+            }
+        }
+        if (Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) {
+            notificationPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+        }
         enableEdgeToEdge(SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
             SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
         if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
@@ -125,9 +142,18 @@ class MainActivity : ComponentActivity() {
             "lyrics-plain", "lyrics-missing" -> music.play(listOf(music.catalog.tracks.last()))
         }
         setContent {
-            ResonanceTheme {
+            val themeMode by music.themeMode.collectAsStateWithLifecycle()
+            var showLaunchEntrance by rememberSaveable {
+                mutableStateOf(!PlaybackProbe.enabled && !MotionSystem.reducedMotion())
+            }
+            ResonanceTheme(themeMode) {
                 Surface(color = Neutral.surface, contentColor = Neutral.ink) {
-                    MusicApp(music, window, fixture, continuityMode)
+                    Box(Modifier.fillMaxSize()) {
+                        MusicApp(music, window, fixture, continuityMode)
+                        if (showLaunchEntrance) {
+                            PulseLaunchEntrance(onFinished = { showLaunchEntrance = false })
+                        }
+                    }
                 }
             }
         }
@@ -144,8 +170,8 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private val tabs = listOf(R.string.nav_home, R.string.nav_search, R.string.nav_library)
-private val tabIcons = listOf(Icons.Default.Home, Icons.Default.Search, Icons.Default.LibraryMusic)
+private val tabs = listOf(R.string.nav_home, R.string.nav_podcasts, R.string.nav_search, R.string.nav_library)
+private val tabIcons = listOf(Icons.Default.Home, Icons.Default.Podcasts, Icons.Default.Search, Icons.Default.LibraryMusic)
 
 @Composable
 private fun MusicApp(model: MusicModel, window: Window, fixture: String?, continuityMode: ContinuityMode) {
@@ -173,11 +199,13 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
             restoreState = true
         }
     }
+    var collapsePlayer: () -> Unit = {}
     val open: (String) -> Unit = { destination ->
         val family = destination.substringBefore('/')
+        if (family !in listOf("queue", "lyrics")) collapsePlayer()
         if (family == "tab") selectTab(destination.substringAfter('/').toInt())
         else {
-            val target = if (family in listOf("record", "artist", "popular", "mb-record", "mb-artist", "local-playlist", "ytm-playlist"))
+            val target = if (family in listOf("record", "artist", "popular", "mb-record", "mb-artist", "local-playlist", "ytm-playlist", "ytm-album", "ytm-artist", "ytm-podcast", "track-detail", "personal-mix", "station", "genre"))
                 "catalog/${selected ?: 0}/$destination" else destination
             nav.navigate(target) { launchSingleTop = true }
         }
@@ -185,10 +213,19 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
     val back: () -> Unit = { nav.popBackStack() }
 
     val activity = requireNotNull(LocalActivity.current)
-    val detailRecord = entry?.arguments?.getString("id")?.let { id -> model.catalog.records.find { it.id == id } }
-    val browseVisible = selected != null
-    val artistHero = route == "artist/{id}" && detailRecord != null
     val track = playback.queue.getOrNull(playback.index)
+    val detailRecord = entry?.arguments?.getString("id")?.let { id ->
+        when (route) {
+            "mb-record/{id}", "mb-artist/{id}", "ytm-artist/{id}", "ytm-album/{id}", "ytm-playlist/{id}", "ytm-podcast/{id}" ->
+                model.remoteRecords[id]?.takeIf { it.artworkUrl != null }
+            "track-detail/{kind}/{id}" -> (model.detailTracks[id] ?: track?.takeIf { it.id == id })
+                ?.record?.takeIf { it.artworkUrl != null }
+            else -> model.catalog.records.find { it.id == id }
+        }
+    }
+    val browseVisible = selected != null
+    val artistHero = route == "artist/{id}" || route == "mb-artist/{id}" || route == "ytm-artist/{id}" ||
+        (route == "track-detail/{kind}/{id}" && entry?.arguments?.getString("kind") == "artist")
     val paletteRecord = remember(track) {
         track?.artwork?.let { art ->
             if (track.record.id == "mostarda" && track.record == model.catalog.records[1]) track.record
@@ -197,7 +234,27 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
     }
     val playerTones = tones(paletteRecord, FloatingTokens.missingArtwork)
     val mediaLoaded = playback.hasStarted || (PlaybackProbe.enabled && track != null)
-    val frame = if (route == "lyrics") playerTones else tones(detailRecord)
+    var editorialTones by remember(entry?.id) { mutableStateOf<Tones?>(null) }
+    val publishEditorialTones: (Tones) -> Unit = { editorialTones = it }
+    val isRealDetail = route in listOf("mb-record/{id}", "mb-artist/{id}", "ytm-artist/{id}", "ytm-album/{id}", "ytm-playlist/{id}", "ytm-podcast/{id}", "track-detail/{kind}/{id}", "local-playlist/{id}")
+    val isRootTab = route?.startsWith("tab/") == true || route == "settings"
+    val fallbackFrame = tones(detailRecord, if (isRealDetail) FloatingTokens.missingArtwork else Neutral)
+    val rawFrame = when {
+        route == "lyrics" -> playerTones
+        isRootTab -> Neutral
+        else -> editorialTones ?: fallbackFrame
+    }
+    val frameDuration = if (isRootTab) 130 else MotionSystem.state
+    val frame = if (PlaybackProbe.arm == PlaybackProbe.Arm.Color) rawFrame
+        else key(isAppLightTheme) {
+            val frameSpec: androidx.compose.animation.core.AnimationSpec<Color> =
+                if (MotionSystem.reducedMotion()) snap() else tween(frameDuration)
+            val frameSurface by animateColorAsState(rawFrame.surface, frameSpec, label = "frame-surface")
+            val frameContainer by animateColorAsState(rawFrame.container, frameSpec, label = "frame-container")
+            val frameAccent by animateColorAsState(rawFrame.accent, frameSpec, label = "frame-accent")
+            Tones(frameSurface, frameContainer, readableOn(frameContainer), frameAccent, readableOn(frameAccent))
+        }
+    val hasDetailContext = detailRecord != null || editorialTones != null
     val density = LocalDensity.current
     val imeVisible = WindowInsets.ime.getBottom(density) > 0
     val scope = rememberCoroutineScope()
@@ -220,14 +277,21 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
         settle?.cancel()
         owner = entryId
         expanded = openPlayer
+        val target = if (openPlayer) 1f else 0f
+        if (MotionSystem.reducedMotion()) {
+            progress = target
+            settle = null
+            return
+        }
         settle = scope.launch {
-            animate(progress, if (openPlayer) 1f else 0f, initialVelocity = velocity,
-                animationSpec = MotionSystem.spatial()) { value, _ ->
+            animate(progress, target, initialVelocity = velocity,
+                animationSpec = MotionSystem.spatial(visibilityThreshold = 0.001f)) { value, _ ->
                 progress = value.coerceIn(0f, 1f)
             }
             settle = null
         }
     }
+    collapsePlayer = { if (expanded) moveTo(false) }
     LaunchedEffect(mediaLoaded) {
         if (!mediaLoaded) {
             settle?.cancel()
@@ -237,10 +301,22 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
         }
     }
     val p = if (mediaLoaded && belongsHere && browseVisible && !imeVisible) progress else 0f
-    BackHandler(enabled = p > 0f) { moveTo(false) }
+    PredictiveBackHandler(enabled = p > 0f) { backFlow ->
+        val start = progress
+        settle?.cancel()
+        settle = null
+        try {
+            backFlow.collect { event ->
+                progress = (start * (1f - event.progress * .35f)).coerceIn(0f, 1f)
+            }
+            moveTo(false)
+        } catch (_: CancellationException) {
+            moveTo(true)
+        }
+    }
     val artistBarsMix = ((p - .94f) / .06f).coerceIn(0f, 1f)
     val topColor = when {
-        artistHero -> lerp(Color(0xFF474747), playerTones.container, artistBarsMix)
+        artistHero -> lerp(editorialTones?.surface ?: Color(0xFF474747), playerTones.container, artistBarsMix)
         route == "lyrics" -> frame.container
         else -> lerp(frame.surface, playerTones.container, p)
     }
@@ -248,17 +324,23 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
     val systemInsets = WindowInsets.systemBars.union(WindowInsets.displayCutout)
     val (statusInset, navigationInset) = continuityInsets(systemInsets, lifted)
     var footerHeight by remember { mutableIntStateOf(0) }
-    val lowerTint = contextualEdge(frame.surface, playerTones.container, mediaLoaded && detailRecord == null)
+    val lowerTint = contextualEdge(frame.surface, playerTones.container, mediaLoaded && !hasDetailContext)
     val request = FloatingVisibilityRequest(selected, mediaLoaded, imeVisible, p)
     AppScaffold(window, topColor, lerp(lowerTint, playerTones.surface, p), liftVertical = lifted, request = request) { floating ->
         val footerExpected = floating.hasFooter
         val footerPadding = if (footerExpected) with(density) { footerHeight.toDp() } else 0.dp
+        val floatingProtection = rememberUpdatedState(floating.navigationOpacity)
+        val protectionProvider = remember(floatingProtection) { { floatingProtection.value } }
         val continuity = SurfaceContinuity(
             if (p >= .96f) ContinuityMode.Off else continuityMode, statusInset, navigationInset,
             footerPadding, frame.surface, lowerTint, hero = artistHero, keyboard = imeVisible,
-            floatingProtection = floating.navigationOpacity, glassSupported = supportsFloatingGlass()
+            floatingProtection = 1f, glassSupported = supportsFloatingGlass(),
+            floatingProtectionProvider = protectionProvider
         )
-        CompositionLocalProvider(LocalSurfaceContinuity provides continuity) {
+        CompositionLocalProvider(
+            LocalSurfaceContinuity provides continuity,
+            LocalDecorativeMotionAllowed provides (p < .96f || route == "queue" || route == "lyrics")
+        ) {
         BoxWithConstraints(Modifier.fillMaxSize().clipToBounds()) {
             val viewport = with(density) { Size(maxWidth.toPx(), maxHeight.toPx()) }
             val travel = (viewport.height * .78f).coerceAtLeast(1f)
@@ -300,13 +382,12 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                     var lastMove = down.uptimeMillis
                     var initialDelta = 0f
                     val interrupted = isSettling
-                    val start = if (interrupted) down else awaitVerticalTouchSlopOrCancellation(down.id) { change, over ->
+                    val start = awaitVerticalTouchSlopOrCancellation(down.id) { change, over ->
                         initialDelta = over
                         change.consume()
                     } ?: return@awaitEachGesture
 
                     beginDrag()
-                    if (interrupted) down.consume()
                     velocity.addPosition(start.uptimeMillis, Offset.Zero)
                     fun update(change: PointerInputChange, delta: Float) {
                         distance += delta
@@ -324,12 +405,12 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                     releaseDrag(speed, !completed || (interrupted && distance == 0f))
                 }
             }
-            val artworkShared = p > 0f && miniCover != null && fullCover != null
+            val artworkShared = p > 0f && p < 1f && miniCover != null && fullCover != null
             val fromControl = miniPrimary
             val toControl = expandedPrimary
             val sharedControl = p > 0f && p < 1f && fromControl != null && toControl != null
             val sculptedCorner by animateDpAsState(if (playback.playing) 19.dp else 34.dp,
-                MotionSystem.spatial(), label = " botão compartilhado")
+                MotionSystem.spatialSpec(), label = " botão compartilhado")
             Box(Modifier.fillMaxSize().onGloballyPositioned { rootOffset = it.positionInRoot() }) {
                 Box(Modifier.fillMaxSize().then(
                     if (p >= .90f) Modifier.clearAndSetSemantics { hideFromAccessibility() } else Modifier
@@ -342,12 +423,85 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                                 "lyrics-plain", "lyrics-missing" -> "lyrics"
                                 else -> "catalog/0"
                             },
-                            enterTransition = { fadeIn(tween(MotionSystem.state)) },
-                            exitTransition = { fadeOut(tween(MotionSystem.feedback)) }
+                            enterTransition = {
+                                val target = targetState.destination.route.orEmpty()
+                                val source = initialState.destination.route.orEmpty()
+                                val srcTab = source.removePrefix("tab/").toIntOrNull()
+                                val dstTab = target.removePrefix("tab/").toIntOrNull()
+                                when {
+                                    MotionSystem.reducedMotion() -> EnterTransition.None
+                                    target == "queue" || target == "lyrics" ->
+                                        slideInVertically(MotionSystem.spatialSpec()) { it / 3 } + fadeIn(tween(180))
+                                    srcTab != null && dstTab != null -> {
+                                        val dir = if (dstTab >= srcTab) 1 else -1
+                                        slideInHorizontally(MotionSystem.spatialSpec()) { dir * (it / 14) } + fadeIn(tween(160))
+                                    }
+                                    else ->
+                                        slideInHorizontally(MotionSystem.spatialSpec()) { it / 12 } +
+                                            androidx.compose.animation.scaleIn(MotionSystem.spatialSpec(), initialScale = 0.96f) +
+                                            fadeIn(tween(180))
+                                }
+                            },
+                            exitTransition = {
+                                val target = targetState.destination.route.orEmpty()
+                                val source = initialState.destination.route.orEmpty()
+                                val srcTab = source.removePrefix("tab/").toIntOrNull()
+                                val dstTab = target.removePrefix("tab/").toIntOrNull()
+                                when {
+                                    MotionSystem.reducedMotion() -> ExitTransition.None
+                                    target == "queue" || target == "lyrics" ->
+                                        ExitTransition.KeepUntilTransitionsFinished
+                                    srcTab != null && dstTab != null -> {
+                                        val dir = if (dstTab >= srcTab) -1 else 1
+                                        slideOutHorizontally(MotionSystem.spatialSpec()) { dir * (it / 16) } + fadeOut(tween(120))
+                                    }
+                                    else ->
+                                        androidx.compose.animation.scaleOut(MotionSystem.spatialSpec(), targetScale = 0.96f) +
+                                            fadeOut(tween(140))
+                                }
+                            },
+                            popEnterTransition = {
+                                val target = targetState.destination.route.orEmpty()
+                                val source = initialState.destination.route.orEmpty()
+                                val srcTab = source.removePrefix("tab/").toIntOrNull()
+                                val dstTab = target.removePrefix("tab/").toIntOrNull()
+                                when {
+                                    MotionSystem.reducedMotion() -> EnterTransition.None
+                                    source == "queue" || source == "lyrics" ->
+                                        fadeIn(tween(160))
+                                    srcTab != null && dstTab != null -> {
+                                        val dir = if (dstTab >= srcTab) 1 else -1
+                                        slideInHorizontally(MotionSystem.spatialSpec()) { dir * (it / 14) } + fadeIn(tween(160))
+                                    }
+                                    else ->
+                                        androidx.compose.animation.scaleIn(MotionSystem.spatialSpec(), initialScale = 0.96f) +
+                                            fadeIn(tween(160))
+                                }
+                            },
+                            popExitTransition = {
+                                val target = targetState.destination.route.orEmpty()
+                                val source = initialState.destination.route.orEmpty()
+                                val srcTab = source.removePrefix("tab/").toIntOrNull()
+                                val dstTab = target.removePrefix("tab/").toIntOrNull()
+                                when {
+                                    MotionSystem.reducedMotion() -> ExitTransition.None
+                                    source == "queue" || source == "lyrics" ->
+                                        slideOutVertically(MotionSystem.spatialSpec()) { it / 3 } + fadeOut(tween(150))
+                                    srcTab != null && dstTab != null -> {
+                                        val dir = if (dstTab >= srcTab) -1 else 1
+                                        slideOutHorizontally(MotionSystem.spatialSpec()) { dir * (it / 16) } + fadeOut(tween(120))
+                                    }
+                                    else ->
+                                        slideOutHorizontally(MotionSystem.spatialSpec()) { it / 10 } +
+                                            androidx.compose.animation.scaleOut(MotionSystem.spatialSpec(), targetScale = 0.97f) +
+                                            fadeOut(tween(140))
+                                }
+                            }
                         ) {
                             for (tab in tabs.indices) navigation(startDestination = "tab/$tab", route = "catalog/$tab") {
                             composable("tab/$tab") {
-                                CompositionLocalProvider(LocalArtworkTransition provides ArtworkTransition(transition, this)) {
+                                Box(Modifier.fillMaxSize().background(Neutral.surface)) {
+                                CompositionLocalProvider(LocalArtworkTransition provides ArtworkTransition(transition, this@composable)) {
                                     when (tab) {
                                         0 -> if (fixture == "home" || fixture == "home-empty") Home(open, { model.play(model.catalog.tracksFor(it)) }, catalog = model.catalog,
                                             sections = listOf(HomeSection.Tracks, HomeSection.Genres, HomeSection.Releases, HomeSection.Artists),
@@ -359,36 +513,270 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                                             val favorites by model.savedTracks.collectAsStateWithLifecycle()
                                             val market by model.market.collectAsStateWithLifecycle()
                                             val rhythms by model.rhythms.collectAsStateWithLifecycle()
-                                            val artists = (favorites + history).flatMap(Track::artists)
-                                                .filter(String::isNotBlank).distinct().take(4)
-                                            var forYou by remember(artists) { mutableStateOf<List<Record>?>(null) }
-                                            var rhythmPicks by remember(rhythms, artists) { mutableStateOf<List<Track>?>(null) }
+                                            val signedInState = model.ytmSession?.signedIn?.collectAsStateWithLifecycle()?.value
+                                            var homeFeed by remember { mutableStateOf(RemoteHomeFeed()) }
+                                            var selectedTheme by rememberSaveable { mutableStateOf("") }
+                                            var themeFeed by remember { mutableStateOf<RemoteHomeFeed?>(null) }
+                                            var themeLoading by remember { mutableStateOf(false) }
+                                            var refreshing by remember { mutableStateOf(false) }
+                                            var homeSheetTrack by remember { mutableStateOf<Track?>(null) }
+                                            val accountProfile by model.accountProfile.collectAsStateWithLifecycle()
+                                            val homeModuleOrder by model.homeModuleOrder.collectAsStateWithLifecycle()
+                                            val hiddenHomeModules by model.hiddenHomeModules.collectAsStateWithLifecycle()
+                                            val sessionSignedIn = model.ytmSession?.signedIn?.collectAsStateWithLifecycle()?.value == true
+                                            LaunchedEffect(sessionSignedIn) {
+                                                model.refreshAccountProfile(sessionSignedIn)
+                                            }
+                                            val geminiConfigured by model.geminiConfigured.collectAsStateWithLifecycle()
+                                            val aiDiscoveryTracks by model.aiDiscoveryTracks.collectAsStateWithLifecycle()
+                                            var basedOnTracks by remember { mutableStateOf<List<Track>>(emptyList()) }
+                                            var basedOnArtist by remember { mutableStateOf<RemoteArtistPage?>(null) }
+                                            var accountHistory by remember { mutableStateOf<List<Track>>(emptyList()) }
+                                            LaunchedEffect(Unit) {
+                                                val (cachedFeed, cachedBased, cachedHist) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                                    Triple(
+                                                        model.homeFeedCache.load(),
+                                                        model.homeFeedCache.loadTracks("based_on"),
+                                                        model.homeFeedCache.loadTracks("account_history")
+                                                    )
+                                                }
+                                                if (cachedFeed != null && homeFeed.shelves.isEmpty()) homeFeed = cachedFeed
+                                                if (cachedBased.isNotEmpty() && basedOnTracks.isEmpty()) basedOnTracks = cachedBased
+                                                if (cachedHist.isNotEmpty() && accountHistory.isEmpty()) accountHistory = cachedHist
+                                            }
+                                            val mergedHistory = remember(history, accountHistory) { (history + accountHistory).distinctBy(Track::id) }
+                                            val topOfMonth = remember(history, favorites, accountHistory) {
+                                                model.playStats.topOfMonthSummary(history, favorites, accountHistory)
+                                            }
+                                            val retrospective = remember(history, favorites, accountHistory, homeFeed.quickPicks) {
+                                                model.playStats.retrospectiveSummary(history, favorites, accountHistory, homeFeed.quickPicks)
+                                            }
+                                            LaunchedEffect(topOfMonth, retrospective) {
+                                                model.personalMixes["top-month"] = topOfMonth
+                                                model.personalMixes["rewind"] = retrospective
+                                            }
+                                            val seedTrack = (mergedHistory + favorites).firstOrNull { it.id.startsWith(YTM_PREFIX) }
+                                            val seedArtistName = (mergedHistory + favorites).flatMap(Track::artists).firstOrNull(String::isNotBlank)
                                             val lifecycle = LocalLifecycleOwner.current.lifecycle
-                                            LaunchedEffect(artists, rhythms, lifecycle) {
+                                            LaunchedEffect(signedInState, lifecycle) {
                                                 if (!model.realPlayback) return@LaunchedEffect
                                                 lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-                                                    if (forYou == null) forYou = model.artistNews(artists)
-                                                    if (rhythmPicks == null && (artists.size < 3 || forYou.isNullOrEmpty())) {
-                                                        rhythmPicks = model.rhythmTracks(rhythms)
+                                                    val fresh = model.youtube?.homeFeed()
+                                                    if (fresh != null && (fresh.shelves.isNotEmpty() || fresh.chips.isNotEmpty())) {
+                                                        homeFeed = fresh
+                                                        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                                            model.homeFeedCache.save(fresh)
+                                                        }
+                                                    }
+                                                    val remoteHistory = model.youtube?.accountHistory().orEmpty()
+                                                    if (remoteHistory.isNotEmpty()) {
+                                                        accountHistory = remoteHistory
+                                                        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                                            model.homeFeedCache.saveTracks("account_history", remoteHistory)
+                                                        }
                                                     }
                                                 }
                                             }
+                                            val discoverySeeds = remember(topOfMonth.tracks, favorites, accountHistory, history) {
+                                                (listOfNotNull(
+                                                    topOfMonth.tracks.firstOrNull(),
+                                                    favorites.firstOrNull(),
+                                                    accountHistory.firstOrNull(),
+                                                    history.firstOrNull()
+                                                ) + favorites.take(2) + accountHistory.take(3))
+                                                    .filter { it.id.startsWith(YTM_PREFIX) }
+                                                    .distinctBy(Track::id)
+                                            }
+                                            val discoveryKey = discoverySeeds.take(3).joinToString(",") { it.id }
+                                            LaunchedEffect(discoveryKey, seedArtistName) {
+                                                if (!model.realPlayback) return@LaunchedEffect
+                                                val youtube = model.youtube ?: return@LaunchedEffect
+                                                if (discoverySeeds.isNotEmpty()) {
+                                                    val exclude = (history.take(12) + accountHistory.take(8)).mapTo(mutableSetOf(), Track::id)
+                                                    val recs = youtube.curatedRecommendations(discoverySeeds, excludeIds = exclude, limit = 10)
+                                                    if (recs.isNotEmpty()) {
+                                                        basedOnTracks = recs
+                                                        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                                            model.homeFeedCache.saveTracks("based_on", recs)
+                                                        }
+                                                    }
+                                                }
+                                                if (seedArtistName != null && basedOnArtist == null) {
+                                                    val directId = seedTrack?.id?.let(youtube::artistIdFor)
+                                                    val res = if (directId != null) youtube.artistPage(directId)
+                                                        else youtube.resolveArtistPageByName(seedArtistName)
+                                                    basedOnArtist = (res as? CatalogResult.Success)?.items?.singleOrNull()
+                                                }
+                                            }
+                                            LaunchedEffect(selectedTheme) {
+                                                if (!model.realPlayback || selectedTheme.isBlank()) {
+                                                    themeFeed = null
+                                                    themeLoading = false
+                                                    return@LaunchedEffect
+                                                }
+                                                themeLoading = true
+                                                val youtube = model.youtube
+                                                val chipParams = homeFeed.chips.firstOrNull { it.label == selectedTheme }?.params
+                                                themeFeed = if (youtube == null) null
+                                                    else if (chipParams != null) youtube.homeFeed(chipParams)
+                                                    else youtube.themeFeed(selectedTheme)
+                                                themeLoading = false
+                                            }
                                             val locale = LocalConfiguration.current.locales[0]
+                                            val recentArtistsForAi = remember(mergedHistory, favorites) {
+                                                (mergedHistory + favorites).map { it.artistLabel }.filter(String::isNotBlank).distinct().take(10)
+                                            }
+                                            LaunchedEffect(geminiConfigured, recentArtistsForAi.take(4)) {
+                                                if (geminiConfigured && model.realPlayback && recentArtistsForAi.isNotEmpty()) {
+                                                    model.loadAiDiscovery(recentArtistsForAi, locale.toLanguageTag())
+                                                }
+                                            }
                                             val marketLabel = market.takeIf(String::isNotEmpty)
                                                 ?.let { java.util.Locale.Builder().setRegion(it).build().getDisplayCountry(locale) }
                                             Home(open, { model.play(model.catalog.tracksFor(it)) },
-                                                sections = if (model.realPlayback) listOf(HomeSection.ForYou, HomeSection.Tracks, HomeSection.Releases)
+                                                sections = if (model.realPlayback) listOf(HomeSection.Tracks, HomeSection.Releases, HomeSection.Mixes, HomeSection.Artists)
                                                     else listOf(HomeSection.Recent, HomeSection.Releases, HomeSection.Mixes, HomeSection.Artists),
-                                                catalog = model.catalog, recommendations = history.take(6),
-                                                playTrack = { model.play(listOf(it)) }, realPlayback = model.realPlayback,
-                                                signedIn = model.ytmSession?.signedIn?.collectAsStateWithLifecycle()?.value,
+                                                catalog = model.catalog, recommendations = mergedHistory.take(8),
+                                                playTrack = { track ->
+                                                    model.play(listOf(track))
+                                                    if (model.realPlayback && track.id.startsWith(YTM_PREFIX)) {
+                                                        scope.launch {
+                                                            val recs = model.youtube?.recommendations(track.id)?.take(10).orEmpty()
+                                                            val state = model.playback.value
+                                                            if (state.queue.size == 1 && state.queue.firstOrNull()?.id == track.id) {
+                                                                recs.forEach(model::enqueue)
+                                                            }
+                                                        }
+                                                    }
+                                                }, realPlayback = model.realPlayback,
+                                                signedIn = signedInState,
                                                 pilot = model.remote != null, trending = model.trending.collectAsStateWithLifecycle().value,
                                                 retryTrending = model::refreshTrending, marketLabel = marketLabel,
-                                                artistNews = forYou.orEmpty(), rhythmTracks = rhythmPicks.orEmpty())
+                                                rhythms = rhythms,
+                                                toggleRhythm = model::toggleRhythm,
+                                                openRemoteRecord = { record ->
+                                                    model.remoteRecords[record.id] = record
+                                                    open("mb-record/${record.id}")
+                                                },
+                                                homeFeed = if (selectedTheme.isNotBlank() && themeFeed != null) themeFeed!! else homeFeed,
+                                                ambientAccent = if (mediaLoaded) playerTones.accent else Neutral.accent,
+                                                openYtmAlbum = { record ->
+                                                    model.remoteRecords[record.id] = record
+                                                    open("ytm-album/${record.id}")
+                                                },
+                                                openYtmPlaylist = { record ->
+                                                    model.remoteRecords[record.id] = record
+                                                    open("ytm-playlist/${record.id}")
+                                                },
+                                                playYtmPlaylist = { record ->
+                                                    scope.launch {
+                                                        val res = model.youtube?.playlist(record.id) as? CatalogResult.Success
+                                                        val tracks = res?.items?.singleOrNull()?.entries?.map(TrackEntry::track).orEmpty()
+                                                        if (tracks.isNotEmpty()) model.play(tracks)
+                                                        else {
+                                                            model.remoteRecords[record.id] = record
+                                                            open("ytm-playlist/${record.id}")
+                                                        }
+                                                    }
+                                                },
+                                                openYtmArtist = { record ->
+                                                    model.remoteRecords[record.id] = record
+                                                    open("ytm-artist/${record.id}")
+                                                },
+                                                basedOnTracks = basedOnTracks,
+                                                basedOnArtist = basedOnArtist,
+                                                selectedTheme = selectedTheme,
+                                                themeLoading = themeLoading,
+                                                onSelectTheme = { selectedTheme = it },
+                                                homeChips = homeFeed.chips,
+                                                activeTrackId = if (mediaLoaded) playback.track.id else null,
+                                                isPlaying = playback.playing,
+                                                onTrackLongPress = { homeSheetTrack = it },
+                                                onQuickRadio = {
+                                                    val seeds = (discoverySeeds.shuffled() + homeFeed.quickPicks.shuffled()).distinctBy(Track::id)
+                                                    if (seeds.isNotEmpty()) {
+                                                        scope.launch {
+                                                            val curated = model.youtube?.curatedRecommendations(seeds, limit = 15).orEmpty()
+                                                            val station = (listOf(seeds.first()) + curated).distinctBy(Track::id)
+                                                            model.play(station)
+                                                        }
+                                                    }
+                                                },
+                                                refreshing = refreshing,
+                                                onRefresh = {
+                                                    if (!refreshing) scope.launch {
+                                                        refreshing = true
+                                                        val youtube = model.youtube
+                                                        if (youtube != null) {
+                                                            if (selectedTheme.isNotBlank()) {
+                                                                val chipParams = homeFeed.chips.firstOrNull { it.label == selectedTheme }?.params
+                                                                themeFeed = if (chipParams != null) youtube.homeFeed(chipParams, forceRefresh = true)
+                                                                    else youtube.themeFeed(selectedTheme)
+                                                            } else {
+                                                                val fresh = youtube.homeFeed(forceRefresh = true)
+                                                                if (fresh.shelves.isNotEmpty() || fresh.chips.isNotEmpty()) {
+                                                                    homeFeed = fresh
+                                                                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                                                        model.homeFeedCache.save(fresh)
+                                                                    }
+                                                                }
+                                                                val remoteHist = youtube.accountHistory()
+                                                                if (remoteHist.isNotEmpty()) {
+                                                                    accountHistory = remoteHist
+                                                                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                                                        model.homeFeedCache.saveTracks("account_history", remoteHist)
+                                                                    }
+                                                                }
+                                                                if (discoverySeeds.isNotEmpty()) {
+                                                                    val exclude = (history.take(12) + accountHistory.take(8)).mapTo(mutableSetOf(), Track::id)
+                                                                    val recs = youtube.curatedRecommendations(discoverySeeds.shuffled(), excludeIds = exclude, limit = 10)
+                                                                    if (recs.isNotEmpty()) {
+                                                                        basedOnTracks = recs
+                                                                        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                                                            model.homeFeedCache.saveTracks("based_on", recs)
+                                                                        }
+                                                                    }
+                                                                }
+                                                                if (geminiConfigured && recentArtistsForAi.isNotEmpty()) {
+                                                                    model.loadAiDiscovery(recentArtistsForAi, locale.toLanguageTag(), forceRefresh = true)
+                                                                }
+                                                            }
+                                                        }
+                                                        refreshing = false
+                                                    }
+                                                },
+                                                favoriteTracks = favorites,
+                                                topOfMonth = topOfMonth,
+                                                retrospective = retrospective,
+                                                playQueue = { model.play(it) },
+                                                onOpenStation = { spec ->
+                                                    model.stationSpecs[spec.id] = spec
+                                                    open("station/${spec.id}")
+                                                },
+                                                aiDiscoveryTracks = aiDiscoveryTracks,
+                                                accountProfile = accountProfile,
+                                                homeModuleOrder = homeModuleOrder,
+                                                hiddenHomeModules = hiddenHomeModules,
+                                                onMoveHomeModule = model::moveHomeModule,
+                                                onToggleHomeModule = model::toggleHomeModule,
+                                                onResetHomeLayout = model::resetHomeLayout)
+                                            homeSheetTrack?.let { sheetTrack ->
+                                                val sheetTones = tones(sheetTrack.record.takeIf { it.artworkUrl != null })
+                                                TrackActionsSheet(
+                                                    track = sheetTrack,
+                                                    model = model,
+                                                    saved = saved,
+                                                    colors = sheetTones,
+                                                    open = open,
+                                                    onDismiss = { homeSheetTrack = null }
+                                                )
+                                            }
                                         }
-                                        1 -> Search(model, playback, saved, open)
-                                        2 -> Library(model, playback, saved, open)
+                                        1 -> PodcastsScreen(model, playback, open)
+                                        2 -> Search(model, playback, saved, open)
+                                        3 -> Library(model, playback, saved, open)
                                     }
+                                }
                                 }
                             }
                             for (kind in listOf("record", "artist")) composable("catalog/$tab/$kind/{id}") { screen ->
@@ -400,38 +788,142 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                                 } else UnavailableTrackDetail(back)
                             }
                             for (kind in listOf("mb-record", "mb-artist")) composable("catalog/$tab/$kind/{id}") { screen ->
-                                RemoteDetail(screen.arguments?.getString("id").orEmpty(), kind == "mb-artist", model, back, open, frame)
+                                CompositionLocalProvider(
+                                    LocalArtworkTransition provides ArtworkTransition(transition, this),
+                                    LocalEditorialTones provides if (screen.id == entry?.id) publishEditorialTones else ({})
+                                ) {
+                                    RemoteDetail(screen.arguments?.getString("id").orEmpty(), kind == "mb-artist", model, back, open, Neutral)
+                                }
                             }
-                            composable("catalog/$tab/ytm-playlist/{id}") { screen ->
+                            for (kind in listOf("ytm-playlist", "ytm-album")) composable("catalog/$tab/$kind/{id}") { screen ->
                                 screen.arguments?.getString("id")?.let { id ->
-                                    RemotePlaylistScreen(id, model, playback, saved, back)
+                                    CompositionLocalProvider(
+                                        LocalArtworkTransition provides ArtworkTransition(transition, this),
+                                        LocalEditorialTones provides if (screen.id == entry?.id) publishEditorialTones else ({})
+                                    ) {
+                                        RemotePlaylistScreen(id, model, playback, saved, back, album = kind == "ytm-album")
+                                    }
+                                }
+                            }
+                            composable("catalog/$tab/ytm-artist/{id}") { screen ->
+                                screen.arguments?.getString("id")?.let { id ->
+                                    CompositionLocalProvider(
+                                        LocalArtworkTransition provides ArtworkTransition(transition, this),
+                                        LocalEditorialTones provides if (screen.id == entry?.id) publishEditorialTones else ({})
+                                    ) {
+                                        RemoteArtistScreen(id, model, playback, saved, back, open)
+                                    }
+                                }
+                            }
+                            composable("catalog/$tab/ytm-podcast/{id}") { screen ->
+                                screen.arguments?.getString("id")?.let { id ->
+                                    CompositionLocalProvider(
+                                        LocalArtworkTransition provides ArtworkTransition(transition, this),
+                                        LocalEditorialTones provides if (screen.id == entry?.id) publishEditorialTones else ({})
+                                    ) {
+                                        PodcastShowScreen(id, model, playback, saved, back, open)
+                                    }
+                                }
+                            }
+                            composable("catalog/$tab/personal-mix/{kind}") { screen ->
+                                val key = screen.arguments?.getString("kind").orEmpty()
+                                val kind = if (key == "top-month") PersonalMixKind.TopMonth else PersonalMixKind.Rewind
+                                val title = stringResource(if (key == "top-month") R.string.home_top_month else R.string.home_retrospective)
+                                val summary = model.personalMixes[key] ?: PersonalMixSummary(emptyList(), "")
+                                CompositionLocalProvider(
+                                    LocalArtworkTransition provides ArtworkTransition(transition, this),
+                                    LocalEditorialTones provides if (screen.id == entry?.id) publishEditorialTones else ({})
+                                ) {
+                                    PersonalMixScreen(kind, title, summary, model, playback, saved, back, open)
+                                }
+                            }
+                            composable("catalog/$tab/station/{id}") { screen ->
+                                val id = screen.arguments?.getString("id").orEmpty()
+                                val spec = model.stationSpecs[id]
+                                if (spec != null) {
+                                    CompositionLocalProvider(
+                                        LocalArtworkTransition provides ArtworkTransition(transition, this),
+                                        LocalEditorialTones provides if (screen.id == entry?.id) publishEditorialTones else ({})
+                                    ) {
+                                        StationDetailScreen(spec, model, playback, saved, back, open)
+                                    }
+                                }
+                            }
+                            composable("catalog/$tab/genre/{id}") { screen ->
+                                val id = screen.arguments?.getString("id").orEmpty()
+                                val spec = model.genreSpecs[id]
+                                if (spec != null) {
+                                    CompositionLocalProvider(
+                                        LocalArtworkTransition provides ArtworkTransition(transition, this),
+                                        LocalEditorialTones provides if (screen.id == entry?.id) publishEditorialTones else ({})
+                                    ) {
+                                        GenreDetailScreen(spec, model, playback, saved, back, open)
+                                    }
                                 }
                             }
                             composable("catalog/$tab/local-playlist/{id}") { screen ->
                                 screen.arguments?.getString("id")?.toLongOrNull()?.let { id ->
-                                    LocalPlaylistScreen(id, model, playback, saved, back)
+                                    CompositionLocalProvider(
+                                        LocalArtworkTransition provides ArtworkTransition(transition, this),
+                                        LocalEditorialTones provides if (screen.id == entry?.id) publishEditorialTones else ({})
+                                    ) {
+                                        LocalPlaylistScreen(id, model, playback, saved, back)
+                                    }
+                                }
+                            }
+                            composable("catalog/$tab/track-detail/{kind}/{id}") { screen ->
+                                val id = screen.arguments?.getString("id")
+                                val track = model.detailTracks[id] ?: playback.queue.firstOrNull { it.id == id }
+                                if (track == null) UnavailableTrackDetail(back)
+                                else CompositionLocalProvider(
+                                    LocalArtworkTransition provides ArtworkTransition(transition, this),
+                                    LocalEditorialTones provides if (screen.id == entry?.id) publishEditorialTones else ({})
+                                ) {
+                                    TrackDetails(track, screen.arguments?.getString("kind") == "artist",
+                                        model, playback, saved, back, open)
                                 }
                             }
                             composable("catalog/$tab/popular/{id}") { screen ->
                                 val record = model.catalog.records.find { it.id == screen.arguments?.getString("id") }
-                                if (record != null) ArtistTracks(record, model, playback, saved, frame, back, open)
+                                if (record != null) CompositionLocalProvider(LocalArtworkTransition provides ArtworkTransition(transition, this)) {
+                                    ArtistTracks(record, model, playback, saved, frame, back, open)
+                                }
                             }
                             }
                             composable("settings") {
                                 val session = model.ytmSession
                                 val market by model.market.collectAsStateWithLifecycle()
                                 val rhythms by model.rhythms.collectAsStateWithLifecycle()
-                                AppLanguages.Settings(activity, back, session?.signedIn?.collectAsStateWithLifecycle()?.value,
-                                    { open("ytm-login") }, { session?.signOut() }, market, model::setMarket, rhythms, model::toggleRhythm)
+                                val themeMode by model.themeMode.collectAsStateWithLifecycle()
+                                val sleepSeconds by model.sleepTimerSeconds.collectAsStateWithLifecycle()
+                                val playbackSpeed by model.playbackSpeed.collectAsStateWithLifecycle()
+                                val geminiConfigured by model.geminiConfigured.collectAsStateWithLifecycle()
+                                AppLanguages.Settings(
+                                    activity = activity,
+                                    back = back,
+                                    signedIn = session?.signedIn?.collectAsStateWithLifecycle()?.value,
+                                    signIn = { open("ytm-login") },
+                                    signOut = { model.signOut() },
+                                    market = market,
+                                    selectMarket = model::setMarket,
+                                    themeMode = themeMode,
+                                    selectTheme = model::setThemeMode,
+                                    sleepSeconds = sleepSeconds,
+                                    setSleepTimer = model::setSleepTimer,
+                                    playbackSpeed = playbackSpeed,
+                                    setPlaybackSpeed = model::setPlaybackSpeed,
+                                    clearCache = model::clearCaches,
+                                    geminiConfigured = geminiConfigured,
+                                    saveGeminiKey = model::saveGeminiKey,
+                                    clearGeminiKey = model::clearGeminiKey,
+                                    testGeminiKey = { candidate ->
+                                        val k = candidate ?: model.geminiApiKey()
+                                        if (k == null) false to "No key saved" else GeminiClient.testKeyDetailed(k)
+                                    },
+                                    accountProfile = model.accountProfile.collectAsStateWithLifecycle().value
+                                )
                             }
                             composable("ytm-login") { model.ytmSession?.let { YouTubeMusicLogin(it, back) } }
-                            composable("track-detail/{kind}/{id}") { screen ->
-                                val id = screen.arguments?.getString("id")
-                                val track = model.detailTracks[id] ?: playback.queue.firstOrNull { it.id == id }
-                                if (track == null) UnavailableTrackDetail(back)
-                                else TrackDetails(track, screen.arguments?.getString("kind") == "artist",
-                                    model, playback, saved, back, open)
-                            }
                             composable("queue") { if (mediaLoaded) QueueScreen(model, playback, back) }
                             composable("lyrics") {
                                 if (mediaLoaded) LyricsScreen(model, playback, { if (!nav.popBackStack()) open("tab/0") }, frame,
@@ -471,8 +963,16 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                                 .then(semantics),
                             contentAlignment = Alignment.Center
                         ) {
-                            FloatingNavigation(visibleTab, frame, if (detailRecord == null) playerTones else frame, playback.hasStarted || detailRecord != null) { tab ->
-                                if (tab != visibleTab && floating.controlsInteractive) selectTab(tab)
+                            FloatingNavigation(
+                                visibleTab, frame,
+                                if (hasDetailContext) frame else playerTones,
+                                mediaLoaded || hasDetailContext,
+                                enabled = floating.controlsInteractive
+                            ) { tab ->
+                                if (floating.controlsInteractive) {
+                                    if (tab != visibleTab) selectTab(tab)
+                                    else nav.popBackStack("tab/$tab", inclusive = false)
+                                }
                             }
                         }
                     }
@@ -497,18 +997,20 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                     val from = miniCover
                     val to = fullCover
                     val artwork = if (from != null && to != null) interpolateBounds(from, to, p) else null
-                    Player(
-                        model, playback, saved, { moveTo(false) }, open, playerTones,
-                        modifier = gesture,
-                        panelClip = if (panel != null && p < 1f) {
-                            val corner = CornerRadius(with(density) { radius.toPx() })
-                            Modifier.clip(GenericShape { _, _ -> addRoundRect(RoundRect(panel, corner)) })
-                        } else Modifier,
-                        progress = p, sharedArtwork = artworkShared, drawBehindTop = lifted,
-                        coverBounds = { fullCover = it }, titleBounds = { fullTitle = it },
-                        compactTitle = miniTitle, expandedTitle = fullTitle, movingCover = artwork,
-                        primaryBounds = { expandedPrimary = it }, sharedPrimary = sharedControl
-                    )
+                    CompositionLocalProvider(LocalDecorativeMotionAllowed provides true) {
+                        Player(
+                            model, playback, saved, { moveTo(false) }, open, playerTones,
+                            modifier = gesture,
+                            panelClip = if (panel != null && p < 1f) {
+                                val corner = CornerRadius(with(density) { radius.toPx() })
+                                Modifier.clip(GenericShape { _, _ -> addRoundRect(RoundRect(panel, corner)) })
+                            } else Modifier,
+                            progress = p, sharedArtwork = artworkShared, drawBehindTop = lifted,
+                            coverBounds = { fullCover = it }, titleBounds = { fullTitle = it },
+                            compactTitle = miniTitle, expandedTitle = fullTitle, movingCover = artwork,
+                            primaryBounds = { expandedPrimary = it }, sharedPrimary = sharedControl
+                        )
+                    }
                     if (artworkShared && artwork != null) {
                         Crossfade(playback.track.artwork to playback.track.record.artworkUrl, Modifier.placeAt(artwork.translate(-rootOffset)).clip(
                             RoundedCornerShape(FloatingTokens.miniArtworkRadius + 9.dp * p)
@@ -530,10 +1032,11 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                     if (inset > 0.dp) {
                         val scrimHeight = inset + 22.dp
                         val alpha = 1f - artistBarsMix
+                        val scrimBase = if (isAppLightTheme) NeutralLight.surface else Color.Black
                         Box(Modifier.fillMaxWidth().height(scrimHeight).background(
                             Brush.verticalGradient(
-                                0f to Color.Black.copy(alpha = .73f * alpha),
-                                (inset.value / scrimHeight.value) to Color.Black.copy(alpha = .56f * alpha),
+                                0f to scrimBase.copy(alpha = .73f * alpha),
+                                (inset.value / scrimHeight.value) to scrimBase.copy(alpha = .56f * alpha),
                                 1f to Color.Transparent
                             )
                         ))
@@ -558,7 +1061,7 @@ internal fun interpolateBounds(start: Rect, end: Rect, p: Float): Rect = Rect(
 @Composable
 private fun Modifier.placeAt(rect: Rect): Modifier {
     val density = LocalDensity.current
-    return offset { IntOffset(rect.left.roundToInt(), rect.top.roundToInt()) }
+    return absoluteOffset { IntOffset(rect.left.roundToInt(), rect.top.roundToInt()) }
         .size(with(density) { rect.width.toDp() }, with(density) { rect.height.toDp() })
 }
 
@@ -589,53 +1092,124 @@ private fun AppScaffold(
 }
 
 @Composable
-internal fun FloatingNavigation(selected: Int, context: Tones, music: Tones? = null, loaded: Boolean = music != null, onSelect: (Int) -> Unit) {
+internal fun FloatingNavigation(
+    selected: Int,
+    context: Tones,
+    music: Tones? = null,
+    loaded: Boolean = music != null,
+    enabled: Boolean = true,
+    onSelect: (Int) -> Unit
+) {
     val haptics = LocalHapticFeedback.current
     val presence by animateFloatAsState(if (loaded) 1f else 0f, tween(MotionSystem.color), label = "pigmento")
-    val colors = FloatingTokens.navigationColors(context, music, presence)
-    val surface = colors.surface
-    val ink = colors.ink
-    val selection = colors.selection
-    val selectedInk = colors.selectedInk
+    val targetColors = FloatingTokens.navigationColors(context, music, presence)
+    val navColors = key(isAppLightTheme) {
+        val navColorSpec: androidx.compose.animation.core.AnimationSpec<Color> =
+            if (MotionSystem.reducedMotion()) snap() else tween(MotionSystem.color)
+        val s by animateColorAsState(targetColors.surface, navColorSpec, label = "nav-surface")
+        val i by animateColorAsState(targetColors.ink, navColorSpec, label = "nav-ink")
+        val sel by animateColorAsState(targetColors.selection, navColorSpec, label = "nav-selection")
+        val selInk by animateColorAsState(targetColors.selectedInk, navColorSpec, label = "nav-selected-ink")
+        FloatingTokens.NavigationColors(s, i, sel, selInk)
+    }
+    val surface = navColors.surface
+    val ink = navColors.ink
+    val selection = navColors.selection
+    val selectedInk = navColors.selectedInk
     val continuity = LocalSurfaceContinuity.current
+    val pillShape = RoundedCornerShape(RadiusTokens.pill)
+    val density = LocalDensity.current
+    var dragIndex by remember { mutableStateOf<Int?>(null) }
+    var dragOffsetPx by remember { mutableStateOf<Float?>(null) }
+    val activeIndex = dragIndex ?: selected
+    val latestSelected by rememberUpdatedState(selected)
+    val latestOnSelect by rememberUpdatedState(onSelect)
     BoxWithConstraints(
         Modifier.layout { measurable, constraints ->
             val width = FloatingTokens.navigationWidth(constraints.maxWidth.toDp()).roundToPx()
             val placeable = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
             layout(placeable.width, placeable.height) { placeable.place(0, 0) }
         }.testTag("floating-navigation")
-            .clip(CircleShape)
-            .tonalTranslucency(lerp(surface, ink, .045f), surface, continuity.navigationOpacity, tonalVeil = !continuity.floatingGlass)
-            .border(1.dp, ink.copy(alpha = .055f), CircleShape)
+            .clip(pillShape)
+            .tonalTranslucency(lerp(surface, ink, .045f), surface, continuity.navigationOpacity, tonalVeil = !continuity.floatingGlass, pill = true)
+            .border(
+                1.dp,
+                Brush.verticalGradient(listOf(ink.copy(alpha = .14f), ink.copy(alpha = .04f))),
+                pillShape
+            )
+            .pointerInput(enabled, tabs.size) {
+                if (!enabled) return@pointerInput
+                detectHorizontalDragGestures(
+                    onDragStart = { start ->
+                        val pad = with(density) { FloatingTokens.navigationPadding.toPx() }
+                        val innerWidth = (size.width - pad * 2f).coerceAtLeast(1f)
+                        val slot = innerWidth / tabs.size
+                        val relX = (start.x - pad).coerceIn(0f, innerWidth)
+                        val idx = (relX / slot).toInt().coerceIn(0, tabs.lastIndex)
+                        dragIndex = idx
+                        dragOffsetPx = (relX - slot / 2f).coerceIn(0f, innerWidth - slot)
+                    },
+                    onDragEnd = {
+                        val target = dragIndex
+                        dragIndex = null
+                        dragOffsetPx = null
+                        if (target != null && target != latestSelected) {
+                            latestOnSelect(target)
+                        }
+                    },
+                    onDragCancel = {
+                        dragIndex = null
+                        dragOffsetPx = null
+                    },
+                    onHorizontalDrag = { change, _ ->
+                        change.consume()
+                        val pad = with(density) { FloatingTokens.navigationPadding.toPx() }
+                        val innerWidth = (size.width - pad * 2f).coerceAtLeast(1f)
+                        val slot = innerWidth / tabs.size
+                        val relX = (change.position.x - pad).coerceIn(0f, innerWidth)
+                        val idx = (relX / slot).toInt().coerceIn(0, tabs.lastIndex)
+                        if (idx != dragIndex) {
+                            haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                            dragIndex = idx
+                        }
+                        dragOffsetPx = (relX - slot / 2f).coerceIn(0f, innerWidth - slot)
+                    }
+                )
+            }
             .padding(4.dp).selectableGroup()
     ) {
         val width = maxWidth / tabs.size
-        val offset by animateDpAsState(width * selected, MotionSystem.spatial(), label = "aba")
-        val inset by animateDpAsState(
-            if (selected == 2) 2.dp else 4.dp, MotionSystem.spatial(), label = "largura do indicador"
-        )
+        val animatedOffset by animateDpAsState(width * activeIndex, MotionSystem.spatialSpec(), label = "aba")
+        val inset = 3.dp
+        val pillOffsetPx = dragOffsetPx ?: with(density) { animatedOffset.toPx() }
         Box(Modifier.matchParentSize()) {
             Box(
-                Modifier.offset { IntOffset((offset + inset).roundToPx(), 0) }
+                Modifier.offset { IntOffset((pillOffsetPx + inset.toPx()).roundToInt(), 0) }
                     .width(width - inset * 2).fillMaxHeight().padding(vertical = 2.dp)
-                    .background(selection, CircleShape)
+                    .background(selection, RoundedCornerShape(RadiusTokens.recap))
             )
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             tabs.forEachIndexed { index, title ->
-                val tint = if (index == selected) selectedInk else ink.copy(alpha = .74f)
-                val target = Modifier.weight(1f).heightIn(min = FloatingTokens.navigationHeight).clip(CircleShape)
-                    .selectable(index == selected, role = Role.Tab, onClick = {
+                val isSelected = index == activeIndex
+                val tint = if (isSelected) selectedInk else ink.copy(alpha = .74f)
+                val target = Modifier.weight(1f).heightIn(min = FloatingTokens.navigationHeight).clip(RoundedCornerShape(RadiusTokens.recap))
+                    .selectable(index == selected, enabled = enabled, role = Role.Tab, onClick = {
                         if (index != selected) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                         onSelect(index)
                     })
+                val iconScale by animateFloatAsState(
+                    targetValue = if (isSelected && !MotionSystem.reducedMotion()) 1.10f else 1f,
+                    animationSpec = if (MotionSystem.reducedMotion()) snap() else MotionSystem.tactile(),
+                    label = "tab-icon-scale"
+                )
                 Column(target.padding(horizontal = 4.dp, vertical = 5.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically)) {
-                    Icon(tabIcons[index], null, Modifier.size(19.dp), tint)
+                    Icon(tabIcons[index], null, Modifier.size(19.dp).graphicsLayer { scaleX = iconScale; scaleY = iconScale }, tint)
                     Text(stringResource(title), color = tint,
                         style = MaterialTheme.typography.labelSmall,
-                        fontWeight = if (index == selected) FontWeight.SemiBold else FontWeight.Medium,
+                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
                         maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
                 }
             }

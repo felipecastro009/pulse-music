@@ -14,11 +14,17 @@ class YouTubeMusicProviderTest {
     private class FakeBackend(
         val songs: List<YtmSong> = emptyList(),
         val formats: List<YtmFormat> = emptyList(),
+        val artists: List<Record> = emptyList(),
+        val artistPages: Map<String, RemoteArtistPage> = emptyMap(),
+        val related: List<YtmSong> = emptyList(),
         val error: Exception? = null
     ) : YouTubeMusicBackend {
         val asked = mutableListOf<String>()
         val sessions = mutableListOf<String?>()
         override suspend fun search(query: String): List<YtmSong> { error?.let { throw it }; return songs }
+        override suspend fun searchArtists(query: String): List<Record> { error?.let { throw it }; return artists }
+        override suspend fun artistPage(browseId: String): RemoteArtistPage? { error?.let { throw it }; return artistPages[browseId] }
+        override suspend fun relatedTracks(videoId: String, cookie: String?): List<YtmSong> { error?.let { throw it }; return related }
         override suspend fun audioFormats(videoId: String, cookie: String?): List<YtmFormat> {
             asked += videoId; sessions += cookie; error?.let { throw it }; return formats
         }
@@ -50,7 +56,8 @@ class YouTubeMusicProviderTest {
     // DEC-RAES-019: the official cover travels on the record; the generated art (ArtKey) stays as fallback and palette.
     @Test fun searchCarriesOfficialCoverAndKeepsGeneratedArt() = runBlocking {
         val withCover = song.copy(thumbnail = "https://img.invalid/cover")
-        val tracks = (YouTubeMusicProvider(FakeBackend(songs = listOf(withCover, song))).searchTracks("x") as CatalogResult.Success).items
+        val withoutCover = song.copy(videoId = "def456")
+        val tracks = (YouTubeMusicProvider(FakeBackend(songs = listOf(withCover, withoutCover))).searchTracks("x") as CatalogResult.Success).items
         assertEquals("https://img.invalid/cover", tracks[0].record.artworkUrl)
         assertNull(tracks[1].record.artworkUrl)
         assertEquals(ArtKey.Night, tracks[0].artwork)
@@ -122,5 +129,67 @@ class YouTubeMusicProviderTest {
         engine.play(tracks, tracks.first())
         assertEquals(listOf("https://a/ok"), loads)
         assertEquals(PlaybackPhase.Playing, engine.playback.value.phase)
+    }
+
+    @Test fun innerTubeSearchCachesArtistAndAlbumIdsAndResolvesArtistPage() = runBlocking {
+        val linkedSong = song.copy(artistId = "UC_artist_1", albumId = "MPREb_album_1")
+        val page = RemoteArtistPage(
+            id = "UC_artist_1",
+            name = "Songs Five Music",
+            artworkUrl = "https://lh3.googleusercontent.com/artist-banner=w1200-h600",
+            subtitle = "120K monthly listeners",
+            description = "",
+            songs = emptyList(),
+            albums = listOf(Record("MPREb_album_1", "Álbum", "Songs Five Music", "", ArtKey.Night, "https://lh3.googleusercontent.com/cover=w544-h544")),
+            relatedArtists = emptyList()
+        )
+        val provider = YouTubeMusicProvider(FakeBackend(
+            songs = listOf(linkedSong),
+            artists = listOf(Record("UC_artist_1", "", "Songs Five Music", "Artist", ArtKey.Night, page.artworkUrl)),
+            artistPages = mapOf("UC_artist_1" to page),
+            related = listOf(song.copy(videoId = "rel1", title = "Relacionada"))
+        ))
+        val tracks = (provider.searchTracks("songs five") as CatalogResult.Success).items
+        assertEquals("UC_artist_1", provider.artistIdFor(tracks.first().id))
+        assertEquals("MPREb_album_1", provider.albumIdFor(tracks.first().id))
+        val artistResult = provider.artistPage("UC_artist_1") as CatalogResult.Success
+        assertEquals("https://lh3.googleusercontent.com/artist-banner=w1200-h600", artistResult.items.single().artworkUrl)
+        val recs = provider.recommendations(tracks.first().id)
+        assertEquals(listOf("ytm:rel1"), recs.map(Track::id))
+    }
+
+    @Test fun innerTubeDurationParserHandlesMinutesAndHours() {
+        assertEquals(222, parseDurationSeconds("3:42"))
+        assertEquals(3665, parseDurationSeconds("1:01:05"))
+        assertEquals(0, parseDurationSeconds("invalid"))
+        assertEquals(0, parseDurationSeconds(null))
+    }
+
+    @Test fun curatedRecommendationsInterleavesSeedsExcludesRecentAndDiversifiesArtists() = runBlocking {
+        val backend = object : YouTubeMusicBackend {
+            override suspend fun search(query: String) = emptyList<YtmSong>()
+            override suspend fun audioFormats(videoId: String, cookie: String?) = emptyList<YtmFormat>()
+            override suspend fun relatedTracks(videoId: String, cookie: String?): List<YtmSong> = when (videoId) {
+                "seedA" -> listOf(
+                    YtmSong("a1", "A1", listOf("Artista 1"), null, 180, "https://img.invalid/a1"),
+                    YtmSong("a2", "A2", listOf("Artista 1"), null, 180, "https://img.invalid/a2"),
+                    YtmSong("recent1", "Recent", listOf("Artista R"), null, 180, "https://img.invalid/r1")
+                )
+                "seedB" -> listOf(
+                    YtmSong("b1", "B1", listOf("Artista 2"), null, 180, "https://img.invalid/b1"),
+                    YtmSong("b2", "B2", listOf("Artista 3"), null, 180, "https://img.invalid/b2")
+                )
+                else -> emptyList()
+            }
+        }
+        val provider = YouTubeMusicProvider(backend)
+        val recA = Record("alA", "Album A", "Seed Artist A", "", ArtKey.Night, "https://img.invalid/sa")
+        val recB = Record("alB", "Album B", "Seed Artist B", "", ArtKey.Night, "https://img.invalid/sb")
+        val seeds = listOf(
+            Track("ytm:seedA", "Seed A", recA, 200, listOf("Seed Artist A")),
+            Track("ytm:seedB", "Seed B", recB, 200, listOf("Seed Artist B"))
+        )
+        val result = provider.curatedRecommendations(seeds, excludeIds = setOf("ytm:recent1"), limit = 3)
+        assertEquals(listOf("ytm:a1", "ytm:b1", "ytm:b2"), result.map(Track::id))
     }
 }

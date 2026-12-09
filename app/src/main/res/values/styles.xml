@@ -1,6 +1,6 @@
 <resources>
     <style name="Theme.Resonance" parent="android:style/Theme.Material.NoActionBar">
-        <item name="android:windowBackground">#111318</item>
-        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowBackground">#ECEADF</item>
+        <item name="android:windowLightStatusBar">true</item>
     </style>
 </resources>

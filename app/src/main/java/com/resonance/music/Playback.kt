@@ -209,9 +209,11 @@ interface AudioTransport {
     val positionMs: Long
     val durationMs: Long
     fun load(uri: String)
+    fun load(uri: String, track: Track?) = load(uri)
     fun play()
     fun pause()
     fun seekTo(ms: Long)
+    fun setSpeed(speed: Float) {}
     fun release()
 }
 
@@ -286,10 +288,12 @@ internal class TransportPlaybackEngine(
     }
 
     override fun seek(fraction: Float) {
-        queue.seek(fraction)
+        val clamped = fraction.coerceIn(0f, 1f)
+        queue.seek(clamped)
+        _progress.value = clamped
         val duration = transport.durationMs
-        if (duration > 0) transport.seekTo((fraction.coerceIn(0f, 1f) * duration).toLong())
-        publishPosition()
+        if (duration > 0) transport.seekTo((clamped * duration).toLong())
+        else publishPosition()
     }
 
     // Loads the current track's URI (or rewinds it when it is already loaded) and applies the phase.
@@ -299,11 +303,12 @@ internal class TransportPlaybackEngine(
         resolving?.cancel()
         val current = queue.playback.value
         if (current.queue.isEmpty() || current.phase == PlaybackPhase.Ended) return apply()
+        transport.pause()
         resolving = scope.launch {
             val uri = uriFor(current.track)
             if (uri != null && uri == loaded) transport.seekTo(0) else {
                 loaded = uri
-                if (uri == null) queue.fail() else transport.load(uri)
+                if (uri == null) queue.fail() else transport.load(uri, current.track)
             }
             apply()
         }

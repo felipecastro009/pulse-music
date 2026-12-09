@@ -1,0 +1,764 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Resonance
+// Derived from Prism by Yigder (https://github.com/Yigder/Prism) at 38b926d082, GPL-3.0-or-later:
+//   app/src/main/java/com/prism/music/data/innertube/Json.kt (text, runs, bestThumbnail, findFirst, findAll)
+//   app/src/main/java/com/prism/music/data/innertube/InnerTube.kt (WEB_REMIX client, visitor/version bootstrap)
+//   app/src/main/java/com/prism/music/data/innertube/Parser.kt (responsive, twoRow, panelVideo, shelves)
+//   app/src/main/java/com/prism/music/data/innertube/YouTubeMusic.kt (search, artist, album, playlist, next)
+// Adapted for Resonance: debug pilot behind BuildConfig.YTM_PILOT; anonymous by default, optional session cookie.
+package com.resonance.music
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonObject
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import java.io.IOException
+import java.net.URLEncoder
+import java.util.Locale
+
+data class RemoteArtistPage(
+    val id: String,
+    val name: String,
+    val artworkUrl: String?,
+    val subtitle: String,
+    val description: String,
+    val songs: List<Track>,
+    val albums: List<Record>,
+    val relatedArtists: List<Record>
+)
+
+sealed interface RemoteHomeItem {
+    val id: String
+    data class Song(val track: Track) : RemoteHomeItem { override val id get() = track.id }
+    data class Album(val record: Record) : RemoteHomeItem { override val id get() = record.id }
+    data class Playlist(val record: Record, val isMix: Boolean = false, val seedVideoId: String? = null) : RemoteHomeItem { override val id get() = record.id }
+    data class Artist(val record: Record) : RemoteHomeItem { override val id get() = record.id }
+}
+
+data class RemoteHomeChip(val label: String, val params: String? = null)
+
+data class RemoteHomeShelf(
+    val title: String,
+    val strapline: String? = null,
+    val items: List<RemoteHomeItem>,
+    val isSongRows: Boolean = false
+)
+
+data class RemoteHomeFeed(
+    val chips: List<RemoteHomeChip> = emptyList(),
+    val shelves: List<RemoteHomeShelf> = emptyList(),
+    val releases: List<Record> = emptyList(),
+    val mixes: List<Record> = emptyList(),
+    val artists: List<Record> = emptyList(),
+    val quickPicks: List<Track> = emptyList()
+)
+
+internal fun JsonElement?.text(): String? {
+    if (this !is JsonObject) return null
+    this["simpleText"]?.let { return (it as? JsonPrimitive)?.content }
+    val runs = this["runs"] as? JsonArray ?: return null
+    return runs.joinToString("") { it.str("text") ?: "" }
+}
+
+internal fun JsonElement?.runs(): List<JsonObject> =
+    arr("runs")?.mapNotNull { it as? JsonObject }.orEmpty()
+
+internal fun JsonElement?.findFirst(key: String): JsonElement? {
+    when (this) {
+        is JsonObject -> {
+            this[key]?.let { return it }
+            for (v in values) v.findFirst(key)?.let { return it }
+        }
+        is JsonArray -> for (v in this) v.findFirst(key)?.let { return it }
+        else -> {}
+    }
+    return null
+}
+
+internal fun JsonElement?.findAll(key: String, out: MutableList<JsonObject> = mutableListOf()): List<JsonObject> {
+    when (this) {
+        is JsonObject -> for ((k, v) in this) {
+            if (k == key && v is JsonObject) out.add(v) else v.findAll(key, out)
+        }
+        is JsonArray -> for (v in this) v.findAll(key, out)
+        else -> {}
+    }
+    return out
+}
+
+internal fun JsonElement?.bestInnerTubeThumbnail(): String? {
+    val list = findFirst("thumbnails") as? JsonArray ?: return null
+    val ranked = list.mapNotNull { el ->
+        val url = el.str("url")?.takeIf(String::isNotBlank) ?: return@mapNotNull null
+        val w = el.str("width")?.toIntOrNull() ?: 0
+        url to w
+    }
+    return bestThumbnail(ranked) ?: list.lastOrNull().str("url")
+}
+
+internal fun parseDurationSeconds(text: String?): Int {
+    if (text.isNullOrBlank()) return 0
+    val parts = text.trim().split(":").map { it.toIntOrNull() ?: return 0 }
+    return when (parts.size) {
+        2 -> parts[0] * 60 + parts[1]
+        3 -> parts[0] * 3600 + parts[1] * 60 + parts[2]
+        else -> 0
+    }
+}
+
+internal object InnerTubeParser {
+    private const val ARTIST = "MUSIC_PAGE_TYPE_ARTIST"
+    private const val CHANNEL = "MUSIC_PAGE_TYPE_USER_CHANNEL"
+    private const val LIBRARY_ARTIST = "MUSIC_PAGE_TYPE_LIBRARY_ARTIST"
+    private const val ALBUM = "MUSIC_PAGE_TYPE_ALBUM"
+    private const val PLAYLIST = "MUSIC_PAGE_TYPE_PLAYLIST"
+    private const val PODCAST = "MUSIC_PAGE_TYPE_PODCAST_SHOW_DETAIL_PAGE"
+
+    private val durationRegex = Regex("^\\d{1,2}(:\\d{2}){1,2}$")
+    private val typeWords = setOf(
+        "song", "video", "album", "single", "ep", "artist", "playlist", "podcast", "episode", "profile", "station",
+        "música", "vídeo", "álbum", "artista", "canción", "episódio"
+    )
+
+    private fun pageType(nav: JsonElement?): String? =
+        nav.str("browseEndpoint", "browseEndpointContextSupportedConfigs", "browseEndpointContextMusicConfig", "pageType")
+
+    private fun artistRefs(runs: List<JsonObject>): List<Pair<String, String?>> {
+        val linked = runs.filter { pageType(it["navigationEndpoint"]) in setOf(ARTIST, CHANNEL, LIBRARY_ARTIST) }.mapNotNull { run ->
+            val name = run.str("text")?.takeIf(String::isNotBlank) ?: return@mapNotNull null
+            val id = run.str("navigationEndpoint", "browseEndpoint", "browseId")?.removePrefix("MPLA")
+            name to id
+        }
+        if (linked.isNotEmpty()) return linked
+        val segments = runs.joinToString("") { it.str("text") ?: "" }.split(" • ").map(String::trim)
+        val candidate = segments.firstOrNull { seg ->
+            seg.isNotBlank() &&
+                seg.lowercase(Locale.ROOT) !in typeWords &&
+                !durationRegex.matches(seg) &&
+                !seg.contains("views", ignoreCase = true) &&
+                !seg.contains("plays", ignoreCase = true) &&
+                !seg.contains("visualiza", ignoreCase = true) &&
+                !seg.contains("reprodu", ignoreCase = true)
+        }
+        return candidate?.split(", ", " & ")?.map { it.trim() to null }.orEmpty()
+    }
+
+    private fun albumRef(runs: List<JsonObject>): Pair<String, String?>? =
+        runs.firstOrNull { pageType(it["navigationEndpoint"]) == ALBUM }?.let { run ->
+            val title = run.str("text")?.takeIf(String::isNotBlank) ?: return@let null
+            val id = run.str("navigationEndpoint", "browseEndpoint", "browseId")
+            title to id
+        }
+
+    fun parseSong(r: JsonObject, fallbackRecord: Record? = null): YtmSong? {
+        val cols = r.arr("flexColumns")?.map { it.obj("musicResponsiveListItemFlexColumnRenderer", "text").runs() }
+            ?: return null
+        val title = cols.getOrNull(0)?.joinToString("") { it.str("text") ?: "" }?.takeIf(String::isNotBlank) ?: return null
+        val watch = r.obj("overlay", "musicItemThumbnailOverlayRenderer", "content", "musicPlayButtonRenderer", "playNavigationEndpoint", "watchEndpoint")
+            ?: cols[0].firstOrNull()?.obj("navigationEndpoint", "watchEndpoint")
+        val videoId = r.str("playlistItemData", "videoId") ?: watch.str("videoId") ?: return null
+        val restRuns = cols.drop(1).flatten()
+        val artists = artistRefs(cols.getOrNull(1).orEmpty()).ifEmpty {
+            fallbackRecord?.artist?.takeIf(String::isNotBlank)?.let { listOf(it to null) }.orEmpty()
+        }
+        val album = albumRef(restRuns)
+        val durationText = r.arr("fixedColumns")?.firstOrNull()
+            ?.obj("musicResponsiveListItemFixedColumnRenderer", "text").text()
+            ?: restRuns.map { it.str("text") ?: "" }.lastOrNull { durationRegex.matches(it.trim()) }
+        val thumb = r.obj("thumbnail").bestInnerTubeThumbnail() ?: fallbackRecord?.artworkUrl
+        return YtmSong(
+            videoId = videoId,
+            title = title,
+            artists = artists.map { it.first },
+            album = album?.first ?: fallbackRecord?.name?.takeIf(String::isNotBlank),
+            seconds = parseDurationSeconds(durationText),
+            thumbnail = thumb,
+            artistId = artists.firstNotNullOfOrNull { it.second },
+            albumId = album?.second ?: fallbackRecord?.id?.takeIf { it.startsWith("MPREb_") }
+        )
+    }
+
+    fun parseArtistRow(r: JsonObject): Record? {
+        val browse = r.obj("navigationEndpoint") ?: return null
+        val type = pageType(browse)
+        if (type != ARTIST && type != CHANNEL && type != LIBRARY_ARTIST) return null
+        val browseId = browse.str("browseEndpoint", "browseId")?.removePrefix("MPLA") ?: return null
+        val cols = r.arr("flexColumns")?.map { it.obj("musicResponsiveListItemFlexColumnRenderer", "text").runs() }
+            ?: return null
+        val name = cols.getOrNull(0)?.joinToString("") { it.str("text") ?: "" }?.takeIf(String::isNotBlank) ?: return null
+        val subtitle = cols.drop(1).flatten().joinToString("") { it.str("text") ?: "" }.trim()
+        val thumb = r.obj("thumbnail").bestInnerTubeThumbnail()
+        return Record(browseId, "", name, subtitle, ArtKey.Night, thumb)
+    }
+
+    fun parsePodcastRow(r: JsonObject): Record? {
+        val browse = r.obj("navigationEndpoint") ?: return null
+        val browseId = browse.str("browseEndpoint", "browseId") ?: return null
+        val type = pageType(browse)
+        if (type != PODCAST && !browseId.startsWith("MPSPP")) return null
+        val cols = r.arr("flexColumns")?.map { it.obj("musicResponsiveListItemFlexColumnRenderer", "text").runs() }
+            ?: return null
+        val title = cols.getOrNull(0)?.joinToString("") { it.str("text") ?: "" }?.takeIf(String::isNotBlank) ?: return null
+        val subtitle = cols.drop(1).flatten().joinToString("") { it.str("text") ?: "" }.trim()
+        val thumb = r.obj("thumbnail").bestInnerTubeThumbnail()
+        return Record(browseId, title, subtitle, "Podcast", ArtKey.Focus, thumb)
+    }
+
+    fun parseMultiRowEpisode(r: JsonObject, fallbackRecord: Record? = null): YtmSong? {
+        val title = r.obj("title").text()?.takeIf(String::isNotBlank) ?: return null
+        val watch = r.obj("onTap", "watchEndpoint")
+            ?: r.obj("thumbnailOverlay", "musicItemThumbnailOverlayRenderer", "content", "musicPlayButtonRenderer", "playNavigationEndpoint", "watchEndpoint")
+            ?: r.findFirst("watchEndpoint")
+        val videoId = watch.str("videoId")?.takeIf(String::isNotBlank) ?: return null
+        val subtitle = r.obj("subtitle").text().orEmpty().trim()
+        val thumb = r.obj("thumbnail").bestInnerTubeThumbnail() ?: fallbackRecord?.artworkUrl
+        val durationPart = subtitle.split(" • ").map(String::trim).lastOrNull { durationRegex.matches(it) }
+        val creator = fallbackRecord?.artist?.takeIf(String::isNotBlank)
+            ?: fallbackRecord?.name?.takeIf(String::isNotBlank)
+            ?: subtitle.substringBefore(" • ").trim()
+        return YtmSong(
+            videoId = videoId,
+            title = title,
+            artists = listOfNotNull(creator.takeIf(String::isNotBlank)),
+            album = fallbackRecord?.name?.takeIf(String::isNotBlank),
+            seconds = parseDurationSeconds(durationPart),
+            thumbnail = thumb,
+            albumId = fallbackRecord?.id
+        )
+    }
+
+    fun parseCollectionRow(r: JsonObject, albumsOnly: Boolean): Record? {
+        val browse = r.obj("navigationEndpoint") ?: return null
+        val type = pageType(browse)
+        val browseId = browse.str("browseEndpoint", "browseId") ?: return null
+        if (albumsOnly && type != ALBUM) return null
+        if (!albumsOnly && type != PLAYLIST) return null
+        val cols = r.arr("flexColumns")?.map { it.obj("musicResponsiveListItemFlexColumnRenderer", "text").runs() }
+            ?: return null
+        val title = cols.getOrNull(0)?.joinToString("") { it.str("text") ?: "" }?.takeIf(String::isNotBlank) ?: return null
+        val restRuns = cols.drop(1).flatten()
+        val artist = artistRefs(restRuns).joinToString(", ") { it.first }
+        val thumb = r.obj("thumbnail").bestInnerTubeThumbnail()
+        val id = if (albumsOnly) browseId else browseId.removePrefix("VL")
+        return Record(id, title, artist, "", ArtKey.Night, thumb)
+    }
+
+    fun parseTwoRow(r: JsonObject): Pair<String, Record>? {
+        val title = r.obj("title").text()?.takeIf(String::isNotBlank) ?: return null
+        val nav = r.obj("navigationEndpoint") ?: return null
+        val browseId = nav.str("browseEndpoint", "browseId") ?: return null
+        val type = pageType(nav)
+        val thumb = r.obj("thumbnailRenderer").bestInnerTubeThumbnail() ?: r.obj("thumbnail").bestInnerTubeThumbnail()
+        val subtitleRuns = r.obj("subtitle").runs()
+        val subtitleText = subtitleRuns.joinToString("") { it.str("text") ?: "" }.trim()
+        return when (type) {
+            ALBUM -> "album" to Record(
+                id = browseId,
+                name = title,
+                artist = artistRefs(subtitleRuns).joinToString(", ") { it.first },
+                genre = subtitleText,
+                art = ArtKey.Night,
+                artworkUrl = thumb
+            )
+            ARTIST, CHANNEL, LIBRARY_ARTIST -> "artist" to Record(
+                id = browseId.removePrefix("MPLA"),
+                name = "",
+                artist = title,
+                genre = subtitleText,
+                art = ArtKey.Night,
+                artworkUrl = thumb
+            )
+            PLAYLIST, PODCAST -> "playlist" to Record(
+                id = browseId.removePrefix("VL"),
+                name = title,
+                artist = subtitleText,
+                genre = if (type == PODCAST || browseId.startsWith("MPSPP")) "Podcast" else "",
+                art = if (type == PODCAST || browseId.startsWith("MPSPP")) ArtKey.Focus else ArtKey.Night,
+                artworkUrl = thumb
+            )
+            else -> if (browseId.startsWith("MPSPP")) {
+                "playlist" to Record(browseId, title, subtitleText, "Podcast", ArtKey.Focus, thumb)
+            } else null
+        }
+    }
+
+    fun parsePanelVideo(r: JsonObject): YtmSong? {
+        val id = r.str("videoId") ?: return null
+        val title = r.obj("title").text()?.takeIf(String::isNotBlank) ?: return null
+        val byline = r.obj("longBylineText").runs()
+        val artists = artistRefs(byline)
+        val album = albumRef(byline)
+        return YtmSong(
+            videoId = id,
+            title = title,
+            artists = artists.map { it.first },
+            album = album?.first,
+            seconds = parseDurationSeconds(r.obj("lengthText").text()),
+            thumbnail = r.obj("thumbnail").bestInnerTubeThumbnail(),
+            artistId = artists.firstNotNullOfOrNull { it.second },
+            albumId = album?.second
+        )
+    }
+
+    fun parseArtistPage(browseId: String, res: JsonObject): RemoteArtistPage {
+        val header = res.findFirst("musicImmersiveHeaderRenderer")
+            ?: res.findFirst("musicVisualHeaderRenderer")
+            ?: res.findFirst("musicResponsiveHeaderRenderer")
+            ?: res.findFirst("c4TabbedHeaderRenderer")
+            ?: res.findFirst("pageHeaderViewModel")
+        val name = header.obj("title").text()?.takeIf(String::isNotBlank)
+            ?: header.str("title")
+            ?: ""
+        val thumb = header.obj("thumbnail").bestInnerTubeThumbnail()
+            ?: header.obj("foregroundThumbnail").bestInnerTubeThumbnail()
+            ?: header.obj("banner").bestInnerTubeThumbnail()
+            ?: header.obj("avatar").bestInnerTubeThumbnail()
+        val about = res.findFirst("musicDescriptionShelfRenderer")
+        val description = about.obj("description").text()?.takeIf(String::isNotBlank)
+            ?: header.obj("description").text().orEmpty()
+        val subscribers = header.obj("monthlyListenerCount").text()
+            ?: header.findFirst("subscriberCountText").text()
+            ?: header.obj("subscriptionButton", "subscribeButtonRenderer", "longSubscriberCountText").text()
+            ?: ""
+        val fallbackRecord = Record(browseId, "", name, "", ArtKey.Night, thumb)
+        val songs = res.findAll("musicResponsiveListItemRenderer")
+            .mapNotNull { parseSong(it, fallbackRecord) }
+            .distinctBy(YtmSong::videoId)
+            .map { song ->
+                val rec = Record(
+                    song.albumId ?: "ytm-album:${song.videoId}",
+                    song.album.orEmpty(),
+                    song.artists.joinToString(", ").ifBlank { name },
+                    "",
+                    ArtKey.Night,
+                    song.thumbnail
+                )
+                Track(
+                    YTM_PREFIX + song.videoId, song.title, rec, song.seconds,
+                    song.artists.ifEmpty { listOfNotNull(name.takeIf(String::isNotBlank)) },
+                    artwork = rec.art.takeIf { rec.artworkUrl != null }
+                )
+            }
+        val twoRows = res.findAll("musicTwoRowItemRenderer").mapNotNull(::parseTwoRow)
+        val albums = twoRows.filter { it.first == "album" }.map { (_, rec) ->
+            val label = rec.genre.ifBlank { rec.artist.ifBlank { name } }
+            rec.copy(artist = label)
+        }.distinctBy(Record::id)
+        val related = twoRows.filter { it.first == "artist" }.map { it.second }
+            .filter { it.id != browseId }.distinctBy(Record::id)
+        return RemoteArtistPage(browseId, name, thumb, subscribers, description, songs, albums, related)
+    }
+
+    fun parseAccountProfile(res: JsonObject): AccountProfile? {
+        val header = res.findFirst("activeAccountHeaderRenderer") as? JsonObject ?: return null
+        val name = header.obj("accountName").text()?.trim().orEmpty()
+        if (name.isBlank()) return null
+        val handle = header.obj("channelHandle").text()?.trim()?.takeIf(String::isNotBlank)
+        val rawAvatar = header.obj("accountPhoto").bestInnerTubeThumbnail()
+        val avatarUrl = rawAvatar?.takeIf { it.startsWith("https://") }
+        return AccountProfile(name = name, handle = handle, avatarUrl = avatarUrl)
+    }
+
+    fun parseMoodsAndGenres(res: JsonObject): List<RemoteMoodGenre> {
+        val fallbackColors = longArrayOf(
+            0xFF34D399, 0xFFF87171, 0xFF60A5FA, 0xFFFB923C,
+            0xFFA78BFA, 0xFFF472B6, 0xFF2DD4BF, 0xFFFBBF24
+        )
+        return res.findAll("musicNavigationButtonRenderer").mapIndexedNotNull { idx, btn ->
+            val title = btn.obj("buttonText").text()?.trim().orEmpty()
+            if (title.isBlank()) return@mapIndexedNotNull null
+            val rawColor = (btn.obj("solid")?.get("leftStripeColor") as? kotlinx.serialization.json.JsonPrimitive)
+                ?.content?.toLongOrNull()
+            val argb = if (rawColor != null && rawColor != 0L) {
+                (rawColor and 0xFFFFFFFFL) or 0xFF000000L
+            } else {
+                fallbackColors[idx % fallbackColors.size]
+            }
+            val params = btn.obj("clickCommand").obj("browseEndpoint").str("params")?.takeIf(String::isNotBlank)
+            RemoteMoodGenre(title = title, colorArgb = argb, params = params)
+        }.distinctBy { it.title.lowercase() }
+    }
+
+    fun parseCollectionPage(id: String, res: JsonObject, offset: Int = 0): RemotePlaylist {
+        val editable = res.findFirst("musicEditablePlaylistDetailHeaderRenderer")
+        val header = res.findFirst("musicResponsiveHeaderRenderer")
+            ?: editable.findFirst("musicResponsiveHeaderRenderer")
+            ?: res.findFirst("musicDetailHeaderRenderer")
+        val title = header.obj("title").text().orEmpty()
+        val artistLine = header.obj("straplineTextOne").text()
+            ?: header.obj("subtitle").text()
+            ?: ""
+        val thumb = header.obj("thumbnail").bestInnerTubeThumbnail()
+        val record = Record(id, title, artistLine, "", ArtKey.Night, thumb)
+        val songs = (res.findAll("musicResponsiveListItemRenderer").mapNotNull { parseSong(it, record) } +
+            res.findAll("musicMultiRowListItemRenderer").mapNotNull { parseMultiRowEpisode(it, record) })
+            .distinctBy(YtmSong::videoId)
+        val entries = songs.mapIndexed { index, song ->
+            val trackRecord = record.copy(
+                id = song.albumId ?: record.id,
+                name = song.album ?: record.name,
+                artist = song.artists.joinToString(", ").ifBlank { record.artist },
+                artworkUrl = song.thumbnail ?: record.artworkUrl
+            )
+            val track = Track(
+                id = YTM_PREFIX + song.videoId,
+                title = song.title,
+                record = trackRecord,
+                seconds = song.seconds,
+                artists = song.artists.ifEmpty { listOfNotNull(record.artist.takeIf(String::isNotBlank)) },
+                artwork = ArtKey.Night.takeIf { trackRecord.artworkUrl != null }
+            )
+            TrackEntry("$id:${offset + index}", track)
+        }
+        return RemotePlaylist(record, entries)
+    }
+
+    fun parseHomeItem(wrapper: JsonElement?): RemoteHomeItem? {
+        wrapper.obj("musicResponsiveListItemRenderer")?.let { r ->
+            val song = parseSong(r)?.takeIf { it.thumbnail != null } ?: return null
+            val rec = Record(
+                song.albumId ?: "ytm-album:${song.videoId}",
+                song.album.orEmpty(),
+                song.artists.joinToString(", "),
+                "",
+                ArtKey.Night,
+                song.thumbnail
+            )
+            return RemoteHomeItem.Song(
+                Track(YTM_PREFIX + song.videoId, song.title, rec, song.seconds, song.artists, artwork = ArtKey.Night)
+            )
+        }
+        wrapper.obj("musicMultiRowListItemRenderer")?.let { r ->
+            val ep = parseMultiRowEpisode(r)?.takeIf { it.thumbnail != null } ?: return null
+            val rec = Record(ep.albumId ?: "ytm-podcast:${ep.videoId}", ep.album.orEmpty(), ep.artists.joinToString(", "), "Podcast", ArtKey.Focus, ep.thumbnail)
+            return RemoteHomeItem.Song(
+                Track(YTM_PREFIX + ep.videoId, ep.title, rec, ep.seconds, ep.artists, artwork = ArtKey.Focus, isPodcast = true)
+            )
+        }
+        wrapper.obj("musicTwoRowItemRenderer")?.let { r ->
+            val title = r.obj("title").text()?.takeIf(String::isNotBlank) ?: return null
+            val thumb = (r.obj("thumbnailRenderer").bestInnerTubeThumbnail() ?: r.obj("thumbnail").bestInnerTubeThumbnail())
+                ?.takeIf(String::isNotBlank) ?: return null
+            val nav = r.obj("navigationEndpoint") ?: return null
+            val subtitleRuns = r.obj("subtitle").runs()
+            val subtitleText = subtitleRuns.joinToString("") { it.str("text") ?: "" }.trim()
+            nav.obj("watchEndpoint")?.let { w ->
+                val vid = w.str("videoId")?.takeIf(String::isNotBlank)
+                val pid = w.str("playlistId")?.takeIf(String::isNotBlank)
+                val kind = subtitleText.substringBefore(" • ").trim()
+                val isStation = pid != null && (
+                    vid == null || kind.equals("Station", true) || kind.equals("Mix", true) ||
+                        (pid.startsWith("RD") && !pid.startsWith("RDAMVM"))
+                    )
+                if (isStation) {
+                    return RemoteHomeItem.Playlist(
+                        Record(pid, title, subtitleText, "", ArtKey.Night, thumb),
+                        isMix = true,
+                        seedVideoId = vid
+                    )
+                }
+                if (vid != null) {
+                    val artists = artistRefs(subtitleRuns).map { it.first }
+                    val album = albumRef(subtitleRuns)
+                    val rec = Record(
+                        album?.second ?: "ytm-album:$vid",
+                        album?.first.orEmpty(),
+                        artists.joinToString(", ").ifBlank { subtitleText },
+                        "",
+                        ArtKey.Night,
+                        thumb
+                    )
+                    return RemoteHomeItem.Song(
+                        Track(YTM_PREFIX + vid, title, rec, 0, artists, artwork = ArtKey.Night)
+                    )
+                }
+            }
+            nav.obj("watchPlaylistEndpoint")?.let { w ->
+                val pid = w.str("playlistId")?.takeIf(String::isNotBlank) ?: return null
+                return RemoteHomeItem.Playlist(
+                    Record(pid, title, subtitleText, "", ArtKey.Night, thumb),
+                    isMix = true
+                )
+            }
+            val browseId = nav.str("browseEndpoint", "browseId")?.takeIf(String::isNotBlank) ?: return null
+            return when (pageType(nav)) {
+                ALBUM -> RemoteHomeItem.Album(
+                    Record(browseId, title, artistRefs(subtitleRuns).joinToString(", ") { it.first }.ifBlank { subtitleText }, subtitleText, ArtKey.Night, thumb)
+                )
+                ARTIST, CHANNEL, LIBRARY_ARTIST -> {
+                    val id = browseId.removePrefix("MPLA").takeIf(String::isNotBlank) ?: return null
+                    RemoteHomeItem.Artist(Record(id, "", title, subtitleText, ArtKey.Night, thumb))
+                }
+                PLAYLIST, PODCAST -> {
+                    val id = browseId.removePrefix("VL").takeIf(String::isNotBlank) ?: return null
+                    RemoteHomeItem.Playlist(Record(id, title, subtitleText, if (pageType(nav) == PODCAST || id.startsWith("MPSPP")) "Podcast" else "", ArtKey.Night, thumb))
+                }
+                else -> if (browseId.startsWith("VL") || browseId.startsWith("RD") || browseId.startsWith("PL") || browseId.startsWith("MPSPP")) {
+                    val id = browseId.removePrefix("VL").takeIf(String::isNotBlank) ?: return null
+                    RemoteHomeItem.Playlist(Record(id, title, subtitleText, if (id.startsWith("MPSPP")) "Podcast" else "", ArtKey.Night, thumb))
+                } else null
+            }
+        }
+        return null
+    }
+
+    fun parseHomeFeed(pages: List<JsonObject>): RemoteHomeFeed {
+        val first = pages.firstOrNull() ?: return RemoteHomeFeed()
+        val chips = first.findAll("chipCloudChipRenderer").mapNotNull { chip ->
+            val label = chip.obj("text").text()?.takeIf(String::isNotBlank) ?: return@mapNotNull null
+            val params = chip.str("navigationEndpoint", "browseEndpoint", "params")?.takeIf(String::isNotBlank) ?: return@mapNotNull null
+            RemoteHomeChip(label, params)
+        }.distinctBy(RemoteHomeChip::label)
+        val shelves = mutableListOf<RemoteHomeShelf>()
+        for (res in pages) {
+            val sections = res.findAll("sectionListRenderer").flatMap { it.arr("contents").orEmpty() } +
+                res.findAll("sectionListContinuation").flatMap { it.arr("contents").orEmpty() }
+            for (node in sections) {
+                node.obj("musicCarouselShelfRenderer")?.let { s ->
+                    val header = s.obj("header", "musicCarouselShelfBasicHeaderRenderer")
+                    val title = header.obj("title").text()?.takeIf(String::isNotBlank) ?: return@let
+                    val strapline = header.obj("strapline").text()?.takeIf(String::isNotBlank)
+                    val contents = s.arr("contents").orEmpty()
+                    val isSongRows = contents.firstOrNull().obj("musicResponsiveListItemRenderer") != null
+                    val items = contents.mapNotNull(::parseHomeItem).distinctBy(RemoteHomeItem::id)
+                    if (items.isNotEmpty()) shelves += RemoteHomeShelf(title, strapline, items, isSongRows)
+                }
+                node.obj("musicShelfRenderer")?.let { s ->
+                    val title = s.obj("title").text()?.takeIf(String::isNotBlank) ?: return@let
+                    val items = s.arr("contents").orEmpty().mapNotNull(::parseHomeItem).distinctBy(RemoteHomeItem::id)
+                    if (items.isNotEmpty()) shelves += RemoteHomeShelf(title, null, items, isSongRows = true)
+                }
+            }
+        }
+        val uniqueShelves = shelves.distinctBy(RemoteHomeShelf::title)
+        val allItems = uniqueShelves.flatMap(RemoteHomeShelf::items)
+        val releases = allItems.filterIsInstance<RemoteHomeItem.Album>().map { it.record }.distinctBy(Record::id).take(10)
+        val mixes = allItems.filterIsInstance<RemoteHomeItem.Playlist>().map { it.record }.distinctBy(Record::id).take(6)
+        val artists = allItems.filterIsInstance<RemoteHomeItem.Artist>().map { it.record }.distinctBy(Record::id).take(10)
+        val quickPicks = allItems.filterIsInstance<RemoteHomeItem.Song>().map { it.track }.distinctBy(Track::id).take(10)
+        return RemoteHomeFeed(chips, uniqueShelves, releases, mixes, artists, quickPicks)
+    }
+
+    fun continuationToken(root: JsonElement?): String? {
+        val scope = root.obj("continuationContents") ?: root.obj("contents") ?: root
+        return scope.findFirst("nextContinuationData").str("continuation")
+            ?: scope.findFirst("continuationCommand").str("token")
+    }
+}
+
+internal class InnerTubeClient(
+    private val http: OkHttpClient,
+    private val session: () -> String? = { null }
+) {
+    @Volatile
+    private var clientVersion = "1.20260928.13.00"
+    @Volatile
+    private var visitorData = ""
+    @Volatile
+    private var plainContext = false
+    @Volatile
+    private var bootstrapped = false
+    private val lock = Mutex()
+
+    private val hl: String
+        get() = Locale.getDefault().language.lowercase(Locale.ROOT).takeIf { it.matches(Regex("[a-z]{2,3}")) } ?: "pt"
+    private val gl: String
+        get() = if (plainContext) {
+            when (hl) {
+                "pt" -> "BR"
+                "es" -> "ES"
+                "fr" -> "FR"
+                "de" -> "DE"
+                "it" -> "IT"
+                else -> "US"
+            }
+        } else Locale.getDefault().country.uppercase(Locale.ROOT).takeIf { it.matches(Regex("[A-Z]{2}")) } ?: "BR"
+    private val acceptLanguage: String
+        get() = "$hl-$gl,$hl;q=0.9"
+
+    private suspend fun ensureBootstrap() {
+        if (bootstrapped) return
+        lock.withLock {
+            if (bootstrapped) return
+            val ok = withContext(Dispatchers.IO) {
+                runCatching {
+                    val req = Request.Builder()
+                        .url(ORIGIN)
+                        .header("User-Agent", USER_AGENT)
+                        .header("Accept-Language", acceptLanguage)
+                        .build()
+                    val html = http.newCall(req).execute().use { it.body.string() }
+                    Regex("\"INNERTUBE_CLIENT_VERSION\":\"([^\"]+)\"").find(html)?.groupValues?.get(1)?.let { clientVersion = it }
+                    Regex("\"VISITOR_DATA\":\"([^\"]+)\"").find(html)?.groupValues?.get(1)?.let { visitorData = it }
+                    true
+                }.getOrDefault(false)
+            }
+            if (ok) bootstrapped = true
+        }
+    }
+
+    private suspend fun postOnce(
+        endpoint: String,
+        body: JsonObject,
+        anonymous: Boolean,
+        urlQuery: String,
+        cookieOverride: String?
+    ): JsonObject = withContext(Dispatchers.IO) {
+        val cookie = if (anonymous) null else (cookieOverride ?: session())?.takeIf(::hasYtmSession)
+        val auth = cookie?.let { sapisidHash(it, ORIGIN, System.currentTimeMillis() / 1000) }
+        val activeVisitor = if (plainContext) "" else visitorData
+        val payload = buildJsonObject {
+            putJsonObject("context") {
+                putJsonObject("client") {
+                    put("clientName", "WEB_REMIX")
+                    put("clientVersion", clientVersion)
+                    put("hl", hl)
+                    put("gl", gl)
+                    put("platform", "DESKTOP")
+                    put("userAgent", USER_AGENT)
+                    if (activeVisitor.isNotBlank()) put("visitorData", activeVisitor)
+                }
+            }
+            body.forEach { (k, v) -> put(k, v) }
+        }
+        val req = Request.Builder()
+            .url("$BASE$endpoint?prettyPrint=false$urlQuery")
+            .post(payload.toString().toRequestBody(JSON_TYPE))
+            .header("User-Agent", USER_AGENT)
+            .header("Accept-Language", acceptLanguage)
+            .header("Origin", ORIGIN)
+            .header("Referer", "$ORIGIN/")
+            .header("X-Origin", ORIGIN)
+            .header("X-YouTube-Client-Name", "67")
+            .header("X-YouTube-Client-Version", clientVersion)
+            .apply { if (activeVisitor.isNotBlank()) header("X-Goog-Visitor-Id", activeVisitor) }
+            .apply {
+                if (cookie != null && auth != null) {
+                    header("Cookie", cookie)
+                    header("Authorization", auth)
+                    header("X-Goog-AuthUser", "0")
+                }
+            }
+            .build()
+        http.newCall(req).execute().use { resp ->
+            val text = resp.body.string()
+            if (!resp.isSuccessful) throw IOException("InnerTube HTTP ${resp.code}")
+            val parsed = JSON.parseToJsonElement(text).jsonObject
+            parsed.str("responseContext", "visitorData")?.takeIf(String::isNotBlank)?.let { visitorData = it }
+            parsed
+        }
+    }
+
+    suspend fun post(
+        endpoint: String,
+        body: JsonObject,
+        anonymous: Boolean = true,
+        urlQuery: String = "",
+        cookieOverride: String? = null
+    ): JsonObject {
+        ensureBootstrap()
+        return try {
+            postOnce(endpoint, body, anonymous, urlQuery, cookieOverride)
+        } catch (e: IOException) {
+            if (e.message?.contains("HTTP 400") != true || plainContext) throw e
+            plainContext = true
+            try {
+                postOnce(endpoint, body, anonymous, urlQuery, cookieOverride)
+            } catch (again: IOException) {
+                plainContext = false
+                throw e
+            }
+        }
+    }
+
+    suspend fun search(query: String, params: String): JsonObject = post(
+        "search",
+        buildJsonObject {
+            put("query", query)
+            put("params", params)
+        }
+    )
+
+    suspend fun browse(browseId: String, params: String? = null, cookie: String? = null): JsonObject {
+        val body = buildJsonObject {
+            put("browseId", browseId)
+            if (!params.isNullOrBlank()) put("params", params)
+        }
+        return if (cookie != null && hasYtmSession(cookie)) {
+            try {
+                post("browse", body, anonymous = false, cookieOverride = cookie)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                post("browse", body, anonymous = true)
+            }
+        } else post("browse", body, anonymous = true)
+    }
+
+    suspend fun browseContinuation(token: String, cookie: String? = null): JsonObject {
+        val encoded = URLEncoder.encode(token, "UTF-8")
+        val body = buildJsonObject { put("continuation", token) }
+        val q = "&ctoken=$encoded&continuation=$encoded&type=next"
+        return if (cookie != null && hasYtmSession(cookie)) {
+            try {
+                post("browse", body, anonymous = false, urlQuery = q, cookieOverride = cookie)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                post("browse", body, anonymous = true, urlQuery = q)
+            }
+        } else post("browse", body, anonymous = true, urlQuery = q)
+    }
+
+    suspend fun accountMenu(cookie: String): JsonObject {
+        val body = buildJsonObject {
+            put("deviceTheme", "DEVICE_THEME_SUPPORTED")
+            put("userInterfaceTheme", "USER_INTERFACE_THEME_DARK")
+        }
+        return post("account/account_menu", body, anonymous = false, cookieOverride = cookie)
+    }
+
+    suspend fun next(videoId: String, cookie: String? = null): JsonObject {
+        val body = buildJsonObject {
+            put("videoId", videoId)
+            put("playlistId", "RDAMVM$videoId")
+            put("isAudioOnly", true)
+        }
+        return if (cookie != null && hasYtmSession(cookie)) {
+            try {
+                post("next", body, anonymous = false, cookieOverride = cookie)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                post("next", body, anonymous = true)
+            }
+        } else post("next", body, anonymous = true)
+    }
+
+    companion object {
+        const val BASE = "https://music.youtube.com/youtubei/v1/"
+        const val ORIGIN = "https://music.youtube.com"
+        const val USER_AGENT =
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36"
+        const val FILTER_SONGS = "EgWKAQIIAWoMEA4QChADEAQQCRAF"
+        const val FILTER_ALBUMS = "EgWKAQIYAWoMEA4QChADEAQQCRAF"
+        const val FILTER_ARTISTS = "EgWKAQIgAWoMEA4QChADEAQQCRAF"
+        const val FILTER_PLAYLISTS = "EgeKAQQoAEABagwQDhAKEAMQBBAJEAU="
+        const val FILTER_PODCASTS = "EgWKAQJQAWoMEA4QChADEAQQCRAF"
+        private val JSON_TYPE = "application/json".toMediaType()
+        private val JSON = Json { ignoreUnknownKeys = true; isLenient = true }
+    }
+}

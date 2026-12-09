@@ -9,8 +9,8 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
@@ -47,7 +47,8 @@ internal data class SurfaceContinuity(
     val hero: Boolean = false,
     val keyboard: Boolean = false,
     val floatingProtection: Float = 1f,
-    val glassSupported: Boolean = false
+    val glassSupported: Boolean = false,
+    val floatingProtectionProvider: () -> Float = { floatingProtection }
 ) {
     val enabled get() = mode != ContinuityMode.Off
     val bottom get() = if (keyboard) 0.dp else navigationInset + floatingHeight
@@ -60,7 +61,7 @@ internal data class SurfaceContinuity(
         PaddingValues(start = start, top = top, end = end, bottom = bottom)
 }
 
-internal val LocalSurfaceContinuity = staticCompositionLocalOf {
+internal val LocalSurfaceContinuity = compositionLocalOf {
     SurfaceContinuity(ContinuityMode.Off, 0.dp, 0.dp, 0.dp, Color.Black, Color.Black)
 }
 
@@ -123,7 +124,7 @@ internal fun Modifier.scrollAwareContinuity(
         val progress = collapsingHeader?.let { collapsingProtection(it.protection, scroll) } ?: scroll
         val topHeight = (edge.top + elevatedHeader + if (edge.hero) 25.dp else 22.dp).toPx()
             .coerceAtMost(size.height * .25f)
-        val lowerHeight = if (!edge.enabled || edge.keyboard) 0f else (edge.navigationInset + edge.floatingHeight * edge.floatingProtection + lowerControls + 22.dp).toPx()
+        val lowerHeight = if (!edge.enabled || edge.keyboard) 0f else (edge.navigationInset + edge.floatingHeight * edge.floatingProtectionProvider() + lowerControls + 22.dp).toPx()
             .coerceAtMost(size.height * .32f)
         val upperBlur = progress >= .10f
         val lowerBlur = lowerBackdropActive(lowerHeight, state.canScrollForward, edge.floatingHeight, lowerControls)
@@ -162,9 +163,11 @@ internal fun Modifier.scrollAwareContinuity(
         } else drawContent()
 
         if (topHeight > 0f && (edge.hero || (collapsingHeader == null && progress > 0f))) {
-            val alpha = if (edge.hero) .57f + .30f * progress else .86f * progress
+            val heroBaseAlpha = if (isAppLightTheme) .44f else .57f
+            val alpha = if (edge.hero) heroBaseAlpha + (.87f - heroBaseAlpha) * progress else .86f * progress
             val safeStop = (edge.top.toPx() / topHeight).coerceIn(0f, .78f)
-            val tint = if (edge.hero && progress < 1f) lerp(Color.Black, edge.upper, progress) else edge.upper
+            val heroScrim = if (isAppLightTheme) Color.Black.copy(alpha = .78f) else Color.Black
+            val tint = if (edge.hero && progress < 1f) lerp(heroScrim, edge.upper, progress) else edge.upper
             drawRect(
                 Brush.verticalGradient(0f to tint.copy(alpha = alpha),
                     safeStop to tint.copy(alpha = alpha * .83f), 1f to Color.Transparent, endY = topHeight),
@@ -205,12 +208,16 @@ internal fun translucentContrast(ink: Color, surface: Color, opacity: Float, bac
 /**
  * Floating surface gradient over the blurred content. The opaque tonal veil is the fallback when blur is unavailable.
  */
-internal fun Modifier.tonalTranslucency(top: Color, bottom: Color, opacity: Float, tonalVeil: Boolean) = drawBehind {
+internal fun Modifier.tonalTranslucency(
+    top: Color, bottom: Color, opacity: Float, tonalVeil: Boolean, pill: Boolean = false
+) = drawBehind {
     drawRect(Brush.verticalGradient(listOf(top.copy(alpha = opacity), bottom.copy(alpha = opacity))))
     if (tonalVeil && opacity < 1f) {
         val rim = ProtectionRim.toPx()
+        val radius = if (pill) ((size.height - rim * 2) / 2f).coerceAtLeast(0f)
+            else (FloatingTokens.miniRadius - ProtectionRim).toPx()
         drawRoundRect(Brush.verticalGradient(listOf(top, bottom)), Offset(rim, rim),
-            Size(size.width - rim * 2, size.height - rim * 2), CornerRadius((FloatingTokens.miniRadius - ProtectionRim).toPx()))
+            Size(size.width - rim * 2, size.height - rim * 2), CornerRadius(radius))
     }
 }
 

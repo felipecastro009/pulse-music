@@ -78,25 +78,33 @@ internal object AdversarialCatalog : CatalogRepository {
 }
 
 @Composable
-internal fun ContentNotice(title: String, message: String, retry: (() -> Unit)? = null,
-    modifier: Modifier = Modifier) {
+internal fun ContentNotice(
+    title: String,
+    message: String,
+    retry: (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
+    colors: Tones = Neutral
+) {
     Column(modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 18.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(title, style = MaterialTheme.typography.titleLarge)
-        Text(message, color = NeutralMuted, style = MaterialTheme.typography.bodyMedium)
-        if (retry != null) TextButton(onClick = retry) { Text(stringResource(R.string.retry)) }
+        Text(title, color = colors.ink, style = MaterialTheme.typography.titleLarge)
+        Text(message, color = colors.ink.copy(alpha = .78f), style = MaterialTheme.typography.bodyMedium)
+        if (retry != null) TextButton(
+            onClick = retry,
+            colors = ButtonDefaults.textButtonColors(contentColor = colors.accent)
+        ) { Text(stringResource(R.string.retry)) }
     }
 }
 
 @Composable
-private fun TrackSkeleton() {
+internal fun TrackSkeleton() {
     var show by remember { mutableStateOf(false) }
     val tone by animateFloatAsState(if (show) .11f else .035f, tween(MotionSystem.color), label = "skeleton")
     LaunchedEffect(Unit) { show = true }
     val fill = lerp(Neutral.container, Neutral.ink, tone)
     Row(Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-        Box(Modifier.size(44.dp).clip(RoundedCornerShape(8.dp)).background(fill))
+        Box(Modifier.size(44.dp).clip(RoundedCornerShape(10.dp)).background(fill))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Box(Modifier.fillMaxWidth(.70f).height(16.dp).clip(RoundedCornerShape(4.dp)).background(fill))
             Box(Modifier.fillMaxWidth(.47f).height(13.dp).clip(RoundedCornerShape(4.dp)).background(fill))
