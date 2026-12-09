@@ -12,8 +12,8 @@ android {
         applicationId = "com.resonance.music"
         minSdk = 26
         targetSdk = 36
-        versionCode = 8
-        versionName = "0.8-alpha"
+        versionCode = 9
+        versionName = "0.9-alpha"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("boolean", "MB_PILOT", "false")
         buildConfigField("String", "MB_USER_AGENT", "\"\"")

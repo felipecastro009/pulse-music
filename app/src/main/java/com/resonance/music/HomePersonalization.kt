@@ -271,8 +271,7 @@ internal class MonthlyPlayStats(private val prefs: SharedPreferences) {
         val topArtist = tracks.map { it.artistLabel }.filter(String::isNotBlank)
             .groupingBy { it }.eachCount().maxByOrNull { it.value }?.key
             ?: lead.artistLabel
-        val subtitle = if (totalPlays > 0) "$totalPlays reproduções · ${lead.title}"
-            else "${tracks.size} faixas · ${lead.title}"
+        val subtitle = if (mins > 0) "${lead.title} · $mins min" else lead.title
         return PersonalMixSummary(tracks, subtitle, mins, topArtist, lead.record.artworkUrl)
     }
 
@@ -290,7 +289,7 @@ internal class MonthlyPlayStats(private val prefs: SharedPreferences) {
         val mins = merged.sumOf { if (it.seconds > 0) it.seconds else 210 } / 60
         val lead = merged.first()
         val subtitle = buildString {
-            append("${merged.size} faixas")
+            append(lead.artistLabel.ifBlank { lead.title })
             if (mins > 0) append(" · $mins min")
         }
         return PersonalMixSummary(merged, subtitle, mins, lead.artistLabel, lead.record.artworkUrl)

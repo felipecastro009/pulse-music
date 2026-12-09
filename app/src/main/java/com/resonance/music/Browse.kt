@@ -244,7 +244,7 @@ internal fun Home(open: (String) -> Unit, play: (Record) -> Unit,
                     if (avatarUrl != null) {
                         val avatarInteraction = remember { MutableInteractionSource() }
                         Box(
-                            Modifier.size(44.dp)
+                            Modifier.size(48.dp)
                                 .clip(CircleShape)
                                 .clickable(
                                     interactionSource = avatarInteraction,
@@ -1361,21 +1361,21 @@ private fun BitChordQuickGrid(
                     val interaction = remember { MutableInteractionSource() }
                     val active = track.id == activeTrackId
                     val cardTones = tones(track.record.takeIf { it.artworkUrl != null }, Neutral)
-                    val baseTone = if (isAppLightTheme) {
-                        lerp(cardTones.accent, Color(0xFF10131A), .60f)
+                    val cardFill = if (active) {
+                        lerp(Neutral.container, cardTones.accent, if (isAppLightTheme) .14f else .20f)
                     } else {
-                        lerp(cardTones.surface, Color(0xFF0A0D12), .22f)
+                        Neutral.container
                     }
-                    val shape = RoundedCornerShape(18.dp)
+                    val shape = RoundedCornerShape(RadiusTokens.card)
                     Row(
                         Modifier.fillMaxWidth()
-                            .height(96.dp)
+                            .heightIn(min = 84.dp)
                             .tactilePress(interaction, .97f)
                             .clip(shape)
-                            .background(baseTone)
+                            .background(cardFill)
                             .border(
-                                width = if (active) 1.5.dp else 0.75.dp,
-                                color = if (active) cardTones.accent.copy(alpha = .90f) else Neutral.ink.copy(alpha = .10f),
+                                width = if (active) 1.25.dp else 0.75.dp,
+                                color = if (active) Neutral.accent.copy(alpha = .70f) else Neutral.ink.copy(alpha = .08f),
                                 shape = shape
                             )
                             .combinedClickable(
@@ -1391,10 +1391,16 @@ private fun BitChordQuickGrid(
                                         cb(track)
                                     }
                                 }
-                            ),
-                        verticalAlignment = Alignment.CenterVertically
+                            )
+                            .padding(10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Box(Modifier.size(96.dp)) {
+                        Box(
+                            Modifier.size(64.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .border(0.75.dp, Neutral.ink.copy(alpha = .08f), RoundedCornerShape(12.dp))
+                        ) {
                             PlaybackArtwork(
                                 track.artwork,
                                 Modifier.fillMaxSize().clearAndSetSemantics {},
@@ -1402,35 +1408,19 @@ private fun BitChordQuickGrid(
                                 FloatingTokens.missingArtwork,
                                 track.record.artworkUrl
                             )
-                            // Soft horizontal blend into the tonal panel on the right
-                            Box(
-                                Modifier.align(Alignment.CenterEnd)
-                                    .fillMaxHeight()
-                                    .width(26.dp)
-                                    .background(
-                                        Brush.horizontalGradient(
-                                            0f to Color.Transparent,
-                                            1f to baseTone
-                                        )
-                                    )
-                            )
                             if (active) {
                                 Box(
-                                    Modifier.align(Alignment.TopStart)
-                                        .padding(6.dp)
-                                        .clip(CircleShape)
-                                        .background(Color.Black.copy(alpha = .62f))
-                                        .padding(horizontal = 6.dp, vertical = 4.dp)
+                                    Modifier.fillMaxSize()
+                                        .background(Color.Black.copy(alpha = .46f)),
+                                    contentAlignment = Alignment.Center
                                 ) {
                                     Equalizer(isPlaying, Color.White)
                                 }
                             }
                         }
                         Column(
-                            Modifier.weight(1f)
-                                .fillMaxHeight()
-                                .padding(start = 8.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
-                            verticalArrangement = Arrangement.Center
+                            Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
                             val trackNum = (colIndex * 2 + rowIndex + 1).toString().padStart(2, '0')
                             val badgeLabel = if (colIndex == 0 && rowIndex == 0) {
@@ -1440,25 +1430,24 @@ private fun BitChordQuickGrid(
                             }
                             Text(
                                 badgeLabel,
-                                color = cardTones.accent.takeIf { contrast(it, baseTone) >= 3.2f }
-                                    ?: Color.White.copy(alpha = .74f),
+                                color = if (active || (colIndex == 0 && rowIndex == 0)) Neutral.accent else NeutralMuted,
                                 fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
                                 fontSize = 10.sp,
-                                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
-                                letterSpacing = 1.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 0.8.sp,
                                 maxLines = 1
                             )
                             Text(
                                 track.title,
-                                color = Color.White,
+                                color = Neutral.ink,
                                 style = MaterialTheme.typography.titleSmall,
-                                fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                                fontWeight = FontWeight.SemiBold,
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
                                 track.artistLabel.ifBlank { stringResource(R.string.unknown_artist) },
-                                color = Color.White.copy(alpha = .74f),
+                                color = NeutralMuted,
                                 style = MaterialTheme.typography.bodySmall,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -1560,7 +1549,7 @@ private fun BitChordFeaturedHero(
                 )
             }
             Box(
-                Modifier.size(46.dp)
+                Modifier.size(48.dp)
                     .clip(CircleShape)
                     .background(heroTones.accent)
                     .clickable(onClickLabel = stringResource(R.string.play)) {
@@ -1879,7 +1868,7 @@ internal val STATION_PALETTES_DARK = listOf(
 )
 
 internal val STATION_PALETTES_LIGHT = listOf(
-    StationPalette(Color(0xFF228068), Color(0xFF13483B), Color(0xFF7DF0BE)),
+    StationPalette(Color(0xFF1B6B56), Color(0xFF103F33), Color(0xFF7DF0BE)),
     StationPalette(Color(0xFFA64040), Color(0xFF5A1D20), Color(0xFFFFA799)),
     StationPalette(Color(0xFF2C5AA3), Color(0xFF18315C), Color(0xFF9AC2FF)),
     StationPalette(Color(0xFF966422), Color(0xFF52340F), Color(0xFFFFD180)),
@@ -2392,7 +2381,7 @@ internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, o
         liveSuggestions = model.youtube?.searchSuggestions(term).orEmpty()
     }
     LaunchedEffect(input) {
-        if (input.isNotBlank()) delay(MotionSystem.state.toLong())
+        if (input.isNotBlank()) delay(280L)
         else filter = SearchFilter.All
         query = input.trim()
     }
@@ -2406,7 +2395,7 @@ internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, o
     var ytmAlbums by remember(query) { mutableStateOf(initialSearchCache?.albums.orEmpty()) }
     var ytmArtists by remember(query) { mutableStateOf(initialSearchCache?.artists.orEmpty()) }
     var remotePlaylists by remember(query) { mutableStateOf(initialSearchCache?.playlists) }
-    var ytmLoading by remember { mutableStateOf(false) }
+    var ytmLoading by remember(query) { mutableStateOf(query.isNotBlank() && initialSearchCache == null && model.youtube != null) }
     LaunchedEffect(query) {
         val youtube = model.youtube ?: return@LaunchedEffect
         if (query.isBlank()) {
@@ -2414,6 +2403,7 @@ internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, o
             ytmAlbums = emptyList()
             ytmArtists = emptyList()
             remotePlaylists = null
+            ytmLoading = false
             return@LaunchedEffect
         }
         model.searchCache[query]?.let { cached ->
@@ -2421,26 +2411,45 @@ internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, o
             ytmAlbums = cached.albums
             ytmArtists = cached.artists
             remotePlaylists = cached.playlists
+            ytmLoading = false
             return@LaunchedEffect
         }
-        ytmTracks = emptyList()
-        ytmAlbums = emptyList()
-        ytmArtists = emptyList()
-        remotePlaylists = null
         ytmLoading = true
         try {
-            coroutineScope {
-                val songsDeferred = async { (youtube.searchTracks(query) as? CatalogResult.Success)?.items.orEmpty() }
-                val albumsDeferred = async { (youtube.searchReleases(query) as? CatalogResult.Success)?.items.orEmpty() }
-                val artistsDeferred = async { (youtube.searchArtists(query) as? CatalogResult.Success)?.items.orEmpty() }
-                val playlistsDeferred = async { youtube.searchPlaylists(query) }
-                ytmTracks = songsDeferred.await()
-                ytmAlbums = albumsDeferred.await()
-                ytmArtists = artistsDeferred.await()
-                remotePlaylists = playlistsDeferred.await()
-                model.searchCache[query] = MusicModel.SearchCacheEntry(ytmTracks, ytmAlbums, ytmArtists, remotePlaylists)
-                if (model.searchCache.size > 12) {
-                    model.searchCache.keys.firstOrNull()?.let(model.searchCache::remove)
+            kotlinx.coroutines.supervisorScope {
+                val songsDeferred = async {
+                    try { (youtube.searchTracks(query) as? CatalogResult.Success)?.items.orEmpty() }
+                    catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                    catch (_: Exception) { emptyList() }
+                }
+                val albumsDeferred = async {
+                    try { (youtube.searchReleases(query) as? CatalogResult.Success)?.items.orEmpty() }
+                    catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                    catch (_: Exception) { emptyList() }
+                }
+                val artistsDeferred = async {
+                    try { (youtube.searchArtists(query) as? CatalogResult.Success)?.items.orEmpty() }
+                    catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                    catch (_: Exception) { emptyList() }
+                }
+                val playlistsDeferred = async {
+                    try { youtube.searchPlaylists(query) }
+                    catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                    catch (_: Exception) { null }
+                }
+                val tracks = songsDeferred.await()
+                val albums = albumsDeferred.await()
+                val artists = artistsDeferred.await()
+                val pls = playlistsDeferred.await()
+                ytmTracks = tracks
+                ytmAlbums = albums
+                ytmArtists = artists
+                remotePlaylists = pls
+                if (tracks.isNotEmpty() || albums.isNotEmpty() || artists.isNotEmpty() || pls is CatalogResult.Success) {
+                    model.searchCache[query] = MusicModel.SearchCacheEntry(tracks, albums, artists, pls)
+                    if (model.searchCache.size > 12) {
+                        model.searchCache.keys.firstOrNull()?.let(model.searchCache::remove)
+                    }
                 }
             }
         } finally {

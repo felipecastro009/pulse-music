@@ -3,6 +3,7 @@ package com.resonance.music
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
+import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -10,21 +11,16 @@ import android.content.res.Configuration
 import android.graphics.Color
 import android.widget.RemoteViews
 
-class PulseAppWidgetProvider : AppWidgetProvider() {
-    override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
-        updateWidgets(context, appWidgetManager, appWidgetIds, lastTitle, lastArtist, lastPlaying)
-    }
-
+class PulseWidgetActionReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        super.onReceive(context, intent)
         when (intent.action) {
-            ACTION_TOGGLE -> {
+            PulseAppWidgetProvider.ACTION_TOGGLE -> {
                 val cb = PlaybackServiceBridge.onSetPlaying
-                if (cb != null) cb(!lastPlaying)
+                if (cb != null) cb(!PulseAppWidgetProvider.lastPlaying)
                 else openApp(context)
             }
-            ACTION_NEXT -> PlaybackServiceBridge.onSkipNext?.invoke() ?: openApp(context)
-            ACTION_PREV -> PlaybackServiceBridge.onSkipPrevious?.invoke() ?: openApp(context)
+            PulseAppWidgetProvider.ACTION_NEXT -> PlaybackServiceBridge.onSkipNext?.invoke() ?: openApp(context)
+            PulseAppWidgetProvider.ACTION_PREV -> PlaybackServiceBridge.onSkipPrevious?.invoke() ?: openApp(context)
         }
     }
 
@@ -34,15 +30,21 @@ class PulseAppWidgetProvider : AppWidgetProvider() {
         }
         runCatching { context.startActivity(launch) }
     }
+}
+
+class PulseAppWidgetProvider : AppWidgetProvider() {
+    override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
+        updateWidgets(context, appWidgetManager, appWidgetIds, lastTitle, lastArtist, lastPlaying)
+    }
 
     companion object {
-        private const val ACTION_TOGGLE = "com.resonance.music.widget.ACTION_TOGGLE"
-        private const val ACTION_NEXT = "com.resonance.music.widget.ACTION_NEXT"
-        private const val ACTION_PREV = "com.resonance.music.widget.ACTION_PREV"
+        internal const val ACTION_TOGGLE = "com.resonance.music.widget.ACTION_TOGGLE"
+        internal const val ACTION_NEXT = "com.resonance.music.widget.ACTION_NEXT"
+        internal const val ACTION_PREV = "com.resonance.music.widget.ACTION_PREV"
 
         @Volatile private var lastTitle: String? = null
         @Volatile private var lastArtist: String? = null
-        @Volatile private var lastPlaying: Boolean = false
+        @Volatile internal var lastPlaying: Boolean = false
 
         fun updateAll(context: Context, title: String?, artist: String?, playing: Boolean) {
             lastTitle = title
@@ -78,7 +80,7 @@ class PulseAppWidgetProvider : AppWidgetProvider() {
             )
 
             fun actionPending(action: String, code: Int): PendingIntent {
-                val i = Intent(context, PulseAppWidgetProvider::class.java).apply { this.action = action }
+                val i = Intent(context, PulseWidgetActionReceiver::class.java).apply { this.action = action }
                 return PendingIntent.getBroadcast(
                     context, code, i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
                 )

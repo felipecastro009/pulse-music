@@ -2,6 +2,24 @@
 
 All notable changes to **Pulse Music** are documented here.
 
+## [v0.9-alpha] — 2026-12-09
+
+### Security Hardening
+- **Explicit `INTERNET` Permission in Main Manifest:** moved `android.permission.INTERNET` to `app/src/main/AndroidManifest.xml` so release builds never rely on transitive library manifests.
+- **Strict `UpdateChecker` URL & Body Validation:** disabled redirects, capped response reads to 256 KB, and strictly validated `html_url` against `https://github.com/felipecastro009/pulse-music/releases*`.
+- **Internal Widget Action Receiver:** moved `ACTION_TOGGLE` / `ACTION_NEXT` / `ACTION_PREV` out of exported `PulseAppWidgetProvider` into a non-exported `PulseWidgetActionReceiver` (`android:exported="false"`).
+- **Hardened `OfflineDownloadManager` & `SpotifyPlaylistImporter`:** enforced `googlevideo.com` host allowlist, `followSslRedirects(false)`, 250 MB download cap, manifest filename validation + canonical-path checks, `.part` temp cleanup in `finally` and `init`, debug-gated logs, and 2 MB cap + `open.spotify.com` host verification on Spotify imports.
+- **Synchronized AndroidKeyStore & Safer Android Auto:** `@Synchronized` read/write/clear + `.tmp` cleanup in `KeystoreSessionStore` and `GeminiKeyStore`, and stopped `SonaPlaybackService.onAddMediaItems` from passing raw caller-supplied `MediaItem` URIs directly to ExoPlayer.
+
+### Design, Typography, Accessibility & i18n
+- **Redesigned "Voltar a ouvir" (Direction DJ):** clean `Neutral.container` surface with hairline border, crisp `64dp` square artwork (no murky gradient over cover art), elastic `heightIn(min = 84.dp)` for 1.3× font scale, and ≥ 4.5:1 contrast across Light and Dark themes.
+- **Better Autoplay ∞ Placement:** moved out of the crowded Queue TopBar into a dedicated contextual card with toggle switch right below *"Up Next"*.
+- **Accessibility & Typography:** raised touch targets to `48dp` (Home avatar, Hero play, Fullscreen exit pill + removed duplicate TalkBack label), darkened Light Station green top (`#1B6B56`) for WCAG AA, replaced 33 straight apostrophes (`\'`) in FR/IT strings with typographic `’`, added `tnum` to live Spotify progress, removed hardcoded Portuguese words from Home recap subtitles, and added friendly empty-playlist copy across all 7 locales.
+
+### Motion, Performance & Bug Fixes
+- **Fixed Search Backspace Bug:** switched parallel YTM search to `supervisorScope`, bumped debounce to `280ms`, initialized `ytmLoading` accurately, and prevented empty/cancelled searches from poisoning `searchCache`.
+- **Zero-Jank Podcasts & Battery Savings:** hoisted `downloaded` / `downloadingProgress` `StateFlow` collectors out of `itemsIndexed` (with O(1) `associateBy` progress lookup), paused occluded `ExpressiveProgress` wave when Queue or Fullscreen Video covers the Player, added stable track-scoped keys to `LyricsScreen`, added `reducedMotion()` guards on `Cover`/`PlaybackArtwork`/`save-morph`, and added `imePadding()` + `verticalScroll()` to `SpotifyImportSheet` and `AddToPlaylistDialog`.
+
 ## [v0.8-alpha] — 2026-12-09
 
 ### Added

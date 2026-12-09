@@ -620,6 +620,9 @@ internal fun PodcastShowScreen(
     val haptics = LocalHapticFeedback.current
     val followedShows by model.podcastStore.followedShows.collectAsStateWithLifecycle()
     val inProgress by model.podcastStore.inProgress.collectAsStateWithLifecycle()
+    val progressByTrack = remember(inProgress) { inProgress.associateBy(PodcastProgress::trackId) }
+    val downloadedIds by model.downloaded.collectAsStateWithLifecycle()
+    val downloadingMap by model.downloadingProgress.collectAsStateWithLifecycle()
 
     var show by remember(showId) { mutableStateOf(model.remoteRecords[showId]) }
     var episodes by remember(showId) { mutableStateOf<List<Track>>(emptyList()) }
@@ -746,9 +749,7 @@ internal fun PodcastShowScreen(
         } else {
             itemsIndexed(episodes, key = { _, ep -> "show-ep-${ep.id}" }) { index, ep ->
                 val isActive = activeTrackId == ep.id
-                val savedFrac = inProgress.firstOrNull { it.trackId == ep.id }?.fraction
-                val downloadedIds by model.downloaded.collectAsStateWithLifecycle()
-                val downloadingMap by model.downloadingProgress.collectAsStateWithLifecycle()
+                val savedFrac = progressByTrack[ep.id]?.fraction
                 Column {
                     PlaylistTrackItem(
                         ep,

@@ -779,7 +779,7 @@ internal fun Player(
                 }
                 Column(Modifier.fillMaxWidth().then(chromeLayer)) {
                     Spacer(Modifier.height(8.dp + room * .25f))
-                    ExpressiveProgress(model, playback, colors, motionVisible = progress > .28f)
+                    ExpressiveProgress(model, playback, colors, motionVisible = progress > .28f && !showQueue && !fullscreenVideo)
                     Spacer(Modifier.height(8.dp + room * .375f))
                     PlayerControls(model, playback.playing, colors, primaryBounds, sharedPrimary, progress, isPodcast = track.isPodcast)
                 }
@@ -854,7 +854,7 @@ internal fun PlaybackArtwork(
         Modifier.sharedElement(
             sharedContentState = rememberSharedContentState(sharedKey),
             animatedVisibilityScope = transition.visibility,
-            boundsTransform = { _, _ -> MotionSystem.spatial() }
+            boundsTransform = { _, _ -> MotionSystem.spatialSpec() }
         ).then(modifier)
     } else modifier
     val clipped = shared.clip(RoundedCornerShape(radius))
@@ -1236,11 +1236,6 @@ internal fun QueueScreen(model: MusicModel, playback: Playback, back: () -> Unit
     Column(Modifier.fillMaxSize().background(Neutral.surface)) {
         val autoplay by model.autoplayEnabled.collectAsStateWithLifecycle()
         ContentTopBar(stringResource(R.string.queue), Neutral, back, titleStyle = MaterialTheme.typography.headlineSmall) {
-            PulseChip(
-                label = stringResource(R.string.autoplay_label),
-                selected = autoplay,
-                onClick = { model.setAutoplayEnabled(!autoplay) }
-            )
             if (upcoming.isNotEmpty()) Glyph(Icons.Default.PlaylistRemove, stringResource(R.string.clear_queue), Neutral.ink) {
                 confirmClear = true
             }
@@ -1290,7 +1285,48 @@ internal fun QueueScreen(model: MusicModel, playback: Playback, back: () -> Unit
                         )
                     }
                 }
-                if (upcoming.isEmpty()) item {
+                item("queue-autoplay-row") {
+                    val shape = RoundedCornerShape(RadiusTokens.compactCard)
+                    Row(
+                        Modifier.fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 4.dp)
+                            .clip(shape)
+                            .background(if (autoplay) Neutral.accent.copy(alpha = .12f) else Neutral.container)
+                            .border(0.75.dp, if (autoplay) Neutral.accent.copy(alpha = .35f) else Neutral.ink.copy(alpha = .08f), shape)
+                            .clickable { model.setAutoplayEnabled(!autoplay) }
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                stringResource(R.string.autoplay_label),
+                                color = Neutral.ink,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                stringResource(R.string.autoplay_desc),
+                                color = NeutralMuted,
+                                style = MaterialTheme.typography.bodySmall,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Switch(
+                            checked = autoplay,
+                            onCheckedChange = { model.setAutoplayEnabled(it) },
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = Neutral.onAccent,
+                                checkedTrackColor = Neutral.accent,
+                                uncheckedThumbColor = Neutral.ink.copy(alpha = .58f),
+                                uncheckedTrackColor = Neutral.surface,
+                                uncheckedBorderColor = Neutral.ink.copy(alpha = .18f)
+                            )
+                        )
+                    }
+                }
+                if (upcoming.isEmpty() && !autoplay) item {
                     Text(stringResource(R.string.queue_ends), Modifier.padding(16.dp), color = NeutralMuted)
                 }
                 items(upcoming, key = { it.first }) { (entryId, index) ->
@@ -1974,7 +2010,9 @@ internal fun LyricsScreen(model: MusicModel, playback: Playback, back: () -> Uni
             LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 22.dp, vertical = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 item { Text(stringResource(R.string.lyrics_unsynced), color = colors.accent, style = MaterialTheme.typography.labelLarge) }
-                items(lyrics.lines) { Text(it, color = colors.ink, style = MaterialTheme.typography.titleLarge) }
+                itemsIndexed(lyrics.lines, key = { index, _ -> "${track.id}-plain-$index" }) { _, line ->
+                    Text(line, color = colors.ink, style = MaterialTheme.typography.titleLarge)
+                }
             }
         } else BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             val readingSpace = (maxHeight * .27f).coerceIn(24.dp, 152.dp)
@@ -1990,7 +2028,7 @@ internal fun LyricsScreen(model: MusicModel, playback: Playback, back: () -> Uni
                 contentPadding = PaddingValues(start = 22.dp, end = 22.dp, top = readingSpace, bottom = readingSpace * 1.7f),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                itemsIndexed(lines) { index, line ->
+                itemsIndexed(lines, key = { index, line -> "${track.id}-$index-${line.atMs}" }) { index, line ->
                     val distance = abs(index - active)
                     val current = distance == 0
                     val targetScale = when (distance) { 0 -> 1.06f; 1 -> .98f; 2 -> .93f; else -> .89f }
@@ -2230,16 +2268,18 @@ private fun FullscreenVideoDialog(
                             )
                         }
                         Box(
-                            Modifier.clip(CircleShape)
+                            Modifier.heightIn(min = 48.dp)
+                                .clip(CircleShape)
                                 .background(Color.White.copy(alpha = .16f))
                                 .clickable {
                                     haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     onDismiss()
                                 }
-                                .padding(horizontal = 12.dp, vertical = 7.dp)
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                            contentAlignment = Alignment.Center
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                Icon(Icons.Default.FullscreenExit, stringResource(R.string.video_exit_fullscreen), Modifier.size(18.dp), Color.White)
+                                Icon(Icons.Default.FullscreenExit, null, Modifier.size(18.dp), Color.White)
                                 Text(
                                     stringResource(R.string.video_exit_fullscreen),
                                     color = Color.White,

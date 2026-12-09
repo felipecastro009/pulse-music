@@ -112,6 +112,7 @@ internal class GeminiKeyStore(dir: File) {
             .apply { init(spec) }.generateKey()
     }
 
+    @Synchronized
     fun read(): String? {
         if (!file.exists()) return null
         return runCatching {
@@ -129,20 +130,25 @@ internal class GeminiKeyStore(dir: File) {
         }
     }
 
+    @Synchronized
     fun write(apiKey: String): Boolean = runCatching {
         val clean = apiKey.trim()
         if (!SAFE_API_KEY.matches(clean)) return false
         val cipher = Cipher.getInstance(TRANSFORMATION).apply { init(Cipher.ENCRYPT_MODE, key()) }
         val payload = cipher.iv + cipher.doFinal(clean.toByteArray())
         val tmp = File(file.parentFile, "${file.name}.tmp")
-        tmp.writeBytes(payload)
-        if (!tmp.renameTo(file)) {
-            file.writeBytes(payload)
+        try {
+            tmp.writeBytes(payload)
+            if (!tmp.renameTo(file)) {
+                file.writeBytes(payload)
+            }
+        } finally {
             tmp.delete()
         }
         true
     }.getOrDefault(false)
 
+    @Synchronized
     fun clear() {
         file.delete()
     }

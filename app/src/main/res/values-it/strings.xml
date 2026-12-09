@@ -292,10 +292,10 @@
     <string name="ai_search_cta">Ricerca smart</string>
     <string name="ai_search_hint">In base alla tua descrizione</string>
     <string name="ai_podcast_summary">Riassunto</string>
-    <string name="ai_podcast_summary_title">Riassunto dell\'episodio</string>
+    <string name="ai_podcast_summary_title">Riassunto dell’episodio</string>
     <string name="ai_error_generic">Impossibile caricare ora. Riprova.</string>
     <string name="settings_appearance">Aspetto</string>
-    <string name="settings_app_theme">Tema dell\'app</string>
+    <string name="settings_app_theme">Tema dell’app</string>
     <string name="settings_theme_system">Sistema</string>
     <string name="settings_theme_dark">Scuro</string>
     <string name="settings_theme_light">Chiaro</string>
@@ -336,7 +336,7 @@
     <string name="home_module_stations">Stazioni per te</string>
     <string name="home_module_editorial_hero">In evidenza oggi</string>
     <string name="home_module_recap">Riepilogo</string>
-    <string name="home_module_discovery">Fuori dall\'ordinario</string>
+    <string name="home_module_discovery">Fuori dall’ordinario</string>
     <string name="home_module_releases">Nuove uscite</string>
     <string name="home_module_music_videos">Video musicali</string>
     <string name="home_module_daily_discover">Scoperte quotidiane</string>
@@ -377,4 +377,7 @@
     <string name="spotify_import_error_matches">Nessun brano corrispondente trovato su YouTube Music.</string>
     <string name="autoplay_label">Autoplay ∞</string>
     <string name="spotify_import_save_ytm">Salva anche nel mio account YouTube Music</string>
+    <string name="autoplay_desc">Continua a riprodurre brani simili a fine coda</string>
+    <string name="playlist_empty_title">Questa playlist è vuota</string>
+    <string name="playlist_empty_hint">Apri il menu di un brano per aggiungerlo qui.</string>
 </resources>

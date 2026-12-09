@@ -574,7 +574,7 @@ internal fun Cover(record: Record, modifier: Modifier = Modifier, radius: Int = 
         Modifier.sharedElement(
             sharedContentState = rememberSharedContentState(sharedKey),
             animatedVisibilityScope = transition.visibility,
-            boundsTransform = { _, _ -> MotionSystem.spatial() }
+            boundsTransform = { _, _ -> MotionSystem.spatialSpec() }
         ).then(modifier)
     } else modifier
     CatalogArtwork(artDrawable(record.art), artwork.clip(RoundedCornerShape(radius.dp)), record.artworkUrl)
@@ -661,7 +661,7 @@ internal fun MusicActionGroup(
             modifier = Modifier.widthIn(min = 128.dp)
                 .height(60.dp)
                 .tactilePress(primaryInteraction, .95f),
-            shape = RoundedCornerShape(30.dp),
+            shape = CircleShape,
             interactionSource = primaryInteraction,
             colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent),
             contentPadding = PaddingValues(horizontal = 24.dp)
@@ -705,7 +705,8 @@ internal fun MusicActionGroup(
                     AnimatedContent(
                         targetState = saved,
                         transitionSpec = {
-                            (fadeIn(tween(MotionSystem.feedback)) + scaleIn(initialScale = .82f, animationSpec = tween(MotionSystem.feedback)))
+                            if (MotionSystem.reducedMotion()) fadeIn(snap()) togetherWith fadeOut(snap())
+                            else (fadeIn(tween(MotionSystem.feedback)) + scaleIn(initialScale = .82f, animationSpec = tween(MotionSystem.feedback)))
                                 .togetherWith(fadeOut(tween(MotionSystem.feedback)))
                         },
                         label = "save-morph"

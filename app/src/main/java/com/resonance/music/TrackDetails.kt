@@ -179,8 +179,8 @@ internal fun RemoteArtistScreen(
                     Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), contentAlignment = Alignment.Center) {
                         Button(
                             onClick = toggleFollow,
-                            modifier = Modifier.widthIn(min = 140.dp).height(52.dp),
-                            shape = RoundedCornerShape(26.dp),
+                            modifier = Modifier.widthIn(min = 140.dp).heightIn(min = 52.dp),
+                            shape = CircleShape,
                             colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
                         ) {
                             Icon(if (following) Icons.Default.Check else Icons.Default.PersonAdd, null, Modifier.size(20.dp))

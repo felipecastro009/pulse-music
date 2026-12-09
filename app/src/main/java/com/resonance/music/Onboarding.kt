@@ -224,7 +224,7 @@ internal fun OnboardingScreen(
                         haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                         step += 1
                     },
-                    modifier = Modifier.weight(1f).height(54.dp),
+                    modifier = Modifier.weight(1f).heightIn(min = 54.dp),
                     shape = RoundedCornerShape(RadiusTokens.pill),
                     colors = ButtonDefaults.buttonColors(containerColor = Neutral.accent, contentColor = Neutral.onAccent)
                 ) {
@@ -243,7 +243,7 @@ internal fun OnboardingScreen(
                         haptics.performHapticFeedback(HapticFeedbackType.Confirm)
                         onFinish()
                     },
-                    modifier = Modifier.weight(1f).height(54.dp),
+                    modifier = Modifier.weight(1f).heightIn(min = 54.dp),
                     shape = RoundedCornerShape(RadiusTokens.pill),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = if (isSignedIn) Neutral.accent else Neutral.container,

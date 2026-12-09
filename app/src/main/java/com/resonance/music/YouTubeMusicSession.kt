@@ -86,6 +86,7 @@ class KeystoreSessionStore(dir: File) : SessionStore {
             .apply { init(spec) }.generateKey()
     }
 
+    @Synchronized
     override fun read(): String? {
         if (!file.exists()) return null
         return runCatching {
@@ -103,17 +104,22 @@ class KeystoreSessionStore(dir: File) : SessionStore {
         }
     }
 
+    @Synchronized
     override fun write(cookie: String) {
         val cipher = Cipher.getInstance(TRANSFORMATION).apply { init(Cipher.ENCRYPT_MODE, key()) }
         val payload = cipher.iv + cipher.doFinal(cookie.toByteArray())
         val tmp = File(file.parentFile, "${file.name}.tmp")
-        tmp.writeBytes(payload)
-        if (!tmp.renameTo(file)) {
-            file.writeBytes(payload)
+        try {
+            tmp.writeBytes(payload)
+            if (!tmp.renameTo(file)) {
+                file.writeBytes(payload)
+            }
+        } finally {
             tmp.delete()
         }
     }
 
+    @Synchronized
     override fun clear() {
         file.delete()
     }

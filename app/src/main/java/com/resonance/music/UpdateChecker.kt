@@ -2,6 +2,7 @@ package com.resonance.music
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONArray
@@ -15,10 +16,21 @@ internal sealed interface UpdateCheckResult {
 
 internal object UpdateChecker {
     private const val RELEASES_URL = "https://api.github.com/repos/felipecastro009/pulse-music/releases?per_page=1"
+    private const val FALLBACK_WEB_URL = "https://github.com/felipecastro009/pulse-music/releases"
+    private const val MAX_BODY_BYTES = 256L * 1024L
     private val http = OkHttpClient.Builder()
         .connectTimeout(10, TimeUnit.SECONDS)
         .readTimeout(12, TimeUnit.SECONDS)
+        .followRedirects(false)
+        .followSslRedirects(false)
         .build()
+
+    internal fun safeReleaseUrl(raw: String): String {
+        val parsed = raw.trim().toHttpUrlOrNull() ?: return FALLBACK_WEB_URL
+        val validHost = parsed.scheme == "https" && parsed.host.equals("github.com", ignoreCase = true)
+        val validPath = parsed.encodedPath.startsWith("/felipecastro009/pulse-music/releases")
+        return if (validHost && validPath) parsed.toString() else FALLBACK_WEB_URL
+    }
 
     suspend fun checkLatest(currentVersion: String = BuildConfig.VERSION_NAME): UpdateCheckResult =
         withContext(Dispatchers.IO) {
@@ -30,12 +42,14 @@ internal object UpdateChecker {
                     .build()
                 http.newCall(req).execute().use { resp ->
                     if (!resp.isSuccessful) return@runCatching UpdateCheckResult.Error
-                    val body = resp.body.string()
+                    val source = resp.body.source()
+                    if (source.request(MAX_BODY_BYTES + 1L)) return@runCatching UpdateCheckResult.Error
+                    val body = source.buffer.readUtf8()
                     val arr = JSONArray(body)
                     if (arr.length() == 0) return@runCatching UpdateCheckResult.UpToDate(currentVersion)
                     val latest = arr.getJSONObject(0)
                     val tagName = latest.optString("tag_name", "").trim()
-                    val htmlUrl = latest.optString("html_url", "https://github.com/felipecastro009/pulse-music/releases").trim()
+                    val htmlUrl = safeReleaseUrl(latest.optString("html_url", FALLBACK_WEB_URL))
                     val cleanTag = tagName.removePrefix("v").trim()
                     val cleanCurrent = currentVersion.removePrefix("v").trim()
                     if (cleanTag.isNotBlank() && isNewerVersion(cleanTag, cleanCurrent)) {

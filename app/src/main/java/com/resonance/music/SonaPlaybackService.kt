@@ -225,7 +225,7 @@ class SonaPlaybackService : MediaLibraryService() {
                 if (!firstId.isNullOrBlank()) {
                     PlaybackServiceBridge.onPlayTrackById?.invoke(firstId)
                 }
-                return Futures.immediateFuture(mediaItems)
+                return Futures.immediateFuture(mutableListOf())
             }
         }
 

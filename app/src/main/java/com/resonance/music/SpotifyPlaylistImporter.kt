@@ -9,7 +9,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.LibraryMusic
@@ -73,10 +77,12 @@ internal enum class SpotifyImportError { InvalidUrl, FetchFailed, EmptyPlaylist,
  * requiring zero API keys or OAuth credentials, and parses them with R8-safe `org.json`.
  */
 internal object SpotifyPlaylistImporter {
+    private const val MAX_HTML_BYTES = 2L * 1024L * 1024L
     private val http = OkHttpClient.Builder()
         .connectTimeout(12, TimeUnit.SECONDS)
         .readTimeout(18, TimeUnit.SECONDS)
         .followRedirects(true)
+        .followSslRedirects(false)
         .build()
 
     private val URL_REGEX = Regex("""(?:spotify\.com/(?:embed/|intl-[a-z-]+/)?playlist/|spotify:playlist:)([A-Za-z0-9]{16,32})""")
@@ -130,8 +136,12 @@ internal object SpotifyPlaylistImporter {
                     .header("Accept", "text/html,application/xhtml+xml")
                     .build()
                 http.newCall(req).execute().use { resp ->
-                    if (!resp.isSuccessful) return@withContext null to SpotifyImportError.FetchFailed
-                    val html = resp.body?.string().orEmpty()
+                    if (!resp.isSuccessful || !resp.request.url.host.equals("open.spotify.com", ignoreCase = true)) {
+                        return@withContext null to SpotifyImportError.FetchFailed
+                    }
+                    val source = resp.body.source()
+                    if (source.request(MAX_HTML_BYTES + 1L)) return@withContext null to SpotifyImportError.FetchFailed
+                    val html = source.buffer.readUtf8()
                     val parsed = parseEmbedHtml(html, id)
                     if (parsed == null) null to SpotifyImportError.EmptyPlaylist
                     else parsed to null
@@ -161,11 +171,14 @@ internal fun SpotifyImportSheet(
         onDismissRequest = { if (!importing) onDismiss() },
         containerColor = Neutral.container,
         contentColor = Neutral.ink,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        contentWindowInsets = { WindowInsets(0, 0, 0, 0) }
     ) {
         Column(
             Modifier.fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .navigationBarsPadding()
+                .imePadding()
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -237,7 +250,7 @@ internal fun SpotifyImportSheet(
                         if (progressTotal > 0) stringResource(R.string.spotify_import_progress, activeName, progressDone, progressTotal)
                         else stringResource(R.string.spotify_import_loading),
                         color = Neutral.ink,
-                        style = MaterialTheme.typography.bodySmall
+                        style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum")
                     )
                     if (progressTotal > 0) {
                         LinearProgressIndicator(

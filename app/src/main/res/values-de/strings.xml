@@ -377,4 +377,7 @@
     <string name="spotify_import_error_matches">Keine passenden Titel auf YouTube Music gefunden.</string>
     <string name="autoplay_label">Autoplay ∞</string>
     <string name="spotify_import_save_ytm">Auch in meinem YouTube Music-Konto speichern</string>
+    <string name="autoplay_desc">Ähnliche Titel weiterspielen, wenn die Warteschlange endet</string>
+    <string name="playlist_empty_title">Diese Playlist ist leer</string>
+    <string name="playlist_empty_hint">Öffne das Menü eines beliebigen Titels, um ihn hinzuzufügen.</string>
 </resources>

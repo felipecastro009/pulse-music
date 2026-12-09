@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
@@ -38,7 +39,28 @@ internal class OfflineDownloadManager(context: Context) {
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
         .followRedirects(true)
+        .followSslRedirects(false)
         .build()
+
+    private val SAFE_FILE_NAME = Regex("^dl_[0-9a-f]{24}\\.m4a$")
+    private val MAX_DOWNLOAD_BYTES = 250L * 1024L * 1024L
+
+    init {
+        audioDir.listFiles()?.filter { it.name.endsWith(".part") }?.forEach { it.delete() }
+    }
+
+    private fun safeAudioFile(fileName: String): File? {
+        if (!SAFE_FILE_NAME.matches(fileName)) return null
+        val candidate = File(audioDir, fileName).canonicalFile
+        return candidate.takeIf { it.parentFile == audioDir.canonicalFile }
+    }
+
+    private fun isAllowedDownloadUrl(raw: String): Boolean {
+        val parsed = raw.toHttpUrlOrNull() ?: return false
+        if (parsed.scheme != "https") return false
+        val host = parsed.host.lowercase(java.util.Locale.ROOT)
+        return host == "googlevideo.com" || host.endsWith(".googlevideo.com")
+    }
 
     private val _records = MutableStateFlow<Map<String, OfflineTrackRecord>>(loadManifest())
     private val _downloadedIds = MutableStateFlow(_records.value.keys)
@@ -64,7 +86,7 @@ internal class OfflineDownloadManager(context: Context) {
         val parsed = runCatching {
             json.decodeFromString<List<OfflineTrackRecord>>(manifestFile.readText())
         }.getOrDefault(emptyList())
-        return parsed.filter { File(audioDir, it.fileName).isFile }
+        return parsed.filter { safeAudioFile(it.fileName)?.isFile == true }
             .associateBy(OfflineTrackRecord::trackId)
     }
 
@@ -91,7 +113,7 @@ internal class OfflineDownloadManager(context: Context) {
 
     fun localUri(trackId: String): String? {
         val rec = _records.value[trackId] ?: return null
-        val file = File(audioDir, rec.fileName)
+        val file = safeAudioFile(rec.fileName) ?: return null
         return if (file.isFile && file.length() > 0L) Uri.fromFile(file).toString() else null
     }
 
@@ -104,91 +126,92 @@ internal class OfflineDownloadManager(context: Context) {
         return try {
             withContext(Dispatchers.IO) {
                 val url = resolveStreamUrl(track)
-                if (url.isNullOrBlank()) {
-                    android.util.Log.w("PulseOffline", "No stream URL resolved for ${track.id}")
+                if (url.isNullOrBlank() || !isAllowedDownloadUrl(url)) {
+                    if (BuildConfig.DEBUG) android.util.Log.w("PulseOffline", "Rejected stream URL for ${track.id}")
                     return@withContext false
                 }
                 val targetName = safeFileName(track.id)
                 val partFile = File(audioDir, "$targetName.part")
-                val finalFile = File(audioDir, targetName)
+                val finalFile = safeAudioFile(targetName) ?: return@withContext false
                 if (partFile.exists()) partFile.delete()
+                var promoted = false
+                try {
+                    val chunkBytes = 512L * 1024L
+                    var offset = 0L
+                    var totalBytesExpected = -1L
+                    var success = false
 
-                // Download in 512 KB ranged chunks with ExoPlayer-compatible headers (no browser UA,
-                // which googlevideo.com rejects with HTTP 403 on mobile/visionOS client streams).
-                val chunkBytes = 512L * 1024L
-                var offset = 0L
-                var totalBytesExpected = -1L
-                var success = false
-
-                FileOutputStream(partFile).use { output ->
-                    val buf = ByteArray(16 * 1024)
-                    while (true) {
-                        val rangeEnd = if (totalBytesExpected > 0L) {
-                            minOf(offset + chunkBytes - 1L, totalBytesExpected - 1L)
-                        } else {
-                            offset + chunkBytes - 1L
-                        }
-                        val req = Request.Builder()
-                            .url(url)
-                            .header("Range", "bytes=$offset-$rangeEnd")
-                            .build()
-                        val status = http.newCall(req).execute().use { resp ->
-                            if (!resp.isSuccessful && resp.code != 206) {
-                                android.util.Log.w("PulseOffline", "HTTP ${resp.code} downloading ${track.id} at offset $offset")
-                                return@use -1
+                    FileOutputStream(partFile).use { output ->
+                        val buf = ByteArray(16 * 1024)
+                        while (offset < MAX_DOWNLOAD_BYTES) {
+                            val rangeEnd = if (totalBytesExpected > 0L) {
+                                minOf(offset + chunkBytes - 1L, totalBytesExpected - 1L)
+                            } else {
+                                offset + chunkBytes - 1L
                             }
-                            if (resp.code == 206 && totalBytesExpected <= 0L) {
-                                val cr = resp.header("Content-Range").orEmpty()
-                                totalBytesExpected = cr.substringAfter('/', "").toLongOrNull() ?: -1L
-                            } else if (resp.code == 200) {
-                                totalBytesExpected = resp.body.contentLength()
-                            }
-                            var chunkWritten = 0L
-                            resp.body.byteStream().use { input ->
-                                var read = input.read(buf)
-                                while (read >= 0) {
-                                    output.write(buf, 0, read)
-                                    chunkWritten += read
-                                    offset += read
-                                    if (totalBytesExpected > 0L) {
-                                        val fraction = (offset.toFloat() / totalBytesExpected.toFloat()).coerceIn(0.02f, 0.99f)
-                                        _downloading.update { it + (track.id to fraction) }
-                                    }
-                                    read = input.read(buf)
+                            val req = Request.Builder()
+                                .url(url)
+                                .header("Range", "bytes=$offset-$rangeEnd")
+                                .build()
+                            val status = http.newCall(req).execute().use { resp ->
+                                if (!isAllowedDownloadUrl(resp.request.url.toString())) return@use -1
+                                if (!resp.isSuccessful && resp.code != 206) {
+                                    if (BuildConfig.DEBUG) android.util.Log.w("PulseOffline", "HTTP ${resp.code} downloading ${track.id}")
+                                    return@use -1
                                 }
+                                if (resp.code == 206 && totalBytesExpected <= 0L) {
+                                    val cr = resp.header("Content-Range").orEmpty()
+                                    totalBytesExpected = cr.substringAfter('/', "").toLongOrNull() ?: -1L
+                                    if (totalBytesExpected > MAX_DOWNLOAD_BYTES) return@use -1
+                                } else if (resp.code == 200) {
+                                    totalBytesExpected = resp.body.contentLength()
+                                    if (totalBytesExpected > MAX_DOWNLOAD_BYTES) return@use -1
+                                }
+                                var chunkWritten = 0L
+                                resp.body.byteStream().use { input ->
+                                    var read = input.read(buf)
+                                    while (read >= 0) {
+                                        if (offset + read > MAX_DOWNLOAD_BYTES) return@use -1
+                                        output.write(buf, 0, read)
+                                        chunkWritten += read
+                                        offset += read
+                                        if (totalBytesExpected > 0L) {
+                                            val fraction = (offset.toFloat() / totalBytesExpected.toFloat()).coerceIn(0.02f, 0.99f)
+                                            _downloading.update { it + (track.id to fraction) }
+                                        }
+                                        read = input.read(buf)
+                                    }
+                                }
+                                if (resp.code == 200 || chunkWritten == 0L) 1 else 0
                             }
-                            if (resp.code == 200 || chunkWritten == 0L) 1 else 0
+                            if (status < 0) break
+                            if (status == 1 || (totalBytesExpected > 0L && offset >= totalBytesExpected)) {
+                                success = offset > 0L
+                                break
+                            }
                         }
-                        if (status < 0) break
-                        if (status == 1 || (totalBytesExpected > 0L && offset >= totalBytesExpected)) {
-                            success = offset > 0L
-                            break
-                        }
+                        output.flush()
                     }
-                    output.flush()
-                }
 
-                if (!success || offset <= 0L) {
-                    partFile.delete()
-                    return@withContext false
+                    if (!success || offset <= 0L) return@withContext false
+                    if (finalFile.exists()) finalFile.delete()
+                    if (!partFile.renameTo(finalFile)) return@withContext false
+                    promoted = true
+                    val record = OfflineTrackRecord(
+                        trackId = track.id,
+                        fileName = targetName,
+                        sizeBytes = finalFile.length(),
+                        snapshotJson = track.librarySnapshot(),
+                        downloadedAt = System.currentTimeMillis()
+                    )
+                    publish(_records.value + (track.id to record))
+                    true
+                } finally {
+                    if (!promoted) partFile.delete()
                 }
-                if (finalFile.exists()) finalFile.delete()
-                if (!partFile.renameTo(finalFile)) {
-                    partFile.delete()
-                    return@withContext false
-                }
-                val record = OfflineTrackRecord(
-                    trackId = track.id,
-                    fileName = targetName,
-                    sizeBytes = finalFile.length(),
-                    snapshotJson = track.librarySnapshot(),
-                    downloadedAt = System.currentTimeMillis()
-                )
-                publish(_records.value + (track.id to record))
-                true
             }
         } catch (e: Exception) {
-            android.util.Log.w("PulseOffline", "Download failed for ${track.id}: ${e.message}")
+            if (BuildConfig.DEBUG) android.util.Log.w("PulseOffline", "Download failed (${e.javaClass.simpleName})")
             false
         } finally {
             _downloading.update { it - track.id }
@@ -209,7 +232,7 @@ internal class OfflineDownloadManager(context: Context) {
 
     fun remove(trackId: String) {
         val rec = _records.value[trackId] ?: return
-        File(audioDir, rec.fileName).delete()
+        safeAudioFile(rec.fileName)?.delete()
         publish(_records.value - trackId)
     }
 

@@ -378,4 +378,7 @@
     <string name="spotify_import_error_matches">Nenhuma faixa correspondente encontrada no YouTube Music.</string>
     <string name="autoplay_label">Autoplay ∞</string>
     <string name="spotify_import_save_ytm">Guardar também na minha conta YouTube Music</string>
+    <string name="autoplay_desc">Continuar a reproduzir faixas semelhantes no fim da fila</string>
+    <string name="playlist_empty_title">Esta playlist está vazia</string>
+    <string name="playlist_empty_hint">Abra o menu de qualquer música para a adicionar aqui.</string>
 </resources>
