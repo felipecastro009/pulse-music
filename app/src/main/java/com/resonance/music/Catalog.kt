@@ -153,8 +153,14 @@ interface CatalogRepository {
     suspend fun accountProfile(): AccountProfile? = null
     suspend fun accountHistory(): List<Track> = emptyList()
     suspend fun accountPlaylists(): List<Record> = emptyList()
+    suspend fun accountLikedSongs(): List<Track> = emptyList()
     suspend fun accountAlbums(): List<Record> = emptyList()
     suspend fun accountArtists(): List<Record> = emptyList()
+    suspend fun searchSuggestions(input: String): List<String> = emptyList()
+    suspend fun ytmLyrics(trackId: String): String? = null
+    suspend fun rateSong(trackId: String, liked: Boolean): Boolean = false
+    suspend fun setSubscription(channelId: String, subscribe: Boolean): Boolean = false
+    suspend fun createRemotePlaylist(title: String, trackIds: List<String>): String? = null
     suspend fun themeFeed(theme: String): RemoteHomeFeed = RemoteHomeFeed()
     suspend fun recommendations(trackId: String): List<Track> = emptyList()
     suspend fun curatedRecommendations(

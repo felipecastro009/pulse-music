@@ -1234,7 +1234,13 @@ internal fun QueueScreen(model: MusicModel, playback: Playback, back: () -> Unit
         }
     }
     Column(Modifier.fillMaxSize().background(Neutral.surface)) {
+        val autoplay by model.autoplayEnabled.collectAsStateWithLifecycle()
         ContentTopBar(stringResource(R.string.queue), Neutral, back, titleStyle = MaterialTheme.typography.headlineSmall) {
+            PulseChip(
+                label = stringResource(R.string.autoplay_label),
+                selected = autoplay,
+                onClick = { model.setAutoplayEnabled(!autoplay) }
+            )
             if (upcoming.isNotEmpty()) Glyph(Icons.Default.PlaylistRemove, stringResource(R.string.clear_queue), Neutral.ink) {
                 confirmClear = true
             }
@@ -1811,7 +1817,14 @@ internal fun LyricsScreen(model: MusicModel, playback: Playback, back: () -> Uni
         if (presentation == null && model.realPlayback && track.id.startsWith(YTM_PREFIX)) {
             lyricsLoading = true
             remoteLyrics = null
-            remoteLyrics = LrclibClient.fetch(track)
+            val fromLrclib = LrclibClient.fetch(track)
+            remoteLyrics = if (fromLrclib != null && fromLrclib !is Lyrics.Unavailable) {
+                fromLrclib
+            } else {
+                val ytmText = model.youtube?.ytmLyrics(track.id)
+                val lines = ytmText?.lines()?.map(String::trim)?.filter(String::isNotEmpty).orEmpty()
+                if (lines.isNotEmpty()) Lyrics.Plain(lines) else fromLrclib
+            }
             lyricsLoading = false
         } else {
             lyricsLoading = false

@@ -97,6 +97,7 @@ class MusicModel @JvmOverloads constructor(
             accountLibraryJob?.cancel()
             accountLibraryLoaded = false
             _accountPlaylists.value = emptyList()
+            _accountLikedSongs.value = emptyList()
             _accountAlbums.value = emptyList()
             _accountArtists.value = emptyList()
             _accountLibraryLoading.value = false
@@ -221,6 +222,16 @@ class MusicModel @JvmOverloads constructor(
         if (enabled == _offlineOnlyMode.value) return
         homePreferences.edit().putBoolean("offline_only_mode", enabled).apply()
         _offlineOnlyMode.value = enabled
+    }
+
+    private val _autoplayEnabled = MutableStateFlow(homePreferences.getBoolean("autoplay_enabled", true))
+    val autoplayEnabled = _autoplayEnabled.asStateFlow()
+    private var lastAutoplaySeedId: String? = null
+
+    fun setAutoplayEnabled(enabled: Boolean) {
+        if (enabled == _autoplayEnabled.value) return
+        homePreferences.edit().putBoolean("autoplay_enabled", enabled).apply()
+        _autoplayEnabled.value = enabled
     }
 
     private val _currentAudioInfo = MutableStateFlow<AudioStreamInfo?>(null)
@@ -390,6 +401,8 @@ class MusicModel @JvmOverloads constructor(
 
     private val _accountPlaylists = MutableStateFlow<List<Record>>(emptyList())
     val accountPlaylists = _accountPlaylists.asStateFlow()
+    private val _accountLikedSongs = MutableStateFlow<List<Track>>(emptyList())
+    val accountLikedSongs = _accountLikedSongs.asStateFlow()
     private val _accountAlbums = MutableStateFlow<List<Record>>(emptyList())
     val accountAlbums = _accountAlbums.asStateFlow()
     private val _accountArtists = MutableStateFlow<List<Record>>(emptyList())
@@ -417,6 +430,7 @@ class MusicModel @JvmOverloads constructor(
             accountLibraryJob?.cancel()
             accountLibraryLoaded = false
             _accountPlaylists.value = emptyList()
+            _accountLikedSongs.value = emptyList()
             _accountAlbums.value = emptyList()
             _accountArtists.value = emptyList()
             _accountLibraryLoading.value = false
@@ -430,9 +444,11 @@ class MusicModel @JvmOverloads constructor(
             try {
                 coroutineScope {
                     val p = async { yt.accountPlaylists() }
+                    val l = async { yt.accountLikedSongs() }
                     val a = async { yt.accountAlbums() }
                     val ar = async { yt.accountArtists() }
                     _accountPlaylists.value = p.await()
+                    _accountLikedSongs.value = l.await()
                     _accountAlbums.value = a.await()
                     _accountArtists.value = ar.await()
                     accountLibraryLoaded = true
@@ -544,6 +560,24 @@ class MusicModel @JvmOverloads constructor(
                         .distinctBy(Track::id)
                     val target = pool.firstOrNull { it.id == trackId } ?: return@launch
                     play(pool, target)
+                }
+            }
+        }
+        // Infinite Autoplay: when the last track in the queue starts playing and Repeat is Off,
+        // automatically enqueue YouTube Music's official "Up Next" recommendations.
+        viewModelScope.launch {
+            playback.collect { state ->
+                if (!realPlayback || !_autoplayEnabled.value || _offlineOnlyMode.value) return@collect
+                if (!state.hasStarted || !state.playing || state.repeat != RepeatMode.Off) return@collect
+                if (state.queue.isEmpty() || state.index < state.queue.lastIndex) return@collect
+                val seed = state.track
+                if (!seed.id.startsWith(YTM_PREFIX) || seed.isPodcast) return@collect
+                if (lastAutoplaySeedId == seed.id) return@collect
+                lastAutoplaySeedId = seed.id
+                viewModelScope.launch {
+                    val recs = ytm?.recommendations(seed.id).orEmpty()
+                    val existing = playback.value.queue.mapTo(HashSet(), Track::id)
+                    recs.filter { it.id !in existing && it.available }.take(8).forEach(::enqueue)
                 }
             }
         }
@@ -872,7 +906,20 @@ class MusicModel @JvmOverloads constructor(
     val recent = _recent.asStateFlow()
     fun save(id: String, track: Track? = null) {
         if (simulatedFixture) return
-        viewModelScope.launch { library.toggleFavorite(LibraryFavorite(id, track?.librarySnapshot())) }
+        val willSave = id !in saved.value
+        viewModelScope.launch {
+            library.toggleFavorite(LibraryFavorite(id, track?.librarySnapshot()))
+            if (realPlayback && ytmSession?.signedIn?.value == true) {
+                when {
+                    id.startsWith("track:$YTM_PREFIX") -> {
+                        ytm?.rateSong(id.removePrefix("track:"), willSave)
+                    }
+                    id.startsWith("artist:UC") -> {
+                        ytm?.setSubscription(id.removePrefix("artist:"), willSave)
+                    }
+                }
+            }
+        }
     }
 
     internal fun playlistEntries(id: Long) = library.entries(id)
@@ -898,6 +945,7 @@ class MusicModel @JvmOverloads constructor(
 
     internal suspend fun importSpotifyPlaylist(
         url: String,
+        saveToYouTubeMusic: Boolean = false,
         onProgress: (done: Int, total: Int, playlistName: String) -> Unit = { _, _, _ -> }
     ): SpotifyImportResult {
         val (payload, err) = SpotifyPlaylistImporter.fetchPlaylist(url)
@@ -925,6 +973,10 @@ class MusicModel @JvmOverloads constructor(
         val id = library.insertPlaylist(LocalPlaylist(name = payload.name))
         matched.forEach { track ->
             library.addEntry(LocalPlaylistEntry(playlistId = id, snapshot = track.librarySnapshot()))
+        }
+        if (saveToYouTubeMusic && realPlayback && ytmSession?.signedIn?.value == true) {
+            val remoteId = ytm?.createRemotePlaylist(payload.name, matched.map(Track::id))
+            if (remoteId != null) ensureAccountLibraryLoaded(forceRefresh = true)
         }
         return SpotifyImportResult(playlistName = payload.name, matchedCount = matched.size, totalCount = total)
     }

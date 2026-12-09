@@ -78,23 +78,32 @@ internal class VisionOsClient(private val http: OkHttpClient) {
                     put("deviceModel", "RealityDevice14,1")
                     put("osName", "visionOS")
                     put("osVersion", "25.6.0.23O471")
-                    put("hl", HL)
-                    put("gl", GL)
+                    put("hl", currentHl())
+                    put("gl", currentGl())
                     put("utcOffsetMinutes", 0)
                     if (visitor != null) put("visitorData", visitor)
                 }
             }
             body.forEach { (k, v) -> put(k, v) }
         }
+        val gl = currentGl()
         val req = Request.Builder()
             .url("https://www.youtube.com/youtubei/v1/$endpoint?prettyPrint=false")
             .post(payload.toString().toRequestBody("application/json".toMediaType()))
-            .header("User-Agent", "com.google.visionos.youtube/$VERSION(RealityDevice14,1; U; CPU visionOS 25_6_0 like Mac OS X; $GL)")
+            .header("User-Agent", "com.google.visionos.youtube/$VERSION(RealityDevice14,1; U; CPU visionOS 25_6_0 like Mac OS X; $gl)")
             .header("X-Goog-Api-Format-Version", "2")
             .header("X-YouTube-Client-Name", "101")
             .header("X-YouTube-Client-Version", VERSION)
             .apply { if (visitor != null) header("X-Goog-Visitor-Id", visitor) }
-            .apply { if (cookie != null && auth != null) header("Cookie", cookie).header("Authorization", auth).header("X-Origin", ORIGIN) }
+            .apply {
+                if (cookie != null && auth != null) {
+                    header("Cookie", cookie)
+                    header("Authorization", auth)
+                    header("Origin", ORIGIN)
+                    header("X-Origin", ORIGIN)
+                    header("X-Goog-AuthUser", "0")
+                }
+            }
             .build()
         http.newCall(req).execute().use { resp ->
             val text = resp.body.string()
@@ -103,11 +112,12 @@ internal class VisionOsClient(private val http: OkHttpClient) {
         }
     }
 
-    private fun visitor(): String =
+    private fun visitor(): String = synchronized(this) {
         visitor ?: (post("visitor_id", JsonObject(emptyMap()), null).str("responseContext", "visitorData")
             ?: throw IOException("No visitor id")).also { visitor = it }
+    }
 
-    /** Player response for [videoId]; a bot check gets one fresh visitor id and one more try. */
+    /** Player response for [videoId]; retries cleanly on bot-check or auth LOGIN_REQUIRED. */
     fun player(videoId: String, cookie: String? = null): JsonObject {
         val body = buildJsonObject {
             put("videoId", videoId)
@@ -115,17 +125,25 @@ internal class VisionOsClient(private val http: OkHttpClient) {
             put("racyCheckOk", true)
         }
         val res = post("player", body, visitor(), cookie)
-        val botCheck = res.str("playabilityStatus", "status") == "LOGIN_REQUIRED" &&
+        val status = res.str("playabilityStatus", "status")
+        if (status == "OK") return res
+        if (cookie != null && status == "LOGIN_REQUIRED") {
+            val anon = runCatching { post("player", body, visitor(), null) }.getOrNull()
+            if (anon?.str("playabilityStatus", "status") == "OK") return anon
+        }
+        val botCheck = status == "LOGIN_REQUIRED" &&
             res.str("playabilityStatus", "reason")?.contains("bot", ignoreCase = true) == true
         if (!botCheck) return res
-        visitor = null
+        synchronized(this) { visitor = null }
         return post("player", body, visitor(), cookie)
     }
 
     private companion object {
         const val ORIGIN = "https://www.youtube.com"
         const val VERSION = "1.02"
-        const val HL = "pt"
-        const val GL = "BR"
+        fun currentHl(): String = java.util.Locale.getDefault().language.lowercase(java.util.Locale.ROOT)
+            .takeIf { it.matches(Regex("[a-z]{2,3}")) } ?: "pt"
+        fun currentGl(): String = java.util.Locale.getDefault().country.uppercase(java.util.Locale.ROOT)
+            .takeIf { it.matches(Regex("[A-Z]{2}")) } ?: "BR"
     }
 }

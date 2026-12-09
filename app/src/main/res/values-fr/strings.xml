@@ -375,4 +375,6 @@
     <string name="spotify_import_error_fetch">Impossible de charger cette playlist. Vérifiez qu\'elle est publique.</string>
     <string name="spotify_import_error_empty">Cette playlist ne contient aucun titre visible.</string>
     <string name="spotify_import_error_matches">Aucun titre correspondant trouvé sur YouTube Music.</string>
+    <string name="autoplay_label">Autoplay ∞</string>
+    <string name="spotify_import_save_ytm">Enregistrer aussi sur mon compte YouTube Music</string>
 </resources>

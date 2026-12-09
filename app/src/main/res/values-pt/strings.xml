@@ -375,4 +375,6 @@
     <string name="spotify_import_error_fetch">Não foi possível abrir a playlist. Verifique se ela é pública.</string>
     <string name="spotify_import_error_empty">Esta playlist não tem faixas visíveis.</string>
     <string name="spotify_import_error_matches">Nenhuma faixa correspondente encontrada no YouTube Music.</string>
+    <string name="autoplay_label">Autoplay ∞</string>
+    <string name="spotify_import_save_ytm">Salvar também na minha conta YouTube Music</string>
 </resources>

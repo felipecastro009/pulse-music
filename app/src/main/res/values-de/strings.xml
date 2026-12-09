@@ -375,4 +375,6 @@
     <string name="spotify_import_error_fetch">Playlist konnte nicht geladen werden. Stelle sicher, dass sie öffentlich ist.</string>
     <string name="spotify_import_error_empty">Diese Playlist enthält keine sichtbaren Titel.</string>
     <string name="spotify_import_error_matches">Keine passenden Titel auf YouTube Music gefunden.</string>
+    <string name="autoplay_label">Autoplay ∞</string>
+    <string name="spotify_import_save_ytm">Auch in meinem YouTube Music-Konto speichern</string>
 </resources>

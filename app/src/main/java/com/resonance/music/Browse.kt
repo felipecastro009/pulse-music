@@ -2381,6 +2381,16 @@ internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, o
         val term = input.trim()
         if (!focus || model.realPlayback) emptyList() else model.catalog.suggestions(term, recent, limit = 2)
     }
+    var liveSuggestions by remember { mutableStateOf<List<String>>(emptyList()) }
+    LaunchedEffect(input, focus, model.realPlayback) {
+        val term = input.trim()
+        if (!model.realPlayback || !focus || term.length < 2) {
+            liveSuggestions = emptyList()
+            return@LaunchedEffect
+        }
+        delay(180)
+        liveSuggestions = model.youtube?.searchSuggestions(term).orEmpty()
+    }
     LaunchedEffect(input) {
         if (input.isNotBlank()) delay(MotionSystem.state.toLong())
         else filter = SearchFilter.All
@@ -2498,6 +2508,32 @@ internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, o
                         val labels = SearchFilter.entries.map { stringResource(it.label) }
                         Filters(labels, labels[filter.ordinal]) { label ->
                             filter = SearchFilter.entries[labels.indexOf(label)]
+                        }
+                    }
+                    if (focus && liveSuggestions.isNotEmpty()) {
+                        items(liveSuggestions, key = { "live-sug-$it" }) { suggestion ->
+                            Row(
+                                Modifier.fillMaxWidth()
+                                    .clickable {
+                                        input = suggestion
+                                        query = suggestion
+                                        model.rememberSearch(suggestion)
+                                        focusManager.clearFocus()
+                                    }
+                                    .padding(horizontal = 18.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Icon(Icons.Default.Search, null, Modifier.size(18.dp), NeutralMuted)
+                                Text(
+                                    suggestion,
+                                    color = Neutral.ink,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
                         }
                     }
                     if (geminiConfigured && model.realPlayback && query.trim().length >= 5) {
@@ -2956,9 +2992,10 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
         if (alphabetical) records.sortedBy { it.name } else records
     }
     val savedTracks by model.savedTracks.collectAsStateWithLifecycle()
+    val accountLikedSongs by model.accountLikedSongs.collectAsStateWithLifecycle()
     val offlineTracks by model.offlineTracks.collectAsStateWithLifecycle()
-    val favorites = remember(savedTracks, model.realPlayback, model.catalog.tracks, saved, alphabetical) {
-        (savedTracks + model.catalog.tracks.filter { !model.realPlayback && libraryKey(LibraryKind.Track, it.id) in saved })
+    val favorites = remember(savedTracks, accountLikedSongs, model.realPlayback, model.catalog.tracks, saved, alphabetical) {
+        (savedTracks + accountLikedSongs + model.catalog.tracks.filter { !model.realPlayback && libraryKey(LibraryKind.Track, it.id) in saved })
             .distinctBy(Track::id).let { tracks ->
                 if (alphabetical) tracks.sortedBy { it.title } else tracks
             }

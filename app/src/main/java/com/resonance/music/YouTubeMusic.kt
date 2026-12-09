@@ -59,8 +59,14 @@ interface YouTubeMusicBackend {
     suspend fun accountProfile(cookie: String? = null): AccountProfile? = null
     suspend fun accountHistory(cookie: String? = null): List<YtmSong> = emptyList()
     suspend fun accountPlaylists(cookie: String? = null): List<Record> = emptyList()
+    suspend fun accountLikedSongs(cookie: String? = null): List<YtmSong> = emptyList()
     suspend fun accountAlbums(cookie: String? = null): List<Record> = emptyList()
     suspend fun accountArtists(cookie: String? = null): List<Record> = emptyList()
+    suspend fun searchSuggestions(input: String, cookie: String? = null): List<String> = emptyList()
+    suspend fun ytmLyrics(videoId: String, cookie: String? = null): String? = null
+    suspend fun rateSong(videoId: String, liked: Boolean, cookie: String): Boolean = false
+    suspend fun setSubscription(channelId: String, subscribe: Boolean, cookie: String): Boolean = false
+    suspend fun createRemotePlaylist(title: String, videoIds: List<String>, cookie: String): String? = null
     suspend fun relatedTracks(videoId: String, cookie: String? = null): List<YtmSong> = emptyList()
     suspend fun playlist(id: String, cursor: CatalogCursor?): CatalogResult<RemotePlaylist> = CatalogResult.NotConfigured
     suspend fun playlist(id: String, cursor: CatalogCursor?, cookie: String?): CatalogResult<RemotePlaylist> = playlist(id, cursor)
@@ -339,6 +345,79 @@ class YouTubeMusicProvider(private val backend: YouTubeMusicBackend, private val
         }
     }
 
+    override suspend fun accountLikedSongs(): List<Track> {
+        val cookie = session()?.takeIf(::hasYtmSession) ?: return emptyList()
+        return try {
+            backend.accountLikedSongs(cookie).distinctBy(YtmSong::videoId).map(::toTrack)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    override suspend fun searchSuggestions(input: String): List<String> {
+        val trimmed = input.trim()
+        if (trimmed.length < 2) return emptyList()
+        val cookie = session()?.takeIf(::hasYtmSession)
+        return try {
+            backend.searchSuggestions(trimmed, cookie)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    override suspend fun ytmLyrics(trackId: String): String? {
+        if (!trackId.startsWith(YTM_PREFIX)) return null
+        val cookie = session()?.takeIf(::hasYtmSession)
+        return try {
+            backend.ytmLyrics(trackId.removePrefix(YTM_PREFIX), cookie)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    override suspend fun rateSong(trackId: String, liked: Boolean): Boolean {
+        if (!trackId.startsWith(YTM_PREFIX)) return false
+        val cookie = session()?.takeIf(::hasYtmSession) ?: return false
+        return try {
+            backend.rateSong(trackId.removePrefix(YTM_PREFIX), liked, cookie)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    override suspend fun setSubscription(channelId: String, subscribe: Boolean): Boolean {
+        val clean = channelId.trim()
+        if (clean.isBlank()) return false
+        val cookie = session()?.takeIf(::hasYtmSession) ?: return false
+        return try {
+            backend.setSubscription(clean, subscribe, cookie)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    override suspend fun createRemotePlaylist(title: String, trackIds: List<String>): String? {
+        val cookie = session()?.takeIf(::hasYtmSession) ?: return null
+        val videoIds = trackIds.filter { it.startsWith(YTM_PREFIX) }.map { it.removePrefix(YTM_PREFIX) }
+        return try {
+            backend.createRemotePlaylist(title, videoIds, cookie)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     override suspend fun themeFeed(theme: String): RemoteHomeFeed {
         val key = "theme:${theme.trim().lowercase()}"
         cachedHomeFeeds[key]?.let { return it }
@@ -353,10 +432,13 @@ class YouTubeMusicProvider(private val backend: YouTubeMusicBackend, private val
             else -> theme
         }
         return try {
-            val playlists = backend.searchPlaylists(query).filter { it.artworkUrl != null }.distinctBy(Record::id).take(8)
-            val allSongs = backend.search(query).filter { it.thumbnail != null }.distinctBy(YtmSong::videoId)
+            val (playlists, allSongs, albums) = coroutineScope {
+                val pDef = async { backend.searchPlaylists(query).filter { it.artworkUrl != null }.distinctBy(Record::id).take(8) }
+                val sDef = async { backend.search(query).filter { it.thumbnail != null }.distinctBy(YtmSong::videoId) }
+                val aDef = async { backend.searchAlbums(query).filter { it.artworkUrl != null }.distinctBy(Record::id).take(8) }
+                Triple(pDef.await(), sDef.await(), aDef.await())
+            }
             val songs = allSongs.filter { it.seconds in 1..900 }.ifEmpty { allSongs }.take(6).map(::toTrack)
-            val albums = backend.searchAlbums(query).filter { it.artworkUrl != null }.distinctBy(Record::id).take(8)
             val shelves = buildList {
                 if (playlists.isNotEmpty()) add(RemoteHomeShelf("Mixes e playlists · $theme", null, playlists.map { RemoteHomeItem.Playlist(it) }))
                 if (songs.isNotEmpty()) add(RemoteHomeShelf("Faixas em destaque · $theme", null, songs.map { RemoteHomeItem.Song(it) }, isSongRows = true))
@@ -405,16 +487,22 @@ class YouTubeMusicProvider(private val backend: YouTubeMusicBackend, private val
             }
             val relatedArtistBucket = async {
                 val leadArtist = chosen.firstOrNull()?.artists?.firstOrNull(String::isNotBlank) ?: return@async emptyList()
-                val page = (resolveArtistPageByName(leadArtist) as? CatalogResult.Success)?.items?.singleOrNull()
+                val cachedArtistId = chosen.firstOrNull()?.id?.let(::artistIdFor)
+                val page = (if (cachedArtistId != null) artistPage(cachedArtistId) else resolveArtistPageByName(leadArtist))
+                    .let { (it as? CatalogResult.Success)?.items?.singleOrNull() }
                     ?: return@async emptyList()
                 val seedArtistKeys = chosen.mapTo(mutableSetOf()) { it.artistLabel.trim().lowercase() }
                 val similar = page.relatedArtists
                     .filter { it.artist.trim().lowercase() !in seedArtistKeys }
                     .take(2)
-                similar.flatMap { rel ->
-                    ((artistPage(rel.id) as? CatalogResult.Success)?.items?.singleOrNull()?.songs.orEmpty())
-                        .filter { it.record.artworkUrl != null }
-                        .take(2)
+                coroutineScope {
+                    similar.map { rel ->
+                        async {
+                            ((artistPage(rel.id) as? CatalogResult.Success)?.items?.singleOrNull()?.songs.orEmpty())
+                                .filter { it.record.artworkUrl != null }
+                                .take(2)
+                        }
+                    }.flatMap { it.await() }
                 }
             }
             nextBuckets.map { it.await() } + listOf(relatedArtistBucket.await())
@@ -531,12 +619,20 @@ internal object NewPipeBackend : YouTubeMusicBackend {
     init { org.schabi.newpipe.extractor.NewPipe.init(OkHttpDownloader()) }
     private val innerTube = InnerTubeClient(AUTH_HTTP)
 
+    private inline fun <T> safeOrEmpty(block: () -> List<T>): List<T> = try {
+        block()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        emptyList()
+    }
+
     override suspend fun search(query: String): List<YtmSong> {
-        val fromInnerTube = runCatching {
+        val fromInnerTube = safeOrEmpty {
             innerTube.search(query, InnerTubeClient.FILTER_SONGS)
                 .findAll("musicResponsiveListItemRenderer")
                 .mapNotNull { InnerTubeParser.parseSong(it) }
-        }.getOrDefault(emptyList())
+        }
         if (fromInnerTube.isNotEmpty()) return fromInnerTube
         return withContext(Dispatchers.IO) {
             val service = org.schabi.newpipe.extractor.ServiceList.YouTube
@@ -554,31 +650,31 @@ internal object NewPipeBackend : YouTubeMusicBackend {
     }
 
     override suspend fun searchPlaylists(query: String): List<Record> {
-        val fromInnerTube = runCatching {
+        val fromInnerTube = safeOrEmpty {
             innerTube.search(query, InnerTubeClient.FILTER_PLAYLISTS)
                 .findAll("musicResponsiveListItemRenderer")
                 .mapNotNull { InnerTubeParser.parseCollectionRow(it, albumsOnly = false) }
-        }.getOrDefault(emptyList())
+        }
         if (fromInnerTube.isNotEmpty()) return fromInnerTube
         return searchCollections(query, YoutubeSearchQueryHandlerFactory.MUSIC_PLAYLISTS)
     }
 
     override suspend fun searchAlbums(query: String): List<Record> {
-        val fromInnerTube = runCatching {
+        val fromInnerTube = safeOrEmpty {
             innerTube.search(query, InnerTubeClient.FILTER_ALBUMS)
                 .findAll("musicResponsiveListItemRenderer")
                 .mapNotNull { InnerTubeParser.parseCollectionRow(it, albumsOnly = true) }
-        }.getOrDefault(emptyList())
+        }
         if (fromInnerTube.isNotEmpty()) return fromInnerTube
         return searchCollections(query, YoutubeSearchQueryHandlerFactory.MUSIC_ALBUMS)
     }
 
     override suspend fun searchArtists(query: String): List<Record> {
-        val fromInnerTube = runCatching {
+        val fromInnerTube = safeOrEmpty {
             innerTube.search(query, InnerTubeClient.FILTER_ARTISTS)
                 .findAll("musicResponsiveListItemRenderer")
                 .mapNotNull { InnerTubeParser.parseArtistRow(it) }
-        }.getOrDefault(emptyList())
+        }
         if (fromInnerTube.isNotEmpty()) return fromInnerTube
         return withContext(Dispatchers.IO) {
             val service = ServiceList.YouTube
@@ -821,11 +917,57 @@ internal object NewPipeBackend : YouTubeMusicBackend {
             .ifEmpty { parseArtists(innerTube.browse("FEmusic_library_subscriptions", cookie = cookie)) }
     }.getOrDefault(emptyList())
 
-    override suspend fun relatedTracks(videoId: String, cookie: String?): List<YtmSong> = runCatching {
-        innerTube.next(videoId, cookie)
+    override suspend fun accountLikedSongs(cookie: String?): List<YtmSong> = try {
+        if (cookie == null || !hasYtmSession(cookie)) emptyList()
+        else innerTube.browse("FEmusic_liked_videos", cookie = cookie)
+            .findAll("musicResponsiveListItemRenderer")
+            .mapNotNull { InnerTubeParser.parseSong(it) }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        emptyList()
+    }
+
+    override suspend fun searchSuggestions(input: String, cookie: String?): List<String> = try {
+        innerTube.searchSuggestions(input, cookie)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        emptyList()
+    }
+
+    override suspend fun ytmLyrics(videoId: String, cookie: String?): String? = try {
+        if (!SAFE_VIDEO_ID.matches(videoId)) null
+        else {
+            val watch = InnerTubeParser.parseWatchPlaylist(innerTube.next(videoId = videoId, cookie = cookie))
+            val browseId = watch.lyricsBrowseId ?: return null
+            InnerTubeParser.parseYtmLyrics(innerTube.browse(browseId, cookie = cookie))
+        }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        null
+    }
+
+    override suspend fun rateSong(videoId: String, liked: Boolean, cookie: String): Boolean =
+        if (!SAFE_VIDEO_ID.matches(videoId)) false
+        else innerTube.rateSong(videoId, liked, cookie)
+
+    override suspend fun setSubscription(channelId: String, subscribe: Boolean, cookie: String): Boolean =
+        innerTube.setSubscription(channelId, subscribe, cookie)
+
+    override suspend fun createRemotePlaylist(title: String, videoIds: List<String>, cookie: String): String? =
+        innerTube.createRemotePlaylist(title, videoIds.filter { SAFE_VIDEO_ID.matches(it) }, cookie)
+
+    override suspend fun relatedTracks(videoId: String, cookie: String?): List<YtmSong> = try {
+        innerTube.next(videoId = videoId, cookie = cookie)
             .findAll("playlistPanelVideoRenderer")
             .mapNotNull { InnerTubeParser.parsePanelVideo(it) }
-    }.getOrDefault(emptyList())
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        emptyList()
+    }
 
     override suspend fun artistChannelMeta(channelId: String): Pair<String?, String?> = withContext(Dispatchers.IO) {
         runCatching {
@@ -862,7 +1004,23 @@ internal object NewPipeBackend : YouTubeMusicBackend {
 
     override suspend fun playlist(id: String, cursor: CatalogCursor?, cookie: String?): CatalogResult<RemotePlaylist> {
         if (!SAFE_COLLECTION_ID.matches(id)) return CatalogResult.Empty
-        if (cursor == null && (id.startsWith("MPREb_") || id.startsWith("MPSPP") || id.startsWith("OLAK") || id.startsWith("PL") || id.startsWith("RD") || id.startsWith("VL") || id.startsWith("FEmusic_"))) {
+        // Dynamic YouTube Music mixes/radios (RDAMVM*, RDEM*, RDTMAK*, etc.) use `next`, not `browse("VLRD...")`.
+        if (cursor == null && id.startsWith("RD") && !id.startsWith("RDCLAK")) {
+            val watch = try {
+                InnerTubeParser.parseWatchPlaylist(innerTube.next(playlistId = id, cookie = cookie))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
+            }
+            if (watch != null && watch.tracks.isNotEmpty()) {
+                val firstTrack = watch.tracks.first()
+                val rec = Record(id, firstTrack.title, firstTrack.artistLabel, "", ArtKey.Night, firstTrack.record.artworkUrl)
+                val entries = watch.tracks.mapIndexed { idx, t -> TrackEntry("$id:$idx", t) }
+                return CatalogResult.Success(listOf(RemotePlaylist(rec, entries)), null)
+            }
+        }
+        if (cursor == null && (id == "LM" || id == "SE" || id.startsWith("MPREb_") || id.startsWith("MPSPP") || id.startsWith("OLAK") || id.startsWith("PL") || id.startsWith("RD") || id.startsWith("VL") || id.startsWith("FEmusic_"))) {
             val isDirectBrowse = id.startsWith("MPREb_") || id.startsWith("MPSPP") || id.startsWith("FEmusic_")
             val browseId = if (isDirectBrowse || id.startsWith("VL")) id else "VL$id"
             suspend fun fetchViaInnerTube(authCookie: String?): CatalogResult<RemotePlaylist>? = try {

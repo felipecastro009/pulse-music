@@ -22,8 +22,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -150,6 +153,8 @@ internal fun SpotifyImportSheet(
     var progressTotal by remember { mutableIntStateOf(0) }
     var activeName by remember { mutableStateOf("") }
     var result by remember { mutableStateOf<SpotifyImportResult?>(null) }
+    val signedIn = model.ytmSession?.signedIn?.collectAsStateWithLifecycle()?.value == true
+    var saveToYtm by remember(signedIn) { mutableStateOf(signedIn) }
     val scope = rememberCoroutineScope()
 
     ModalBottomSheet(
@@ -200,6 +205,32 @@ internal fun SpotifyImportSheet(
                     unfocusedTextColor = Neutral.ink
                 )
             )
+            if (signedIn) {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        stringResource(R.string.spotify_import_save_ytm),
+                        color = Neutral.ink,
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Switch(
+                        checked = saveToYtm,
+                        enabled = !importing,
+                        onCheckedChange = { saveToYtm = it },
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = Neutral.onAccent,
+                            checkedTrackColor = Neutral.accent,
+                            uncheckedThumbColor = Neutral.ink.copy(alpha = .58f),
+                            uncheckedTrackColor = Neutral.surface,
+                            uncheckedBorderColor = Neutral.ink.copy(alpha = .18f)
+                        )
+                    )
+                }
+            }
             if (importing) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
@@ -266,7 +297,7 @@ internal fun SpotifyImportSheet(
                         progressTotal = 0
                         activeName = ""
                         scope.launch {
-                            val res = model.importSpotifyPlaylist(urlInput) { done, total, name ->
+                            val res = model.importSpotifyPlaylist(urlInput, saveToYouTubeMusic = signedIn && saveToYtm) { done, total, name ->
                                 progressDone = done
                                 progressTotal = total
                                 activeName = name

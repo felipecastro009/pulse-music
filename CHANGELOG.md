@@ -2,6 +2,24 @@
 
 All notable changes to **Pulse Music** are documented here.
 
+## [v0.8-alpha] — 2026-12-09
+
+### Added
+- **Two-Way YouTube Music Account Sync:**
+  - Liking/unliking songs syncs directly to YouTube Music (`like/like`, `like/removelike`), and your real YouTube Music Liked Songs (`FEmusic_liked_videos`) now load automatically in **Library → Favorites**.
+  - Following/unfollowing artists syncs subscriptions (`subscription/subscribe`, `subscription/unsubscribe`).
+  - **Spotify Importer → YouTube Music:** optional toggle *"Also save to my YouTube Music account"* (`playlist/create`) when signed in.
+- **Infinite Autoplay ∞ + Official YTM Lyrics Fallback:**
+  - New **Autoplay ∞** toggle in the Queue header: when the last track in the queue starts playing (with Repeat Off), Pulse automatically enqueues YouTube Music's official *Up Next* radio recommendations so music never stops.
+  - `LyricsScreen` now falls back to official YouTube Music lyrics (`MPLYt_*` via `next` + `browse`) whenever LRCLIB has no match.
+- **Live Search Autocomplete:** real-time suggestions via `music/get_search_suggestions` as you type in **Search**.
+
+### Changed & Fixed (InnerTube / VisionOS Protocol Audit)
+- **Dynamic Mixes/Radios (`RD*`):** routed non-`RDCLAK` `RD*` playlists to `next(playlistId)` instead of `browse("VLRD...")`.
+- **Liked Songs (`LM`) & Episodes for Later (`SE`):** supported via `VLLM`/`VLSE` in InnerTube instead of falling back to anonymous NewPipe.
+- **Faster Parallelism & Cancellation Hygiene:** parallelized `themeFeed()` and `curatedRecommendations()`, stopped `runCatching` from swallowing `CancellationException` into wasted NewPipe fallbacks, and enabled authenticated personalized `search()`.
+- **Bootstrap & Context Hardening:** added `Cookie: SOCS=CAI` to `ensureBootstrap()`, dynamic UTC fallback `clientVersion`, request-scoped HTTP 400 visitor retry (fixing sticky `plainContext`), and thread-safe locale-aware `VisionOsClient` with anonymous fallback.
+
 ## [v0.7-alpha] — 2026-12-09
 
 ### Added

@@ -572,18 +572,78 @@ internal object InnerTubeParser {
         return scope.findFirst("nextContinuationData").str("continuation")
             ?: scope.findFirst("continuationCommand").str("token")
     }
+
+    fun parseWatchPlaylist(res: JsonObject): WatchPlaylistResult {
+        val tracks = res.findAll("playlistPanelVideoRenderer").mapNotNull { r ->
+            val videoId = r.str("videoId")?.takeIf(String::isNotBlank) ?: return@mapNotNull null
+            val title = r.obj("title").text()?.takeIf(String::isNotBlank) ?: return@mapNotNull null
+            val runs = r.obj("longBylineText").runs().ifEmpty { r.obj("shortBylineText").runs() }
+            val artists = artistRefs(runs).map { it.first }
+            val album = albumRef(runs)
+            val durationText = r.obj("lengthText").text()
+            val thumb = r.obj("thumbnail").bestInnerTubeThumbnail()
+            val rec = Record(
+                id = album?.second ?: "ytm-album:$videoId",
+                name = album?.first.orEmpty(),
+                artist = artists.joinToString(", "),
+                genre = "",
+                art = ArtKey.Night,
+                artworkUrl = thumb
+            )
+            Track(
+                id = YTM_PREFIX + videoId,
+                title = title,
+                record = rec,
+                seconds = parseDurationSeconds(durationText),
+                artists = artists,
+                artwork = ArtKey.Night.takeIf { thumb != null }
+            )
+        }.distinctBy(Track::id)
+        var lyricsBrowseId: String? = null
+        var relatedBrowseId: String? = null
+        res.findAll("tabRenderer").forEach { tab ->
+            val bid = tab.str("endpoint", "browseEndpoint", "browseId") ?: return@forEach
+            if (bid.startsWith("MPLYt")) lyricsBrowseId = bid
+            else if (bid.startsWith("MPTRt")) relatedBrowseId = bid
+        }
+        return WatchPlaylistResult(tracks, lyricsBrowseId, relatedBrowseId)
+    }
+
+    fun parseYtmLyrics(res: JsonObject): String? {
+        val shelf = res.findFirst("musicDescriptionShelfRenderer") ?: return null
+        return shelf.obj("description").text()?.trim()?.takeIf(String::isNotBlank)
+    }
+
+    fun parseSearchSuggestions(res: JsonObject): List<String> {
+        val out = LinkedHashSet<String>()
+        res.findAll("searchSuggestionRenderer").forEach { r ->
+            val q = r.str("navigationEndpoint", "searchEndpoint", "query")
+                ?: r.obj("suggestion").text()
+            if (!q.isNullOrBlank()) out += q.trim()
+        }
+        res.findAll("historySuggestionRenderer").forEach { r ->
+            val q = r.str("navigationEndpoint", "searchEndpoint", "query")
+                ?: r.obj("suggestion").text()
+            if (!q.isNullOrBlank()) out += q.trim()
+        }
+        return out.take(6)
+    }
 }
+
+internal data class WatchPlaylistResult(
+    val tracks: List<Track>,
+    val lyricsBrowseId: String?,
+    val relatedBrowseId: String?
+)
 
 internal class InnerTubeClient(
     private val http: OkHttpClient,
     private val session: () -> String? = { null }
 ) {
     @Volatile
-    private var clientVersion = "1.20260928.13.00"
+    private var clientVersion = defaultClientVersion()
     @Volatile
     private var visitorData = ""
-    @Volatile
-    private var plainContext = false
     @Volatile
     private var bootstrapped = false
     private val lock = Mutex()
@@ -591,16 +651,7 @@ internal class InnerTubeClient(
     private val hl: String
         get() = Locale.getDefault().language.lowercase(Locale.ROOT).takeIf { it.matches(Regex("[a-z]{2,3}")) } ?: "pt"
     private val gl: String
-        get() = if (plainContext) {
-            when (hl) {
-                "pt" -> "BR"
-                "es" -> "ES"
-                "fr" -> "FR"
-                "de" -> "DE"
-                "it" -> "IT"
-                else -> "US"
-            }
-        } else Locale.getDefault().country.uppercase(Locale.ROOT).takeIf { it.matches(Regex("[A-Z]{2}")) } ?: "BR"
+        get() = Locale.getDefault().country.uppercase(Locale.ROOT).takeIf { it.matches(Regex("[A-Z]{2}")) } ?: "BR"
     private val acceptLanguage: String
         get() = "$hl-$gl,$hl;q=0.9"
 
@@ -608,20 +659,21 @@ internal class InnerTubeClient(
         if (bootstrapped) return
         lock.withLock {
             if (bootstrapped) return
-            val ok = withContext(Dispatchers.IO) {
+            val gotVisitor = withContext(Dispatchers.IO) {
                 runCatching {
                     val req = Request.Builder()
                         .url(ORIGIN)
                         .header("User-Agent", USER_AGENT)
                         .header("Accept-Language", acceptLanguage)
+                        .header("Cookie", "SOCS=CAI")
                         .build()
                     val html = http.newCall(req).execute().use { it.body.string() }
                     Regex("\"INNERTUBE_CLIENT_VERSION\":\"([^\"]+)\"").find(html)?.groupValues?.get(1)?.let { clientVersion = it }
                     Regex("\"VISITOR_DATA\":\"([^\"]+)\"").find(html)?.groupValues?.get(1)?.let { visitorData = it }
-                    true
+                    visitorData.isNotBlank()
                 }.getOrDefault(false)
             }
-            if (ok) bootstrapped = true
+            if (gotVisitor) bootstrapped = true
         }
     }
 
@@ -630,11 +682,12 @@ internal class InnerTubeClient(
         body: JsonObject,
         anonymous: Boolean,
         urlQuery: String,
-        cookieOverride: String?
+        cookieOverride: String?,
+        stripVisitor: Boolean = false
     ): JsonObject = withContext(Dispatchers.IO) {
         val cookie = if (anonymous) null else (cookieOverride ?: session())?.takeIf(::hasYtmSession)
         val auth = cookie?.let { sapisidHash(it, ORIGIN, System.currentTimeMillis() / 1000) }
-        val activeVisitor = if (plainContext) "" else visitorData
+        val activeVisitor = if (stripVisitor) "" else visitorData
         val payload = buildJsonObject {
             putJsonObject("context") {
                 putJsonObject("client") {
@@ -686,26 +739,93 @@ internal class InnerTubeClient(
     ): JsonObject {
         ensureBootstrap()
         return try {
-            postOnce(endpoint, body, anonymous, urlQuery, cookieOverride)
+            postOnce(endpoint, body, anonymous, urlQuery, cookieOverride, stripVisitor = false)
         } catch (e: IOException) {
-            if (e.message?.contains("HTTP 400") != true || plainContext) throw e
-            plainContext = true
-            try {
-                postOnce(endpoint, body, anonymous, urlQuery, cookieOverride)
-            } catch (again: IOException) {
-                plainContext = false
-                throw e
-            }
+            if (e.message?.contains("HTTP 400") != true || visitorData.isBlank()) throw e
+            postOnce(endpoint, body, anonymous, urlQuery, cookieOverride, stripVisitor = true)
         }
     }
 
-    suspend fun search(query: String, params: String): JsonObject = post(
-        "search",
-        buildJsonObject {
+    suspend fun search(query: String, params: String, cookie: String? = null): JsonObject {
+        val body = buildJsonObject {
             put("query", query)
             put("params", params)
         }
-    )
+        return if (cookie != null && hasYtmSession(cookie)) {
+            try {
+                post("search", body, anonymous = false, cookieOverride = cookie)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                post("search", body, anonymous = true)
+            }
+        } else post("search", body, anonymous = true)
+    }
+
+    suspend fun searchSuggestions(input: String, cookie: String? = null): List<String> {
+        val body = buildJsonObject { put("input", input) }
+        val res = if (cookie != null && hasYtmSession(cookie)) {
+            try {
+                post("music/get_search_suggestions", body, anonymous = false, cookieOverride = cookie)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                post("music/get_search_suggestions", body, anonymous = true)
+            }
+        } else post("music/get_search_suggestions", body, anonymous = true)
+        return InnerTubeParser.parseSearchSuggestions(res)
+    }
+
+    suspend fun rateSong(videoId: String, liked: Boolean, cookie: String): Boolean {
+        if (!hasYtmSession(cookie)) return false
+        val endpoint = if (liked) "like/like" else "like/removelike"
+        val body = buildJsonObject {
+            putJsonObject("target") { put("videoId", videoId) }
+        }
+        return try {
+            post(endpoint, body, anonymous = false, cookieOverride = cookie)
+            true
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    suspend fun setSubscription(channelId: String, subscribe: Boolean, cookie: String): Boolean {
+        if (!hasYtmSession(cookie)) return false
+        val endpoint = if (subscribe) "subscription/subscribe" else "subscription/unsubscribe"
+        val body = buildJsonObject {
+            put("channelIds", JsonArray(listOf(JsonPrimitive(channelId))))
+        }
+        return try {
+            post(endpoint, body, anonymous = false, cookieOverride = cookie)
+            true
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    suspend fun createRemotePlaylist(title: String, videoIds: List<String>, cookie: String): String? {
+        if (!hasYtmSession(cookie) || title.isBlank()) return null
+        val body = buildJsonObject {
+            put("title", title.trim())
+            put("privacyStatus", "PRIVATE")
+            if (videoIds.isNotEmpty()) {
+                put("videoIds", JsonArray(videoIds.distinct().map(::JsonPrimitive)))
+            }
+        }
+        return try {
+            post("playlist/create", body, anonymous = false, cookieOverride = cookie)
+                .str("playlistId")
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
+    }
 
     suspend fun browse(browseId: String, params: String? = null, cookie: String? = null): JsonObject {
         val body = buildJsonObject {
@@ -759,11 +879,21 @@ internal class InnerTubeClient(
         return post("account/account_menu", body, anonymous = false, cookieOverride = cookie)
     }
 
-    suspend fun next(videoId: String, cookie: String? = null): JsonObject {
+    suspend fun next(videoId: String? = null, playlistId: String? = null, cookie: String? = null): JsonObject {
         val body = buildJsonObject {
-            put("videoId", videoId)
-            put("playlistId", "RDAMVM$videoId")
+            if (!videoId.isNullOrBlank()) put("videoId", videoId)
+            val resolvedPlaylist = playlistId?.takeIf(String::isNotBlank)
+                ?: videoId?.takeIf(String::isNotBlank)?.let { "RDAMVM$it" }
+            if (resolvedPlaylist != null) put("playlistId", resolvedPlaylist)
             put("isAudioOnly", true)
+            put("enablePersistentPlaylistPanel", true)
+            put("tunerSettingValue", "AUTOMIX_SETTING_NORMAL")
+            putJsonObject("watchEndpointMusicSupportedConfigs") {
+                putJsonObject("watchEndpointMusicConfig") {
+                    put("hasPersistentPlaylistPanel", true)
+                    put("musicVideoType", "MUSIC_VIDEO_TYPE_ATV")
+                }
+            }
         }
         return if (cookie != null && hasYtmSession(cookie)) {
             try {
@@ -777,6 +907,13 @@ internal class InnerTubeClient(
     }
 
     companion object {
+        private fun defaultClientVersion(): String {
+            val cal = java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC"))
+            val y = cal.get(java.util.Calendar.YEAR)
+            val m = (cal.get(java.util.Calendar.MONTH) + 1).toString().padStart(2, '0')
+            val d = cal.get(java.util.Calendar.DAY_OF_MONTH).toString().padStart(2, '0')
+            return "1.$y$m$d.01.00"
+        }
         const val BASE = "https://music.youtube.com/youtubei/v1/"
         const val ORIGIN = "https://music.youtube.com"
         const val USER_AGENT =

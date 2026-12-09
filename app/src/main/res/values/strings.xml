@@ -375,4 +375,6 @@
     <string name="spotify_import_error_fetch">Could not load this playlist. Make sure it is public.</string>
     <string name="spotify_import_error_empty">This playlist has no visible tracks.</string>
     <string name="spotify_import_error_matches">No matching tracks found on YouTube Music.</string>
+    <string name="autoplay_label">Autoplay ∞</string>
+    <string name="spotify_import_save_ytm">Also save to my YouTube Music account</string>
 </resources>
