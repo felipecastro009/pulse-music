@@ -873,7 +873,7 @@ internal object NewPipeBackend : YouTubeMusicBackend {
                     var nextToken = InnerTubeParser.continuationToken(res)
                     var hops = 0
                     while (combined.size < 25 && nextToken != null && hops < 4) {
-                        val contRes = runCatching { innerTube.browseContinuation(nextToken!!, cookie = authCookie) }.getOrNull() ?: break
+                        val contRes = runCatching { innerTube.browseContinuation(nextToken, cookie = authCookie) }.getOrNull() ?: break
                         val contParsed = InnerTubeParser.parseCollectionPage(id, contRes, offset = combined.size)
                         if (contParsed.entries.isEmpty()) {
                             nextToken = null
@@ -913,7 +913,7 @@ internal object NewPipeBackend : YouTubeMusicBackend {
                 val existingIds = HashSet<String>()
                 var hops = 0
                 while (combined.size < 25 && curToken != null && hops < 4) {
-                    val res = innerTube.browseContinuation(curToken!!, cookie = cookie)
+                    val res = innerTube.browseContinuation(curToken, cookie = cookie)
                     val parsed = InnerTubeParser.parseCollectionPage(id, res, offset = startOffset + combined.size)
                     if (baseRecord == null) baseRecord = parsed.record
                     if (parsed.entries.isEmpty()) {

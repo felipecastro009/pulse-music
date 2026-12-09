@@ -553,7 +553,22 @@ internal object InnerTubeParser {
     }
 
     fun continuationToken(root: JsonElement?): String? {
-        val scope = root.obj("continuationContents") ?: root.obj("contents") ?: root
+        val actions = root.arr("onResponseReceivedActions")
+        if (actions != null) {
+            actions.findFirst("continuationCommand").str("token")?.let { return it }
+            actions.findFirst("nextContinuationData").str("continuation")?.let { return it }
+        }
+        val cont = root.obj("continuationContents")
+        if (cont != null) {
+            cont.findFirst("nextContinuationData").str("continuation")?.let { return it }
+            cont.findFirst("continuationCommand").str("token")?.let { return it }
+        }
+        val playlistShelf = root.findFirst("musicPlaylistShelfRenderer")
+        if (playlistShelf != null) {
+            playlistShelf.findFirst("nextContinuationData").str("continuation")?.let { return it }
+            playlistShelf.findFirst("continuationCommand").str("token")?.let { return it }
+        }
+        val scope = root.obj("contents") ?: root
         return scope.findFirst("nextContinuationData").str("continuation")
             ?: scope.findFirst("continuationCommand").str("token")
     }
@@ -709,18 +724,31 @@ internal class InnerTubeClient(
     }
 
     suspend fun browseContinuation(token: String, cookie: String? = null): JsonObject {
-        val encoded = URLEncoder.encode(token, "UTF-8")
         val body = buildJsonObject { put("continuation", token) }
-        val q = "&ctoken=$encoded&continuation=$encoded&type=next"
-        return if (cookie != null && hasYtmSession(cookie)) {
-            try {
-                post("browse", body, anonymous = false, urlQuery = q, cookieOverride = cookie)
-            } catch (e: kotlinx.coroutines.CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                post("browse", body, anonymous = true, urlQuery = q)
-            }
-        } else post("browse", body, anonymous = true, urlQuery = q)
+        suspend fun send(urlQuery: String): JsonObject =
+            if (cookie != null && hasYtmSession(cookie)) {
+                try {
+                    post("browse", body, anonymous = false, urlQuery = urlQuery, cookieOverride = cookie)
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    post("browse", body, anonymous = true, urlQuery = urlQuery)
+                }
+            } else post("browse", body, anonymous = true, urlQuery = urlQuery)
+
+        // Modern WEB_REMIX continuationCommand tokens expect a clean POST body with no legacy ?type=next query.
+        val modern = runCatching { send("") }.getOrNull()
+        if (modern != null && (
+                modern.findFirst("musicResponsiveListItemRenderer") != null ||
+                modern.findFirst("musicMultiRowListItemRenderer") != null ||
+                modern.findFirst("musicTwoRowItemRenderer") != null
+            )
+        ) {
+            return modern
+        }
+        val encoded = URLEncoder.encode(token, "UTF-8")
+        val legacyQuery = "&ctoken=$encoded&continuation=$encoded&type=next"
+        return send(legacyQuery)
     }
 
     suspend fun accountMenu(cookie: String): JsonObject {

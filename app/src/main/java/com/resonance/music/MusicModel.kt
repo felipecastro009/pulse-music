@@ -948,7 +948,7 @@ class MusicModel @JvmOverloads constructor(
         } else {
             viewModelScope.launch {
                 offlineDownloads.download(track) { t ->
-                    if (t.id.startsWith(YTM_PREFIX)) ytm?.streamUrl(t) else null
+                    if (t.id.startsWith(YTM_PREFIX)) ytm?.streamUrl(t, _audioQuality.value) else null
                 }
             }
         }
@@ -964,7 +964,7 @@ class MusicModel @JvmOverloads constructor(
         }
         viewModelScope.launch {
             offlineDownloads.downloadAll(tracks) { t ->
-                if (t.id.startsWith(YTM_PREFIX)) ytm?.streamUrl(t) else null
+                if (t.id.startsWith(YTM_PREFIX)) ytm?.streamUrl(t, _audioQuality.value) else null
             }
         }
     }
