@@ -224,7 +224,7 @@ class MusicModel @JvmOverloads constructor(
         _offlineOnlyMode.value = enabled
     }
 
-    private val _autoplayEnabled = MutableStateFlow(homePreferences.getBoolean("autoplay_enabled", true))
+    private val _autoplayEnabled = MutableStateFlow(true)
     val autoplayEnabled = _autoplayEnabled.asStateFlow()
     private var lastAutoplaySeedId: String? = null
 

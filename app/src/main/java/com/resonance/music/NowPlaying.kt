@@ -1234,7 +1234,6 @@ internal fun QueueScreen(model: MusicModel, playback: Playback, back: () -> Unit
         }
     }
     Column(Modifier.fillMaxSize().background(Neutral.surface)) {
-        val autoplay by model.autoplayEnabled.collectAsStateWithLifecycle()
         ContentTopBar(stringResource(R.string.queue), Neutral, back, titleStyle = MaterialTheme.typography.headlineSmall) {
             if (upcoming.isNotEmpty()) Glyph(Icons.Default.PlaylistRemove, stringResource(R.string.clear_queue), Neutral.ink) {
                 confirmClear = true
@@ -1285,49 +1284,8 @@ internal fun QueueScreen(model: MusicModel, playback: Playback, back: () -> Unit
                         )
                     }
                 }
-                item("queue-autoplay-row") {
-                    val shape = RoundedCornerShape(RadiusTokens.compactCard)
-                    Row(
-                        Modifier.fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 4.dp)
-                            .clip(shape)
-                            .background(if (autoplay) Neutral.accent.copy(alpha = .12f) else Neutral.container)
-                            .border(0.75.dp, if (autoplay) Neutral.accent.copy(alpha = .35f) else Neutral.ink.copy(alpha = .08f), shape)
-                            .clickable { model.setAutoplayEnabled(!autoplay) }
-                            .padding(horizontal = 14.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(
-                                stringResource(R.string.autoplay_label),
-                                color = Neutral.ink,
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            Text(
-                                stringResource(R.string.autoplay_desc),
-                                color = NeutralMuted,
-                                style = MaterialTheme.typography.bodySmall,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                        Switch(
-                            checked = autoplay,
-                            onCheckedChange = { model.setAutoplayEnabled(it) },
-                            colors = SwitchDefaults.colors(
-                                checkedThumbColor = Neutral.onAccent,
-                                checkedTrackColor = Neutral.accent,
-                                uncheckedThumbColor = Neutral.ink.copy(alpha = .58f),
-                                uncheckedTrackColor = Neutral.surface,
-                                uncheckedBorderColor = Neutral.ink.copy(alpha = .18f)
-                            )
-                        )
-                    }
-                }
-                if (upcoming.isEmpty() && !autoplay) item {
-                    Text(stringResource(R.string.queue_ends), Modifier.padding(16.dp), color = NeutralMuted)
+                if (upcoming.isEmpty()) item {
+                    Text(stringResource(R.string.autoplay_desc), Modifier.padding(horizontal = 16.dp, vertical = 12.dp), color = NeutralMuted, style = MaterialTheme.typography.bodySmall)
                 }
                 items(upcoming, key = { it.first }) { (entryId, index) ->
                     val track = playback.queue[index]

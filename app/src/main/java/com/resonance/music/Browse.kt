@@ -1360,22 +1360,16 @@ private fun BitChordQuickGrid(
                 pair.forEachIndexed { rowIndex, track ->
                     val interaction = remember { MutableInteractionSource() }
                     val active = track.id == activeTrackId
-                    val cardTones = tones(track.record.takeIf { it.artworkUrl != null }, Neutral)
-                    val cardFill = if (active) {
-                        lerp(Neutral.container, cardTones.accent, if (isAppLightTheme) .14f else .20f)
-                    } else {
-                        Neutral.container
-                    }
                     val shape = RoundedCornerShape(RadiusTokens.card)
                     Row(
                         Modifier.fillMaxWidth()
                             .heightIn(min = 84.dp)
                             .tactilePress(interaction, .97f)
                             .clip(shape)
-                            .background(cardFill)
+                            .background(Neutral.container)
                             .border(
-                                width = if (active) 1.25.dp else 0.75.dp,
-                                color = if (active) Neutral.accent.copy(alpha = .70f) else Neutral.ink.copy(alpha = .08f),
+                                width = 0.75.dp,
+                                color = Neutral.ink.copy(alpha = .08f),
                                 shape = shape
                             )
                             .combinedClickable(
@@ -1439,10 +1433,10 @@ private fun BitChordQuickGrid(
                             )
                             Text(
                                 track.title,
-                                color = Neutral.ink,
+                                color = if (active) Neutral.accent else Neutral.ink,
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.SemiBold,
-                                maxLines = 2,
+                                maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(

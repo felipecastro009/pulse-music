@@ -135,8 +135,10 @@ class YouTubeMusicProvider(private val backend: YouTubeMusicBackend, private val
         val page = if (resolvedArt != raw.artworkUrl || resolvedDesc != raw.description) {
             raw.copy(artworkUrl = resolvedArt, description = resolvedDesc)
         } else raw
-        if (artistPageCache.size >= 64) artistPageCache.clear()
-        artistPageCache[cleanId] = page
+        if (page.songs.isNotEmpty()) {
+            if (artistPageCache.size >= 64) artistPageCache.clear()
+            artistPageCache[cleanId] = page
+        }
         CatalogResult.Success(listOf(page), null)
     }
 
@@ -691,18 +693,55 @@ internal object NewPipeBackend : YouTubeMusicBackend {
 
     override suspend fun artistPage(browseId: String): RemoteArtistPage? = artistPage(browseId, cookie = null)
 
-    override suspend fun artistPage(browseId: String, cookie: String?): RemoteArtistPage? = runCatching {
+    override suspend fun artistPage(browseId: String, cookie: String?): RemoteArtistPage? = try {
         val cleanId = if (browseId.startsWith("MPLAUC")) browseId.removePrefix("MPLA") else browseId
         val res = innerTube.browse(cleanId, cookie = cookie)
-        val page = InnerTubeParser.parseArtistPage(cleanId, res)
-        if (page.name.isNotBlank() || page.songs.isNotEmpty() || page.albums.isNotEmpty()) return@runCatching page
-        if (cookie != null) {
-            val anon = innerTube.browse(cleanId, cookie = null)
-            val anonPage = InnerTubeParser.parseArtistPage(cleanId, anon)
-            if (anonPage.name.isNotBlank() || anonPage.songs.isNotEmpty() || anonPage.albums.isNotEmpty()) return@runCatching anonPage
+        var page = InnerTubeParser.parseArtistPage(cleanId, res)
+        if (page.songs.isEmpty() && cookie != null) {
+            val anon = runCatching { innerTube.browse(cleanId, cookie = null) }.getOrNull()
+            if (anon != null) {
+                val anonPage = InnerTubeParser.parseArtistPage(cleanId, anon)
+                if (anonPage.songs.isNotEmpty() || (page.name.isBlank() && anonPage.name.isNotBlank())) {
+                    page = anonPage.copy(
+                        name = anonPage.name.ifBlank { page.name },
+                        artworkUrl = anonPage.artworkUrl ?: page.artworkUrl,
+                        description = anonPage.description.ifBlank { page.description },
+                        albums = anonPage.albums.ifEmpty { page.albums },
+                        relatedArtists = anonPage.relatedArtists.ifEmpty { page.relatedArtists }
+                    )
+                }
+            }
         }
+        // If the artist overview shelf didn't inline songs, follow the "Songs" shelf browseId or fall back to search.
+        if (page.songs.isEmpty()) {
+            val songsShelfId = res.findAll("musicShelfRenderer")
+                .firstNotNullOfOrNull { it.str("bottomEndpoint", "browseEndpoint", "browseId") }
+            val shelfSongs = if (!songsShelfId.isNullOrBlank()) {
+                runCatching {
+                    val shelfRes = innerTube.browse(songsShelfId, cookie = cookie)
+                    InnerTubeParser.parseCollectionPage(songsShelfId, shelfRes).entries.map(TrackEntry::track)
+                }.getOrDefault(emptyList())
+            } else emptyList()
+            val fallbackSongs = if (shelfSongs.isNotEmpty()) shelfSongs else if (page.name.isNotBlank()) {
+                safeOrEmpty { search(page.name) }
+                    .filter { s -> s.artists.any { sameMusicCredit(it, page.name) } }
+                    .ifEmpty { safeOrEmpty { search(page.name) }.take(10) }
+                    .take(15)
+                    .map { s ->
+                        val rec = Record(s.albumId ?: "ytm-album:${s.videoId}", s.album.orEmpty(),
+                            s.artists.joinToString(", ").ifBlank { page.name }, "", ArtKey.Night, s.thumbnail)
+                        Track(YTM_PREFIX + s.videoId, s.title, rec, s.seconds,
+                            s.artists.ifEmpty { listOf(page.name) }, artwork = ArtKey.Night.takeIf { s.thumbnail != null })
+                    }
+            } else emptyList()
+            if (fallbackSongs.isNotEmpty()) page = page.copy(songs = fallbackSongs)
+        }
+        if (page.name.isNotBlank() || page.songs.isNotEmpty() || page.albums.isNotEmpty()) page else null
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
         null
-    }.getOrNull()
+    }
 
     override suspend fun homeFeed(params: String?, cookie: String?): RemoteHomeFeed {
         val feed = fetchHomeFeed(params, cookie)
