@@ -31,12 +31,63 @@ internal class Media3Transport(context: Context) : AudioTransport {
     override val positionMs get() = player.currentPosition
     override val durationMs get() = player.duration.takeIf { it != C.TIME_UNSET } ?: 0L
 
+    private val effects = AudioEffectsController()
+    var onAudioFormatChanged: ((AudioStreamInfo?) -> Unit)? = null
+    private var currentEqPreset: EqualizerPreset = EqualizerPreset.Off
+    private var currentNormalize: Boolean = false
+    private var lastLoadedOffline: Boolean = false
+
     private val listener = object : Player.Listener {
         override fun onPlaybackStateChanged(state: Int) {
             if (state == Player.STATE_ENDED) onEnded()
+            if (state == Player.STATE_READY) {
+                applyEffectsNow()
+                publishAudioFormat()
+            }
+        }
+
+        override fun onTracksChanged(tracks: androidx.media3.common.Tracks) {
+            publishAudioFormat()
         }
 
         override fun onPlayerError(error: PlaybackException) = onFailed()
+    }
+
+    @OptIn(UnstableApi::class)
+    private fun applyEffectsNow() {
+        effects.apply(player.audioSessionId, currentEqPreset, currentNormalize)
+    }
+
+    @OptIn(UnstableApi::class)
+    private fun publishAudioFormat() {
+        val fmt = player.audioFormat ?: return
+        val mime = fmt.sampleMimeType.orEmpty().lowercase()
+        val codec = when {
+            "opus" in mime -> "OPUS"
+            "mp4a" in mime || "aac" in mime -> "AAC"
+            "vorbis" in mime -> "OGG"
+            "flac" in mime -> "FLAC"
+            "mpeg" in mime -> "MP3"
+            else -> mime.substringAfter('/').uppercase().ifBlank { "AUDIO" }
+        }
+        val rawBitrate = when {
+            fmt.averageBitrate > 0 -> fmt.averageBitrate
+            fmt.bitrate > 0 -> fmt.bitrate
+            else -> 0
+        }
+        val kbps = (rawBitrate / 1000).coerceAtLeast(0)
+        onAudioFormatChanged?.invoke(AudioStreamInfo(codec = codec, bitrateKbps = kbps, isOffline = lastLoadedOffline))
+    }
+
+    @OptIn(UnstableApi::class)
+    fun setSkipSilence(enabled: Boolean) {
+        player.skipSilenceEnabled = enabled
+    }
+
+    fun setAudioEffects(preset: EqualizerPreset, normalizeLoudness: Boolean) {
+        currentEqPreset = preset
+        currentNormalize = normalizeLoudness
+        applyEffectsNow()
     }
 
     init {
@@ -89,6 +140,7 @@ internal class Media3Transport(context: Context) : AudioTransport {
         }
         lastAudioUri = uri
         lastTrack = track
+        lastLoadedOffline = uri.startsWith("file://", ignoreCase = true)
         ensureServiceBound()
         val item = MediaItem.Builder()
             .setUri(uri)

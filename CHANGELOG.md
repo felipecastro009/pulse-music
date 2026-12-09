@@ -2,6 +2,18 @@
 
 All notable changes to **Pulse Music** are documented here.
 
+## [v0.5-alpha] — 2026-12-09
+
+### Added
+- **Live Audio Quality Badge in Player:** sleek Direction DJ monospace pill (`OPUS` / `AAC` / `OFFLINE · M4A`) centered between the timestamps below the wavy progress bar.
+- **Advanced Audio Controls (`AudioEffectsController`):**
+  - **Audio quality selector** (*High* / *Normal* / *Data saver*) applied directly to stream extraction.
+  - **Native Equalizer presets** (*Off*, *Studio*, *Bass*, *Vocal*, *Acoustic*) via Android `Equalizer`.
+  - **Skip Silence** (native ExoPlayer) and **Volume Normalization** (`LoudnessEnhancer`).
+- **Direction DJ Home Screen Widget (`PulseAppWidgetProvider`):** adaptive light/dark 4×1 player widget with Previous / Play-Pause / Next controls.
+- **Android Auto Support:** registered `automotive_app_desc.xml`, `MediaBrowserService`, and `MEDIA_PLAY_FROM_SEARCH` over `SonaPlaybackService`.
+- **Real Hardware Screenshots in `README.md`** (Home, Player, Search).
+
 ## [v0.4-alpha] — 2026-12-09
 
 ### Added

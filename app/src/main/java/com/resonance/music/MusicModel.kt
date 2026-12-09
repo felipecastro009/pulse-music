@@ -152,6 +152,54 @@ class MusicModel @JvmOverloads constructor(
         _playerCoverStyle.value = style
     }
 
+    private val _audioQuality = MutableStateFlow(
+        runCatching { AudioQuality.valueOf(homePreferences.getString("audio_quality", AudioQuality.High.name).orEmpty()) }
+            .getOrDefault(AudioQuality.High)
+    )
+    val audioQuality = _audioQuality.asStateFlow()
+
+    fun setAudioQuality(quality: AudioQuality) {
+        if (quality == _audioQuality.value) return
+        homePreferences.edit().putString("audio_quality", quality.name).apply()
+        _audioQuality.value = quality
+    }
+
+    private val _skipSilence = MutableStateFlow(homePreferences.getBoolean("skip_silence", false))
+    val skipSilence = _skipSilence.asStateFlow()
+
+    fun setSkipSilence(enabled: Boolean) {
+        if (enabled == _skipSilence.value) return
+        homePreferences.edit().putBoolean("skip_silence", enabled).apply()
+        _skipSilence.value = enabled
+        transport?.setSkipSilence(enabled)
+    }
+
+    private val _equalizerPreset = MutableStateFlow(
+        runCatching { EqualizerPreset.valueOf(homePreferences.getString("eq_preset", EqualizerPreset.Off.name).orEmpty()) }
+            .getOrDefault(EqualizerPreset.Off)
+    )
+    val equalizerPreset = _equalizerPreset.asStateFlow()
+
+    fun setEqualizerPreset(preset: EqualizerPreset) {
+        if (preset == _equalizerPreset.value) return
+        homePreferences.edit().putString("eq_preset", preset.name).apply()
+        _equalizerPreset.value = preset
+        transport?.setAudioEffects(preset, _normalizeLoudness.value)
+    }
+
+    private val _normalizeLoudness = MutableStateFlow(homePreferences.getBoolean("normalize_loudness", false))
+    val normalizeLoudness = _normalizeLoudness.asStateFlow()
+
+    fun setNormalizeLoudness(enabled: Boolean) {
+        if (enabled == _normalizeLoudness.value) return
+        homePreferences.edit().putBoolean("normalize_loudness", enabled).apply()
+        _normalizeLoudness.value = enabled
+        transport?.setAudioEffects(_equalizerPreset.value, enabled)
+    }
+
+    private val _currentAudioInfo = MutableStateFlow<AudioStreamInfo?>(null)
+    internal val currentAudioInfo = _currentAudioInfo.asStateFlow()
+
     private val _homeModuleOrder = MutableStateFlow(
         homePreferences.getString("home_module_order", null)
             ?.split(",")
@@ -348,11 +396,45 @@ class MusicModel @JvmOverloads constructor(
     private val transport = if (!simulatedFixture && BuildConfig.REAL_PLAYBACK) Media3Transport(application) else null
     val realPlayback = transport != null
     private val engine: PlaybackController = SimulatedPlaybackEngine(viewModelScope, catalog, startEmpty = realPlayback).let { queue ->
-        transport?.let { TransportPlaybackEngine(viewModelScope, queue, it) { track ->
-            offlineDownloads.localUri(track.id)
-                ?: if (track.id.startsWith(YTM_PREFIX)) ytm?.streamUrl(track)
-                else resolveLocalAudioUri(application.filesDir, track.id)
-        } } ?: queue
+        transport?.let { t ->
+            t.setSkipSilence(_skipSilence.value)
+            t.setAudioEffects(_equalizerPreset.value, _normalizeLoudness.value)
+            t.onAudioFormatChanged = { live ->
+                if (live != null) {
+                    val prev = _currentAudioInfo.value
+                    _currentAudioInfo.value = AudioStreamInfo(
+                        codec = live.codec.ifBlank { prev?.codec.orEmpty() },
+                        bitrateKbps = if (live.bitrateKbps > 0) live.bitrateKbps else (prev?.bitrateKbps ?: 0),
+                        isOffline = live.isOffline
+                    )
+                }
+            }
+            TransportPlaybackEngine(viewModelScope, queue, t) { track ->
+                val local = offlineDownloads.localUri(track.id)
+                if (local != null) {
+                    _currentAudioInfo.value = AudioStreamInfo("M4A", 0, isOffline = true)
+                    local
+                } else if (track.id.startsWith(YTM_PREFIX)) {
+                    val fmt = ytm?.streamFormat(track, _audioQuality.value)
+                    if (fmt != null) {
+                        val mime = fmt.mimeType.lowercase()
+                        val codec = when {
+                            "opus" in mime -> "OPUS"
+                            "mp4a" in mime || "aac" in mime || "mp4" in mime -> "AAC"
+                            "webm" in mime -> "OPUS"
+                            else -> "AUDIO"
+                        }
+                        _currentAudioInfo.value = AudioStreamInfo(codec, (fmt.bitrate / 1000).coerceAtLeast(0), isOffline = false)
+                    } else {
+                        _currentAudioInfo.value = null
+                    }
+                    fmt?.url
+                } else {
+                    _currentAudioInfo.value = AudioStreamInfo("LOCAL", 0, isOffline = true)
+                    resolveLocalAudioUri(application.filesDir, track.id)
+                }
+            }
+        } ?: queue
     }
 
     private val _sleepTimerSeconds = MutableStateFlow<Int?>(null)
@@ -659,6 +741,17 @@ class MusicModel @JvmOverloads constructor(
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     init {
+        viewModelScope.launch {
+            playback.collect { state ->
+                val active = state.hasStarted
+                PulseAppWidgetProvider.updateAll(
+                    application,
+                    title = if (active) state.track.title else null,
+                    artist = if (active) state.track.artistLabel else null,
+                    playing = active && state.playing
+                )
+            }
+        }
         if (transport != null && !simulatedFixture) viewModelScope.launch {
             playback.combine(progress) { state, fraction -> state.takeIf { it.playing && fraction > 0f && !it.track.isPodcast } }
                 .filter { it != null }.map { checkNotNull(it) }

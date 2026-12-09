@@ -1093,7 +1093,8 @@ internal fun ExpressiveProgress(
             }
         )
         if (!compact && !queue) {
-            PlaybackTimeLabels(displayFraction, effectiveSeconds, colors.ink)
+            val audioInfo by model.currentAudioInfo.collectAsStateWithLifecycle()
+            PlaybackTimeLabels(displayFraction, effectiveSeconds, colors.ink, colors.accent, audioInfo?.label)
         }
     }
 }
@@ -1130,14 +1131,50 @@ private class WaveSamples {
 }
 
 @Composable
-private fun PlaybackTimeLabels(fraction: State<Float>, seconds: Int, tint: Color) {
+private fun PlaybackTimeLabels(
+    fraction: State<Float>,
+    seconds: Int,
+    tint: Color,
+    accent: Color = tint,
+    qualityLabel: String? = null
+) {
     val position by remember(seconds, fraction) { derivedStateOf { (seconds * fraction.value).toInt() } }
     val monoStyle = MaterialTheme.typography.labelMedium.copy(
         fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
         fontFeatureSettings = "tnum"
     )
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+    Row(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
         Text(if (seconds > 0) formatTime(position) else "—", color = tint.copy(alpha = .82f), style = monoStyle)
+        if (!qualityLabel.isNullOrBlank()) {
+            val isOffline = qualityLabel.startsWith("OFFLINE")
+            val pillFill = if (isOffline) accent.copy(alpha = .16f) else tint.copy(alpha = .09f)
+            val pillBorder = if (isOffline) accent.copy(alpha = .32f) else tint.copy(alpha = .14f)
+            Box(
+                Modifier.clip(RoundedCornerShape(RadiusTokens.pill))
+                    .background(pillFill)
+                    .border(0.75.dp, pillBorder, RoundedCornerShape(RadiusTokens.pill))
+                    .padding(horizontal = 9.dp, vertical = 2.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    qualityLabel,
+                    color = if (isOffline) accent else tint.copy(alpha = .86f),
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                        fontFeatureSettings = "tnum",
+                        fontSize = 10.sp,
+                        letterSpacing = 0.8.sp,
+                        fontWeight = FontWeight.SemiBold
+                    ),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
         Text(if (seconds > 0) "−${formatTime(seconds - position)}" else "—", color = tint.copy(alpha = .82f), style = monoStyle)
     }
 }

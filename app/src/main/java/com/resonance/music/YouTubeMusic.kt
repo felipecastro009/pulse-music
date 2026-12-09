@@ -472,8 +472,11 @@ class YouTubeMusicProvider(private val backend: YouTubeMusicBackend, private val
         }
     }
 
-    // Highest-bitrate unprotected audio URL, or null (the engine then marks the track as failed).
-    suspend fun streamUrl(track: Track): String? {
+    // Audio URL chosen according to the user's [AudioQuality] preference, or null on failure.
+    suspend fun streamUrl(track: Track, quality: AudioQuality = AudioQuality.High): String? =
+        streamFormat(track, quality)?.url
+
+    suspend fun streamFormat(track: Track, quality: AudioQuality = AudioQuality.High): YtmFormat? {
         if (!track.id.startsWith(YTM_PREFIX)) return null
         val formats = try {
             backend.audioFormats(track.id.removePrefix(YTM_PREFIX), session()?.takeIf(::hasYtmSession))
@@ -482,11 +485,17 @@ class YouTubeMusicProvider(private val backend: YouTubeMusicBackend, private val
         } catch (_: Exception) {
             return null
         }
-        return formats
+        val valid = formats
             .filterNot { it.isProtected() }
             .filter { isSafeHttpsUrl(it.url) }
-            .maxByOrNull { it.bitrate }
-            ?.url
+        if (valid.isEmpty()) return null
+        return when (quality) {
+            AudioQuality.High -> valid.maxByOrNull { it.bitrate }
+            AudioQuality.Normal -> valid.filter { it.bitrate <= 135_000 }.maxByOrNull { it.bitrate }
+                ?: valid.minByOrNull { it.bitrate }
+            AudioQuality.DataSaver -> valid.filter { it.bitrate >= 40_000 }.minByOrNull { it.bitrate }
+                ?: valid.minByOrNull { it.bitrate }
+        }
     }
 
     private fun isSafeHttpsUrl(raw: String): Boolean {

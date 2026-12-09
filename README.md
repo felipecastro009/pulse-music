@@ -6,7 +6,15 @@
 
 <p align="center">
   A native Android client for YouTube Music &amp; Podcasts, built with Kotlin, Jetpack Compose, and Media3.<br />
-  <sub>Currently in <strong>v0.4-alpha</strong> — R8-optimized release build (5.9 MB), actively tested on real hardware.</sub>
+  <sub>Currently in <strong>v0.5-alpha</strong> — R8-optimized release build (6.0 MB), actively tested on real hardware.</sub>
+</p>
+
+<p align="center">
+  <img src="docs/assets/screen-home.png" alt="Pulse Music Home" width="240" />
+  &nbsp;&nbsp;
+  <img src="docs/assets/screen-player.png" alt="Pulse Music Player" width="240" />
+  &nbsp;&nbsp;
+  <img src="docs/assets/screen-search.png" alt="Pulse Music Search" width="240" />
 </p>
 
 ---
@@ -17,7 +25,10 @@ Most mobile music players either drown you in algorithmic clutter or feel like a
 
 The interface follows a warm, high-contrast studio palette (`#ECEADF` paper surface in light mode, deep matte charcoal `#111013` in dark mode, cobalt accent, and tabular monospace metadata) paired with physics-based motion that stays out of the way when you just want to listen.
 
-## What works in v0.4-alpha
+## What works in v0.5-alpha
+
+- **Advanced Audio & Live Quality Badge** — Selectable audio quality (*High*, *Normal*, *Data saver*), hardware-accelerated 5-band Equalizer presets (*Studio*, *Bass*, *Vocal*, *Acoustic*), native *Skip Silence*, *Volume Normalization*, and a live monospace audio quality badge (`OPUS` / `AAC` / `OFFLINE`) right in the Player.
+- **Home Screen Widget & Android Auto** — Direction DJ home screen widget (light/dark, Prev / Play-Pause / Next) and Android Auto media session support.
 
 - **Real Offline Downloads** — Download tracks directly to local storage (`filesDir/audio`) with offline-first playback, storage size tracking, and one-tap clearing in Settings.
 - **R8-Optimized Release Builds** — Minified and resource-shrunk release APK (~5.9 MB vs 30 MB debug) for noticeably smoother Compose scrolling and transitions, plus built-in **Check for updates** via GitHub Releases.
@@ -37,7 +48,7 @@ The interface follows a warm, high-contrast studio palette (`#ECEADF` paper surf
 
 Grab the latest alpha APK from the [Releases](https://github.com/felipecastro009/pulse-music/releases) page.
 
-> **Note:** This is an early alpha (`v0.4-alpha`). Expect rough edges, layout tweaks, and breaking changes as things settle.
+> **Note:** This is an early alpha (`v0.5-alpha`). Expect rough edges, layout tweaks, and breaking changes as things settle.
 
 ## Building from source
 

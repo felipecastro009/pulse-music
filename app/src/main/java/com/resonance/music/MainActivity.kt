@@ -925,6 +925,10 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                                 val playerCoverStyle by model.playerCoverStyle.collectAsStateWithLifecycle()
                                 val offlineIds by model.downloaded.collectAsStateWithLifecycle()
                                 val offlineBytes by model.offlineBytes.collectAsStateWithLifecycle()
+                                val audioQuality by model.audioQuality.collectAsStateWithLifecycle()
+                                val equalizerPreset by model.equalizerPreset.collectAsStateWithLifecycle()
+                                val skipSilence by model.skipSilence.collectAsStateWithLifecycle()
+                                val normalizeLoudness by model.normalizeLoudness.collectAsStateWithLifecycle()
                                 AppLanguages.Settings(
                                     activity = activity,
                                     back = back,
@@ -941,6 +945,14 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                                     setSleepTimer = model::setSleepTimer,
                                     playbackSpeed = playbackSpeed,
                                     setPlaybackSpeed = model::setPlaybackSpeed,
+                                    audioQuality = audioQuality,
+                                    setAudioQuality = model::setAudioQuality,
+                                    equalizerPreset = equalizerPreset,
+                                    setEqualizerPreset = model::setEqualizerPreset,
+                                    skipSilence = skipSilence,
+                                    setSkipSilence = model::setSkipSilence,
+                                    normalizeLoudness = normalizeLoudness,
+                                    setNormalizeLoudness = model::setNormalizeLoudness,
                                     clearCache = model::clearCaches,
                                     offlineCount = offlineIds.size,
                                     offlineBytes = offlineBytes,
