@@ -94,6 +94,12 @@ class MusicModel @JvmOverloads constructor(
         profileJob = null
         if (!signedIn) {
             _accountProfile.value = null
+            accountLibraryJob?.cancel()
+            accountLibraryLoaded = false
+            _accountPlaylists.value = emptyList()
+            _accountAlbums.value = emptyList()
+            _accountArtists.value = emptyList()
+            _accountLibraryLoading.value = false
             viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
                 profilePrefs.edit().clear().apply()
             }
@@ -380,6 +386,48 @@ class MusicModel @JvmOverloads constructor(
         geminiKeyStore?.clear()
         _geminiConfigured.value = false
         _aiDiscoveryTracks.value = emptyList()
+    }
+
+    private val _accountPlaylists = MutableStateFlow<List<Record>>(emptyList())
+    val accountPlaylists = _accountPlaylists.asStateFlow()
+    private val _accountAlbums = MutableStateFlow<List<Record>>(emptyList())
+    val accountAlbums = _accountAlbums.asStateFlow()
+    private val _accountArtists = MutableStateFlow<List<Record>>(emptyList())
+    val accountArtists = _accountArtists.asStateFlow()
+    private val _accountLibraryLoading = MutableStateFlow(false)
+    val accountLibraryLoading = _accountLibraryLoading.asStateFlow()
+    private var accountLibraryLoaded = false
+    private var accountLibraryJob: Job? = null
+
+    fun ensureAccountLibraryLoaded(forceRefresh: Boolean = false) {
+        if (!realPlayback || ytmSession?.signedIn?.value != true) {
+            accountLibraryJob?.cancel()
+            accountLibraryLoaded = false
+            _accountPlaylists.value = emptyList()
+            _accountAlbums.value = emptyList()
+            _accountArtists.value = emptyList()
+            _accountLibraryLoading.value = false
+            return
+        }
+        if (accountLibraryLoaded && !forceRefresh) return
+        if (accountLibraryJob?.isActive == true) return
+        val yt = youtube ?: return
+        accountLibraryJob = viewModelScope.launch {
+            _accountLibraryLoading.value = true
+            try {
+                coroutineScope {
+                    val p = async { yt.accountPlaylists() }
+                    val a = async { yt.accountAlbums() }
+                    val ar = async { yt.accountArtists() }
+                    _accountPlaylists.value = p.await()
+                    _accountAlbums.value = a.await()
+                    _accountArtists.value = ar.await()
+                    accountLibraryLoaded = true
+                }
+            } finally {
+                _accountLibraryLoading.value = false
+            }
+        }
     }
 
     private val _aiDiscoveryTracks = MutableStateFlow<List<Track>>(emptyList())
@@ -708,6 +756,12 @@ class MusicModel @JvmOverloads constructor(
         ytm?.clearCache()
         synchronized(videoStreamsCache) { videoStreamsCache.clear() }
         _accountProfile.value = null
+        accountLibraryJob?.cancel()
+        accountLibraryLoaded = false
+        _accountPlaylists.value = emptyList()
+        _accountAlbums.value = emptyList()
+        _accountArtists.value = emptyList()
+        _accountLibraryLoading.value = false
     }
 
     override fun onCleared() {

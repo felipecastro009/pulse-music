@@ -174,9 +174,9 @@ internal fun DataReadinessScreen(kind: String, model: MusicModel, playback: Play
                         "album" -> AlbumTrackItem(row, index + 1, selected, playback.playing,
                             libraryKey(LibraryKind.Track, row.id) in saved, row.id in download, null, Neutral, play,
                             { model.save(libraryKey(LibraryKind.Track, row.id)) },
-                            { model.toggleSimulatedDownload(row.id) }, controls)
+                            { model.toggleSimulatedDownload(row.id) }, menu = controls)
                         "playlist", "playlist-paged" -> PlaylistTrackItem(row, index + 1, selected,
-                            playback.playing, row.id in download, null, Neutral, play, controls)
+                            playback.playing, row.id in download, null, Neutral, play, menu = controls)
                         else -> SearchTrackItem(row, selected, playback.playing, row.id in download,
                             if (selected) activeTrackTones(Neutral, tones(row.record)) else Neutral, play, controls)
                     }

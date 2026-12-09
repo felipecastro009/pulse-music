@@ -2887,32 +2887,12 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
     val downloaded by model.downloaded.collectAsStateWithLifecycle()
     val playlists by model.playlists.collectAsStateWithLifecycle()
     val signedIn = model.ytmSession?.signedIn?.collectAsStateWithLifecycle()?.value == true
-    var ytmPlaylists by remember { mutableStateOf<List<Record>>(emptyList()) }
-    var ytmAlbums by remember { mutableStateOf<List<Record>>(emptyList()) }
-    var ytmArtists by remember { mutableStateOf<List<Record>>(emptyList()) }
-    var loadingLibrary by remember { mutableStateOf(false) }
+    val ytmPlaylists by model.accountPlaylists.collectAsStateWithLifecycle()
+    val ytmAlbums by model.accountAlbums.collectAsStateWithLifecycle()
+    val ytmArtists by model.accountArtists.collectAsStateWithLifecycle()
+    val loadingLibrary by model.accountLibraryLoading.collectAsStateWithLifecycle()
     LaunchedEffect(model.realPlayback, signedIn) {
-        if (!model.realPlayback || !signedIn) {
-            ytmPlaylists = emptyList()
-            ytmAlbums = emptyList()
-            ytmArtists = emptyList()
-            loadingLibrary = false
-            return@LaunchedEffect
-        }
-        val yt = model.youtube ?: return@LaunchedEffect
-        loadingLibrary = true
-        try {
-            coroutineScope {
-                val p = async { yt.accountPlaylists() }
-                val a = async { yt.accountAlbums() }
-                val ar = async { yt.accountArtists() }
-                ytmPlaylists = p.await()
-                ytmAlbums = a.await()
-                ytmArtists = ar.await()
-            }
-        } finally {
-            loadingLibrary = false
-        }
+        model.ensureAccountLibraryLoaded()
     }
     val visibleYtmPlaylists = remember(filter, alphabetical, ytmPlaylists) {
         if (filter in listOf("Tudo", "Playlists")) {
@@ -3515,10 +3495,10 @@ internal fun Detail(
                         artist -> ArtistPopularTrackItem(track, index + 1, active, playback.playing, key in saved,
                             colors, onClick, { model.save(key) }, more)
                         playlist -> PlaylistTrackItem(track, index + 1, active, playback.playing, track.id in downloaded,
-                            select, colors, onClick, more)
+                            select, colors, onClick, menu = more)
                         else -> AlbumTrackItem(track, index + 1, active, playback.playing, key in saved,
                             track.id in downloaded, select, colors, onClick, { model.save(key) },
-                            { model.toggleSimulatedDownload(track.id) }, more)
+                            { model.toggleSimulatedDownload(track.id) }, menu = more)
                     }
                 }
                 if (artist) {
@@ -3675,7 +3655,9 @@ internal fun RemoteDetail(id: String, artist: Boolean, model: MusicModel, back: 
                                             scope.launch {
                                                 try {
                                                     val query = listOf(track.title, track.artistLabel, record.name).joinToString(" ")
-                                                    val results = (resolver.searchTracks(query) as? CatalogResult.Success)?.items.orEmpty()
+                                                    val results = kotlinx.coroutines.withTimeoutOrNull(8_000L) {
+                                                        (resolver.searchTracks(query) as? CatalogResult.Success)?.items.orEmpty()
+                                                    }.orEmpty()
                                                     val matched = matchingRecording(track, results)
                                                     if (matched == null) unavailableId = entry.id else model.play(listOf(matched))
                                                 } finally {

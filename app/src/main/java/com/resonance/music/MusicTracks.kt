@@ -1,7 +1,14 @@
 package com.resonance.music
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -15,6 +22,7 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -197,7 +205,97 @@ internal fun SearchTrackItem(
 }
 
 @Composable
-private fun TrackDownloadBadge(downloaded: Boolean, colors: Tones) {
+internal fun DownloadProgressGlyph(
+    downloaded: Boolean,
+    progress: Float?,
+    colors: Tones,
+    label: String,
+    modifier: Modifier = Modifier.size(48.dp),
+    ringSize: Dp = 24.dp,
+    onClick: () -> Unit
+) {
+    val isDownloading = progress != null
+    val smoothProgress by animateFloatAsState(
+        targetValue = (progress ?: 0f).coerceIn(0f, 1f),
+        animationSpec = tween(MotionSystem.feedback),
+        label = "download-progress"
+    )
+    val stateKey = when {
+        isDownloading -> 1
+        downloaded -> 2
+        else -> 0
+    }
+    IconButton(onClick = onClick, enabled = !isDownloading, modifier = modifier) {
+        AnimatedContent(
+            targetState = stateKey,
+            transitionSpec = {
+                if (MotionSystem.reducedMotion()) fadeIn(snap()) togetherWith fadeOut(snap())
+                else (fadeIn(tween(MotionSystem.feedback)) + scaleIn(initialScale = .82f, animationSpec = tween(MotionSystem.feedback)))
+                    .togetherWith(fadeOut(tween(MotionSystem.feedback)))
+            },
+            label = "download-state-morph"
+        ) { state ->
+            when (state) {
+                1 -> Box(Modifier.size(ringSize), contentAlignment = Alignment.Center) {
+                    if (smoothProgress > 0.02f) {
+                        CircularProgressIndicator(
+                            progress = { smoothProgress },
+                            modifier = Modifier.size(ringSize),
+                            color = colors.accent,
+                            trackColor = colors.ink.copy(alpha = .16f),
+                            strokeWidth = 2.4.dp
+                        )
+                    } else {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(ringSize),
+                            color = colors.accent,
+                            trackColor = colors.ink.copy(alpha = .16f),
+                            strokeWidth = 2.4.dp
+                        )
+                    }
+                    Icon(
+                        Icons.Default.FileDownload,
+                        label,
+                        Modifier.size(ringSize * 0.52f),
+                        colors.accent
+                    )
+                }
+                2 -> Icon(Icons.Default.DownloadDone, label, Modifier.size(21.dp), colors.accent)
+                else -> Icon(Icons.Default.FileDownload, label, Modifier.size(21.dp), colors.trackSecondary)
+            }
+        }
+    }
+}
+
+@Composable
+private fun TrackDownloadBadge(downloaded: Boolean, colors: Tones, downloadProgress: Float? = null) {
+    if (downloadProgress != null) {
+        val smooth by animateFloatAsState(
+            targetValue = downloadProgress.coerceIn(0f, 1f),
+            animationSpec = tween(MotionSystem.feedback),
+            label = "row-download-progress"
+        )
+        Box(Modifier.padding(end = 6.dp).size(20.dp), contentAlignment = Alignment.Center) {
+            if (smooth > 0.02f) {
+                CircularProgressIndicator(
+                    progress = { smooth },
+                    modifier = Modifier.size(18.dp),
+                    color = colors.accent,
+                    trackColor = colors.ink.copy(alpha = .16f),
+                    strokeWidth = 2.dp
+                )
+            } else {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(18.dp),
+                    color = colors.accent,
+                    trackColor = colors.ink.copy(alpha = .16f),
+                    strokeWidth = 2.dp
+                )
+            }
+            Icon(Icons.Default.FileDownload, null, Modifier.size(10.dp), colors.accent)
+        }
+        return
+    }
     if (!downloaded) return
     Box(
         Modifier.padding(end = 6.dp)
@@ -235,16 +333,19 @@ private fun TrackDuration(duration: String, colors: Tones) {
 internal fun AlbumTrackItem(
     track: Track, position: Int, active: Boolean, playing: Boolean, saved: Boolean,
     downloaded: Boolean, selection: Boolean?, colors: Tones, onClick: () -> Unit,
-    onFavorite: () -> Unit, onDownload: () -> Unit, menu: @Composable () -> Unit
+    onFavorite: () -> Unit, onDownload: () -> Unit, downloadProgress: Float? = null,
+    menu: @Composable () -> Unit
 ) {
     TrackSurface(track, colors, active, playing, 64.dp, onClick, selection) {
         TrackIndex(position, true, active, playing, colors, selection)
         TrackLabel(track, colors, Modifier.weight(1f).padding(start = 6.dp), active, showDuration = true)
         if (selection == null) {
-            if (track.available) TrackAction(
-                if (downloaded) Icons.Default.DownloadDone else Icons.Default.FileDownload,
-                stringResource(if (downloaded) R.string.remove_simulated_download_of else R.string.simulate_download_of, track.title),
-                if (downloaded) colors.accent else colors.trackSecondary, onDownload
+            if (track.available) DownloadProgressGlyph(
+                downloaded = downloaded,
+                progress = downloadProgress,
+                colors = colors,
+                label = stringResource(if (downloaded) R.string.remove_simulated_download_of else R.string.simulate_download_of, track.title),
+                onClick = onDownload
             ) else Spacer(Modifier.width(48.dp))
             TrackFavorite(track, saved, colors, onFavorite)
             menu()
@@ -255,13 +356,14 @@ internal fun AlbumTrackItem(
 @Composable
 internal fun PlaylistTrackItem(
     track: Track, position: Int, active: Boolean, playing: Boolean, downloaded: Boolean,
-    selection: Boolean?, colors: Tones, onClick: () -> Unit, menu: @Composable () -> Unit
+    selection: Boolean?, colors: Tones, onClick: () -> Unit, downloadProgress: Float? = null,
+    menu: @Composable () -> Unit
 ) {
     TrackSurface(track, colors, active, playing, 70.dp, onClick, selection) {
         TrackIndex(position, false, active, playing, colors, selection)
         TrackArtwork(track, colors)
         TrackLabel(track, colors, Modifier.weight(1f).padding(horizontal = 9.dp), active)
-        TrackDownloadBadge(downloaded, colors)
+        TrackDownloadBadge(downloaded, colors, downloadProgress)
         TrackDuration(track.durationLabel.takeIf { track.seconds > 0 }.orEmpty(), colors)
         if (selection == null) menu()
     }

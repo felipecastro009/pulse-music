@@ -635,6 +635,7 @@ internal fun MusicActionGroup(
     shuffle: () -> Unit,
     primaryLabel: String? = null,
     primaryIcon: ImageVector = Icons.Default.PlayArrow,
+    download: (@Composable () -> Unit)? = null,
     more: (@Composable (secondaryInMenu: Boolean) -> Unit)? = null
 ) {
     val haptics = LocalHapticFeedback.current
@@ -719,6 +720,9 @@ internal fun MusicActionGroup(
                     }
                 }
             }
+        }
+        if (download != null) {
+            download()
         }
         if (more != null) {
             Box(
