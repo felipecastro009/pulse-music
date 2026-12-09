@@ -6,7 +6,7 @@
 
 <p align="center">
   A native Android client for YouTube Music &amp; Podcasts, built with Kotlin, Jetpack Compose, and Media3.<br />
-  <sub>Currently in <strong>v0.3-alpha</strong> — actively built and tested on real hardware.</sub>
+  <sub>Currently in <strong>v0.4-alpha</strong> — R8-optimized release build (5.9 MB), actively tested on real hardware.</sub>
 </p>
 
 ---
@@ -17,7 +17,10 @@ Most mobile music players either drown you in algorithmic clutter or feel like a
 
 The interface follows a warm, high-contrast studio palette (`#ECEADF` paper surface in light mode, deep matte charcoal `#111013` in dark mode, cobalt accent, and tabular monospace metadata) paired with physics-based motion that stays out of the way when you just want to listen.
 
-## What works in v0.3-alpha
+## What works in v0.4-alpha
+
+- **Real Offline Downloads** — Download tracks directly to local storage (`filesDir/audio`) with offline-first playback, storage size tracking, and one-tap clearing in Settings.
+- **R8-Optimized Release Builds** — Minified and resource-shrunk release APK (~5.9 MB vs 30 MB debug) for noticeably smoother Compose scrolling and transitions, plus built-in **Check for updates** via GitHub Releases.
 
 - **Player Cover Styles (`Studio` / `Immersive`)** — Choose between the framed studio square cover or an edge-to-edge full-bleed cover that melts into the player’s dominant surface color (with automatic transition to `16:9` when switching to video).
 
@@ -34,7 +37,7 @@ The interface follows a warm, high-contrast studio palette (`#ECEADF` paper surf
 
 Grab the latest alpha APK from the [Releases](https://github.com/felipecastro009/pulse-music/releases) page.
 
-> **Note:** This is an early alpha (`v0.3-alpha`). Expect rough edges, layout tweaks, and breaking changes as things settle.
+> **Note:** This is an early alpha (`v0.4-alpha`). Expect rough edges, layout tweaks, and breaking changes as things settle.
 
 ## Building from source
 

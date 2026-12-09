@@ -114,6 +114,15 @@
     <string name="settings_cover_immersive">Imersivo</string>
     <string name="ai_info_label">Para que serve a chave do Gemini?</string>
     <string name="ai_info_tooltip">Atualmente, a sua chave da API Gemini ativa:\n• Tradução de letras sincronizadas no leitor\n• Descobertas “Fora do óbvio” no Início\n• Resumos de episódios de Podcasts\n• Pesquisa assistida por IA para consultas mais longas\n\nOpcional — a chave fica guardada apenas neste dispositivo.</string>
+    <string name="settings_offline_downloads">Transferências offline</string>
+    <string name="settings_offline_empty">Nenhuma faixa transferida ainda</string>
+    <string name="settings_offline_usage">%1$d faixas · %2$s (toque para limpar)</string>
+    <string name="settings_offline_cleared">Transferências offline eliminadas</string>
+    <string name="settings_check_updates">Procurar atualizações</string>
+    <string name="settings_updates_checking">A verificar no GitHub…</string>
+    <string name="settings_updates_latest">Já tem a versão mais recente</string>
+    <string name="settings_updates_available">Nova versão disponível: %1$s</string>
+    <string name="settings_updates_error">Não foi possível verificar agora</string>
     <string name="skip_forward_30">Avançar 30 segundos</string>
     <string name="playback_speed">Velocidade</string>
     <string name="ai_section_title">Inteligência Artificial</string>

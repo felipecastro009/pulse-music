@@ -15,7 +15,9 @@ import androidx.compose.animation.*
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -320,7 +322,7 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
         route == "lyrics" -> frame.container
         else -> lerp(frame.surface, playerTones.container, p)
     }
-    val lifted = browseVisible
+    val lifted = browseVisible || route == "settings" || route == "onboarding"
     val systemInsets = WindowInsets.systemBars.union(WindowInsets.displayCutout)
     val (statusInset, navigationInset) = continuityInsets(systemInsets, lifted)
     var footerHeight by remember { mutableIntStateOf(0) }
@@ -411,6 +413,8 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
             val sharedControl = p > 0f && p < 1f && fromControl != null && toControl != null
             val sculptedCorner by animateDpAsState(if (playback.playing) 19.dp else 34.dp,
                 MotionSystem.spatialSpec(), label = " botão compartilhado")
+            val emphasizedEnter = remember { CubicBezierEasing(0.05f, 0.7f, 0.1f, 1.0f) }
+            val emphasizedExit = remember { CubicBezierEasing(0.3f, 0.0f, 0.8f, 0.15f) }
             Box(Modifier.fillMaxSize().onGloballyPositioned { rootOffset = it.positionInRoot() }) {
                 Box(Modifier.fillMaxSize().then(
                     if (p >= .90f) Modifier.clearAndSetSemantics { hideFromAccessibility() } else Modifier
@@ -420,6 +424,8 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                         val showOnboardingOnStart = remember {
                             fixture == null && !PlaybackProbe.enabled && !OnboardingPrefs.isCompleted(activity)
                         }
+                        fun isOverlayRoute(r: String) = r == "queue" || r == "lyrics"
+                        fun isUtilitySheetRoute(r: String) = r == "settings" || r == "ytm-login" || r == "onboarding"
                         NavHost(
                             nav, startDestination = when {
                                 fixture in listOf("loading", "skeleton", "empty", "error", "partial", "unavailable", "album", "playlist", "playlist-paged") -> "fixture"
@@ -434,16 +440,19 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                                 val dstTab = target.removePrefix("tab/").toIntOrNull()
                                 when {
                                     MotionSystem.reducedMotion() -> EnterTransition.None
-                                    target == "queue" || target == "lyrics" ->
-                                        slideInVertically(MotionSystem.spatialSpec()) { it / 3 } + fadeIn(tween(180))
+                                    isOverlayRoute(target) ->
+                                        slideInVertically(tween(280, easing = emphasizedEnter)) { it / 4 } +
+                                            fadeIn(tween(200, easing = emphasizedEnter))
+                                    isUtilitySheetRoute(target) ->
+                                        slideInHorizontally(tween(300, easing = emphasizedEnter)) { it }
                                     srcTab != null && dstTab != null -> {
                                         val dir = if (dstTab >= srcTab) 1 else -1
-                                        slideInHorizontally(MotionSystem.spatialSpec()) { dir * (it / 14) } + fadeIn(tween(160))
+                                        slideInHorizontally(tween(260, easing = emphasizedEnter)) { dir * (it / 10) } +
+                                            fadeIn(tween(220, easing = emphasizedEnter))
                                     }
                                     else ->
-                                        slideInHorizontally(MotionSystem.spatialSpec()) { it / 12 } +
-                                            androidx.compose.animation.scaleIn(MotionSystem.spatialSpec(), initialScale = 0.96f) +
-                                            fadeIn(tween(180))
+                                        slideInHorizontally(tween(280, easing = emphasizedEnter)) { (it * 0.28f).roundToInt() } +
+                                            fadeIn(tween(200, easing = emphasizedEnter))
                                 }
                             },
                             exitTransition = {
@@ -453,15 +462,19 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                                 val dstTab = target.removePrefix("tab/").toIntOrNull()
                                 when {
                                     MotionSystem.reducedMotion() -> ExitTransition.None
-                                    target == "queue" || target == "lyrics" ->
+                                    isOverlayRoute(target) ->
                                         ExitTransition.KeepUntilTransitionsFinished
+                                    isUtilitySheetRoute(target) ->
+                                        slideOutHorizontally(tween(300, easing = emphasizedEnter)) { -it / 6 } +
+                                            fadeOut(tween(300, easing = LinearEasing), targetAlpha = 0.88f)
                                     srcTab != null && dstTab != null -> {
                                         val dir = if (dstTab >= srcTab) -1 else 1
-                                        slideOutHorizontally(MotionSystem.spatialSpec()) { dir * (it / 16) } + fadeOut(tween(120))
+                                        slideOutHorizontally(tween(240, easing = emphasizedEnter)) { dir * (it / 12) } +
+                                            fadeOut(tween(180))
                                     }
                                     else ->
-                                        androidx.compose.animation.scaleOut(MotionSystem.spatialSpec(), targetScale = 0.96f) +
-                                            fadeOut(tween(140))
+                                        slideOutHorizontally(tween(260, easing = emphasizedEnter)) { -(it * 0.10f).roundToInt() } +
+                                            fadeOut(tween(220, easing = FastOutSlowInEasing), targetAlpha = 0.86f)
                                 }
                             },
                             popEnterTransition = {
@@ -471,15 +484,19 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                                 val dstTab = target.removePrefix("tab/").toIntOrNull()
                                 when {
                                     MotionSystem.reducedMotion() -> EnterTransition.None
-                                    source == "queue" || source == "lyrics" ->
-                                        fadeIn(tween(160))
+                                    isOverlayRoute(source) ->
+                                        fadeIn(tween(180, easing = emphasizedEnter))
+                                    isUtilitySheetRoute(source) ->
+                                        slideInHorizontally(tween(260, easing = emphasizedEnter)) { -it / 6 } +
+                                            fadeIn(tween(240, easing = LinearEasing), initialAlpha = 0.88f)
                                     srcTab != null && dstTab != null -> {
                                         val dir = if (dstTab >= srcTab) 1 else -1
-                                        slideInHorizontally(MotionSystem.spatialSpec()) { dir * (it / 14) } + fadeIn(tween(160))
+                                        slideInHorizontally(tween(260, easing = emphasizedEnter)) { dir * (it / 10) } +
+                                            fadeIn(tween(220, easing = emphasizedEnter))
                                     }
                                     else ->
-                                        androidx.compose.animation.scaleIn(MotionSystem.spatialSpec(), initialScale = 0.96f) +
-                                            fadeIn(tween(160))
+                                        slideInHorizontally(tween(260, easing = emphasizedEnter)) { -(it * 0.10f).roundToInt() } +
+                                            fadeIn(tween(200, easing = emphasizedEnter), initialAlpha = 0.86f)
                                 }
                             },
                             popExitTransition = {
@@ -489,16 +506,19 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                                 val dstTab = target.removePrefix("tab/").toIntOrNull()
                                 when {
                                     MotionSystem.reducedMotion() -> ExitTransition.None
-                                    source == "queue" || source == "lyrics" ->
-                                        slideOutVertically(MotionSystem.spatialSpec()) { it / 3 } + fadeOut(tween(150))
+                                    isOverlayRoute(source) ->
+                                        slideOutVertically(tween(220, easing = emphasizedExit)) { it / 4 } +
+                                            fadeOut(tween(180))
+                                    isUtilitySheetRoute(source) ->
+                                        slideOutHorizontally(tween(260, easing = emphasizedEnter)) { it }
                                     srcTab != null && dstTab != null -> {
                                         val dir = if (dstTab >= srcTab) -1 else 1
-                                        slideOutHorizontally(MotionSystem.spatialSpec()) { dir * (it / 16) } + fadeOut(tween(120))
+                                        slideOutHorizontally(tween(240, easing = emphasizedEnter)) { dir * (it / 12) } +
+                                            fadeOut(tween(180))
                                     }
                                     else ->
-                                        slideOutHorizontally(MotionSystem.spatialSpec()) { it / 10 } +
-                                            androidx.compose.animation.scaleOut(MotionSystem.spatialSpec(), targetScale = 0.97f) +
-                                            fadeOut(tween(140))
+                                        slideOutHorizontally(tween(240, easing = emphasizedEnter)) { (it * 0.24f).roundToInt() } +
+                                            fadeOut(tween(180))
                                 }
                             }
                         ) {
@@ -903,6 +923,8 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                                 val playbackSpeed by model.playbackSpeed.collectAsStateWithLifecycle()
                                 val geminiConfigured by model.geminiConfigured.collectAsStateWithLifecycle()
                                 val playerCoverStyle by model.playerCoverStyle.collectAsStateWithLifecycle()
+                                val offlineIds by model.downloaded.collectAsStateWithLifecycle()
+                                val offlineBytes by model.offlineBytes.collectAsStateWithLifecycle()
                                 AppLanguages.Settings(
                                     activity = activity,
                                     back = back,
@@ -920,6 +942,9 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                                     playbackSpeed = playbackSpeed,
                                     setPlaybackSpeed = model::setPlaybackSpeed,
                                     clearCache = model::clearCaches,
+                                    offlineCount = offlineIds.size,
+                                    offlineBytes = offlineBytes,
+                                    clearOfflineDownloads = model::clearOfflineDownloads,
                                     geminiConfigured = geminiConfigured,
                                     saveGeminiKey = model::saveGeminiKey,
                                     clearGeminiKey = model::clearGeminiKey,
@@ -971,8 +996,18 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                             }
                         }
                     }
-                    if (footerExpected) Column(
-                        Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(bottom = navigationInset)
+                    var lastVisibleTab by remember { mutableIntStateOf(0) }
+                    if (floating.tab != null) lastVisibleTab = floating.tab
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = footerExpected,
+                        modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth(),
+                        enter = if (MotionSystem.reducedMotion()) fadeIn(snap())
+                            else slideInVertically(tween(260, easing = emphasizedEnter)) { it } + fadeIn(tween(200)),
+                        exit = if (MotionSystem.reducedMotion()) fadeOut(snap())
+                            else slideOutVertically(tween(220, easing = emphasizedExit)) { it } + fadeOut(tween(160))
+                    ) {
+                    Column(
+                        Modifier.fillMaxWidth().padding(bottom = navigationInset)
                             .onSizeChanged { footerHeight = it.height }
                     ) {
                     if (floating.miniPlayer) {
@@ -986,28 +1021,27 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                             }
                         }
                     }
-                    val visibleTab = floating.tab
-                    if (visibleTab != null) {
-                        val semantics = if (floating.controlsInteractive) Modifier else
-                            Modifier.clearAndSetSemantics { hideFromAccessibility() }
-                        Box(
-                            Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp)
-                                .graphicsLayer { alpha = floating.navigationOpacity; scaleX = 1f - p * .04f }
-                                .then(semantics),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            FloatingNavigation(
-                                visibleTab, frame,
-                                if (hasDetailContext) frame else playerTones,
-                                mediaLoaded || hasDetailContext,
-                                enabled = floating.controlsInteractive
-                            ) { tab ->
-                                if (floating.controlsInteractive) {
-                                    if (tab != visibleTab) selectTab(tab)
-                                    else nav.popBackStack("tab/$tab", inclusive = false)
-                                }
+                    val visibleTab = floating.tab ?: lastVisibleTab
+                    val semantics = if (floating.controlsInteractive && floating.tab != null) Modifier else
+                        Modifier.clearAndSetSemantics { hideFromAccessibility() }
+                    Box(
+                        Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp)
+                            .graphicsLayer { alpha = floating.navigationOpacity; scaleX = 1f - p * .04f }
+                            .then(semantics),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        FloatingNavigation(
+                            visibleTab, frame,
+                            if (hasDetailContext) frame else playerTones,
+                            mediaLoaded || hasDetailContext,
+                            enabled = floating.controlsInteractive && floating.tab != null
+                        ) { tab ->
+                            if (floating.controlsInteractive && floating.tab != null) {
+                                if (tab != visibleTab) selectTab(tab)
+                                else nav.popBackStack("tab/$tab", inclusive = false)
                             }
                         }
+                    }
                     }
                     }
                 }

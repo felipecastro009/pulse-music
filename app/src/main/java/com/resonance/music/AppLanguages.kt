@@ -48,6 +48,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CropSquare
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Wallpaper
+import androidx.compose.material.icons.filled.DownloadDone
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.GraphicEq
@@ -55,6 +56,7 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Public
+import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material3.ButtonDefaults
@@ -145,6 +147,9 @@ internal object AppLanguages {
         playbackSpeed: Float = 1f,
         setPlaybackSpeed: (Float) -> Unit = {},
         clearCache: () -> Unit = {},
+        offlineCount: Int = 0,
+        offlineBytes: Long = 0L,
+        clearOfflineDownloads: () -> Unit = {},
         geminiConfigured: Boolean = false,
         saveGeminiKey: (String) -> Boolean = { false },
         clearGeminiKey: () -> Unit = {},
@@ -170,6 +175,15 @@ internal object AppLanguages {
         var showLanguages by remember { mutableStateOf(false) }
         var showRegions by remember { mutableStateOf(false) }
         var cacheCleared by remember { mutableStateOf(false) }
+        var offlineCleared by remember { mutableStateOf(false) }
+        var updateChecking by remember { mutableStateOf(false) }
+        var updateResult by remember { mutableStateOf<UpdateCheckResult?>(null) }
+        LaunchedEffect(offlineCleared) {
+            if (offlineCleared) {
+                kotlinx.coroutines.delay(3000)
+                offlineCleared = false
+            }
+        }
         var selectedSleepPreset by remember { mutableStateOf<Int?>(null) }
         LaunchedEffect(sleepSeconds) {
             if (sleepSeconds == null) selectedSleepPreset = null
@@ -191,7 +205,11 @@ internal object AppLanguages {
             return sectionIndex.toString().padStart(2, '0')
         }
 
-        Column(Modifier.fillMaxSize().background(Neutral.surface)) {
+        Column(
+            Modifier.fillMaxSize()
+                .background(Neutral.surface)
+                .padding(top = edge.top)
+        ) {
             ContentTopBar(stringResource(R.string.settings), Neutral, back)
             LazyColumn(
                 Modifier.fillMaxSize().scrollAwareContinuity(listState),
@@ -482,6 +500,49 @@ internal object AppLanguages {
                                     )
                                 }
                             }
+                            SettingsDivider()
+                            val offlineInteraction = remember { MutableInteractionSource() }
+                            val formattedSize = remember(offlineBytes) {
+                                val mb = offlineBytes / (1024.0 * 1024.0)
+                                if (mb >= 0.1) String.format(java.util.Locale.US, "%.1f MB", mb)
+                                else "${(offlineBytes / 1024L).coerceAtLeast(0L)} KB"
+                            }
+                            Row(
+                                Modifier.fillMaxWidth()
+                                    .tactilePress(offlineInteraction, .98f)
+                                    .clickable(
+                                        enabled = offlineCount > 0,
+                                        interactionSource = offlineInteraction,
+                                        indication = ripple(),
+                                        role = Role.Button
+                                    ) {
+                                        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                                        clearOfflineDownloads()
+                                        offlineCleared = true
+                                    }
+                                    .padding(16.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(14.dp)
+                            ) {
+                                SettingsIconBadge(if (offlineCleared) Icons.Default.Check else Icons.Default.DownloadDone)
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(stringResource(R.string.settings_offline_downloads), color = Neutral.ink, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium)
+                                    Text(
+                                        when {
+                                            offlineCleared -> stringResource(R.string.settings_offline_cleared)
+                                            offlineCount > 0 -> stringResource(R.string.settings_offline_usage, offlineCount, formattedSize)
+                                            else -> stringResource(R.string.settings_offline_empty)
+                                        },
+                                        color = if (offlineCleared || offlineCount > 0) Neutral.accent else NeutralMuted,
+                                        style = if (offlineCount > 0 && !offlineCleared) {
+                                            MaterialTheme.typography.bodySmall.copy(
+                                                fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                                                fontFeatureSettings = "tnum"
+                                            )
+                                        } else MaterialTheme.typography.bodySmall
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -746,6 +807,59 @@ internal object AppLanguages {
                                     Text(
                                         stringResource(R.string.onboarding_replay_desc),
                                         color = NeutralMuted,
+                                        style = MaterialTheme.typography.bodySmall
+                                    )
+                                }
+                                Icon(Icons.Default.ChevronRight, null, tint = NeutralMuted)
+                            }
+                            SettingsDivider()
+                            Row(
+                                Modifier.fillMaxWidth()
+                                    .clickable(enabled = !updateChecking, role = Role.Button) {
+                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        val available = updateResult as? UpdateCheckResult.UpdateAvailable
+                                        if (available != null) {
+                                            runCatching {
+                                                activity.startActivity(
+                                                    android.content.Intent(
+                                                        android.content.Intent.ACTION_VIEW,
+                                                        android.net.Uri.parse(available.url)
+                                                    )
+                                                )
+                                            }
+                                        } else {
+                                            updateChecking = true
+                                            scope.launch {
+                                                updateResult = UpdateChecker.checkLatest(BuildConfig.VERSION_NAME)
+                                                updateChecking = false
+                                            }
+                                        }
+                                    }
+                                    .padding(16.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(14.dp)
+                            ) {
+                                SettingsIconBadge(Icons.Default.SystemUpdate)
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(
+                                        stringResource(R.string.settings_check_updates),
+                                        color = Neutral.ink,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Medium
+                                    )
+                                    val updateSubtitle = when {
+                                        updateChecking -> stringResource(R.string.settings_updates_checking)
+                                        updateResult is UpdateCheckResult.UpdateAvailable ->
+                                            stringResource(R.string.settings_updates_available, (updateResult as UpdateCheckResult.UpdateAvailable).tag)
+                                        updateResult is UpdateCheckResult.UpToDate ->
+                                            stringResource(R.string.settings_updates_latest)
+                                        updateResult is UpdateCheckResult.Error ->
+                                            stringResource(R.string.settings_updates_error)
+                                        else -> "v${BuildConfig.VERSION_NAME}"
+                                    }
+                                    Text(
+                                        updateSubtitle,
+                                        color = if (updateResult is UpdateCheckResult.UpdateAvailable) Neutral.accent else NeutralMuted,
                                         style = MaterialTheme.typography.bodySmall
                                     )
                                 }

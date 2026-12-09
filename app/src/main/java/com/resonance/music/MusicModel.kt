@@ -342,14 +342,16 @@ class MusicModel @JvmOverloads constructor(
     // Screens see only the CatalogRepository contract; the concrete provider stays here for stream resolution.
     private val ytm = if (simulatedFixture) null else youTubeMusicSource(session = { ytmSession?.cookie() })
     val youtube: CatalogRepository? = ytm
-    // Real Media3 engine only when the debug flag is on; it plays "ytm:" tracks from the provider and
-    // other tracks from local files at filesDir/audio/<track id>.
+    private val offlineDownloads = OfflineDownloadManager(application)
+    // Real Media3 engine only when the debug flag is on; it plays downloaded local files first,
+    // then "ytm:" tracks from the provider, and other tracks from filesDir/audio/<track id>.
     private val transport = if (!simulatedFixture && BuildConfig.REAL_PLAYBACK) Media3Transport(application) else null
     val realPlayback = transport != null
     private val engine: PlaybackController = SimulatedPlaybackEngine(viewModelScope, catalog, startEmpty = realPlayback).let { queue ->
         transport?.let { TransportPlaybackEngine(viewModelScope, queue, it) { track ->
-            if (track.id.startsWith(YTM_PREFIX)) ytm?.streamUrl(track)
-            else resolveLocalAudioUri(application.filesDir, track.id)
+            offlineDownloads.localUri(track.id)
+                ?: if (track.id.startsWith(YTM_PREFIX)) ytm?.streamUrl(track)
+                else resolveLocalAudioUri(application.filesDir, track.id)
         } } ?: queue
     }
 
@@ -672,7 +674,10 @@ class MusicModel @JvmOverloads constructor(
     private val _downloaded = MutableStateFlow(
         preferences.getStringSet("simulated-downloads", emptySet()).orEmpty().toSet()
     )
-    val downloaded = _downloaded.asStateFlow()
+    val downloaded = if (realPlayback) offlineDownloads.downloadedIds else _downloaded.asStateFlow()
+    val downloadingProgress = offlineDownloads.downloading
+    val offlineTracks = offlineDownloads.tracks
+    val offlineBytes = offlineDownloads.totalBytes
     val recent = _recent.asStateFlow()
     fun save(id: String, track: Track? = null) {
         if (simulatedFixture) return
@@ -707,6 +712,26 @@ class MusicModel @JvmOverloads constructor(
     fun toggleSimulatedDownload(id: String) {
         _downloaded.update { if (id in it) it - id else it + id }
         preferences.edit().putStringSet("simulated-downloads", _downloaded.value).apply()
+    }
+
+    fun toggleDownload(track: Track) {
+        if (!realPlayback) {
+            toggleSimulatedDownload(track.id)
+            return
+        }
+        if (offlineDownloads.isDownloaded(track.id)) {
+            offlineDownloads.remove(track.id)
+        } else {
+            viewModelScope.launch {
+                offlineDownloads.download(track) { t ->
+                    if (t.id.startsWith(YTM_PREFIX)) ytm?.streamUrl(t) else null
+                }
+            }
+        }
+    }
+
+    fun clearOfflineDownloads() {
+        offlineDownloads.clearAll()
     }
 
     fun rememberSearch(value: String) {

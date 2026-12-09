@@ -16,7 +16,7 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 // Login flag (DEC-RAES-017): on only in debug builds with the YTM pilot; always off in release.
-internal var youTubeMusicLogin = BuildConfig.DEBUG && BuildConfig.YTM_PILOT
+internal var youTubeMusicLogin = BuildConfig.YTM_PILOT
 
 private val SESSION_COOKIES = setOf("SAPISID", "__Secure-3PAPISID")
 

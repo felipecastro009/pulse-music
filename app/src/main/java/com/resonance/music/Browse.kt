@@ -3001,16 +3001,17 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
         if (alphabetical) records.sortedBy { it.name } else records
     }
     val savedTracks by model.savedTracks.collectAsStateWithLifecycle()
+    val offlineTracks by model.offlineTracks.collectAsStateWithLifecycle()
     val favorites = remember(savedTracks, model.realPlayback, model.catalog.tracks, saved, alphabetical) {
         (savedTracks + model.catalog.tracks.filter { !model.realPlayback && libraryKey(LibraryKind.Track, it.id) in saved })
             .distinctBy(Track::id).let { tracks ->
                 if (alphabetical) tracks.sortedBy { it.title } else tracks
             }
     }
-    val visibleTracks = remember(filter, favorites, savedTracks, model.catalog.tracks, downloaded, alphabetical) {
+    val visibleTracks = remember(filter, favorites, offlineTracks, savedTracks, model.catalog.tracks, downloaded, alphabetical) {
         when (filter) {
             "Tudo", "Favoritas" -> favorites
-            "Downloads" -> (savedTracks + model.catalog.tracks).distinctBy(Track::id).filter { it.id in downloaded }.let { tracks ->
+            "Downloads" -> (offlineTracks + savedTracks + model.catalog.tracks).distinctBy(Track::id).filter { it.id in downloaded }.let { tracks ->
                 if (alphabetical) tracks.sortedBy { it.title } else tracks
             }
             else -> emptyList()

@@ -276,7 +276,7 @@ internal fun RemotePlaylistScreen(
                 if (album) AlbumTrackItem(
                     entry.track, index + 1, active, playback.playing, trackKey in saved,
                     entry.track.id in downloaded, null, colors, onTap,
-                    { model.save(trackKey, entry.track) }, { model.toggleSimulatedDownload(entry.track.id) }
+                    { model.save(trackKey, entry.track) }, { model.toggleDownload(entry.track) }
                 ) {
                     if (model.realPlayback) TrackMenu(entry.track, model, saved, colors, null)
                 } else PlaylistTrackItem(entry.track, index + 1, active, playback.playing, false, null, colors, onTap) {

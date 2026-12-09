@@ -12,16 +12,26 @@ android {
         applicationId = "com.resonance.music"
         minSdk = 26
         targetSdk = 36
-        versionCode = 3
-        versionName = "0.3-alpha"
+        versionCode = 4
+        versionName = "0.4-alpha"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("boolean", "MB_PILOT", "false")
         buildConfigField("String", "MB_USER_AGENT", "\"\"")
-        buildConfigField("boolean", "REAL_PLAYBACK", "false")
-        buildConfigField("boolean", "YTM_PILOT", "false")
+        buildConfigField("boolean", "REAL_PLAYBACK", "true")
+        buildConfigField("boolean", "YTM_PILOT", "true")
     }
     buildFeatures { buildConfig = true }
     buildTypes {
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
+            // Use local debug keystore for unsigned alpha builds when no release keystore env is provided
+            signingConfig = signingConfigs.getByName("debug")
+        }
         // MusicBrainz pilot (DEC-RAES-007) only in debug; the value is embedded in the debug APK and never printed.
         debug {
             val agent = providers.environmentVariable("RESONANCE_MB_USER_AGENT").orElse("").get()

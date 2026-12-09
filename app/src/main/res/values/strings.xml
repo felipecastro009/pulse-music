@@ -235,6 +235,15 @@
     <string name="settings_cover_immersive">Immersive</string>
     <string name="ai_info_label">What does the Gemini key do?</string>
     <string name="ai_info_tooltip">Today, your Gemini API key unlocks:\n• Live lyric translation in the Player\n• “Off the beaten path” recommendations on Home\n• Podcast episode summaries\n• AI-assisted search for longer queries\n\nOptional — your key stays strictly on this device.</string>
+    <string name="settings_offline_downloads">Offline downloads</string>
+    <string name="settings_offline_empty">No tracks downloaded yet</string>
+    <string name="settings_offline_usage">%1$d tracks · %2$s (tap to clear)</string>
+    <string name="settings_offline_cleared">Offline downloads cleared</string>
+    <string name="settings_check_updates">Check for updates</string>
+    <string name="settings_updates_checking">Checking GitHub Releases…</string>
+    <string name="settings_updates_latest">You are on the latest version</string>
+    <string name="settings_updates_available">New version available: %1$s</string>
+    <string name="settings_updates_error">Could not check right now</string>
     <string name="skip_forward_30">Forward 30 seconds</string>
     <string name="playback_speed">Speed</string>
     <string name="ai_section_title">Smart features</string>

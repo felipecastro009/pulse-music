@@ -2,6 +2,17 @@
 
 All notable changes to **Pulse Music** are documented here.
 
+## [v0.4-alpha] — 2026-12-09
+
+### Added
+- **Real Offline Downloads (`OfflineDownloadManager`):** tracks now download atomically to local on-device storage (`filesDir/audio/`), play offline-first with zero network usage, appear in **Library → Downloads**, and show total disk usage with one-tap clear in **Settings → Playback & Audio**.
+- **R8-Optimized Release Build (`proguard-rules.pro`):** enabled R8 code minification, resource shrinking, and ART profile optimization — shrinking the APK from **30 MB → 5.9 MB** and boosting Jetpack Compose scroll/animation smoothness.
+- **GitHub Releases Update Checker (`UpdateChecker`):** new **Settings → About → Check for updates** row that checks GitHub Releases for newer versions and links directly to the release page.
+
+### Changed
+- **Fluid Navigation Grammar (`MainActivity.kt`):** eliminated the `AppScaffold` inset jump when opening Settings, added smooth `AnimatedVisibility` slide on the floating bottom bar/mini-player, and refined sibling tab transitions.
+- **100% Localization Parity (7 languages):** `334/334` strings + `2/2` plurals + `7/7` login strings across EN, PT-BR, PT-PT, ES, FR, DE, and IT.
+
 ## [v0.3-alpha] — 2026-12-09
 
 ### Added

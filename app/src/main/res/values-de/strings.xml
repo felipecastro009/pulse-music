@@ -235,6 +235,15 @@
     <string name="settings_cover_immersive">Immersiv</string>
     <string name="ai_info_label">Wofür ist der Gemini-Schlüssel?</string>
     <string name="ai_info_tooltip">Derzeit aktiviert dein Gemini-API-Schlüssel:\n• Live-Übersetzung von Songtexten im Player\n• Persönliche Entdeckungen auf der Startseite\n• Zusammenfassungen von Podcast-Episoden\n• KI-gestützte Suche für längere Anfragen\n\nOptional — dein Schlüssel bleibt ausschließlich auf diesem Gerät.</string>
+    <string name="settings_offline_downloads">Offline-Downloads</string>
+    <string name="settings_offline_empty">Noch keine Titel heruntergeladen</string>
+    <string name="settings_offline_usage">%1$d Titel · %2$s (zum Löschen tippen)</string>
+    <string name="settings_offline_cleared">Offline-Downloads gelöscht</string>
+    <string name="settings_check_updates">Nach Updates suchen</string>
+    <string name="settings_updates_checking">Suche auf GitHub…</string>
+    <string name="settings_updates_latest">Du nutzt die neueste Version</string>
+    <string name="settings_updates_available">Neue Version verfügbar: %1$s</string>
+    <string name="settings_updates_error">Prüfung derzeit nicht möglich</string>
     <string name="skip_forward_30">30 Sekunden vor</string>
     <string name="playback_speed">Tempo</string>
     <string name="ai_section_title">Smarte Funktionen</string>

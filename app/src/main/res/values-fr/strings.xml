@@ -235,6 +235,15 @@
     <string name="settings_cover_immersive">Immersif</string>
     <string name="ai_info_label">À quoi sert la clé Gemini ?</string>
     <string name="ai_info_tooltip">Aujourd’hui, votre clé API Gemini active :\n• Traduction en direct des paroles dans le lecteur\n• Découvertes personnalisées sur l’Accueil\n• Résumés d’épisodes de Podcasts\n• Recherche assistée par IA pour les requêtes longues\n\nFacultatif — votre clé reste uniquement sur cet appareil.</string>
+    <string name="settings_offline_downloads">Téléchargements hors ligne</string>
+    <string name="settings_offline_empty">Aucun titre téléchargé</string>
+    <string name="settings_offline_usage">%1$d titres · %2$s (appuyer pour effacer)</string>
+    <string name="settings_offline_cleared">Téléchargements effacés</string>
+    <string name="settings_check_updates">Vérifier les mises à jour</string>
+    <string name="settings_updates_checking">Vérification sur GitHub…</string>
+    <string name="settings_updates_latest">Vous utilisez la dernière version</string>
+    <string name="settings_updates_available">Nouvelle version disponible : %1$s</string>
+    <string name="settings_updates_error">Vérification impossible pour le moment</string>
     <string name="skip_forward_30">Avancer de 30 secondes</string>
     <string name="playback_speed">Vitesse</string>
     <string name="ai_section_title">Fonctions intelligentes</string>

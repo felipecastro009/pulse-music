@@ -1648,7 +1648,7 @@ internal fun TrackActionsSheet(
                             label = stringResource(if (downloaded) R.string.remove_simulated_download else R.string.simulate_download),
                             colors = colors
                         ) {
-                            model.toggleSimulatedDownload(track.id)
+                            model.toggleDownload(track)
                             onDismiss()
                         }
                     }
