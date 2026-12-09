@@ -27,6 +27,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.filled.*
@@ -53,6 +54,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -347,41 +349,14 @@ internal fun Home(open: (String) -> Unit, play: (Record) -> Unit,
                     ) {
                         items(moodLabels, key = { "top-mood-$it" }) { label ->
                             val isSelected = label == activeTheme
-                            Surface(
+                            PulseChip(
+                                label = label,
+                                selected = isSelected,
                                 onClick = {
-                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     val next = if (isSelected) "" else label
                                     onSelectTheme(next)
-                                },
-                                shape = RoundedCornerShape(RadiusTokens.pill),
-                                color = if (isSelected) Neutral.ink else Neutral.container,
-                                border = BorderStroke(
-                                    width = if (isSelected) 0.dp else 0.75.dp,
-                                    color = if (isSelected) Color.Transparent else Neutral.ink.copy(alpha = .10f)
-                                )
-                            ) {
-                                Row(
-                                    Modifier.heightIn(min = 38.dp).padding(horizontal = 14.dp, vertical = 7.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    Text(
-                                        label,
-                                        color = if (isSelected) Neutral.surface else Neutral.ink,
-                                        style = MaterialTheme.typography.labelLarge,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    if (isSelected) {
-                                        Icon(
-                                            Icons.Default.Close,
-                                            stringResource(R.string.clear_search),
-                                            Modifier.size(14.dp),
-                                            tint = Neutral.surface.copy(alpha = .8f)
-                                        )
-                                    }
                                 }
-                            }
+                            )
                         }
                     }
                 }
@@ -2002,42 +1977,46 @@ private fun SpotifyStationCard(
     onClick: () -> Unit
 ) {
     val interaction = remember { MutableInteractionSource() }
-    val shape = RoundedCornerShape(18.dp)
+    val shape = RoundedCornerShape(16.dp)
     val stationCode = "R${paletteIndex + 1}"
-    val cardBorder = if (isActive) Neutral.accent.copy(alpha = .55f) else Neutral.ink.copy(alpha = .08f)
+    val cardBorder = if (isActive) Neutral.accent else Neutral.ink.copy(alpha = .08f)
     Column(
-        Modifier.width(156.dp)
-            .tactilePress(interaction, .96f)
+        Modifier.width(152.dp)
+            .tactilePress(interaction, .97f)
             .clickable(interactionSource = interaction, indication = ripple(), onClick = onClick)
     ) {
         Box(
             Modifier.fillMaxWidth().aspectRatio(1f)
                 .clip(shape)
                 .background(Neutral.container)
-                .border(if (isActive) 1.5.dp else 1.dp, cardBorder, shape)
+                .border(if (isActive) 1.5.dp else 0.75.dp, cardBorder, shape)
         ) {
-            // Subtle ambient radial tint inside studio card
+            // Full-bleed artist artwork (Spotify / Apple Music craft — no empty box)
+            PlaybackArtwork(ArtKey.Night, Modifier.fillMaxSize(), 16.dp, FloatingTokens.missingArtwork, centerArtworkUrl)
+            // Eased bottom gradient for crisp artist label legibility
             Box(
                 Modifier.fillMaxSize().background(
-                    Brush.radialGradient(
-                        colors = listOf(Neutral.accent.copy(alpha = if (isAppLightTheme) .10f else .18f), Color.Transparent),
-                        radius = 280f
+                    Brush.verticalGradient(
+                        0f to Color.Black.copy(alpha = .24f),
+                        0.32f to Color.Transparent,
+                        0.62f to Color.Black.copy(alpha = .32f),
+                        0.84f to Color.Black.copy(alpha = .66f),
+                        1f to Color.Black.copy(alpha = .82f)
                     )
                 )
             )
-            // Top DJ Studio badge: R1 · RADIO
+            // Compact frosted badge: R1 · RADIO
             Row(
-                Modifier.align(Alignment.TopStart).padding(start = 10.dp, top = 10.dp)
+                Modifier.align(Alignment.TopStart).padding(start = 9.dp, top = 9.dp)
                     .clip(CircleShape)
-                    .background(Neutral.surface.copy(alpha = .92f))
-                    .border(0.75.dp, Neutral.ink.copy(alpha = .08f), CircleShape)
+                    .background(Color.Black.copy(alpha = .58f))
                     .padding(horizontal = 8.dp, vertical = 3.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Text(
                     stationCode,
-                    color = Neutral.accent,
+                    color = Color.White,
                     style = MaterialTheme.typography.labelSmall.copy(
                         fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
                         fontFeatureSettings = "tnum",
@@ -2046,7 +2025,7 @@ private fun SpotifyStationCard(
                 )
                 Text(
                     stringResource(R.string.station_badge),
-                    color = Neutral.ink.copy(alpha = .74f),
+                    color = Color.White.copy(alpha = .78f),
                     style = MaterialTheme.typography.labelSmall.copy(
                         fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
                         letterSpacing = 0.8.sp
@@ -2063,21 +2042,12 @@ private fun SpotifyStationCard(
                     Equalizer(isPlaying, Neutral.onAccent)
                 }
             }
-            // Centered framed studio cover
-            Box(
-                Modifier.align(Alignment.Center).offset(y = 4.dp).size(84.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .border(1.5.dp, Neutral.surface, RoundedCornerShape(14.dp))
-            ) {
-                PlaybackArtwork(ArtKey.Night, Modifier.fillMaxSize(), 14.dp, FloatingTokens.missingArtwork, centerArtworkUrl)
-            }
-            // Subtle bottom artist tag
             Text(
                 artistName,
-                Modifier.align(Alignment.BottomStart).padding(start = 10.dp, end = 10.dp, bottom = 9.dp),
-                color = Neutral.ink,
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                Modifier.align(Alignment.BottomStart).padding(start = 10.dp, end = 10.dp, bottom = 10.dp),
+                color = Color.White,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -2306,41 +2276,16 @@ internal fun Filters(labels: List<String>, selected: String, tones: Tones = Neut
     icons: List<androidx.compose.ui.graphics.vector.ImageVector> = emptyList(),
     selections: Set<String>? = null, onChange: (String) -> Unit
 ) {
-    val haptics = LocalHapticFeedback.current
-    val idleContainer = lerp(tones.surface, tones.container, .75f)
-    val selectedTone = lerp(tones.container, tones.accent, .72f)
-    val labelTone = readableOn(selectedTone)
     LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         itemsIndexed(labels, key = { _, title -> title }) { index, title ->
             val icon = icons.getOrNull(index)
             val isSelected = selections?.contains(title) ?: (title == selected)
-            FilterChip(
+            PulseChip(
+                label = title,
                 selected = isSelected,
-                onClick = {
-                    haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                    onChange(title)
-                },
-                leadingIcon = icon?.let { { Icon(it, null, Modifier.size(16.dp)) } },
-                label = { Text(title, style = MaterialTheme.typography.labelMedium) },
-                shapes = FilterChipDefaults.shapes(
-                    shape = CircleShape,
-                    selectedShape = CircleShape,
-                    pressedShape = RoundedCornerShape(10.dp)
-                ),
-                colors = FilterChipDefaults.filterChipColors(
-                    containerColor = idleContainer,
-                    labelColor = tones.ink,
-                    iconColor = tones.ink.copy(alpha = .78f),
-                    selectedContainerColor = selectedTone,
-                    selectedLabelColor = labelTone,
-                    selectedLeadingIconColor = labelTone
-                ),
-                border = FilterChipDefaults.filterChipBorder(
-                    enabled = true,
-                    selected = isSelected,
-                    borderColor = tones.ink.copy(alpha = .07f),
-                    selectedBorderColor = Color.Transparent
-                )
+                onClick = { onChange(title) },
+                icon = icon,
+                tones = tones
             )
         }
     }
@@ -3025,6 +2970,11 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
     val edge = LocalSurfaceContinuity.current
     val list = rememberLazyListState()
     val columns = gridColumns(windowWidthDp())
+    val offlineOnly by model.offlineOnlyMode.collectAsStateWithLifecycle()
+    var showSpotifyImport by remember { mutableStateOf(false) }
+    if (showSpotifyImport) {
+        SpotifyImportSheet(model) { showSpotifyImport = false }
+    }
     LazyColumn(Modifier.fillMaxSize().scrollAwareContinuity(list), state = list, contentPadding = edge.padding(bottom = edge.bottom + 24.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
@@ -3060,7 +3010,7 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
                         Text(stringResource(R.string.liked), color = Neutral.ink, style = MaterialTheme.typography.titleMedium)
                     }
                     Text(
-                        pluralStringResource(R.plurals.track_count, favorites.size, favorites.size),
+                        pluralStringResource(R.plurals.track_count, if (favorites.size == 0) 2 else favorites.size, favorites.size),
                         color = NeutralMuted,
                         style = MaterialTheme.typography.bodySmall.copy(
                             fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
@@ -3068,20 +3018,84 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
                         )
                     )
                 }
-                FilledTonalButton(
-                    onClick = {
-                        val order = favorites.shuffled()
-                        if (order.isNotEmpty()) model.play(order)
-                    },
-                    enabled = favorites.isNotEmpty(),
-                    colors = ButtonDefaults.filledTonalButtonColors(
-                        containerColor = Neutral.accent,
-                        contentColor = Neutral.onAccent
-                    )
+                if (favorites.isNotEmpty()) {
+                    FilledTonalButton(
+                        onClick = {
+                            val order = favorites.shuffled()
+                            if (order.isNotEmpty()) model.play(order)
+                        },
+                        colors = ButtonDefaults.filledTonalButtonColors(
+                            containerColor = Neutral.accent,
+                            contentColor = Neutral.onAccent
+                        )
+                    ) {
+                        Icon(Icons.Default.Shuffle, null, Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(stringResource(R.string.shuffle))
+                    }
+                }
+            }
+        }
+        if (offlineOnly) {
+            item("offline-only-banner") {
+                val shape = RoundedCornerShape(14.dp)
+                Row(
+                    Modifier.padding(horizontal = 16.dp).fillMaxWidth()
+                        .clip(shape)
+                        .background(Neutral.accent.copy(alpha = .12f))
+                        .border(0.75.dp, Neutral.accent.copy(alpha = .35f), shape)
+                        .clickable { filter = "Downloads" }
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Icon(Icons.Default.Shuffle, null, Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(stringResource(R.string.shuffle))
+                    Icon(Icons.Default.DownloadDone, null, Modifier.size(18.dp), Neutral.accent)
+                    Text(
+                        stringResource(R.string.library_offline_only_banner),
+                        color = Neutral.ink,
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+            }
+        }
+        if (filter == "Tudo" || filter == "Playlists") {
+            item("spotify-import-card") {
+                val shape = RoundedCornerShape(18.dp)
+                Row(
+                    Modifier.padding(horizontal = 16.dp).fillMaxWidth()
+                        .clip(shape)
+                        .background(Neutral.container)
+                        .border(0.75.dp, Neutral.ink.copy(alpha = .08f), shape)
+                        .clickable { showSpotifyImport = true }
+                        .padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Box(
+                        Modifier.size(40.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Neutral.accent.copy(alpha = .16f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Default.LibraryMusic, null, Modifier.size(20.dp), Neutral.accent)
+                    }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            stringResource(R.string.spotify_import_title),
+                            color = Neutral.ink,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            stringResource(R.string.spotify_import_card_subtitle),
+                            color = NeutralMuted,
+                            style = MaterialTheme.typography.bodySmall,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.size(20.dp), NeutralMuted)
                 }
             }
         }

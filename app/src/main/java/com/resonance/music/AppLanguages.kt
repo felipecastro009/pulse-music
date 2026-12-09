@@ -37,6 +37,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Bedtime
@@ -50,6 +51,7 @@ import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Wallpaper
 import androidx.compose.material.icons.filled.DownloadDone
 import androidx.compose.material.icons.filled.Equalizer
+import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.FastForward
@@ -60,8 +62,9 @@ import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.SystemUpdate
-import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.CloudOff
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -76,8 +79,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.Switch
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
@@ -160,6 +163,10 @@ internal object AppLanguages {
         setSkipSilence: (Boolean) -> Unit = {},
         normalizeLoudness: Boolean = false,
         setNormalizeLoudness: (Boolean) -> Unit = {},
+        crossfadeSeconds: Int = 0,
+        setCrossfadeSeconds: (Int) -> Unit = {},
+        offlineOnlyMode: Boolean = false,
+        setOfflineOnlyMode: (Boolean) -> Unit = {},
         clearCache: () -> Unit = {},
         offlineCount: Int = 0,
         offlineBytes: Long = 0L,
@@ -422,17 +429,10 @@ internal object AppLanguages {
                 item("playback-card") {
                     SettingsSection(stringResource(R.string.settings_playback_audio), index = playbackIdx) {
                         Column {
-                            val qualityLabel = stringResource(
-                                when (audioQuality) {
-                                    AudioQuality.High -> R.string.settings_quality_high
-                                    AudioQuality.Normal -> R.string.settings_quality_normal
-                                    AudioQuality.DataSaver -> R.string.settings_quality_saver
-                                }
-                            )
                             SettingsRowHeader(
                                 icon = Icons.Default.HighQuality,
                                 title = stringResource(R.string.settings_audio_quality),
-                                subtitle = qualityLabel
+                                subtitle = null
                             )
                             Row(
                                 Modifier.fillMaxWidth()
@@ -445,37 +445,18 @@ internal object AppLanguages {
                                     AudioQuality.Normal to R.string.settings_quality_normal,
                                     AudioQuality.DataSaver to R.string.settings_quality_saver
                                 ).forEach { (q, labelRes) ->
-                                    FilterChip(
+                                    PulseChip(
+                                        label = stringResource(labelRes),
                                         selected = audioQuality == q,
-                                        onClick = {
-                                            haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                                            setAudioQuality(q)
-                                        },
-                                        label = { Text(stringResource(labelRes), style = MaterialTheme.typography.labelMedium) },
-                                        shape = RoundedCornerShape(RadiusTokens.pill),
-                                        colors = FilterChipDefaults.filterChipColors(
-                                            containerColor = Neutral.surface,
-                                            labelColor = Neutral.ink,
-                                            selectedContainerColor = Neutral.selected,
-                                            selectedLabelColor = Neutral.accent
-                                        )
+                                        onClick = { setAudioQuality(q) }
                                     )
                                 }
                             }
                             SettingsDivider()
-                            val eqLabel = stringResource(
-                                when (equalizerPreset) {
-                                    EqualizerPreset.Off -> R.string.settings_off
-                                    EqualizerPreset.Studio -> R.string.settings_eq_studio
-                                    EqualizerPreset.BassBoost -> R.string.settings_eq_bass
-                                    EqualizerPreset.Vocal -> R.string.settings_eq_vocal
-                                    EqualizerPreset.Acoustic -> R.string.settings_eq_acoustic
-                                }
-                            )
                             SettingsRowHeader(
                                 icon = Icons.Default.Equalizer,
                                 title = stringResource(R.string.settings_equalizer),
-                                subtitle = eqLabel
+                                subtitle = null
                             )
                             Row(
                                 Modifier.fillMaxWidth()
@@ -490,24 +471,21 @@ internal object AppLanguages {
                                     EqualizerPreset.Vocal to R.string.settings_eq_vocal,
                                     EqualizerPreset.Acoustic to R.string.settings_eq_acoustic
                                 ).forEach { (preset, labelRes) ->
-                                    FilterChip(
+                                    PulseChip(
+                                        label = stringResource(labelRes),
                                         selected = equalizerPreset == preset,
-                                        onClick = {
-                                            haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                                            setEqualizerPreset(preset)
-                                        },
-                                        label = { Text(stringResource(labelRes), style = MaterialTheme.typography.labelMedium) },
-                                        shape = RoundedCornerShape(RadiusTokens.pill),
-                                        colors = FilterChipDefaults.filterChipColors(
-                                            containerColor = Neutral.surface,
-                                            labelColor = Neutral.ink,
-                                            selectedContainerColor = Neutral.selected,
-                                            selectedLabelColor = Neutral.accent
-                                        )
+                                        onClick = { setEqualizerPreset(preset) }
                                     )
                                 }
                             }
                             SettingsDivider()
+                            val switchColors = SwitchDefaults.colors(
+                                checkedThumbColor = Neutral.onAccent,
+                                checkedTrackColor = Neutral.accent,
+                                uncheckedThumbColor = Neutral.ink.copy(alpha = .58f),
+                                uncheckedTrackColor = Neutral.surface,
+                                uncheckedBorderColor = Neutral.ink.copy(alpha = .18f)
+                            )
                             Row(
                                 Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -523,7 +501,8 @@ internal object AppLanguages {
                                     onCheckedChange = {
                                         haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                                         setSkipSilence(it)
-                                    }
+                                    },
+                                    colors = switchColors
                                 )
                             }
                             SettingsDivider()
@@ -532,7 +511,7 @@ internal object AppLanguages {
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(14.dp)
                             ) {
-                                SettingsIconBadge(Icons.Default.VolumeUp)
+                                SettingsIconBadge(Icons.AutoMirrored.Filled.VolumeUp)
                                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                     Text(stringResource(R.string.settings_normalize_volume), color = Neutral.ink, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium)
                                     Text(stringResource(R.string.settings_normalize_volume_desc), color = NeutralMuted, style = MaterialTheme.typography.bodySmall)
@@ -542,8 +521,34 @@ internal object AppLanguages {
                                     onCheckedChange = {
                                         haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                                         setNormalizeLoudness(it)
-                                    }
+                                    },
+                                    colors = switchColors
                                 )
+                            }
+                            SettingsDivider()
+                            SettingsRowHeader(
+                                icon = Icons.Default.Tune,
+                                title = stringResource(R.string.settings_crossfade),
+                                subtitle = stringResource(R.string.settings_crossfade_desc)
+                            )
+                            Row(
+                                Modifier.fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState())
+                                    .padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                listOf(
+                                    0 to stringResource(R.string.settings_off),
+                                    3 to "3 s",
+                                    5 to "5 s",
+                                    8 to "8 s"
+                                ).forEach { (sec, label) ->
+                                    PulseChip(
+                                        label = label,
+                                        selected = crossfadeSeconds == sec,
+                                        onClick = { setCrossfadeSeconds(sec) }
+                                    )
+                                }
                             }
                             SettingsDivider()
                             SettingsRowHeader(
@@ -680,6 +685,26 @@ internal object AppLanguages {
                                         } else MaterialTheme.typography.bodySmall
                                     )
                                 }
+                            }
+                            SettingsDivider()
+                            Row(
+                                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(14.dp)
+                            ) {
+                                SettingsIconBadge(Icons.Default.CloudOff)
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(stringResource(R.string.settings_offline_only), color = Neutral.ink, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium)
+                                    Text(stringResource(R.string.settings_offline_only_desc), color = NeutralMuted, style = MaterialTheme.typography.bodySmall)
+                                }
+                                Switch(
+                                    checked = offlineOnlyMode,
+                                    onCheckedChange = {
+                                        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                                        setOfflineOnlyMode(it)
+                                    },
+                                    colors = switchColors
+                                )
                             }
                         }
                     }
@@ -934,7 +959,7 @@ internal object AppLanguages {
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(14.dp)
                             ) {
-                                SettingsIconBadge(Icons.Default.AutoAwesome)
+                                SettingsIconBadge(Icons.Rounded.Explore)
                                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                     Text(
                                         stringResource(R.string.onboarding_replay_title),

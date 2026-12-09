@@ -214,6 +214,7 @@ interface AudioTransport {
     fun pause()
     fun seekTo(ms: Long)
     fun setSpeed(speed: Float) {}
+    fun setVolume(volume: Float) {}
     fun release()
 }
 
@@ -229,10 +230,30 @@ internal class TransportPlaybackEngine(
     private var loaded: String? = null
     private var clock: Job? = null
     private var resolving: Job? = null
+    private var fadeInPending: Boolean = false
+    private var fadeInStartedAtMs: Long = 0L
+    @Volatile
+    var crossfadeSeconds: Int = 0
+        set(value) {
+            field = value.coerceIn(0, 12)
+            if (field == 0) {
+                fadeInPending = false
+                transport.setVolume(1f)
+            }
+        }
 
     init {
-        transport.onEnded = { queue.complete(); restart() }
-        transport.onFailed = { queue.fail(); apply() }
+        transport.onEnded = {
+            fadeInPending = crossfadeSeconds > 0
+            queue.complete()
+            restart()
+        }
+        transport.onFailed = {
+            fadeInPending = false
+            transport.setVolume(1f)
+            queue.fail()
+            apply()
+        }
     }
 
     override fun foreground(active: Boolean) {
@@ -249,30 +270,40 @@ internal class TransportPlaybackEngine(
     }
 
     override fun play(tracks: List<Track>, track: Track?) {
+        fadeInPending = false
+        transport.setVolume(1f)
         _progress.value = 0f
         queue.play(tracks, track)
         restart()
     }
 
     override fun playEntries(entries: List<TrackEntry>, entryId: String?) {
+        fadeInPending = false
+        transport.setVolume(1f)
         _progress.value = 0f
         queue.playEntries(entries, entryId)
         restart()
     }
 
     override fun playQueued(entryId: String) {
+        fadeInPending = false
+        transport.setVolume(1f)
         _progress.value = 0f
         queue.playQueued(entryId)
         restart()
     }
 
     override fun next() {
+        fadeInPending = false
+        transport.setVolume(1f)
         _progress.value = 0f
         queue.next()
         restart()
     }
 
     override fun previous() {
+        fadeInPending = false
+        transport.setVolume(1f)
         // The queue's own 3 s rule reads its simulated position, so it gets the real one first.
         queue.seek(if (transport.positionMs < 3000) 0f else 1f)
         _progress.value = 0f
@@ -288,6 +319,8 @@ internal class TransportPlaybackEngine(
     }
 
     override fun seek(fraction: Float) {
+        fadeInPending = false
+        transport.setVolume(1f)
         val clamped = fraction.coerceIn(0f, 1f)
         queue.seek(clamped)
         _progress.value = clamped
@@ -316,13 +349,52 @@ internal class TransportPlaybackEngine(
 
     private fun apply() {
         val phase = queue.playback.value.phase
-        if (phase == PlaybackPhase.Playing) transport.play() else transport.pause()
+        if (phase == PlaybackPhase.Playing) {
+            if (fadeInPending && crossfadeSeconds > 0) {
+                fadeInStartedAtMs = SystemClock.elapsedRealtime()
+                transport.setVolume(0.15f)
+            } else {
+                transport.setVolume(1f)
+            }
+            transport.play()
+        } else {
+            transport.pause()
+        }
         if (phase == PlaybackPhase.Ended) _progress.value = 1f else publishPosition()
     }
 
     private fun publishPosition() {
         if (queue.playback.value.phase == PlaybackPhase.Ended) return
         val duration = transport.durationMs
-        _progress.value = if (duration > 0) (transport.positionMs / duration.toFloat()).coerceIn(0f, 1f) else 0f
+        val pos = transport.positionMs
+        _progress.value = if (duration > 0) (pos / duration.toFloat()).coerceIn(0f, 1f) else 0f
+        applyCrossfadeEnvelope(pos, duration)
+    }
+
+    private fun applyCrossfadeEnvelope(positionMs: Long, durationMs: Long) {
+        val cfSec = crossfadeSeconds
+        if (cfSec <= 0) return
+        val cfMs = cfSec * 1000L
+        if (fadeInPending) {
+            val fadeInDuration = minOf(cfMs / 2L, 1800L).coerceAtLeast(400L)
+            val elapsed = (SystemClock.elapsedRealtime() - fadeInStartedAtMs).coerceAtLeast(0L)
+            if (elapsed >= fadeInDuration) {
+                fadeInPending = false
+                transport.setVolume(1f)
+            } else {
+                val vol = 0.15f + 0.85f * (elapsed.toFloat() / fadeInDuration.toFloat())
+                transport.setVolume(vol.coerceIn(0.15f, 1f))
+                return
+            }
+        }
+        if (durationMs > cfMs * 2L && positionMs > 0L) {
+            val remaining = durationMs - positionMs
+            if (remaining in 1L..cfMs) {
+                val vol = (remaining.toFloat() / cfMs.toFloat()).coerceIn(0.05f, 1f)
+                transport.setVolume(vol)
+            } else if (remaining > cfMs) {
+                transport.setVolume(1f)
+            }
+        }
     }
 }

@@ -159,6 +159,18 @@ internal class OfflineDownloadManager(context: Context) {
         }
     }
 
+    /**
+     * Downloads all missing tracks in [tracks] sequentially, returning the number of newly downloaded tracks.
+     */
+    suspend fun downloadAll(tracks: List<Track>, resolveStreamUrl: suspend (Track) -> String?): Int {
+        var count = 0
+        for (track in tracks.distinctBy(Track::id)) {
+            if (!track.available || isDownloaded(track.id)) continue
+            if (download(track, resolveStreamUrl)) count++
+        }
+        return count
+    }
+
     fun remove(trackId: String) {
         val rec = _records.value[trackId] ?: return
         File(audioDir, rec.fileName).delete()

@@ -6,9 +6,12 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.DownloadDone
+import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.QueueMusic
 import androidx.compose.material3.*
@@ -16,6 +19,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -118,6 +123,7 @@ internal fun LocalPlaylistScreen(
     id: Long, model: MusicModel, playback: Playback, saved: Set<String>, back: () -> Unit
 ) {
     val playlists by model.playlists.collectAsStateWithLifecycle()
+    val downloaded by model.downloaded.collectAsStateWithLifecycle()
     val stored by remember(id) { model.playlistEntries(id) }.collectAsStateWithLifecycle(initialValue = emptyList())
     val entries = remember(stored) {
         stored.map { TrackEntry("playlist:${it.id}", libraryTrack(it.snapshot)) }
@@ -131,7 +137,7 @@ internal fun LocalPlaylistScreen(
     val removedMsg = stringResource(R.string.remove_from_playlist)
     Box(Modifier.fillMaxSize()) {
         EditorialDetail(title, DetailKind.Playlist, colors, back, hero = { anchor ->
-            val count = androidx.compose.ui.res.pluralStringResource(R.plurals.track_count, entries.size, entries.size)
+            val count = androidx.compose.ui.res.pluralStringResource(R.plurals.track_count, if (entries.size == 0) 2 else entries.size, entries.size)
             EditorialHero(DetailKind.Playlist, title, colors, anchor, metadata = count) { mod, radius ->
                 PlaybackArtwork(artwork?.artwork, mod, radius.dp, colors, artwork?.record?.artworkUrl, sharedKey = "local-playlist-$id")
             }
@@ -140,7 +146,7 @@ internal fun LocalPlaylistScreen(
             else item { ContentNotice(stringResource(R.string.playlists), stringResource(R.string.no_results), colors = colors) }
             itemsIndexed(entries, key = { _, entry -> entry.id }) { index, entry ->
                 val active = playback.hasStarted && playback.entryId == entry.id
-                PlaylistTrackItem(entry.track, index + 1, active, playback.playing, false, null, colors,
+                PlaylistTrackItem(entry.track, index + 1, active, playback.playing, entry.track.id in downloaded, null, colors,
                     { if (active) model.toggle() else model.playEntries(entries, entry.id) }) {
                     TrackMenu(entry.track, model, saved, colors, null)
                     Glyph(Icons.Default.Close, removedMsg, colors.ink.copy(alpha = .72f)) {
@@ -172,28 +178,69 @@ internal fun LocalPlaylistScreen(
 @Composable
 internal fun CollectionActions(model: MusicModel, entries: List<TrackEntry>, colors: Tones) {
     var menu by remember { mutableStateOf(false) }
+    val downloaded by model.downloaded.collectAsStateWithLifecycle()
+    val downloading by model.downloadingProgress.collectAsStateWithLifecycle()
+    val tracks = remember(entries) { entries.map(TrackEntry::track).filter(Track::available) }
+    val allDownloaded = tracks.isNotEmpty() && tracks.all { it.id in downloaded }
+    val isDownloadingAny = tracks.any { it.id in downloading }
     val shuffle = { model.playEntries(entries.shuffled()) }
+    val circleFill = lerp(colors.surface, colors.ink, if (readableOn(colors.surface) == Color.White) .14f else .09f)
+    val circleBorder = colors.ink.copy(alpha = .10f)
     Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
         MusicActionGroup(colors, false, { model.playEntries(entries) }, null, shuffle) { compact ->
-            Box {
-                Glyph(Icons.Default.MoreVert, stringResource(R.string.more_options), colors.ink) { menu = true }
-                DropdownMenu(
-                    menu,
-                    onDismissRequest = { menu = false },
-                    shape = RoundedCornerShape(18.dp),
-                    containerColor = colors.elevated
-                ) {
-                    if (compact) DropdownMenuItem(
-                        text = { Text(stringResource(R.string.play_shuffled), color = colors.ink) },
-                        onClick = { menu = false; shuffle() }
-                    )
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.add_to_queue), color = colors.ink) },
-                        onClick = {
-                            menu = false
-                            entries.forEach { model.enqueue(it.track) }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                if (tracks.isNotEmpty()) {
+                    Box(
+                        Modifier.size(52.dp)
+                            .clip(CircleShape)
+                            .background(if (allDownloaded) colors.accent.copy(alpha = .18f) else circleFill)
+                            .border(0.75.dp, if (allDownloaded) colors.accent.copy(alpha = .40f) else circleBorder, CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (isDownloadingAny) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(22.dp),
+                                strokeWidth = 2.2.dp,
+                                color = colors.accent
+                            )
+                        } else {
+                            Glyph(
+                                if (allDownloaded) Icons.Default.DownloadDone else Icons.Default.FileDownload,
+                                stringResource(if (allDownloaded) R.string.offline_all_downloaded else R.string.offline_download_all),
+                                if (allDownloaded) colors.accent else colors.ink
+                            ) {
+                                if (!allDownloaded) model.downloadTracks(tracks)
+                            }
                         }
-                    )
+                    }
+                }
+                Box {
+                    Glyph(Icons.Default.MoreVert, stringResource(R.string.more_options), colors.ink) { menu = true }
+                    DropdownMenu(
+                        menu,
+                        onDismissRequest = { menu = false },
+                        shape = RoundedCornerShape(18.dp),
+                        containerColor = colors.elevated
+                    ) {
+                        if (compact) DropdownMenuItem(
+                            text = { Text(stringResource(R.string.play_shuffled), color = colors.ink) },
+                            onClick = { menu = false; shuffle() }
+                        )
+                        if (tracks.isNotEmpty() && !allDownloaded) DropdownMenuItem(
+                            text = { Text(stringResource(R.string.offline_download_all), color = colors.ink) },
+                            onClick = { menu = false; model.downloadTracks(tracks) }
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.add_to_queue), color = colors.ink) },
+                            onClick = {
+                                menu = false
+                                entries.forEach { model.enqueue(it.track) }
+                            }
+                        )
+                    }
                 }
             }
         }
@@ -279,7 +326,7 @@ internal fun RemotePlaylistScreen(
                     { model.save(trackKey, entry.track) }, { model.toggleDownload(entry.track) }
                 ) {
                     if (model.realPlayback) TrackMenu(entry.track, model, saved, colors, null)
-                } else PlaylistTrackItem(entry.track, index + 1, active, playback.playing, false, null, colors, onTap) {
+                } else PlaylistTrackItem(entry.track, index + 1, active, playback.playing, entry.track.id in downloaded, null, colors, onTap) {
                     if (model.realPlayback) TrackMenu(entry.track, model, saved, colors, null)
                 }
             }

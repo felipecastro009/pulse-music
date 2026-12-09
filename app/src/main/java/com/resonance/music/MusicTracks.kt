@@ -3,6 +3,7 @@ package com.resonance.music
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.toggleable
@@ -70,12 +71,16 @@ private fun TrackSurface(
     val playingState = stringResource(R.string.state_playing)
     val pausedState = stringResource(R.string.state_paused)
     Column(Modifier.fillMaxWidth().padding(horizontal = if (isTonalDetail) 16.dp else 12.dp)) {
+        val cardBorder = if (isTonalDetail) {
+            Modifier.border(0.75.dp, colors.ink.copy(alpha = if (active) .20f else .08f), TrackShape)
+        } else Modifier
         Row(
             Modifier.fillMaxWidth().heightIn(min = height).clip(TrackShape).background(fill)
+                .then(cardBorder)
                 .then(interaction).semantics {
                     if (!track.available) stateDescription = unavailable
                     else if (active) stateDescription = if (playing) playingState else pausedState
-                }.padding(horizontal = if (isTonalDetail) 8.dp else 4.dp, vertical = 4.dp),
+                }.padding(horizontal = if (isTonalDetail) 10.dp else 4.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             content = body
         )
@@ -193,8 +198,26 @@ internal fun SearchTrackItem(
 
 @Composable
 private fun TrackDownloadBadge(downloaded: Boolean, colors: Tones) {
-    Box(Modifier.width(20.dp), contentAlignment = Alignment.Center) {
-        if (downloaded) Icon(Icons.Default.DownloadDone, stringResource(R.string.simulated_download), Modifier.size(17.dp), colors.accent)
+    if (!downloaded) return
+    Box(
+        Modifier.padding(end = 6.dp)
+            .clip(RoundedCornerShape(6.dp))
+            .background(colors.accent.copy(alpha = .16f))
+            .border(0.75.dp, colors.accent.copy(alpha = .35f), RoundedCornerShape(6.dp))
+            .padding(horizontal = 6.dp, vertical = 2.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            "OFFLINE",
+            color = colors.accent,
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                fontSize = 9.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 0.5.sp
+            ),
+            maxLines = 1
+        )
     }
 }
 

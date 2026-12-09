@@ -355,4 +355,24 @@
     <string name="pulse_mix_afternoon">Afternoon mix</string>
     <string name="pulse_mix_evening">Evening mix</string>
     <string name="play_short">Play</string>
+    <string name="done">Done</string>
+    <string name="offline_download_all">Download all offline</string>
+    <string name="offline_all_downloaded">All tracks available offline</string>
+    <string name="settings_crossfade">Crossfade</string>
+    <string name="settings_crossfade_desc">Smooth volume transition between tracks</string>
+    <string name="settings_offline_only">Offline mode</string>
+    <string name="settings_offline_only_desc">Play only downloaded tracks without using data</string>
+    <string name="library_offline_only_banner">Offline mode is on · Playing downloaded tracks only</string>
+    <string name="spotify_import_title">Import from Spotify</string>
+    <string name="spotify_import_card_subtitle">Paste a public playlist link to bring it into Pulse</string>
+    <string name="spotify_import_desc">Paste any public Spotify playlist link. Pulse will match each track on YouTube Music and save it to your Library.</string>
+    <string name="spotify_import_hint">Spotify playlist link</string>
+    <string name="spotify_import_action">Import</string>
+    <string name="spotify_import_loading">Reading Spotify playlist…</string>
+    <string name="spotify_import_progress">Importing “%1$s” · %2$d of %3$d</string>
+    <string name="spotify_import_success">%1$d of %2$d tracks imported into “%3$s”</string>
+    <string name="spotify_import_error_url">Invalid Spotify playlist link.</string>
+    <string name="spotify_import_error_fetch">Could not load this playlist. Make sure it is public.</string>
+    <string name="spotify_import_error_empty">This playlist has no visible tracks.</string>
+    <string name="spotify_import_error_matches">No matching tracks found on YouTube Music.</string>
 </resources>

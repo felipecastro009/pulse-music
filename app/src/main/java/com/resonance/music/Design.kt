@@ -610,7 +610,11 @@ internal fun ContentTopBar(
 ) {
     Row(Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-            Box(Modifier.size(44.dp).background(colors.container, CircleShape))
+            Box(
+                Modifier.size(42.dp)
+                    .background(colors.surface.copy(alpha = .72f), CircleShape)
+                    .border(0.75.dp, colors.ink.copy(alpha = .14f), CircleShape)
+            )
             Glyph(Icons.AutoMirrored.Filled.ArrowBack, androidx.compose.ui.res.stringResource(R.string.back), colors.ink, back)
         }
         if (titleOpacity > 0f) {
@@ -891,6 +895,51 @@ internal fun PulseLaunchEntrance(onFinished: () -> Unit) {
                 )
             }
         }
+    }
+}
+
+@Composable
+internal fun PulseChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
+    tones: Tones = Neutral
+) {
+    val haptics = LocalHapticFeedback.current
+    val interaction = remember { MutableInteractionSource() }
+    val shape = CircleShape
+    val bg = if (selected) tones.ink else tones.container
+    val fg = if (selected) tones.surface else tones.ink.copy(alpha = .86f)
+    val border = if (selected) Color.Transparent else tones.ink.copy(alpha = .09f)
+    Row(
+        modifier = modifier
+            .heightIn(min = 38.dp)
+            .tactilePress(interaction, .97f)
+            .clip(shape)
+            .background(bg)
+            .border(0.75.dp, border, shape)
+            .clickable(interactionSource = interaction, indication = ripple(), role = androidx.compose.ui.semantics.Role.Tab) {
+                haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                onClick()
+            }
+            .padding(horizontal = 15.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        if (icon != null) {
+            Icon(icon, null, Modifier.size(16.dp), fg)
+        }
+        Text(
+            label,
+            color = fg,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = if (selected) androidx.compose.ui.text.font.FontWeight.SemiBold else androidx.compose.ui.text.font.FontWeight.Medium,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
 

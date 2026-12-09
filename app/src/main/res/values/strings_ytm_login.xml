@@ -3,7 +3,7 @@
 <resources>
     <string name="ytm_login_title">Sign in to YouTube Music</string>
     <string name="ytm_login_finishing">Finishing sign-in…</string>
-    <string name="ytm_account">YouTube Music account (debug)</string>
+    <string name="ytm_account">YouTube Music account</string>
     <string name="ytm_sign_in">Sign in with Google</string>
     <string name="ytm_sign_out">Sign out</string>
     <string name="ytm_signed_in">Session active on this device</string>

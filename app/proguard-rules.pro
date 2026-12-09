@@ -10,6 +10,7 @@
     kotlinx.serialization.KSerializer serializer(...);
 }
 -keep,includedescriptorclasses class com.resonance.music.**$$serializer { *; }
+-keep @kotlinx.serialization.Serializable class com.resonance.music.** { *; }
 -keepclassmembers class com.resonance.music.** {
     *** Companion;
 }

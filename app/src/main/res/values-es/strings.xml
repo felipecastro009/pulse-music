@@ -355,4 +355,24 @@
     <string name="pulse_mix_afternoon">Mix de tarde</string>
     <string name="pulse_mix_evening">Mix de noche</string>
     <string name="play_short">Escuchar</string>
+    <string name="done">Listo</string>
+    <string name="offline_download_all">Descargar todo sin conexión</string>
+    <string name="offline_all_downloaded">Todas las pistas disponibles sin conexión</string>
+    <string name="settings_crossfade">Crossfade</string>
+    <string name="settings_crossfade_desc">Transición suave de volumen entre pistas</string>
+    <string name="settings_offline_only">Modo sin conexión</string>
+    <string name="settings_offline_only_desc">Reproducir solo pistas descargadas sin usar datos</string>
+    <string name="library_offline_only_banner">Modo sin conexión activo · Reproduciendo solo pistas descargadas</string>
+    <string name="spotify_import_title">Importar desde Spotify</string>
+    <string name="spotify_import_card_subtitle">Pega el enlace de una playlist pública para traerla a Pulse</string>
+    <string name="spotify_import_desc">Pega el enlace de cualquier playlist pública de Spotify. Pulse buscará cada pista en YouTube Music y la guardará en tu Biblioteca.</string>
+    <string name="spotify_import_hint">Enlace de la playlist de Spotify</string>
+    <string name="spotify_import_action">Importar</string>
+    <string name="spotify_import_loading">Leyendo playlist de Spotify…</string>
+    <string name="spotify_import_progress">Importando “%1$s” · %2$d de %3$d</string>
+    <string name="spotify_import_success">%1$d de %2$d pistas importadas en “%3$s”</string>
+    <string name="spotify_import_error_url">Enlace de playlist de Spotify no válido.</string>
+    <string name="spotify_import_error_fetch">No se pudo cargar esta playlist. Asegúrate de que sea pública.</string>
+    <string name="spotify_import_error_empty">Esta playlist no tiene pistas visibles.</string>
+    <string name="spotify_import_error_matches">No se encontraron pistas coincidentes en YouTube Music.</string>
 </resources>

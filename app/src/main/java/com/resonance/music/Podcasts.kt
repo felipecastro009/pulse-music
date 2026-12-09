@@ -470,26 +470,10 @@ internal fun PodcastsScreen(model: MusicModel, playback: Playback, open: (String
                     ) {
                         items(podcastCategories, key = { it.key }) { cat ->
                             val selected = selectedCategory == cat.key
-                            FilterChip(
+                            PulseChip(
+                                label = stringResource(cat.labelRes),
                                 selected = selected,
-                                onClick = {
-                                    haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                                    selectedCategory = cat.key
-                                },
-                                label = {
-                                    Text(
-                                        stringResource(cat.labelRes),
-                                        style = MaterialTheme.typography.labelMedium,
-                                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
-                                    )
-                                },
-                                shape = RoundedCornerShape(RadiusTokens.pill),
-                                colors = FilterChipDefaults.filterChipColors(
-                                    containerColor = Neutral.container,
-                                    labelColor = Neutral.ink.copy(alpha = .82f),
-                                    selectedContainerColor = Neutral.selected,
-                                    selectedLabelColor = Neutral.accent
-                                )
+                                onClick = { selectedCategory = cat.key }
                             )
                         }
                     }
@@ -557,69 +541,23 @@ internal fun PodcastsScreen(model: MusicModel, playback: Playback, open: (String
                                         is RemoteHomeItem.Song -> {
                                             val ep = item.track.copy(isPodcast = true)
                                             val isActive = activeTrackId == ep.id
-                                            EditorialFeatureCard(
-                                                eyebrow = stringResource(R.string.nav_podcasts).uppercase(),
-                                                title = ep.title,
-                                                subtitle = ep.artistLabel.ifBlank { ep.record.name },
-                                                artworkUrl = ep.record.artworkUrl,
-                                                record = ep.record,
-                                                isActive = isActive,
-                                                isPlaying = isActive && playback.playing,
-                                                onCardClick = {
-                                                    if (isActive) model.toggle()
-                                                    else model.playPodcastEpisode(listOf(ep), ep)
-                                                },
-                                                onPlayClick = {
-                                                    if (isActive) model.toggle()
-                                                    else model.playPodcastEpisode(listOf(ep), ep)
-                                                }
-                                            )
+                                            PodcastEpisodeCard(ep, isActive, isActive && playback.playing) {
+                                                if (isActive) model.toggle()
+                                                else model.playPodcastEpisode(listOf(ep), ep)
+                                            }
                                         }
-                                        is RemoteHomeItem.Playlist -> EditorialFeatureCard(
-                                            eyebrow = stringResource(R.string.nav_podcasts).uppercase(),
-                                            title = item.record.name,
-                                            subtitle = item.record.artist,
-                                            artworkUrl = item.record.artworkUrl,
-                                            record = item.record,
-                                            onCardClick = {
-                                                model.remoteRecords[item.record.id] = item.record
-                                                open("ytm-podcast/${item.record.id}")
-                                            },
-                                            onPlayClick = {
-                                                model.remoteRecords[item.record.id] = item.record
-                                                open("ytm-podcast/${item.record.id}")
-                                            }
-                                        )
-                                        is RemoteHomeItem.Album -> EditorialFeatureCard(
-                                            eyebrow = stringResource(R.string.nav_podcasts).uppercase(),
-                                            title = item.record.name,
-                                            subtitle = item.record.artist,
-                                            artworkUrl = item.record.artworkUrl,
-                                            record = item.record,
-                                            onCardClick = {
-                                                model.remoteRecords[item.record.id] = item.record
-                                                open("ytm-podcast/${item.record.id}")
-                                            },
-                                            onPlayClick = {
-                                                model.remoteRecords[item.record.id] = item.record
-                                                open("ytm-podcast/${item.record.id}")
-                                            }
-                                        )
-                                        is RemoteHomeItem.Artist -> EditorialFeatureCard(
-                                            eyebrow = stringResource(R.string.nav_podcasts).uppercase(),
-                                            title = item.record.artist,
-                                            subtitle = item.record.genre,
-                                            artworkUrl = item.record.artworkUrl,
-                                            record = item.record,
-                                            onCardClick = {
-                                                model.remoteRecords[item.record.id] = item.record
-                                                open("ytm-artist/${item.record.id}")
-                                            },
-                                            onPlayClick = {
-                                                model.remoteRecords[item.record.id] = item.record
-                                                open("ytm-artist/${item.record.id}")
-                                            }
-                                        )
+                                        is RemoteHomeItem.Playlist -> PodcastShowCard(item.record) {
+                                            model.remoteRecords[item.record.id] = item.record
+                                            open("ytm-podcast/${item.record.id}")
+                                        }
+                                        is RemoteHomeItem.Album -> PodcastShowCard(item.record) {
+                                            model.remoteRecords[item.record.id] = item.record
+                                            open("ytm-podcast/${item.record.id}")
+                                        }
+                                        is RemoteHomeItem.Artist -> PodcastShowCard(item.record) {
+                                            model.remoteRecords[item.record.id] = item.record
+                                            open("ytm-artist/${item.record.id}")
+                                        }
                                     }
                                 }
                             }

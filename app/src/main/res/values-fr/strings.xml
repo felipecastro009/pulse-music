@@ -355,4 +355,24 @@
     <string name="pulse_mix_afternoon">Mix d\'après-midi</string>
     <string name="pulse_mix_evening">Mix du soir</string>
     <string name="play_short">Écouter</string>
+    <string name="done">Terminer</string>
+    <string name="offline_download_all">Tout télécharger hors ligne</string>
+    <string name="offline_all_downloaded">Tous les titres disponibles hors ligne</string>
+    <string name="settings_crossfade">Fondu enchaîné</string>
+    <string name="settings_crossfade_desc">Transition de volume fluide entre les titres</string>
+    <string name="settings_offline_only">Mode hors ligne</string>
+    <string name="settings_offline_only_desc">Lire uniquement les titres téléchargés sans données</string>
+    <string name="library_offline_only_banner">Mode hors ligne activé · Lecture des titres téléchargés uniquement</string>
+    <string name="spotify_import_title">Importer depuis Spotify</string>
+    <string name="spotify_import_card_subtitle">Collez un lien de playlist publique pour l\'ajouter à Pulse</string>
+    <string name="spotify_import_desc">Collez le lien de n\'importe quelle playlist Spotify publique. Pulse associe chaque titre sur YouTube Music et l\'enregistre dans votre Bibliothèque.</string>
+    <string name="spotify_import_hint">Lien de la playlist Spotify</string>
+    <string name="spotify_import_action">Importer</string>
+    <string name="spotify_import_loading">Lecture de la playlist Spotify…</string>
+    <string name="spotify_import_progress">Importation de « %1$s » · %2$d sur %3$d</string>
+    <string name="spotify_import_success">%1$d sur %2$d titres importés dans « %3$s »</string>
+    <string name="spotify_import_error_url">Lien de playlist Spotify invalide.</string>
+    <string name="spotify_import_error_fetch">Impossible de charger cette playlist. Vérifiez qu\'elle est publique.</string>
+    <string name="spotify_import_error_empty">Cette playlist ne contient aucun titre visible.</string>
+    <string name="spotify_import_error_matches">Aucun titre correspondant trouvé sur YouTube Music.</string>
 </resources>

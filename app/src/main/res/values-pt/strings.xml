@@ -355,4 +355,24 @@
     <string name="pulse_mix_afternoon">Mix da tarde</string>
     <string name="pulse_mix_evening">Mix da noite</string>
     <string name="play_short">Tocar</string>
+    <string name="done">Concluir</string>
+    <string name="offline_download_all">Baixar tudo offline</string>
+    <string name="offline_all_downloaded">Todas as faixas disponíveis offline</string>
+    <string name="settings_crossfade">Crossfade</string>
+    <string name="settings_crossfade_desc">Transição suave de volume entre faixas</string>
+    <string name="settings_offline_only">Modo offline</string>
+    <string name="settings_offline_only_desc">Reproduzir apenas faixas baixadas sem usar dados</string>
+    <string name="library_offline_only_banner">Modo offline ativo · Reproduzindo apenas faixas baixadas</string>
+    <string name="spotify_import_title">Importar do Spotify</string>
+    <string name="spotify_import_card_subtitle">Cole o link de uma playlist pública para trazer ao Pulse</string>
+    <string name="spotify_import_desc">Cole o link de qualquer playlist pública do Spotify. O Pulse localiza cada faixa no YouTube Music e salva na sua Biblioteca.</string>
+    <string name="spotify_import_hint">Link da playlist do Spotify</string>
+    <string name="spotify_import_action">Importar</string>
+    <string name="spotify_import_loading">Lendo playlist do Spotify…</string>
+    <string name="spotify_import_progress">Importando “%1$s” · %2$d de %3$d</string>
+    <string name="spotify_import_success">%1$d de %2$d faixas importadas em “%3$s”</string>
+    <string name="spotify_import_error_url">Link de playlist do Spotify inválido.</string>
+    <string name="spotify_import_error_fetch">Não foi possível abrir a playlist. Verifique se ela é pública.</string>
+    <string name="spotify_import_error_empty">Esta playlist não tem faixas visíveis.</string>
+    <string name="spotify_import_error_matches">Nenhuma faixa correspondente encontrada no YouTube Music.</string>
 </resources>

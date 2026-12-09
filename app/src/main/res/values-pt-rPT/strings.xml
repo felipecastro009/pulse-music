@@ -356,4 +356,24 @@
         <item quantity="one">%d selecionada</item>
         <item quantity="other">%d selecionadas</item>
     </plurals>
+    <string name="done">Concluir</string>
+    <string name="offline_download_all">Transferir tudo offline</string>
+    <string name="offline_all_downloaded">Todas as faixas disponíveis offline</string>
+    <string name="settings_crossfade">Crossfade</string>
+    <string name="settings_crossfade_desc">Transição suave de volume entre faixas</string>
+    <string name="settings_offline_only">Modo offline</string>
+    <string name="settings_offline_only_desc">Reproduzir apenas faixas transferidas sem usar dados</string>
+    <string name="library_offline_only_banner">Modo offline ativo · A reproduzir apenas faixas transferidas</string>
+    <string name="spotify_import_title">Importar do Spotify</string>
+    <string name="spotify_import_card_subtitle">Cole a ligação de uma playlist pública para trazer ao Pulse</string>
+    <string name="spotify_import_desc">Cole a ligação de qualquer playlist pública do Spotify. O Pulse encontra cada faixa no YouTube Music e guarda na sua Biblioteca.</string>
+    <string name="spotify_import_hint">Ligação da playlist do Spotify</string>
+    <string name="spotify_import_action">Importar</string>
+    <string name="spotify_import_loading">A ler playlist do Spotify…</string>
+    <string name="spotify_import_progress">A importar “%1$s” · %2$d de %3$d</string>
+    <string name="spotify_import_success">%1$d de %2$d faixas importadas em “%3$s”</string>
+    <string name="spotify_import_error_url">Ligação de playlist do Spotify inválida.</string>
+    <string name="spotify_import_error_fetch">Não foi possível abrir a playlist. Verifique se é pública.</string>
+    <string name="spotify_import_error_empty">Esta playlist não tem faixas visíveis.</string>
+    <string name="spotify_import_error_matches">Nenhuma faixa correspondente encontrada no YouTube Music.</string>
 </resources>

@@ -35,6 +35,17 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.rounded.Forward30
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.MoreHoriz
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Repeat
+import androidx.compose.material.icons.rounded.RepeatOne
+import androidx.compose.material.icons.rounded.Replay10
+import androidx.compose.material.icons.rounded.Shuffle
+import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -138,8 +149,8 @@ internal fun MiniPlayer(
         Modifier.fillMaxWidth().onGloballyPositioned { panelBounds(it.resonanceBounds()) }
             .then(modifier).clip(shape).graphicsLayer { alpha = opacity }
             .tonalTranslucency(FloatingTokens.miniTop(colors), miniPlayerBase(colors),
-                if (glass) continuity.miniOpacity else if (continuity.enabled) MiniTranslucency else 1f, tonalVeil = !glass)
-            .border(1.dp, colors.ink.copy(alpha = .075f), shape)
+                if (glass) continuity.miniOpacity.coerceAtLeast(.90f) else if (continuity.enabled) .94f else 1f, tonalVeil = !glass)
+            .border(1.dp, colors.ink.copy(alpha = .11f), shape)
             .then(if (progress >= .25f) Modifier.clearAndSetSemantics { hideFromAccessibility() } else Modifier)
     ) {
         Row(Modifier.fillMaxWidth().padding(start = FloatingTokens.miniInset, end = FloatingTokens.miniInset,
@@ -291,15 +302,6 @@ internal fun Player(
         animationSpec = if (MotionSystem.reducedMotion()) snap() else tween(MotionSystem.state),
         label = "player-queue-depth-alpha"
     )
-    val breatheActive = MotionSystem.decorative(playback.playing && progress > .65f && !showQueue)
-    val breathePhase = if (breatheActive) {
-        rememberInfiniteTransition(label = "player-ambient").animateFloat(
-            initialValue = 0f,
-            targetValue = 6.2831855f,
-            animationSpec = infiniteRepeatable(tween(14_000, easing = LinearEasing)),
-            label = "player-ambient-phase"
-        ).value
-    } else 0f
     val coverStyle by model.playerCoverStyle.collectAsStateWithLifecycle()
     val immersiveCover = coverStyle == PlayerCoverStyle.Immersive && !videoMode
     Box(Modifier.fillMaxSize()) {
@@ -349,32 +351,21 @@ internal fun Player(
                 )
             }
         }
-        // Subtle live ambient breathing halos driven by artwork palette (stops when paused or reduced motion)
-        if (progress > .35f) {
-            Canvas(Modifier.fillMaxSize().then(panelClip).graphicsLayer { alpha = chrome * .85f }) {
-                val dx = sin(breathePhase) * size.width * 0.08f
-                val dy = cos(breathePhase) * size.height * 0.05f
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        0f to colors.accent.copy(alpha = .16f),
-                        1f to Color.Transparent,
-                        center = Offset(size.width * 0.22f + dx, size.height * 0.26f + dy),
-                        radius = size.width * 0.72f
-                    ),
-                    radius = size.width * 0.72f,
-                    center = Offset(size.width * 0.22f + dx, size.height * 0.26f + dy)
-                )
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        0f to colors.accent.copy(alpha = .11f),
-                        1f to Color.Transparent,
-                        center = Offset(size.width * 0.82f - dx, size.height * 0.74f - dy),
-                        radius = size.width * 0.68f
-                    ),
-                    radius = size.width * 0.68f,
-                    center = Offset(size.width * 0.82f - dx, size.height * 0.74f - dy)
-                )
-            }
+        // Calm static eased radial tint driven by artwork palette (no infinite GPU loop)
+        if (!immersiveCover && progress > .35f) {
+            Box(
+                Modifier.fillMaxSize()
+                    .then(panelClip)
+                    .graphicsLayer { alpha = chrome * .85f }
+                    .background(
+                        Brush.verticalGradient(
+                            0f to colors.accent.copy(alpha = .12f),
+                            0.35f to colors.accent.copy(alpha = .05f),
+                            0.72f to Color.Transparent,
+                            1f to Color.Transparent
+                        )
+                    )
+            )
         }
     Column(Modifier.fillMaxSize()
         .graphicsLayer {
@@ -390,7 +381,7 @@ internal fun Player(
         Row(Modifier.fillMaxWidth().height(58.dp).then(modifier).then(chromeLayer).padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
             Box(Modifier.background(colors.elevated, CircleShape)) {
-                Glyph(Icons.Default.KeyboardArrowDown, stringResource(R.string.collapse_player), colors.ink, back)
+                Glyph(Icons.Rounded.KeyboardArrowDown, stringResource(R.string.collapse_player), colors.ink, back)
             }
             if (canPlayVideo) {
                 Row(
@@ -974,10 +965,10 @@ private fun SidePlaybackButton(width: Dp, height: Dp, previous: Boolean, colors:
     val shape = CircleShape
     val fill = colors.ink.copy(alpha = if (readableOn(colors.surface) == Color.White) .11f else .08f)
     val icon = when {
-        isPodcast && previous -> Icons.Default.Replay10
-        isPodcast -> Icons.Default.Forward30
-        previous -> Icons.Default.SkipPrevious
-        else -> Icons.Default.SkipNext
+        isPodcast && previous -> Icons.Rounded.Replay10
+        isPodcast -> Icons.Rounded.Forward30
+        previous -> Icons.Rounded.SkipPrevious
+        else -> Icons.Rounded.SkipNext
     }
     val label = stringResource(
         when {

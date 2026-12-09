@@ -2,19 +2,10 @@ package com.resonance.music
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.SerialName
-import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import org.json.JSONArray
 import java.util.concurrent.TimeUnit
-
-@Serializable
-private data class GitHubReleaseDto(
-    @SerialName("tag_name") val tagName: String = "",
-    @SerialName("html_url") val htmlUrl: String = "",
-    val name: String = ""
-)
 
 internal sealed interface UpdateCheckResult {
     data class UpdateAvailable(val tag: String, val url: String) : UpdateCheckResult
@@ -24,10 +15,9 @@ internal sealed interface UpdateCheckResult {
 
 internal object UpdateChecker {
     private const val RELEASES_URL = "https://api.github.com/repos/felipecastro009/pulse-music/releases?per_page=1"
-    private val json = Json { ignoreUnknownKeys = true }
     private val http = OkHttpClient.Builder()
-        .connectTimeout(8, TimeUnit.SECONDS)
-        .readTimeout(10, TimeUnit.SECONDS)
+        .connectTimeout(10, TimeUnit.SECONDS)
+        .readTimeout(12, TimeUnit.SECONDS)
         .build()
 
     suspend fun checkLatest(currentVersion: String = BuildConfig.VERSION_NAME): UpdateCheckResult =
@@ -40,13 +30,16 @@ internal object UpdateChecker {
                     .build()
                 http.newCall(req).execute().use { resp ->
                     if (!resp.isSuccessful) return@runCatching UpdateCheckResult.Error
-                    val body = resp.body?.string().orEmpty()
-                    val latest = json.decodeFromString<List<GitHubReleaseDto>>(body).firstOrNull()
-                        ?: return@runCatching UpdateCheckResult.UpToDate(currentVersion)
-                    val cleanTag = latest.tagName.removePrefix("v").trim()
+                    val body = resp.body.string()
+                    val arr = JSONArray(body)
+                    if (arr.length() == 0) return@runCatching UpdateCheckResult.UpToDate(currentVersion)
+                    val latest = arr.getJSONObject(0)
+                    val tagName = latest.optString("tag_name", "").trim()
+                    val htmlUrl = latest.optString("html_url", "https://github.com/felipecastro009/pulse-music/releases").trim()
+                    val cleanTag = tagName.removePrefix("v").trim()
                     val cleanCurrent = currentVersion.removePrefix("v").trim()
                     if (cleanTag.isNotBlank() && isNewerVersion(cleanTag, cleanCurrent)) {
-                        UpdateCheckResult.UpdateAvailable(latest.tagName, latest.htmlUrl)
+                        UpdateCheckResult.UpdateAvailable(tagName, htmlUrl)
                     } else {
                         UpdateCheckResult.UpToDate(currentVersion)
                     }

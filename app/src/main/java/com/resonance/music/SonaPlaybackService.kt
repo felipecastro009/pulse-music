@@ -3,25 +3,39 @@ package com.resonance.music
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.ForwardingPlayer
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.DefaultMediaNotificationProvider
+import androidx.media3.session.LibraryResult
+import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
-import androidx.media3.session.MediaSessionService
+import com.google.common.collect.ImmutableList
+import com.google.common.util.concurrent.Futures
+import com.google.common.util.concurrent.ListenableFuture
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 
 /**
  * Shared bridge between [Media3Transport] / [MusicModel] and [SonaPlaybackService].
- * Keeps a single ExoPlayer instance so notification, lock screen, Bluetooth, and in-app UI stay in lockstep.
+ * Keeps a single ExoPlayer instance so notification, lock screen, Bluetooth, Widget, Android Auto, and UI stay in lockstep.
  */
 internal object PlaybackServiceBridge {
     @Volatile var onSkipNext: (() -> Unit)? = null
     @Volatile var onSkipPrevious: (() -> Unit)? = null
     @Volatile var onSetPlaying: ((Boolean) -> Unit)? = null
+    @Volatile var onPlayTrackById: ((String) -> Unit)? = null
     @Volatile private var sharedPlayer: ExoPlayer? = null
 
     fun player(context: Context): ExoPlayer {
@@ -50,8 +64,16 @@ internal object PlaybackServiceBridge {
 }
 
 @OptIn(UnstableApi::class)
-class SonaPlaybackService : MediaSessionService() {
-    private var mediaSession: MediaSession? = null
+class SonaPlaybackService : MediaLibraryService() {
+    private var mediaLibrarySession: MediaLibrarySession? = null
+    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    companion object {
+        private const val ROOT_ID = "pulse_root"
+        private const val FAVORITES_ID = "pulse_favorites"
+        private const val RECENT_ID = "pulse_recent"
+        private const val DOWNLOADS_ID = "pulse_downloads"
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -118,7 +140,7 @@ class SonaPlaybackService : MediaSessionService() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val callback = object : MediaSession.Callback {
+        val callback = object : MediaLibrarySession.Callback {
             override fun onConnect(
                 session: MediaSession,
                 controller: MediaSession.ControllerInfo
@@ -132,34 +154,132 @@ class SonaPlaybackService : MediaSessionService() {
                 }
                 val baseCommands = MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS
                 val restricted = if (isSelf) baseCommands else baseCommands.buildUpon()
-                    .remove(Player.COMMAND_SET_MEDIA_ITEM)
                     .remove(Player.COMMAND_CHANGE_MEDIA_ITEMS)
                     .remove(Player.COMMAND_SET_PLAYLIST_METADATA)
                     .build()
+                val sessionCommands = MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS
                 return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
+                    .setAvailableSessionCommands(sessionCommands)
                     .setAvailablePlayerCommands(restricted)
                     .build()
             }
+
+            override fun onGetLibraryRoot(
+                session: MediaLibrarySession,
+                browser: MediaSession.ControllerInfo,
+                params: LibraryParams?
+            ): ListenableFuture<LibraryResult<MediaItem>> {
+                val root = MediaItem.Builder()
+                    .setMediaId(ROOT_ID)
+                    .setMediaMetadata(
+                        MediaMetadata.Builder()
+                            .setTitle("Pulse Music")
+                            .setIsBrowsable(true)
+                            .setIsPlayable(false)
+                            .setMediaType(MediaMetadata.MEDIA_TYPE_FOLDER_MIXED)
+                            .build()
+                    )
+                    .build()
+                return Futures.immediateFuture(LibraryResult.ofItem(root, params))
+            }
+
+            override fun onGetChildren(
+                session: MediaLibrarySession,
+                browser: MediaSession.ControllerInfo,
+                parentId: String,
+                page: Int,
+                pageSize: Int,
+                params: LibraryParams?
+            ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> {
+                if (parentId == ROOT_ID) {
+                    val folders = ImmutableList.of(
+                        browsableFolder(FAVORITES_ID, getString(R.string.favorites), MediaMetadata.MEDIA_TYPE_FOLDER_PLAYLISTS),
+                        browsableFolder(RECENT_ID, getString(R.string.home_quick_grid), MediaMetadata.MEDIA_TYPE_FOLDER_ALBUMS),
+                        browsableFolder(DOWNLOADS_ID, getString(R.string.downloads), MediaMetadata.MEDIA_TYPE_FOLDER_PLAYLISTS)
+                    )
+                    return Futures.immediateFuture(LibraryResult.ofItemList(folders, params))
+                }
+                val future = com.google.common.util.concurrent.SettableFuture.create<LibraryResult<ImmutableList<MediaItem>>>()
+                serviceScope.launch {
+                    val items = runCatching {
+                        val dao = LocalLibrary.get(applicationContext, emptySet()).dao()
+                        val tracks: List<Track> = when (parentId) {
+                            FAVORITES_ID -> dao.favorites().first().mapNotNull { it.snapshot?.let(::libraryTrack) }
+                            RECENT_ID -> dao.history().first().map { libraryTrack(it.snapshot) }
+                            DOWNLOADS_ID -> OfflineDownloadManager(applicationContext).tracks.value
+                            else -> emptyList()
+                        }
+                        tracks.take(40).map { toAutoMediaItem(it) }
+                    }.getOrDefault(emptyList())
+                    future.set(LibraryResult.ofItemList(ImmutableList.copyOf(items), params))
+                }
+                return future
+            }
+
+            override fun onAddMediaItems(
+                mediaSession: MediaSession,
+                controller: MediaSession.ControllerInfo,
+                mediaItems: MutableList<MediaItem>
+            ): ListenableFuture<MutableList<MediaItem>> {
+                val firstId = mediaItems.firstOrNull()?.mediaId
+                if (!firstId.isNullOrBlank()) {
+                    PlaybackServiceBridge.onPlayTrackById?.invoke(firstId)
+                }
+                return Futures.immediateFuture(mediaItems)
+            }
         }
 
-        mediaSession = MediaSession.Builder(this, forwarding)
+        mediaLibrarySession = MediaLibrarySession.Builder(this, forwarding, callback)
             .setSessionActivity(contentIntent)
-            .setCallback(callback)
             .build()
     }
 
-    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = mediaSession
+    private fun browsableFolder(id: String, title: String, type: Int): MediaItem =
+        MediaItem.Builder()
+            .setMediaId(id)
+            .setMediaMetadata(
+                MediaMetadata.Builder()
+                    .setTitle(title)
+                    .setIsBrowsable(true)
+                    .setIsPlayable(false)
+                    .setMediaType(type)
+                    .build()
+            )
+            .build()
+
+    private fun toAutoMediaItem(track: Track): MediaItem =
+        MediaItem.Builder()
+            .setMediaId(track.id)
+            .setMediaMetadata(
+                MediaMetadata.Builder()
+                    .setTitle(track.title)
+                    .setArtist(track.artistLabel)
+                    .setAlbumTitle(track.record.name)
+                    .setIsBrowsable(false)
+                    .setIsPlayable(true)
+                    .setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC)
+                    .apply {
+                        track.record.artworkUrl?.takeIf { it.startsWith("https://") }?.let {
+                            setArtworkUri(Uri.parse(preferredArtworkUrl(it, 544)))
+                        }
+                    }
+                    .build()
+            )
+            .build()
+
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? = mediaLibrarySession
 
     override fun onTaskRemoved(rootIntent: Intent?) {
-        val player = mediaSession?.player
+        val player = mediaLibrarySession?.player
         if (player == null || !player.playWhenReady || player.mediaItemCount == 0) {
             stopSelf()
         }
     }
 
     override fun onDestroy() {
-        mediaSession?.release()
-        mediaSession = null
+        serviceScope.cancel()
+        mediaLibrarySession?.release()
+        mediaLibrarySession = null
         super.onDestroy()
     }
 }

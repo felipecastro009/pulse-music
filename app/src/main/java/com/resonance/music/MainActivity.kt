@@ -30,6 +30,14 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.LibraryMusic
+import androidx.compose.material.icons.outlined.Podcasts
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.LibraryMusic
+import androidx.compose.material.icons.rounded.Podcasts
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -173,7 +181,8 @@ class MainActivity : ComponentActivity() {
 }
 
 private val tabs = listOf(R.string.nav_home, R.string.nav_podcasts, R.string.nav_search, R.string.nav_library)
-private val tabIcons = listOf(Icons.Default.Home, Icons.Default.Podcasts, Icons.Default.Search, Icons.Default.LibraryMusic)
+private val tabIconsOutlined = listOf(Icons.Outlined.Home, Icons.Outlined.Podcasts, Icons.Outlined.Search, Icons.Outlined.LibraryMusic)
+private val tabIconsSelected = listOf(Icons.Rounded.Home, Icons.Rounded.Podcasts, Icons.Rounded.Search, Icons.Rounded.LibraryMusic)
 
 @Composable
 private fun MusicApp(model: MusicModel, window: Window, fixture: String?, continuityMode: ContinuityMode) {
@@ -413,8 +422,8 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
             val sharedControl = p > 0f && p < 1f && fromControl != null && toControl != null
             val sculptedCorner by animateDpAsState(if (playback.playing) 19.dp else 34.dp,
                 MotionSystem.spatialSpec(), label = " botão compartilhado")
-            val emphasizedEnter = remember { CubicBezierEasing(0.05f, 0.7f, 0.1f, 1.0f) }
-            val emphasizedExit = remember { CubicBezierEasing(0.3f, 0.0f, 0.8f, 0.15f) }
+            val emphasizedEnter = remember { CubicBezierEasing(0.23f, 1f, 0.32f, 1f) }
+            val emphasizedExit = remember { CubicBezierEasing(0.23f, 1f, 0.32f, 1f) }
             Box(Modifier.fillMaxSize().onGloballyPositioned { rootOffset = it.positionInRoot() }) {
                 Box(Modifier.fillMaxSize().then(
                     if (p >= .90f) Modifier.clearAndSetSemantics { hideFromAccessibility() } else Modifier
@@ -441,18 +450,14 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                                 when {
                                     MotionSystem.reducedMotion() -> EnterTransition.None
                                     isOverlayRoute(target) ->
-                                        slideInVertically(tween(280, easing = emphasizedEnter)) { it / 4 } +
-                                            fadeIn(tween(200, easing = emphasizedEnter))
+                                        slideInVertically(tween(240, easing = emphasizedEnter)) { it / 4 } +
+                                            fadeIn(tween(180, easing = emphasizedEnter))
                                     isUtilitySheetRoute(target) ->
-                                        slideInHorizontally(tween(300, easing = emphasizedEnter)) { it }
-                                    srcTab != null && dstTab != null -> {
-                                        val dir = if (dstTab >= srcTab) 1 else -1
-                                        slideInHorizontally(tween(260, easing = emphasizedEnter)) { dir * (it / 10) } +
-                                            fadeIn(tween(220, easing = emphasizedEnter))
-                                    }
+                                        slideInHorizontally(tween(240, easing = emphasizedEnter)) { it }
+                                    srcTab != null && dstTab != null -> EnterTransition.None
                                     else ->
-                                        slideInHorizontally(tween(280, easing = emphasizedEnter)) { (it * 0.28f).roundToInt() } +
-                                            fadeIn(tween(200, easing = emphasizedEnter))
+                                        slideInHorizontally(tween(240, easing = emphasizedEnter)) { (it * 0.24f).roundToInt() } +
+                                            fadeIn(tween(180, easing = emphasizedEnter))
                                 }
                             },
                             exitTransition = {
@@ -465,16 +470,12 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                                     isOverlayRoute(target) ->
                                         ExitTransition.KeepUntilTransitionsFinished
                                     isUtilitySheetRoute(target) ->
-                                        slideOutHorizontally(tween(300, easing = emphasizedEnter)) { -it / 6 } +
-                                            fadeOut(tween(300, easing = LinearEasing), targetAlpha = 0.88f)
-                                    srcTab != null && dstTab != null -> {
-                                        val dir = if (dstTab >= srcTab) -1 else 1
-                                        slideOutHorizontally(tween(240, easing = emphasizedEnter)) { dir * (it / 12) } +
-                                            fadeOut(tween(180))
-                                    }
+                                        slideOutHorizontally(tween(240, easing = emphasizedEnter)) { -it / 6 } +
+                                            fadeOut(tween(240, easing = LinearEasing), targetAlpha = 0.88f)
+                                    srcTab != null && dstTab != null -> ExitTransition.None
                                     else ->
-                                        slideOutHorizontally(tween(260, easing = emphasizedEnter)) { -(it * 0.10f).roundToInt() } +
-                                            fadeOut(tween(220, easing = FastOutSlowInEasing), targetAlpha = 0.86f)
+                                        slideOutHorizontally(tween(200, easing = emphasizedExit)) { -(it * 0.08f).roundToInt() } +
+                                            fadeOut(tween(180, easing = emphasizedExit), targetAlpha = 0.88f)
                                 }
                             },
                             popEnterTransition = {
@@ -485,18 +486,14 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                                 when {
                                     MotionSystem.reducedMotion() -> EnterTransition.None
                                     isOverlayRoute(source) ->
-                                        fadeIn(tween(180, easing = emphasizedEnter))
+                                        fadeIn(tween(160, easing = emphasizedEnter))
                                     isUtilitySheetRoute(source) ->
-                                        slideInHorizontally(tween(260, easing = emphasizedEnter)) { -it / 6 } +
-                                            fadeIn(tween(240, easing = LinearEasing), initialAlpha = 0.88f)
-                                    srcTab != null && dstTab != null -> {
-                                        val dir = if (dstTab >= srcTab) 1 else -1
-                                        slideInHorizontally(tween(260, easing = emphasizedEnter)) { dir * (it / 10) } +
-                                            fadeIn(tween(220, easing = emphasizedEnter))
-                                    }
+                                        slideInHorizontally(tween(200, easing = emphasizedEnter)) { -it / 6 } +
+                                            fadeIn(tween(180, easing = LinearEasing), initialAlpha = 0.88f)
+                                    srcTab != null && dstTab != null -> EnterTransition.None
                                     else ->
-                                        slideInHorizontally(tween(260, easing = emphasizedEnter)) { -(it * 0.10f).roundToInt() } +
-                                            fadeIn(tween(200, easing = emphasizedEnter), initialAlpha = 0.86f)
+                                        slideInHorizontally(tween(200, easing = emphasizedEnter)) { -(it * 0.08f).roundToInt() } +
+                                            fadeIn(tween(180, easing = emphasizedEnter), initialAlpha = 0.88f)
                                 }
                             },
                             popExitTransition = {
@@ -507,18 +504,14 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                                 when {
                                     MotionSystem.reducedMotion() -> ExitTransition.None
                                     isOverlayRoute(source) ->
-                                        slideOutVertically(tween(220, easing = emphasizedExit)) { it / 4 } +
-                                            fadeOut(tween(180))
+                                        slideOutVertically(tween(180, easing = emphasizedExit)) { it / 4 } +
+                                            fadeOut(tween(150))
                                     isUtilitySheetRoute(source) ->
-                                        slideOutHorizontally(tween(260, easing = emphasizedEnter)) { it }
-                                    srcTab != null && dstTab != null -> {
-                                        val dir = if (dstTab >= srcTab) -1 else 1
-                                        slideOutHorizontally(tween(240, easing = emphasizedEnter)) { dir * (it / 12) } +
-                                            fadeOut(tween(180))
-                                    }
+                                        slideOutHorizontally(tween(190, easing = emphasizedExit)) { it }
+                                    srcTab != null && dstTab != null -> ExitTransition.None
                                     else ->
-                                        slideOutHorizontally(tween(240, easing = emphasizedEnter)) { (it * 0.24f).roundToInt() } +
-                                            fadeOut(tween(180))
+                                        slideOutHorizontally(tween(180, easing = emphasizedExit)) { (it * 0.20f).roundToInt() } +
+                                            fadeOut(tween(150))
                                 }
                             }
                         ) {
@@ -929,6 +922,8 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                                 val equalizerPreset by model.equalizerPreset.collectAsStateWithLifecycle()
                                 val skipSilence by model.skipSilence.collectAsStateWithLifecycle()
                                 val normalizeLoudness by model.normalizeLoudness.collectAsStateWithLifecycle()
+                                val crossfadeSeconds by model.crossfadeSeconds.collectAsStateWithLifecycle()
+                                val offlineOnlyMode by model.offlineOnlyMode.collectAsStateWithLifecycle()
                                 AppLanguages.Settings(
                                     activity = activity,
                                     back = back,
@@ -953,6 +948,10 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                                     setSkipSilence = model::setSkipSilence,
                                     normalizeLoudness = normalizeLoudness,
                                     setNormalizeLoudness = model::setNormalizeLoudness,
+                                    crossfadeSeconds = crossfadeSeconds,
+                                    setCrossfadeSeconds = model::setCrossfadeSeconds,
+                                    offlineOnlyMode = offlineOnlyMode,
+                                    setOfflineOnlyMode = model::setOfflineOnlyMode,
                                     clearCache = model::clearCaches,
                                     offlineCount = offlineIds.size,
                                     offlineBytes = offlineBytes,
@@ -1210,10 +1209,10 @@ internal fun FloatingNavigation(
             layout(placeable.width, placeable.height) { placeable.place(0, 0) }
         }.testTag("floating-navigation")
             .clip(pillShape)
-            .tonalTranslucency(lerp(surface, ink, .045f), surface, continuity.navigationOpacity, tonalVeil = !continuity.floatingGlass, pill = true)
+            .tonalTranslucency(lerp(surface, ink, .04f), surface, continuity.navigationOpacity.coerceAtLeast(.94f), tonalVeil = !continuity.floatingGlass, pill = true)
             .border(
-                1.dp,
-                Brush.verticalGradient(listOf(ink.copy(alpha = .14f), ink.copy(alpha = .04f))),
+                0.75.dp,
+                Brush.verticalGradient(listOf(ink.copy(alpha = .14f), ink.copy(alpha = .06f))),
                 pillShape
             )
             .pointerInput(enabled, tabs.size) {
@@ -1277,15 +1276,10 @@ internal fun FloatingNavigation(
                         if (index != selected) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                         onSelect(index)
                     })
-                val iconScale by animateFloatAsState(
-                    targetValue = if (isSelected && !MotionSystem.reducedMotion()) 1.10f else 1f,
-                    animationSpec = if (MotionSystem.reducedMotion()) snap() else MotionSystem.tactile(),
-                    label = "tab-icon-scale"
-                )
                 Column(target.padding(horizontal = 4.dp, vertical = 5.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically)) {
-                    Icon(tabIcons[index], null, Modifier.size(19.dp).graphicsLayer { scaleX = iconScale; scaleY = iconScale }, tint)
+                    Icon(if (isSelected) tabIconsSelected[index] else tabIconsOutlined[index], null, Modifier.size(20.dp), tint)
                     Text(stringResource(title), color = tint,
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,

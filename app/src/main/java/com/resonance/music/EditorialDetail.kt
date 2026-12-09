@@ -30,12 +30,12 @@ internal val LocalEditorialTones = compositionLocalOf<(Tones) -> Unit> { {} }
 @Composable
 internal fun adaptiveEditorialTitleStyle(title: String, artist: Boolean): androidx.compose.ui.text.TextStyle {
     val base = MaterialTheme.typography.headlineLarge
-    if (artist) return base
+    if (artist) return base.copy(fontSize = 32.sp, lineHeight = 36.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.64).sp)
     val len = title.trim().length
     return when {
-        len <= 16 -> base.copy(fontSize = 34.sp, lineHeight = 38.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.4).sp)
-        len <= 28 -> base.copy(fontSize = 28.sp, lineHeight = 33.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.2).sp)
-        else -> base.copy(fontSize = 23.sp, lineHeight = 28.sp, fontWeight = FontWeight.Bold)
+        len <= 16 -> base.copy(fontSize = 36.sp, lineHeight = 40.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.9).sp)
+        len <= 28 -> base.copy(fontSize = 30.sp, lineHeight = 34.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.6).sp)
+        else -> base.copy(fontSize = 24.sp, lineHeight = 29.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.4).sp)
     }
 }
 
@@ -58,7 +58,11 @@ internal fun EditorialDetail(
     val heroStyle = adaptiveEditorialTitleStyle(title, artist)
     CompositionLocalProvider(LocalSurfaceContinuity provides edge) {
         Box(Modifier.fillMaxSize().background(
-            Brush.verticalGradient(0f to colors.surface, .58f to lerp(colors.surface, colors.container, .42f), 1f to colors.surface)
+            Brush.verticalGradient(
+                0f to lerp(colors.surface, colors.accent, .14f),
+                .45f to lerp(colors.surface, colors.container, .52f),
+                1f to colors.surface
+            )
         )) {
             LazyColumn(
                 Modifier.fillMaxSize().scrollAwareContinuity(list, DetailHeaderHeight, collapsingHeader = header),

@@ -20,22 +20,23 @@ private val Outfit = FontFamily((100..900 step 100).map { axisWeight ->
     )
 })
 
-private fun outfit(size: Int, lineHeight: Int, weight: FontWeight, tabular: Boolean = false) =
+private fun outfit(size: Int, lineHeight: Int, weight: FontWeight, tabular: Boolean = false, tightTracking: Boolean = false) =
     TextStyle(
         fontSize = size.sp,
         lineHeight = lineHeight.sp,
         fontWeight = weight,
+        letterSpacing = if (tightTracking) (-0.02f * size).sp else androidx.compose.ui.unit.TextUnit.Unspecified,
         fontFeatureSettings = if (tabular) "tnum" else null
     )
 
 internal val ResonanceTypography = Typography(
     fontFamily = Outfit,
-    displayLarge = outfit(44, 50, FontWeight.Bold),
-    displayMedium = outfit(38, 44, FontWeight.Bold),
-    displaySmall = outfit(36, 42, FontWeight.Bold),
-    headlineLarge = outfit(32, 38, FontWeight.Bold),
-    headlineMedium = outfit(28, 34, FontWeight.SemiBold),
-    headlineSmall = outfit(22, 28, FontWeight.Medium),
+    displayLarge = outfit(44, 50, FontWeight.Bold, tightTracking = true),
+    displayMedium = outfit(38, 44, FontWeight.Bold, tightTracking = true),
+    displaySmall = outfit(36, 42, FontWeight.Bold, tightTracking = true),
+    headlineLarge = outfit(32, 38, FontWeight.Bold, tightTracking = true),
+    headlineMedium = outfit(28, 34, FontWeight.SemiBold, tightTracking = true),
+    headlineSmall = outfit(22, 28, FontWeight.SemiBold, tightTracking = true),
     titleLarge = outfit(18, 24, FontWeight.Medium),
     titleMedium = outfit(16, 22, FontWeight.Medium),
     titleSmall = outfit(14, 20, FontWeight.Medium),

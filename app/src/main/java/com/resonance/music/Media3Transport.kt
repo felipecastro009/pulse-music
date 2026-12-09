@@ -203,6 +203,7 @@ internal class Media3Transport(context: Context) : AudioTransport {
     override fun pause() = player.pause()
     override fun seekTo(ms: Long) = player.seekTo(ms)
     override fun setSpeed(speed: Float) { player.setPlaybackSpeed(speed.coerceIn(0.5f, 3f)) }
+    override fun setVolume(volume: Float) { player.volume = volume.coerceIn(0f, 1f) }
 
     override fun release() {
         player.removeListener(listener)

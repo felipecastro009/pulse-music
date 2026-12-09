@@ -355,4 +355,24 @@
     <string name="pulse_mix_afternoon">Nachmittags-Mix</string>
     <string name="pulse_mix_evening">Abend-Mix</string>
     <string name="play_short">Abspielen</string>
+    <string name="done">Fertig</string>
+    <string name="offline_download_all">Alle offline herunterladen</string>
+    <string name="offline_all_downloaded">Alle Titel offline verfügbar</string>
+    <string name="settings_crossfade">Crossfade</string>
+    <string name="settings_crossfade_desc">Sanfter Lautstärkeübergang zwischen Titeln</string>
+    <string name="settings_offline_only">Offline-Modus</string>
+    <string name="settings_offline_only_desc">Nur heruntergeladene Titel ohne Datenverbrauch abspielen</string>
+    <string name="library_offline_only_banner">Offline-Modus aktiv · Nur heruntergeladene Titel werden abgespielt</string>
+    <string name="spotify_import_title">Aus Spotify importieren</string>
+    <string name="spotify_import_card_subtitle">Öffentlichen Playlist-Link einfügen, um sie in Pulse zu laden</string>
+    <string name="spotify_import_desc">Füge den Link einer öffentlichen Spotify-Playlist ein. Pulse sucht jeden Titel auf YouTube Music und speichert sie in deiner Mediathek.</string>
+    <string name="spotify_import_hint">Spotify-Playlist-Link</string>
+    <string name="spotify_import_action">Importieren</string>
+    <string name="spotify_import_loading">Spotify-Playlist wird gelesen…</string>
+    <string name="spotify_import_progress">Importiere „%1$s“ · %2$d von %3$d</string>
+    <string name="spotify_import_success">%1$d von %2$d Titeln in „%3$s“ importiert</string>
+    <string name="spotify_import_error_url">Ungültiger Spotify-Playlist-Link.</string>
+    <string name="spotify_import_error_fetch">Playlist konnte nicht geladen werden. Stelle sicher, dass sie öffentlich ist.</string>
+    <string name="spotify_import_error_empty">Diese Playlist enthält keine sichtbaren Titel.</string>
+    <string name="spotify_import_error_matches">Keine passenden Titel auf YouTube Music gefunden.</string>
 </resources>

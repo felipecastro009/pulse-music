@@ -197,6 +197,26 @@ class MusicModel @JvmOverloads constructor(
         transport?.setAudioEffects(_equalizerPreset.value, enabled)
     }
 
+    private val _crossfadeSeconds = MutableStateFlow(homePreferences.getInt("crossfade_seconds", 0).coerceIn(0, 12))
+    val crossfadeSeconds = _crossfadeSeconds.asStateFlow()
+
+    fun setCrossfadeSeconds(seconds: Int) {
+        val clamped = seconds.coerceIn(0, 12)
+        if (clamped == _crossfadeSeconds.value) return
+        homePreferences.edit().putInt("crossfade_seconds", clamped).apply()
+        _crossfadeSeconds.value = clamped
+        (engine as? TransportPlaybackEngine)?.crossfadeSeconds = clamped
+    }
+
+    private val _offlineOnlyMode = MutableStateFlow(homePreferences.getBoolean("offline_only_mode", false))
+    val offlineOnlyMode = _offlineOnlyMode.asStateFlow()
+
+    fun setOfflineOnlyMode(enabled: Boolean) {
+        if (enabled == _offlineOnlyMode.value) return
+        homePreferences.edit().putBoolean("offline_only_mode", enabled).apply()
+        _offlineOnlyMode.value = enabled
+    }
+
     private val _currentAudioInfo = MutableStateFlow<AudioStreamInfo?>(null)
     internal val currentAudioInfo = _currentAudioInfo.asStateFlow()
 
@@ -414,6 +434,9 @@ class MusicModel @JvmOverloads constructor(
                 if (local != null) {
                     _currentAudioInfo.value = AudioStreamInfo("M4A", 0, isOffline = true)
                     local
+                } else if (_offlineOnlyMode.value) {
+                    _currentAudioInfo.value = null
+                    null
                 } else if (track.id.startsWith(YTM_PREFIX)) {
                     val fmt = ytm?.streamFormat(track, _audioQuality.value)
                     if (fmt != null) {
@@ -433,7 +456,7 @@ class MusicModel @JvmOverloads constructor(
                     _currentAudioInfo.value = AudioStreamInfo("LOCAL", 0, isOffline = true)
                     resolveLocalAudioUri(application.filesDir, track.id)
                 }
-            }
+            }.also { it.crossfadeSeconds = _crossfadeSeconds.value }
         } ?: queue
     }
 
@@ -453,6 +476,14 @@ class MusicModel @JvmOverloads constructor(
             PlaybackServiceBridge.onSkipPrevious = { previous() }
             PlaybackServiceBridge.onSetPlaying = { wantPlay ->
                 if (playback.value.playing != wantPlay) toggle()
+            }
+            PlaybackServiceBridge.onPlayTrackById = { trackId ->
+                viewModelScope.launch {
+                    val pool = (offlineTracks.value + savedTracks.value + listeningHistory.value + catalog.tracks)
+                        .distinctBy(Track::id)
+                    val target = pool.firstOrNull { it.id == trackId } ?: return@launch
+                    play(pool, target)
+                }
             }
         }
         viewModelScope.launch {
@@ -798,6 +829,39 @@ class MusicModel @JvmOverloads constructor(
         }
     }
 
+    internal suspend fun importSpotifyPlaylist(
+        url: String,
+        onProgress: (done: Int, total: Int, playlistName: String) -> Unit = { _, _, _ -> }
+    ): SpotifyImportResult {
+        val (payload, err) = SpotifyPlaylistImporter.fetchPlaylist(url)
+        if (err != null || payload == null) return SpotifyImportResult(error = err ?: SpotifyImportError.FetchFailed)
+        val total = payload.tracks.size
+        onProgress(0, total, payload.name)
+        val matched = mutableListOf<Track>()
+        val source = ytm
+        payload.tracks.forEachIndexed { index, ref ->
+            val query = "${ref.title} ${ref.artist}".trim()
+            val found = if (source != null) {
+                (source.searchTracks(query) as? CatalogResult.Success)?.items?.firstOrNull()
+            } else {
+                catalog.tracks.firstOrNull {
+                    it.title.contains(ref.title, ignoreCase = true) ||
+                        (ref.artist.isNotBlank() && it.artistLabel.contains(ref.artist, ignoreCase = true))
+                }
+            }
+            if (found != null) matched += found
+            onProgress(index + 1, total, payload.name)
+        }
+        if (matched.isEmpty()) {
+            return SpotifyImportResult(playlistName = payload.name, matchedCount = 0, totalCount = total, error = SpotifyImportError.NoMatches)
+        }
+        val id = library.insertPlaylist(LocalPlaylist(name = payload.name))
+        matched.forEach { track ->
+            library.addEntry(LocalPlaylistEntry(playlistId = id, snapshot = track.librarySnapshot()))
+        }
+        return SpotifyImportResult(playlistName = payload.name, matchedCount = matched.size, totalCount = total)
+    }
+
     fun removePlaylistEntry(playlistId: Long, entryId: Long) {
         viewModelScope.launch { library.removeEntry(playlistId, entryId) }
     }
@@ -819,6 +883,21 @@ class MusicModel @JvmOverloads constructor(
                 offlineDownloads.download(track) { t ->
                     if (t.id.startsWith(YTM_PREFIX)) ytm?.streamUrl(t) else null
                 }
+            }
+        }
+    }
+
+    fun downloadTracks(tracks: List<Track>) {
+        if (tracks.isEmpty()) return
+        if (!realPlayback) {
+            val ids = tracks.filter(Track::available).map(Track::id).toSet()
+            _downloaded.update { it + ids }
+            preferences.edit().putStringSet("simulated-downloads", _downloaded.value).apply()
+            return
+        }
+        viewModelScope.launch {
+            offlineDownloads.downloadAll(tracks) { t ->
+                if (t.id.startsWith(YTM_PREFIX)) ytm?.streamUrl(t) else null
             }
         }
     }

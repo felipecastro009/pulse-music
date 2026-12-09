@@ -2,6 +2,27 @@
 
 All notable changes to **Pulse Music** are documented here.
 
+## [v0.6-alpha] — 2026-12-09
+
+### Added
+- **Spotify Public Playlist Importer (`SpotifyPlaylistImporter`):** paste any public Spotify playlist link in **Library → Import from Spotify** to match tracks on YouTube Music and save them directly as a local playlist — zero Spotify API keys or OAuth required.
+- **Batch Offline Downloads & Offline-Only Mode:** download entire albums and playlists with a single tap from the editorial action bar (with live progress ring and `OFFLINE` track pills), plus a new **Settings → Offline mode** switch that restricts playback strictly to local files.
+- **Audio Crossfade (`TransportPlaybackEngine`):** configurable smooth volume crossfade (`Off` / `3 s` / `5 s` / `8 s`) between consecutive tracks in **Settings → Playback & Audio**.
+- **Browsable Android Auto Library (`SonaPlaybackService`):** upgraded to `MediaLibraryService` exposing browsable *Favorites*, *Recent*, and *Downloads* folders on Android Auto head units.
+
+### Changed
+- **Premium Visual Finish (Design Engineering Pass):**
+  - Unified `PulseChip` (`38dp` pill with high-contrast active state and tactile press) across Home, Podcasts, Library, and Settings.
+  - Redesigned `SpotifyStationCard` to `152×152dp` full-bleed artwork with frosted `R1 · RÁDIO` badge.
+  - Upgraded Album, Playlist, and Artist screens with deeper tonal backdrop washes, `-0.025em` editorial display tracking, frosted back button, hairline track cards, and `OFFLINE` monospace badges.
+  - Replaced oversized empty card in Podcasts *Popular Shows*, removed duplicate Settings subtitles, themed Material 3 `Switch` controls, upgraded Bottom Nav to `Icons.Outlined`/`Icons.Rounded`, raised floating nav veil to `0.94f`, and fixed Portuguese `"0 faixas"` plural.
+- **Motion Discipline (`emilkowalski/skills`):** instant sibling tab switches (`EnterTransition.None`), asymmetric `--ease-out` screen transitions (`240ms` enter / `180–190ms` exit), and removed the 14s infinite breathing halo loop in the Player.
+- **100% Localization Parity (7 languages):** all new strings translated across EN, PT-BR, PT-PT, ES, FR, DE, and IT.
+
+### Fixed
+- **R8 Release Update Checker:** replaced `kotlinx.serialization` private DTO in `UpdateChecker` with R8-safe `org.json.JSONArray` and added ProGuard `@Serializable` keep rule.
+- **Google Account Label:** removed `(debug)` suffix from `ytm_account` across all 7 languages.
+
 ## [v0.5-alpha] — 2026-12-09
 
 ### Added
