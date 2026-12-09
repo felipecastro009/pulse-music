@@ -1,7 +1,0 @@
-02d-expansao-parcial
-02e-reversao
-02f-cancelamento
-08e-recolhimento-parcial
-02g-recolhido
-01c-mudanca-cromatica
-02i-trocas-rapidas

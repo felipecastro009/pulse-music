@@ -1,39 +1,22 @@
-# Arquitetura
+# Architecture
 
-## Proposta inicial
+Pulse Music is a single-module native Android application written in Kotlin and Jetpack Compose, targeting Android 8.0+ (`minSdk 26`, `targetSdk 36`).
 
-Kotlin + Jetpack Compose + Material 3 Expressive, Gradle wrapper, Kotlin DSL, version catalog. Verificar compatibilidade AGP/Kotlin/JDK/SDK e disponibilidade das APIs atuais antes de fixar versões. Proposta applicationId com.resonance.music, minSdk 26 (reavaliar), target/compile SDK compatíveis instalados; pt-BR. Single activity, edge-to-edge, Navigation Compose, UDF/MVVM, StateFlow, coroutines, lifecycle-aware collection. Inicialmente módulo app com packages core/designsystem, core/motion, core/model, core/data, core/playback, feature/{home,search,library,album,playlist,artist,player,lyrics,queue}; evitar modularização prematura. Repository interfaces e FakeCatalogRepository determinístico; PlaybackController com estado único, fila, shuffle/repeat, posição e eventos; simulação marcada ou Media3 com áudio local autorizado. Coil/imagens locais, extração de paleta com Material Color Utilities ou equivalente, DataStore para preferências, Room só se necessário. Não usar rede no MVP. Futuro: investigar APIs oficiais, termos de uso, reprodução e autenticação antes de integrar YouTube Music; não assumir acesso a catálogo ou áudio. Android Auto em fase posterior via MediaSession, condicionado à reprodução real. Não incluir tokens, cookies, chaves ou arquivos privados.
+## Core layers
 
-## Estado implementado na V3
+| Area | Key files | Responsibility |
+| --- | --- | --- |
+| **App Shell & Navigation** | `MainActivity.kt`, `Onboarding.kt` | Edge-to-edge `NavHost` with directional spring transitions, floating bottom bar, mini-player ↔ full player gesture sheet, and first-run onboarding. |
+| **Design System & Motion** | `Design.kt`, `ResonanceTypography.kt`, `SurfaceContinuity.kt`, `AdaptiveCollapsingHeader.kt` | Direction DJ light/dark palettes, dynamic artwork color extraction (`tones()`), `MotionSystem` (with `reducedMotion()` guards), `ShimmerBox`, `ResonantPMark`, and `PulseLaunchEntrance`. |
+| **Browse, Search & Library** | `Browse.kt`, `HomePersonalization.kt`, `EditorialDetail.kt`, `TrackDetails.kt`, `LocalPlaylistScreen.kt`, `MusicTracks.kt` | Modular Home shelves, stable `R1`–`R6` artist radios, Search & Genre detail screens, full-bleed editorial Album/Artist/Playlist views, and local playlists. |
+| **Player, Queue & Lyrics** | `NowPlaying.kt`, `Lyrics.kt` | Artwork-tinted player, `1:1 ↔ 16:9` video morph + fullscreen, depth push-back Queue (drag-to-reorder, history, recommendations), synced lyrics, and optional Gemini translation. |
+| **Podcasts** | `Podcasts.kt` | Dedicated podcast feed, show pages, resume tracking, playback speed (`1x`–`2x`), and `-10s / +30s` skip controls. |
+| **Playback Engine** | `Playback.kt`, `Media3Transport.kt`, `SonaPlaybackService.kt`, `MusicModel.kt` | Single-source `StateFlow<Playback>`, AndroidX Media3 `ExoPlayer` + `MediaSessionService` foreground playback, and background/notification controls. |
+| **Data & Networking** | `InnerTube.kt`, `YouTubeMusic.kt`, `YouTubeMusicSession.kt`, `YouTubeMusicLogin.kt`, `GeminiAi.kt`, `Catalog.kt` | InnerTube API client, NewPipe stream extraction, optional WebView Google/YTM session cookies (stored strictly on-device), Room local persistence, and optional BYOK Gemini client. |
+| **Settings & i18n** | `AppLanguages.kt`, `res/values*/strings.xml` | Runtime language switcher (`AppLanguages`) with 100% parity across 7 locales (`en`, `pt-BR`, `pt-PT`, `es`, `fr`, `de`, `it`). |
 
-O protótipo Android funciona offline com catálogo fictício, busca local, favoritos e buscas recentes persistidos, fila controlada pelo estado de reprodução simulado e versos fictícios. O `Catalog` fornece dados determinísticos e o `MusicModel` concentra o estado do protótipo, com persistência local via `SharedPreferences`. A V3 refina a interface e o movimento, incluindo as transições do player e da biblioteca. A separação abaixo orienta trabalho futuro. [Handoff da V3](../HANDOFF.md) · [Evidências da V3](../validation/ui-review-v3/REPORT.md)
+## Design principles
 
-## Direção futura aprovada
-
-A separação é de responsabilidades. Os limites de módulos e as assinaturas dos contratos ficam para a fase de definição do domínio.
-
-| Responsabilidade | Fronteira pretendida |
-| --- | --- |
-| Interface e DesignSystem | Apresentar estados e ações do domínio em Compose com os componentes visuais aprovados. |
-| MotionSystem | Coordenar gestos, transições, animações e preferências de movimento. |
-| Domain Models | Representar faixas, artistas, álbuns, playlists, fila e letras com tipos independentes dos provedores. |
-| Catalog Engine | Orquestrar exploração, busca e recomendações sobre o catálogo. |
-| Playback Engine | Gerenciar a sessão de mídia, o transporte, a posição e a fila. |
-| Music Repository | Oferecer contratos para consultar dados musicais e operações de biblioteca, com implementações simuladas e futuras integrações. |
-| Authentication | Gerenciar o estado de autenticação e as sessões necessárias às integrações viáveis. |
-| Persistence | Persistir preferências, biblioteca e outros estados locais definidos pelo domínio. |
-| Network and Cache | Isolar transporte, cache, invalidação e recuperação de falhas. |
-| Lyrics Providers | Consultar letras e normalizar os dados de sincronização para o domínio. |
-
-A interface depende de estados e contratos de domínio. Implementações de repositórios e adaptadores convertem os formatos dos provedores para esses contratos. A substituição futura dos dados simulados por dados reais deve preservar as telas. Os mocks continuam como infraestrutura de desenvolvimento e testes.
-
-A investigação de catálogo, reprodução e autenticação segue o roteiro aprovado, condicionada à viabilidade técnica e às condições de uso do provedor. [Roadmap](ROADMAP.md) · [Referências técnicas](TECHNICAL_REFERENCES.md)
-
-
-## V8 consolidada e continuidade das superfícies
-
-As três abas usam grafos de exploração separados. O AppScaffold identifica o grafo pai do destino atual e restaura a pilha salva ao voltar à aba. Destinos fora desses grafos não recebem a navegação flutuante nem o mini player. O cálculo de visibilidade está em FloatingVisibility.kt.
-
-## V9 · fronteiras e preparação
-
-Consulte [Contratos](PROVIDER_CONTRACTS.md), [Internacionalização](INTERNATIONALIZATION.md), [Cache](CACHE_STRATEGY.md), [Licenciamento](LICENSE_REVIEW.md), [Prism](PRISM_AUDIT.md), [BitChord](BITCHORD_AUDIT.md) e [Proposta V10](V10_PROPOSAL.md). A aprovação externa da V8 e o primeiro provedor permanecem pendentes.
+- **No WebViews for UI:** every screen is native Jetpack Compose (the sole WebView is the optional YouTube Music sign-in flow).
+- **Motion with restraint:** spring physics for spatial transitions, `MotionSystem.reducedMotion()` checked everywhere, and decorative motion paused whenever the app leaves `RESUMED`.
+- **Privacy by default:** no analytics, no hardcoded API keys, and account sessions stay strictly on-device.

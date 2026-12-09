@@ -582,11 +582,7 @@ internal fun Home(open: (String) -> Unit, play: (Record) -> Unit,
                                                 val interaction = remember { MutableInteractionSource() }
                                                 val active = item.track.id == activeTrackId
                                                 val cardTones = if (active) tones(item.track.record.takeIf { it.artworkUrl != null }) else Neutral
-                                                val cardWidth = when {
-                                                    wideRow -> 244.dp
-                                                    isReleases && idx == 0 -> 154.dp
-                                                    else -> 142.dp
-                                                }
+                                                val cardWidth = if (wideRow) 244.dp else 142.dp
                                                 val cardRatio = if (wideRow) 16f / 9f else 1f
                                                 val cardRadius = 16.dp
                                                 Column(
@@ -656,8 +652,7 @@ internal fun Home(open: (String) -> Unit, play: (Record) -> Unit,
                                             }
                                             is RemoteHomeItem.Album -> {
                                                 val interaction = remember { MutableInteractionSource() }
-                                                val leadWidth = if (isReleases && idx == 0) 154.dp else 142.dp
-                                                Column(Modifier.width(leadWidth).tactilePress(interaction, .96f)) {
+                                                Column(Modifier.width(142.dp).tactilePress(interaction, .96f)) {
                                                     Box(
                                                         Modifier.fillMaxWidth().aspectRatio(1f)
                                                             .clip(RoundedCornerShape(16.dp))
@@ -823,7 +818,14 @@ internal fun Home(open: (String) -> Unit, play: (Record) -> Unit,
                         }
                     }
                     HomeModule.Discovery -> {
-                        if (aiDiscoveryTracks.isNotEmpty()) {
+                        val discoveryTracks = if (aiDiscoveryTracks.isNotEmpty()) aiDiscoveryTracks
+                        else {
+                            val quickKeys = quickGridTracks.mapTo(mutableSetOf()) { normalizedTrackKey(it) }
+                            basedOnTracks.filter { it.record.artworkUrl != null && normalizedTrackKey(it) !in quickKeys }
+                                .ifEmpty { basedOnTracks.filter { it.record.artworkUrl != null } }
+                                .take(10)
+                        }
+                        if (discoveryTracks.isNotEmpty()) {
                             val idxTag = nextSectionIndex()
                             item("ai-discovery-title") { StudioSectionTitle(idxTag, stringResource(R.string.ai_discovery_title), effectiveAmbient) }
                             item("ai-discovery-row") {
@@ -831,7 +833,7 @@ internal fun Home(open: (String) -> Unit, play: (Record) -> Unit,
                                     contentPadding = PaddingValues(horizontal = 16.dp),
                                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                                 ) {
-                                    items(aiDiscoveryTracks, key = { "ai-disc-${it.id}" }) { track ->
+                                    items(discoveryTracks, key = { "ai-disc-${it.id}" }) { track ->
                                         val cardInteraction = remember { MutableInteractionSource() }
                                         val active = track.id == activeTrackId
                                         val cardTones = if (active) tones(track.record.takeIf { it.artworkUrl != null }) else Neutral
@@ -905,14 +907,41 @@ internal fun Home(open: (String) -> Unit, play: (Record) -> Unit,
                     }
                     HomeModule.Releases -> {
                         val shelf = findShelf(listOf("lançamento", "lancamento", "release", "novedad", "nouveaut", "neuerscheinung", "uscit"))
+                            ?: (homeFeed.releases + realReleases)
+                                .filter { it.artworkUrl != null }
+                                .distinctBy(Record::id)
+                                .take(10)
+                                .takeIf { it.isNotEmpty() }
+                                ?.let { albums -> RemoteHomeShelf("Lançamentos", items = albums.map(RemoteHomeItem::Album)) }
                         if (shelf != null) emitSingleShelf(shelf, R.string.home_module_releases, "releases", nextSectionIndex())
                     }
                     HomeModule.MusicVideos -> {
-                        val shelf = findShelf(listOf("vídeo", "video"))
+                        val shelf = findShelf(listOf("vídeo", "video", "clipe", "clip", "mv"))
+                            ?: run {
+                                val allShelfSongs = homeFeed.shelves.flatMap { it.items }.filterIsInstance<RemoteHomeItem.Song>().map { it.track }
+                                val pool = (allShelfSongs + basedOnTracks + homeFeed.quickPicks + listenAgain)
+                                    .filter { !it.isPodcast && it.record.artworkUrl != null }
+                                    .distinctBy { normalizedTrackKey(it) }
+                                val videoPreferred = pool.filter { it.record.artworkUrl?.contains("ytimg.com") == true }
+                                val chosen = (videoPreferred.ifEmpty { pool.drop(4).ifEmpty { pool } }).take(8)
+                                chosen.takeIf { it.isNotEmpty() }
+                                    ?.let { tracks -> RemoteHomeShelf("Vídeos de Música", items = tracks.map(RemoteHomeItem::Song)) }
+                            }
                         if (shelf != null) emitSingleShelf(shelf, R.string.home_module_music_videos, "videos", nextSectionIndex())
                     }
                     HomeModule.DailyDiscover -> {
-                        val shelf = findShelf(listOf("descoberta", "discover", "descubrimiento", "découverte", "entdeckung", "scopert"))
+                        val shelf = findShelf(listOf("descoberta", "discover", "descubrimiento", "découverte", "entdeckung", "scopert", "recomendad", "para você", "para ti", "for you"))
+                            ?: run {
+                                val quickKeys = quickGridTracks.mapTo(mutableSetOf()) { normalizedTrackKey(it) }
+                                val pool = (homeFeed.quickPicks + basedOnTracks.reversed() + favoriteTracks)
+                                    .filter { !it.isPodcast && it.record.artworkUrl != null }
+                                    .distinctBy { normalizedTrackKey(it) }
+                                val fresh = pool.filter { normalizedTrackKey(it) !in quickKeys }.ifEmpty { pool }.take(10)
+                                val mixItems = homeFeed.mixes.filter { it.artworkUrl != null }.take(4).map { RemoteHomeItem.Playlist(it, isMix = true) }
+                                val items = (mixItems + fresh.map(RemoteHomeItem::Song)).distinctBy(RemoteHomeItem::id).take(10)
+                                items.takeIf { it.isNotEmpty() }
+                                    ?.let { RemoteHomeShelf("Descobertas diárias", items = it) }
+                            }
                         if (shelf != null) emitSingleShelf(shelf, R.string.home_module_daily_discover, "default", nextSectionIndex())
                     }
                     HomeModule.Community -> {
