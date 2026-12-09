@@ -158,8 +158,7 @@ internal fun LocalPlaylistScreen(
                 PlaylistTrackItem(entry.track, index + 1, active, playback.playing, entry.track.id in downloaded, null, colors,
                     { if (active) model.toggle() else model.playEntries(entries, entry.id) },
                     downloadProgress = downloading[entry.track.id]) {
-                    TrackMenu(entry.track, model, saved, colors, open)
-                    Glyph(Icons.Default.Close, removedMsg, colors.ink.copy(alpha = .72f)) {
+                    TrackMenu(entry.track, model, saved, colors, open, onRemoveFromPlaylist = {
                         val removedTrack = entry.track
                         model.removePlaylistEntry(id, stored[index].id)
                         scope.launch {
@@ -173,7 +172,7 @@ internal fun LocalPlaylistScreen(
                                 model.addToPlaylist(id, removedTrack)
                             }
                         }
-                    }
+                    })
                 }
             }
         }

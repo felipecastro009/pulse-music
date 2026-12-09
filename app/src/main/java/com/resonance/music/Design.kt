@@ -76,6 +76,7 @@ internal object MotionSystem {
     const val feedback = 120
     const val state = 200
     const val color = 260
+    val easeOut = CubicBezierEasing(0.23f, 1f, 0.32f, 1f)
     fun reducedMotion(): Boolean = !ValueAnimator.areAnimatorsEnabled()
     fun <T> spatial(visibilityThreshold: T? = null): SpringSpec<T> =
         spring(dampingRatio = 0.86f, stiffness = Spring.StiffnessMediumLow, visibilityThreshold = visibilityThreshold)
@@ -83,6 +84,8 @@ internal object MotionSystem {
         spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMedium)
     fun <T> spatialSpec(visibilityThreshold: T? = null): FiniteAnimationSpec<T> =
         if (reducedMotion()) snap() else spatial(visibilityThreshold)
+    fun <T> tweenSpec(durationMillis: Int = state): FiniteAnimationSpec<T> =
+        if (reducedMotion()) snap() else tween(durationMillis, easing = easeOut)
 
     @Composable
     fun decorative(active: Boolean): Boolean {
@@ -965,28 +968,18 @@ internal fun StudioScreenHeader(
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(7.dp)
-            ) {
-                Box(
-                    Modifier.size(6.dp)
-                        .clip(CircleShape)
-                        .background(Neutral.accent)
-                )
-                Text(
-                    eyebrow.uppercase(),
-                    color = Neutral.accent,
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
-                        letterSpacing = 1.6.sp,
-                        fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
-                        fontFeatureSettings = "tnum"
-                    ),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
+            Text(
+                eyebrow.uppercase(),
+                color = Neutral.accent,
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                    letterSpacing = 1.6.sp,
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                    fontFeatureSettings = "tnum"
+                ),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
             Text(
                 title,
                 color = Neutral.ink,

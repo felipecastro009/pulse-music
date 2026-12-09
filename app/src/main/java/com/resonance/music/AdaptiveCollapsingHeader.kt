@@ -19,6 +19,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
@@ -116,30 +117,42 @@ internal fun AdaptiveCollapsingHeader(
     heroTitleStyle: androidx.compose.ui.text.TextStyle = MaterialTheme.typography.headlineLarge
 ) {
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val progress = if (state.ready) state.progress else 0f
+    // Smooth Apple Music / iOS large-title crossfade — zero per-frame text relayout and zero 85% snap jump.
+    val heroAlpha = (1f - (progress - 0.42f) / 0.36f).coerceIn(0f, 1f)
+    val dockAlpha = ((progress - 0.58f) / 0.30f).coerceIn(0f, 1f)
     Box(state.overlayAnchor().fillMaxWidth()) {
-        if (state.ready) {
-            val progress = state.progress
-            val width = with(LocalDensity.current) { state.width(progress).toDp() }
-            val docked = progress >= .85f
-            val centered = textAlign == TextAlign.Center && !docked
+        if (state.ready && heroAlpha > 0.01f) {
+            val width = with(LocalDensity.current) { state.width(0f).toDp() }
+            val centered = textAlign == TextAlign.Center
+            val scale = (1f - progress * 0.14f).coerceIn(0.86f, 1f)
             Text(
                 title,
                 Modifier.absoluteOffset { state.position(rtl) }
                     .widthIn(min = if (centered) width else 0.dp, max = width)
                     .then(state.measureTitle())
+                    .graphicsLayer {
+                        alpha = heroAlpha
+                        scaleX = scale
+                        scaleY = scale
+                        transformOrigin = androidx.compose.ui.graphics.TransformOrigin(
+                            if (centered) 0.5f else if (rtl) 1f else 0f,
+                            0.5f
+                        )
+                    }
                     .drawWithContent { if (state.titleMeasured) drawContent() }
                     .semantics { heading() },
                 color = colors.ink,
-                style = lerp(heroTitleStyle, MaterialTheme.typography.titleLarge, progress),
-                textAlign = if (docked) TextAlign.Start else textAlign,
-                maxLines = if (docked) 1 else heroMaxLines,
+                style = heroTitleStyle,
+                textAlign = textAlign,
+                maxLines = heroMaxLines,
                 overflow = TextOverflow.Ellipsis
             )
         }
         Box(Modifier.fillMaxWidth().padding(top = LocalSurfaceContinuity.current.top)) {
             Box(Modifier.fillMaxWidth().height(DetailHeaderHeight)
                 .padding(start = 72.dp, end = 16.dp).then(state.dockAnchor()))
-            ContentTopBar(title, colors, back, titleOpacity = 0f)
+            ContentTopBar(title, colors, back, titleOpacity = dockAlpha)
         }
     }
 }

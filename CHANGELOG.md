@@ -2,6 +2,21 @@
 
 All notable changes to **Pulse Music** are documented here.
 
+## [v1.0-beta] — 2026-12-09
+
+### Design & Visual Craft
+- **Zero Colored Focus-Ring Borders:** stripped all `1.5dp` colored active borders and tinted accent outlines across Home shelves, AI Discovery, Editorial Feature, Station cards, Pulse strip, Search top results, and Podcasts — replaced with calm neutral hairlines so dynamic artwork colors never clash.
+- **Cleaner Surfaces & Zero Redundancy:**
+  - Moved *"Remove from playlist"* inside `TrackMenu` (removing the exposed destructive `X` button next to `⋮` in local playlists).
+  - Removed duplicate artist label overlay on `SpotifyStationCard` so full-bleed artwork breathes cleanly.
+  - Replaced the bordered `"OFFLINE"` text pill in Playlists/Search/Podcasts with a quiet `16dp` `DownloadDone` glyph matching Album rows.
+  - Excluded featured `topSong` from repeating as item #1 in Search results, removed decorative non-state dots in `StudioScreenHeader`, and made Community cards elastic (`heightIn(min = 74.dp)`).
+
+### Motion & Gesture Engineering
+- **Interruptible, Velocity-Aware Horizontal Swipes:** upgraded MiniPlayer and Player artwork track-skip swipes with `VelocityTracker` (fast flicks skip immediately) and cancellable settle `Job`s on `onDragStart`.
+- **Silky `AdaptiveCollapsingHeader`:** eliminated per-pixel text relayout and the 85% alignment snap jump with a smooth Apple Music–style `graphicsLayer` crossfade between hero title and docked toolbar title.
+- **Unified `MotionSystem.easeOut` & `tweenSpec()`:** strong ease-out curve (`CubicBezierEasing(0.23f, 1f, 0.32f, 1f)`) with automatic `reducedMotion()` compliance across `MiniPlayer`, `Player`, and `TrackSurface`.
+
 ## [v0.9-alpha] — 2026-12-09
 
 ### Security Hardening

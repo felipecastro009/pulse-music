@@ -837,11 +837,7 @@ private fun ContinueEpisodeCard(
                     listOf(lerp(Neutral.container, cardTones.container, .55f), Neutral.container)
                 )
             )
-            .border(
-                1.dp,
-                if (isActive) cardTones.accent.copy(alpha = .6f) else cardTones.accent.copy(alpha = .2f),
-                shape
-            )
+            .border(0.75.dp, Neutral.ink.copy(alpha = .08f), shape)
             .clickable(interactionSource = interaction, indication = ripple(), role = Role.Button, onClick = onClick)
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -1009,10 +1005,7 @@ private fun PodcastEpisodeCard(
         Box(
             Modifier.fillMaxWidth().aspectRatio(1f)
                 .clip(RoundedCornerShape(RadiusTokens.card))
-                .then(
-                    if (isActive) Modifier.border(1.5.dp, Neutral.accent.copy(alpha = .8f), RoundedCornerShape(RadiusTokens.card))
-                    else Modifier
-                )
+                .border(0.75.dp, Neutral.ink.copy(alpha = .08f), RoundedCornerShape(RadiusTokens.card))
         ) {
             PlaybackArtwork(
                 ArtKey.Focus,

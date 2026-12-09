@@ -70,7 +70,7 @@ private fun TrackSurface(
             active -> colors.highlight
             else -> cardRestFill
         },
-        tween(MotionSystem.state), label = "superfície da faixa"
+        MotionSystem.tweenSpec(MotionSystem.state), label = "superfície da faixa"
     )
     val interaction = if (selection != null) Modifier.toggleable(
         value = selection, enabled = track.available, role = Role.Checkbox, onValueChange = { onClick() }
@@ -297,25 +297,8 @@ private fun TrackDownloadBadge(downloaded: Boolean, colors: Tones, downloadProgr
         return
     }
     if (!downloaded) return
-    Box(
-        Modifier.padding(end = 6.dp)
-            .clip(RoundedCornerShape(6.dp))
-            .background(colors.accent.copy(alpha = .16f))
-            .border(0.75.dp, colors.accent.copy(alpha = .35f), RoundedCornerShape(6.dp))
-            .padding(horizontal = 6.dp, vertical = 2.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            "OFFLINE",
-            color = colors.accent,
-            style = MaterialTheme.typography.labelSmall.copy(
-                fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
-                fontSize = 9.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 0.5.sp
-            ),
-            maxLines = 1
-        )
+    Box(Modifier.padding(end = 6.dp).size(18.dp), contentAlignment = Alignment.Center) {
+        Icon(Icons.Default.DownloadDone, stringResource(R.string.simulated_download), Modifier.size(16.dp), colors.accent)
     }
 }
 

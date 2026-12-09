@@ -161,20 +161,28 @@ internal fun MiniPlayer(
             val miniThresholdPx = with(LocalDensity.current) { 54.dp.toPx() }
             val miniClampPx = with(LocalDensity.current) { 120.dp.toPx() }
             val miniExitPx = with(LocalDensity.current) { 220.dp.toPx() }
+            var miniSettleJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+            val miniVelocity = remember { androidx.compose.ui.input.pointer.util.VelocityTracker() }
             Row(Modifier.weight(1f).heightIn(min = 48.dp)
                 .clipToBounds()
                 .pointerInput(Unit) {
                     detectHorizontalDragGestures(
+                        onDragStart = {
+                            miniSettleJob?.cancel()
+                            miniVelocity.resetTracking()
+                        },
                         onDragEnd = {
                             val delta = miniSwipe.value
-                            if (abs(delta) > miniThresholdPx) {
-                                val goNext = delta < 0f
+                            val vx = miniVelocity.calculateVelocity().x
+                            val fastFlick = abs(vx) > 650f
+                            if (abs(delta) > miniThresholdPx || fastFlick) {
+                                val goNext = if (fastFlick) vx < 0f else delta < 0f
                                 miniHaptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                miniScope.launch {
+                                miniSettleJob = miniScope.launch {
                                     if (!MotionSystem.reducedMotion()) {
                                         miniSwipe.animateTo(
                                             if (goNext) -miniExitPx else miniExitPx,
-                                            tween(110, easing = FastOutSlowInEasing)
+                                            MotionSystem.tweenSpec(110)
                                         )
                                     }
                                     if (goNext) model.next() else model.previous()
@@ -184,12 +192,13 @@ internal fun MiniPlayer(
                                     } else miniSwipe.snapTo(0f)
                                 }
                             } else {
-                                miniScope.launch { miniSwipe.animateTo(0f, MotionSystem.spatialSpec()) }
+                                miniSettleJob = miniScope.launch { miniSwipe.animateTo(0f, MotionSystem.spatialSpec()) }
                             }
                         },
-                        onDragCancel = { miniScope.launch { miniSwipe.animateTo(0f, MotionSystem.spatialSpec()) } },
+                        onDragCancel = { miniSettleJob = miniScope.launch { miniSwipe.animateTo(0f, MotionSystem.spatialSpec()) } },
                         onHorizontalDrag = { change, dragAmount ->
                             change.consume()
+                            miniVelocity.addPosition(change.uptimeMillis, change.position)
                             miniScope.launch {
                                 miniSwipe.snapTo((miniSwipe.value + dragAmount).coerceIn(-miniClampPx, miniClampPx))
                             }
@@ -206,7 +215,7 @@ internal fun MiniPlayer(
                     .onGloballyPositioned { coverBounds(it.resonanceBounds()) }.testTag("orbital-artwork")) {
                     if (!sharedArtwork) Crossfade(
                         track.artwork to track.record.artworkUrl,
-                        animationSpec = tween(MotionSystem.color),
+                        animationSpec = MotionSystem.tweenSpec(MotionSystem.color),
                         label = "mini-art"
                     ) { (art, url) ->
                         PlaybackArtwork(art, Modifier.fillMaxSize(), FloatingTokens.miniArtworkRadius, colors, url)
@@ -526,17 +535,25 @@ internal fun Player(
                         }
                         .pointerInput(videoMode) {
                             if (videoMode) return@pointerInput
+                            var artSettleJob: kotlinx.coroutines.Job? = null
+                            val artVelocity = androidx.compose.ui.input.pointer.util.VelocityTracker()
                             detectHorizontalDragGestures(
+                                onDragStart = {
+                                    artSettleJob?.cancel()
+                                    artVelocity.resetTracking()
+                                },
                                 onDragEnd = {
                                     val delta = swipeOffset.value
-                                    if (latestProgress >= .95f && abs(delta) > swipeThresholdPx) {
-                                        val goNext = delta < 0f
+                                    val vx = artVelocity.calculateVelocity().x
+                                    val fastFlick = abs(vx) > 650f
+                                    if (latestProgress >= .95f && (abs(delta) > swipeThresholdPx || fastFlick)) {
+                                        val goNext = if (fastFlick) vx < 0f else delta < 0f
                                         artHaptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        artScope.launch {
+                                        artSettleJob = artScope.launch {
                                             if (!MotionSystem.reducedMotion()) {
                                                 swipeOffset.animateTo(
                                                     if (goNext) -swipeExitPx else swipeExitPx,
-                                                    tween(120, easing = FastOutSlowInEasing)
+                                                    MotionSystem.tweenSpec(120)
                                                 )
                                             }
                                             if (goNext) model.next() else model.previous()
@@ -548,15 +565,16 @@ internal fun Player(
                                             }
                                         }
                                     } else {
-                                        artScope.launch { swipeOffset.animateTo(0f, MotionSystem.spatialSpec()) }
+                                        artSettleJob = artScope.launch { swipeOffset.animateTo(0f, MotionSystem.spatialSpec()) }
                                     }
                                 },
                                 onDragCancel = {
-                                    artScope.launch { swipeOffset.animateTo(0f, MotionSystem.spatialSpec()) }
+                                    artSettleJob = artScope.launch { swipeOffset.animateTo(0f, MotionSystem.spatialSpec()) }
                                 },
                                 onHorizontalDrag = { change, dragAmount ->
                                     if (latestProgress < .95f) return@detectHorizontalDragGestures
                                     change.consume()
+                                    artVelocity.addPosition(change.uptimeMillis, change.position)
                                     artScope.launch {
                                         swipeOffset.snapTo((swipeOffset.value + dragAmount).coerceIn(-swipeClampPx, swipeClampPx))
                                     }
@@ -1510,6 +1528,7 @@ internal fun TrackActionsSheet(
     open: ((String) -> Unit)?,
     downloaded: Boolean? = null,
     albumLabelRes: Int = R.string.open_collection,
+    onRemoveFromPlaylist: (() -> Unit)? = null,
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
@@ -1668,6 +1687,17 @@ internal fun TrackActionsSheet(
                         colors = colors
                     ) {
                         choosePlaylist = true
+                    }
+                    if (onRemoveFromPlaylist != null) {
+                        HorizontalDivider(Modifier.padding(horizontal = 16.dp), thickness = Dp.Hairline, color = colors.ink.copy(alpha = .10f))
+                        SheetActionRow(
+                            icon = Icons.Default.Close,
+                            label = stringResource(R.string.remove_from_playlist),
+                            colors = colors
+                        ) {
+                            onDismiss()
+                            onRemoveFromPlaylist()
+                        }
                     }
                     val downloadedSet by model.downloaded.collectAsStateWithLifecycle()
                     val effectiveDownloaded = downloaded ?: (track.id in downloadedSet)

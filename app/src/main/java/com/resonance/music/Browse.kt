@@ -292,7 +292,7 @@ internal fun Home(open: (String) -> Unit, play: (Record) -> Unit,
                         .tactilePress(pulseInteraction, .98f)
                         .clip(stripShape)
                         .background(stripBg)
-                        .border(0.85.dp, effectiveAmbient.copy(alpha = .28f), stripShape)
+                        .border(0.75.dp, Neutral.ink.copy(alpha = .08f), stripShape)
                         .clickable(interactionSource = pulseInteraction, indication = ripple()) {
                             haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             val mixQueue = (quickGridTracks + basedOnTracks).distinctBy(Track::id).shuffled()
@@ -511,7 +511,7 @@ internal fun Home(open: (String) -> Unit, play: (Record) -> Unit,
                                                     val clickAction = onItemClick as () -> Unit
                                                     Row(
                                                         Modifier.fillMaxWidth()
-                                                            .height(74.dp)
+                                                            .heightIn(min = 74.dp)
                                                             .tactilePress(interaction, .97f)
                                                             .clip(shape)
                                                             .background(Neutral.container)
@@ -577,11 +577,7 @@ internal fun Home(open: (String) -> Unit, play: (Record) -> Unit,
                                                     Box(
                                                         Modifier.fillMaxWidth().aspectRatio(cardRatio)
                                                             .clip(RoundedCornerShape(cardRadius))
-                                                            .border(
-                                                                width = if (active) 1.5.dp else 0.75.dp,
-                                                                color = if (active) cardTones.accent.copy(alpha = .85f) else Neutral.ink.copy(alpha = .08f),
-                                                                shape = RoundedCornerShape(cardRadius)
-                                                            )
+                                                            .border(0.75.dp, Neutral.ink.copy(alpha = .08f), RoundedCornerShape(cardRadius))
                                                     ) {
                                                         PlaybackArtwork(ArtKey.Night, Modifier.fillMaxSize(),
                                                             cardRadius, FloatingTokens.missingArtwork, item.track.record.artworkUrl)
@@ -818,11 +814,7 @@ internal fun Home(open: (String) -> Unit, play: (Record) -> Unit,
                                                 .tactilePress(cardInteraction, .96f)
                                                 .clip(frameShape)
                                                 .background(Neutral.container)
-                                                .border(
-                                                    width = if (active) 1.5.dp else 0.75.dp,
-                                                    color = if (active) cardTones.accent.copy(alpha = .85f) else Neutral.ink.copy(alpha = .08f),
-                                                    shape = frameShape
-                                                )
+                                                .border(0.75.dp, Neutral.ink.copy(alpha = .08f), frameShape)
                                                 .combinedClickable(
                                                     interactionSource = cardInteraction,
                                                     indication = ripple(),
@@ -1699,11 +1691,7 @@ internal fun EditorialFeatureCard(
         Modifier.width(236.dp).height(276.dp)
             .tactilePress(interaction, .965f)
             .clip(shape)
-            .border(
-                if (isActive) 1.5.dp else if (isAppLightTheme) 1.dp else 0.dp,
-                if (isActive) cardTones.accent.copy(alpha = .85f) else Neutral.ink.copy(alpha = if (isAppLightTheme) .08f else 0f),
-                shape
-            )
+            .border(0.75.dp, Neutral.ink.copy(alpha = if (isAppLightTheme) .08f else .06f), shape)
             .combinedClickable(
                 interactionSource = interaction,
                 indication = ripple(),
@@ -1962,7 +1950,6 @@ private fun SpotifyStationCard(
     val interaction = remember { MutableInteractionSource() }
     val shape = RoundedCornerShape(16.dp)
     val stationCode = "R${paletteIndex + 1}"
-    val cardBorder = if (isActive) Neutral.accent else Neutral.ink.copy(alpha = .08f)
     Column(
         Modifier.width(152.dp)
             .tactilePress(interaction, .97f)
@@ -1972,19 +1959,17 @@ private fun SpotifyStationCard(
             Modifier.fillMaxWidth().aspectRatio(1f)
                 .clip(shape)
                 .background(Neutral.container)
-                .border(if (isActive) 1.5.dp else 0.75.dp, cardBorder, shape)
+                .border(0.75.dp, Neutral.ink.copy(alpha = .08f), shape)
         ) {
             // Full-bleed artist artwork (Spotify / Apple Music craft — no empty box)
             PlaybackArtwork(ArtKey.Night, Modifier.fillMaxSize(), 16.dp, FloatingTokens.missingArtwork, centerArtworkUrl)
-            // Eased bottom gradient for crisp artist label legibility
+            // Subtle top scrim for R1 · RADIO badge legibility without dimming the cover art
             Box(
                 Modifier.fillMaxSize().background(
                     Brush.verticalGradient(
-                        0f to Color.Black.copy(alpha = .24f),
-                        0.32f to Color.Transparent,
-                        0.62f to Color.Black.copy(alpha = .32f),
-                        0.84f to Color.Black.copy(alpha = .66f),
-                        1f to Color.Black.copy(alpha = .82f)
+                        0f to Color.Black.copy(alpha = .28f),
+                        0.36f to Color.Transparent,
+                        1f to Color.Transparent
                     )
                 )
             )
@@ -2025,15 +2010,6 @@ private fun SpotifyStationCard(
                     Equalizer(isPlaying, Neutral.onAccent)
                 }
             }
-            Text(
-                artistName,
-                Modifier.align(Alignment.BottomStart).padding(start = 10.dp, end = 10.dp, bottom = 10.dp),
-                color = Color.White,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
         }
         Text(
             stringResource(R.string.station_of, artistName),
@@ -2312,7 +2288,8 @@ private fun SourceNote(text: String, colors: Tones = Neutral) {
 @Composable
 internal fun TrackMenu(
     track: Track, model: MusicModel, saved: Set<String>, colors: Tones, open: ((String) -> Unit)?,
-    downloaded: Boolean? = null
+    downloaded: Boolean? = null,
+    onRemoveFromPlaylist: (() -> Unit)? = null
 ) {
     var expanded by remember { mutableStateOf(false) }
     TrackAction(Icons.Default.MoreVert, stringResource(R.string.options_for, track.title), colors.ink) { expanded = true }
@@ -2324,6 +2301,7 @@ internal fun TrackMenu(
             colors = colors,
             open = open,
             downloaded = downloaded,
+            onRemoveFromPlaylist = onRemoveFromPlaylist,
             onDismiss = { expanded = false }
         )
     }
@@ -2652,7 +2630,7 @@ internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, o
                                     .tactilePress(interaction, .975f)
                                     .clip(RoundedCornerShape(20.dp))
                                     .background(lerp(Neutral.container, topTones.container, .55f))
-                                    .border(1.dp, topTones.accent.copy(alpha = .24f), RoundedCornerShape(20.dp))
+                                    .border(0.75.dp, Neutral.ink.copy(alpha = .08f), RoundedCornerShape(20.dp))
                                     .clickable(interactionSource = interaction, indication = ripple()) {
                                         model.rememberSearch(query)
                                         model.remoteRecords[exactArtist.id] = exactArtist
@@ -2680,7 +2658,7 @@ internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, o
                                     .tactilePress(interaction, .975f)
                                     .clip(RoundedCornerShape(20.dp))
                                     .background(lerp(Neutral.container, topTones.container, .55f))
-                                    .border(1.dp, topTones.accent.copy(alpha = .24f), RoundedCornerShape(20.dp))
+                                    .border(0.75.dp, Neutral.ink.copy(alpha = .08f), RoundedCornerShape(20.dp))
                                     .clickable(interactionSource = interaction, indication = ripple()) {
                                         model.rememberSearch(query)
                                         model.play(ytmTracks, topSong)
@@ -2705,8 +2683,10 @@ internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, o
                             }
                         }
                     }
-                    if (sectionTracks) item { SectionTitle(stringResource(R.string.songs)) }
-                    items(tracksShown, key = { "faixa-${it.id}" }) { track ->
+                    val featuredTopSongId = if (filter == SearchFilter.All && !ytmLoading && ytmArtists.none { it.artist.equals(query.trim(), ignoreCase = true) || (query.trim().length >= 3 && it.artist.contains(query.trim(), ignoreCase = true)) }) ytmTracks.firstOrNull()?.id else null
+                    val listedTracks = if (featuredTopSongId != null) tracksShown.filterNot { it.id == featuredTopSongId } else tracksShown
+                    if (listedTracks.isNotEmpty()) item { SectionTitle(stringResource(R.string.songs)) }
+                    items(listedTracks, key = { "faixa-${it.id}" }) { track ->
                         val active = playback.hasStarted && playback.track.id == track.id
                         val isDownloaded = track.id in downloaded
                         val rowTones = if (active) activeTrackTones(Neutral, tones(track.record)) else Neutral
