@@ -237,7 +237,7 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
     var editorialTones by remember(entry?.id) { mutableStateOf<Tones?>(null) }
     val publishEditorialTones: (Tones) -> Unit = { editorialTones = it }
     val isRealDetail = route in listOf("mb-record/{id}", "mb-artist/{id}", "ytm-artist/{id}", "ytm-album/{id}", "ytm-playlist/{id}", "ytm-podcast/{id}", "track-detail/{kind}/{id}", "local-playlist/{id}")
-    val isRootTab = route?.startsWith("tab/") == true || route == "settings"
+    val isRootTab = route?.startsWith("tab/") == true || route == "settings" || route == "onboarding"
     val fallbackFrame = tones(detailRecord, if (isRealDetail) FloatingTokens.missingArtwork else Neutral)
     val rawFrame = when {
         route == "lyrics" -> playerTones
@@ -417,10 +417,14 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                 )) {
                     SharedTransitionLayout(Modifier.fillMaxSize()) {
                         val transition = this
+                        val showOnboardingOnStart = remember {
+                            fixture == null && !PlaybackProbe.enabled && !OnboardingPrefs.isCompleted(activity)
+                        }
                         NavHost(
-                            nav, startDestination = when (fixture) {
-                                "loading", "skeleton", "empty", "error", "partial", "unavailable", "album", "playlist", "playlist-paged" -> "fixture"
-                                "lyrics-plain", "lyrics-missing" -> "lyrics"
+                            nav, startDestination = when {
+                                fixture in listOf("loading", "skeleton", "empty", "error", "partial", "unavailable", "album", "playlist", "playlist-paged") -> "fixture"
+                                fixture in listOf("lyrics-plain", "lyrics-missing") -> "lyrics"
+                                showOnboardingOnStart -> "onboarding"
                                 else -> "catalog/0"
                             },
                             enterTransition = {
@@ -920,7 +924,33 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                                         val k = candidate ?: model.geminiApiKey()
                                         if (k == null) false to "No key saved" else GeminiClient.testKeyDetailed(k)
                                     },
-                                    accountProfile = model.accountProfile.collectAsStateWithLifecycle().value
+                                    accountProfile = model.accountProfile.collectAsStateWithLifecycle().value,
+                                    openOnboarding = { open("onboarding") }
+                                )
+                            }
+                            composable("onboarding") {
+                                val themeMode by model.themeMode.collectAsStateWithLifecycle()
+                                val session = model.ytmSession
+                                val signedInState = session?.signedIn?.collectAsStateWithLifecycle()?.value
+                                val profile by model.accountProfile.collectAsStateWithLifecycle()
+                                LaunchedEffect(signedInState) {
+                                    model.refreshAccountProfile(signedInState == true)
+                                }
+                                OnboardingScreen(
+                                    activity = activity,
+                                    themeMode = themeMode,
+                                    selectTheme = model::setThemeMode,
+                                    signedIn = signedInState,
+                                    accountProfile = profile,
+                                    onConnectGoogle = { open("ytm-login") },
+                                    onFinish = {
+                                        OnboardingPrefs.markCompleted(activity)
+                                        if (!nav.popBackStack()) {
+                                            nav.navigate("catalog/0") {
+                                                popUpTo("onboarding") { inclusive = true }
+                                            }
+                                        }
+                                    }
                                 )
                             }
                             composable("ytm-login") { model.ytmSession?.let { YouTubeMusicLogin(it, back) } }

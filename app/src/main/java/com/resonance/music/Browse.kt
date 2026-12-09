@@ -2884,7 +2884,7 @@ internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, o
             .background(Brush.verticalGradient(listOf(edge.upper.copy(alpha = .94f),
                 edge.upper.copy(alpha = .84f), Color.Transparent)))) {
             StudioScreenHeader(
-                eyebrow = "CATÁLOGO · STUDIO",
+                eyebrow = stringResource(R.string.studio_eyebrow_search),
                 title = stringResource(R.string.nav_search)
             )
             TextField(
@@ -2999,7 +2999,7 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
             StudioScreenHeader(
-                eyebrow = "ACERVO · STUDIO",
+                eyebrow = stringResource(R.string.studio_eyebrow_library),
                 title = stringResource(R.string.nav_library)
             ) {
                 Glyph(if (grid) Icons.AutoMirrored.Filled.ViewList else Icons.Default.GridView,

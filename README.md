@@ -6,7 +6,7 @@
 
 <p align="center">
   A native Android client for YouTube Music &amp; Podcasts, built with Kotlin, Jetpack Compose, and Media3.<br />
-  <sub>Currently in <strong>v0.1-alpha</strong> — actively built and tested on real hardware.</sub>
+  <sub>Currently in <strong>v0.2-alpha</strong> — actively built and tested on real hardware.</sub>
 </p>
 
 ---
@@ -17,7 +17,9 @@ Most mobile music players either drown you in algorithmic clutter or feel like a
 
 The interface follows a warm, high-contrast studio palette (`#ECEADF` paper surface in light mode, deep matte charcoal `#111013` in dark mode, cobalt accent, and tabular monospace metadata) paired with physics-based motion that stays out of the way when you just want to listen.
 
-## What works in v0.1-alpha
+## What works in v0.2-alpha
+
+- **Guided First-Run Welcome** — Direction DJ onboarding with live theme preview, instant language switching, and optional Google / YouTube Music sign-in.
 
 - **YouTube Music playback &amp; account sync** — Sign in with your YouTube Music account (or browse anonymously), stream audio via Media3 ExoPlayer, and switch smoothly between music and synchronized `16:9` music videos (including fullscreen).
 - **Modular Home** — Customize which shelves appear and in what order (*Voltar a ouvir*, *Estações para você*, *Destaque do dia*, *Lançamentos*, *Fora do óbvio*, *Vídeos de Música*, *Descobertas diárias*, *Da comunidade*).
@@ -30,7 +32,7 @@ The interface follows a warm, high-contrast studio palette (`#ECEADF` paper surf
 
 Grab the latest alpha APK from the [Releases](https://github.com/felipecastro009/pulse-music/releases) page.
 
-> **Note:** This is an early alpha (`v0.1-alpha`). Expect rough edges, layout tweaks, and breaking changes as things settle.
+> **Note:** This is an early alpha (`v0.2-alpha`). Expect rough edges, layout tweaks, and breaking changes as things settle.
 
 ## Building from source
 

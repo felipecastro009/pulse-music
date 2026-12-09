@@ -300,7 +300,7 @@ internal fun PodcastsScreen(model: MusicModel, playback: Playback, open: (String
         ) {
             item("podcasts-header") {
                 StudioScreenHeader(
-                    eyebrow = "EPISÓDIOS · STUDIO",
+                    eyebrow = stringResource(R.string.studio_eyebrow_podcasts),
                     title = stringResource(R.string.nav_podcasts)
                 ) {
                     Glyph(

@@ -94,7 +94,7 @@ import androidx.compose.ui.unit.dp
 import kotlin.math.abs
 
 internal object AppLanguages {
-    private val languages = linkedMapOf(
+    internal val languages = linkedMapOf(
         "en" to "English", "pt-BR" to "Português (Brasil)", "es" to "Español",
         "fr" to "Français", "de" to "Deutsch", "it" to "Italiano", "pt-PT" to "Português (Portugal)"
     )
@@ -144,7 +144,8 @@ internal object AppLanguages {
         saveGeminiKey: (String) -> Boolean = { false },
         clearGeminiKey: () -> Unit = {},
         testGeminiKey: suspend (String?) -> Pair<Boolean, String?> = { false to null },
-        accountProfile: AccountProfile? = null
+        accountProfile: AccountProfile? = null,
+        openOnboarding: () -> Unit = {}
     ) {
         val activeLang = selected(activity)
         val edge = LocalSurfaceContinuity.current
@@ -590,28 +591,57 @@ internal object AppLanguages {
                 val aboutIdx = nextIndex()
                 item("about-card") {
                     SettingsSection(stringResource(R.string.settings_about), index = aboutIdx) {
-                        Row(
-                            Modifier.fillMaxWidth().padding(16.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(14.dp)
-                        ) {
-                            ResonantPMark(
-                                size = 44.dp,
-                                containerColor = if (isAppLightTheme) Color(0xFF111013) else Color(0xFF1E1D24),
-                                markColor = Color.White
-                            )
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(
-                                    "Pulse Music ${BuildConfig.VERSION_NAME}",
-                                    color = Neutral.ink,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold
+                        Column {
+                            Row(
+                                Modifier.fillMaxWidth().padding(16.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(14.dp)
+                            ) {
+                                ResonantPMark(
+                                    size = 44.dp,
+                                    containerColor = if (isAppLightTheme) Color(0xFF111013) else Color(0xFF1E1D24),
+                                    markColor = Color.White
                                 )
-                                Text(
-                                    stringResource(R.string.settings_about_subtitle),
-                                    color = NeutralMuted,
-                                    style = MaterialTheme.typography.bodySmall
-                                )
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(
+                                        "Pulse Music ${BuildConfig.VERSION_NAME}",
+                                        color = Neutral.ink,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Text(
+                                        stringResource(R.string.settings_about_subtitle),
+                                        color = NeutralMuted,
+                                        style = MaterialTheme.typography.bodySmall
+                                    )
+                                }
+                            }
+                            SettingsDivider()
+                            Row(
+                                Modifier.fillMaxWidth()
+                                    .clickable(role = Role.Button) {
+                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        openOnboarding()
+                                    }
+                                    .padding(16.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(14.dp)
+                            ) {
+                                SettingsIconBadge(Icons.Default.AutoAwesome)
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(
+                                        stringResource(R.string.onboarding_replay_title),
+                                        color = Neutral.ink,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Medium
+                                    )
+                                    Text(
+                                        stringResource(R.string.onboarding_replay_desc),
+                                        color = NeutralMuted,
+                                        style = MaterialTheme.typography.bodySmall
+                                    )
+                                }
+                                Icon(Icons.Default.ChevronRight, null, tint = NeutralMuted)
                             }
                         }
                     }
