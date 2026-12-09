@@ -192,7 +192,7 @@ internal fun RemoteArtistScreen(
             }
             if (hasSongs) {
                 item("songs-title") { SectionTitle(stringResource(R.string.popular_songs), colors) }
-                itemsIndexed(current.songs.take(10), key = { _, song -> "artist-song-${song.id}" }) { index, song ->
+                itemsIndexed(current.songs.take(25), key = { _, song -> "artist-song-${song.id}" }) { index, song ->
                     val active = playback.hasStarted && playback.track.id == song.id
                     val trackKey = libraryKey(LibraryKind.Track, song.id)
                     ArtistPopularTrackItem(
@@ -419,7 +419,7 @@ internal fun TrackDetails(
     if (item != null) {
         val album = sourceAlbum
         if (album == null) RemoteDetail(item.id, artist, model, back, open, trackTones)
-        else RemotePlaylistScreen(item.id, model, playback, saved, back, album = true, initial = album, fallback = trackTones)
+        else RemotePlaylistScreen(item.id, model, playback, saved, back, album = true, initial = album, fallback = trackTones, open = open)
         return
     }
     val name = title.ifBlank { track.title }
@@ -449,7 +449,7 @@ internal fun TrackDetails(
                 }
             } else if (tracks.isNotEmpty() && model.realPlayback) {
                 val entries = remember(tracks) { tracks.map { TrackEntry("detail:${it.id}", it) } }
-                CollectionActions(model, entries, colors)
+                CollectionActions(model, entries, colors, playback)
             }
         }
         if (!loading && artistAlbums.isEmpty()) item {
@@ -480,7 +480,8 @@ internal fun TrackDetails(
         }
         items(tracks, key = Track::id) { song ->
             val active = playback.hasStarted && playback.track.id == song.id
-            SearchTrackItem(song, active, playback.playing, false, colors,
+            val downloadedIds by model.downloaded.collectAsStateWithLifecycle()
+            SearchTrackItem(song, active, playback.playing, song.id in downloadedIds, colors,
                 { if (active) model.toggle() else model.play(tracks, song) }) {
                 TrackMenu(song, model, saved, colors, open)
             }

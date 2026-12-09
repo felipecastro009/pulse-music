@@ -1669,16 +1669,16 @@ internal fun TrackActionsSheet(
                     ) {
                         choosePlaylist = true
                     }
-                    if (downloaded != null) {
-                        HorizontalDivider(Modifier.padding(horizontal = 16.dp), thickness = Dp.Hairline, color = colors.ink.copy(alpha = .10f))
-                        SheetActionRow(
-                            icon = if (downloaded) Icons.Default.DownloadDone else Icons.Default.Download,
-                            label = stringResource(if (downloaded) R.string.remove_simulated_download else R.string.simulate_download),
-                            colors = colors
-                        ) {
-                            model.toggleDownload(track)
-                            onDismiss()
-                        }
+                    val downloadedSet by model.downloaded.collectAsStateWithLifecycle()
+                    val effectiveDownloaded = downloaded ?: (track.id in downloadedSet)
+                    HorizontalDivider(Modifier.padding(horizontal = 16.dp), thickness = Dp.Hairline, color = colors.ink.copy(alpha = .10f))
+                    SheetActionRow(
+                        icon = if (effectiveDownloaded) Icons.Default.DownloadDone else Icons.Default.Download,
+                        label = stringResource(if (effectiveDownloaded) R.string.remove_simulated_download else R.string.simulate_download),
+                        colors = colors
+                    ) {
+                        model.toggleDownload(track)
+                        onDismiss()
                     }
                     HorizontalDivider(Modifier.padding(horizontal = 16.dp), thickness = Dp.Hairline, color = colors.ink.copy(alpha = .10f))
                 }
@@ -1800,8 +1800,9 @@ internal fun LyricsScreen(model: MusicModel, playback: Playback, back: () -> Uni
     presentation: LyricsPresentation? = null
 ) {
     val fraction = model.progress.collectAsStateWithLifecycle()
+    val realSec by model.realDurationSeconds.collectAsStateWithLifecycle()
     val track = playback.track
-    val durationMs = (track.seconds.takeIf { it > 0 } ?: 180) * 1000L
+    val durationMs = (realSec.takeIf { it > 0 } ?: track.seconds.takeIf { it > 0 } ?: 180) * 1000L
     var remoteLyrics by remember(track.id) { mutableStateOf<Lyrics?>(null) }
     var lyricsLoading by remember(track.id) {
         mutableStateOf(presentation == null && model.realPlayback && track.id.startsWith(YTM_PREFIX))

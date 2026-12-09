@@ -531,7 +531,7 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                                             val market by model.market.collectAsStateWithLifecycle()
                                             val rhythms by model.rhythms.collectAsStateWithLifecycle()
                                             val signedInState = model.ytmSession?.signedIn?.collectAsStateWithLifecycle()?.value
-                                            var homeFeed by remember { mutableStateOf(RemoteHomeFeed()) }
+                                            var homeFeed by remember { mutableStateOf(model.lastHomeFeed) }
                                             var selectedTheme by rememberSaveable { mutableStateOf("") }
                                             var themeFeed by remember { mutableStateOf<RemoteHomeFeed?>(null) }
                                             var themeLoading by remember { mutableStateOf(false) }
@@ -546,20 +546,31 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                                             }
                                             val geminiConfigured by model.geminiConfigured.collectAsStateWithLifecycle()
                                             val aiDiscoveryTracks by model.aiDiscoveryTracks.collectAsStateWithLifecycle()
-                                            var basedOnTracks by remember { mutableStateOf<List<Track>>(emptyList()) }
+                                            var basedOnTracks by remember { mutableStateOf(model.lastBasedOnTracks) }
                                             var basedOnArtist by remember { mutableStateOf<RemoteArtistPage?>(null) }
-                                            var accountHistory by remember { mutableStateOf<List<Track>>(emptyList()) }
+                                            var accountHistory by remember { mutableStateOf(model.lastAccountHistory) }
                                             LaunchedEffect(Unit) {
-                                                val (cachedFeed, cachedBased, cachedHist) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                                                    Triple(
-                                                        model.homeFeedCache.load(),
-                                                        model.homeFeedCache.loadTracks("based_on"),
-                                                        model.homeFeedCache.loadTracks("account_history")
-                                                    )
+                                                if (homeFeed.shelves.isEmpty() || accountHistory.isEmpty() || basedOnTracks.isEmpty()) {
+                                                    val (cachedFeed, cachedBased, cachedHist) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                                        Triple(
+                                                            model.homeFeedCache.load(),
+                                                            model.homeFeedCache.loadTracks("based_on"),
+                                                            model.homeFeedCache.loadTracks("account_history")
+                                                        )
+                                                    }
+                                                    if (cachedFeed != null && homeFeed.shelves.isEmpty()) {
+                                                        homeFeed = cachedFeed
+                                                        model.lastHomeFeed = cachedFeed
+                                                    }
+                                                    if (cachedBased.isNotEmpty() && basedOnTracks.isEmpty()) {
+                                                        basedOnTracks = cachedBased
+                                                        model.lastBasedOnTracks = cachedBased
+                                                    }
+                                                    if (cachedHist.isNotEmpty() && accountHistory.isEmpty()) {
+                                                        accountHistory = cachedHist
+                                                        model.lastAccountHistory = cachedHist
+                                                    }
                                                 }
-                                                if (cachedFeed != null && homeFeed.shelves.isEmpty()) homeFeed = cachedFeed
-                                                if (cachedBased.isNotEmpty() && basedOnTracks.isEmpty()) basedOnTracks = cachedBased
-                                                if (cachedHist.isNotEmpty() && accountHistory.isEmpty()) accountHistory = cachedHist
                                             }
                                             val mergedHistory = remember(history, accountHistory) { (history + accountHistory).distinctBy(Track::id) }
                                             val topOfMonth = remember(history, favorites, accountHistory) {
@@ -578,9 +589,15 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                                             LaunchedEffect(signedInState, lifecycle) {
                                                 if (!model.realPlayback) return@LaunchedEffect
                                                 lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                                                    val now = System.currentTimeMillis()
+                                                    if (homeFeed.shelves.isNotEmpty() && now - model.lastHomeRefreshMs < 300_000L) {
+                                                        return@repeatOnLifecycle
+                                                    }
                                                     val fresh = model.youtube?.homeFeed()
                                                     if (fresh != null && (fresh.shelves.isNotEmpty() || fresh.chips.isNotEmpty())) {
                                                         homeFeed = fresh
+                                                        model.lastHomeFeed = fresh
+                                                        model.lastHomeRefreshMs = System.currentTimeMillis()
                                                         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                                                             model.homeFeedCache.save(fresh)
                                                         }
@@ -588,6 +605,7 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                                                     val remoteHistory = model.youtube?.accountHistory().orEmpty()
                                                     if (remoteHistory.isNotEmpty()) {
                                                         accountHistory = remoteHistory
+                                                        model.lastAccountHistory = remoteHistory
                                                         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                                                             model.homeFeedCache.saveTracks("account_history", remoteHistory)
                                                         }
@@ -818,7 +836,7 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                                         LocalArtworkTransition provides ArtworkTransition(transition, this),
                                         LocalEditorialTones provides if (screen.id == entry?.id) publishEditorialTones else ({})
                                     ) {
-                                        RemotePlaylistScreen(id, model, playback, saved, back, album = kind == "ytm-album")
+                                        RemotePlaylistScreen(id, model, playback, saved, back, album = kind == "ytm-album", open = open)
                                     }
                                 }
                             }
@@ -884,7 +902,7 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                                         LocalArtworkTransition provides ArtworkTransition(transition, this),
                                         LocalEditorialTones provides if (screen.id == entry?.id) publishEditorialTones else ({})
                                     ) {
-                                        LocalPlaylistScreen(id, model, playback, saved, back)
+                                        LocalPlaylistScreen(id, model, playback, saved, back, open = open)
                                     }
                                 }
                             }

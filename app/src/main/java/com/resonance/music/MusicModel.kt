@@ -399,6 +399,19 @@ class MusicModel @JvmOverloads constructor(
     private var accountLibraryLoaded = false
     private var accountLibraryJob: Job? = null
 
+    internal data class SearchCacheEntry(
+        val tracks: List<Track>,
+        val albums: List<Record>,
+        val artists: List<Record>,
+        val playlists: CatalogResult<Record>?
+    )
+    internal val searchCache = LinkedHashMap<String, SearchCacheEntry>(16, 0.75f, true)
+    internal var cachedGenres: List<RemoteMoodGenre> = emptyList()
+    internal var lastHomeFeed: RemoteHomeFeed = RemoteHomeFeed()
+    internal var lastAccountHistory: List<Track> = emptyList()
+    internal var lastBasedOnTracks: List<Track> = emptyList()
+    internal var lastHomeRefreshMs: Long = 0L
+
     fun ensureAccountLibraryLoaded(forceRefresh: Boolean = false) {
         if (!realPlayback || ytmSession?.signedIn?.value != true) {
             accountLibraryJob?.cancel()

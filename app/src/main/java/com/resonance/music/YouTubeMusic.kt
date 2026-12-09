@@ -867,10 +867,29 @@ internal object NewPipeBackend : YouTubeMusicBackend {
             val browseId = if (isDirectBrowse || id.startsWith("VL")) id else "VL$id"
             suspend fun fetchViaInnerTube(authCookie: String?): CatalogResult<RemotePlaylist>? = try {
                 val res = innerTube.browse(browseId, cookie = authCookie)
-                val parsed = InnerTubeParser.parseCollectionPage(id, res, offset = 0)
-                if (parsed.entries.isNotEmpty()) {
-                    val token = InnerTubeParser.continuationToken(res)?.let { CatalogCursor("it:${parsed.entries.size}:$it") }
-                    CatalogResult.Success(listOf(parsed), token)
+                val first = InnerTubeParser.parseCollectionPage(id, res, offset = 0)
+                if (first.entries.isNotEmpty()) {
+                    val combined = first.entries.toMutableList()
+                    var nextToken = InnerTubeParser.continuationToken(res)
+                    var hops = 0
+                    while (combined.size < 25 && nextToken != null && hops < 4) {
+                        val contRes = runCatching { innerTube.browseContinuation(nextToken!!, cookie = authCookie) }.getOrNull() ?: break
+                        val contParsed = InnerTubeParser.parseCollectionPage(id, contRes, offset = combined.size)
+                        if (contParsed.entries.isEmpty()) {
+                            nextToken = null
+                            break
+                        }
+                        val before = combined.size
+                        val existingIds = combined.mapTo(HashSet()) { it.track.id }
+                        contParsed.entries.forEach { entry ->
+                            if (existingIds.add(entry.track.id)) combined += entry
+                        }
+                        nextToken = InnerTubeParser.continuationToken(contRes)
+                        if (combined.size == before) break
+                        hops++
+                    }
+                    val token = nextToken?.let { CatalogCursor("it:${combined.size}:$it") }
+                    CatalogResult.Success(listOf(first.copy(entries = combined)), token)
                 } else null
             } catch (e: CancellationException) {
                 throw e
@@ -886,15 +905,34 @@ internal object NewPipeBackend : YouTubeMusicBackend {
         }
         if (cursor != null && cursor.token.startsWith("it:")) {
             val rest = cursor.token.removePrefix("it:")
-            val offset = rest.substringBefore(':').toIntOrNull() ?: 0
-            val token = rest.substringAfter(':', rest)
+            val startOffset = rest.substringBefore(':').toIntOrNull() ?: 0
+            var curToken: String? = rest.substringAfter(':', rest)
             return try {
-                val res = innerTube.browseContinuation(token, cookie = cookie)
-                val parsed = InnerTubeParser.parseCollectionPage(id, res, offset = offset)
-                val next = InnerTubeParser.continuationToken(res)
-                    ?.takeIf { parsed.entries.isNotEmpty() }
-                    ?.let { CatalogCursor("it:${offset + parsed.entries.size}:$it") }
-                if (parsed.entries.isEmpty()) CatalogResult.Empty else CatalogResult.Success(listOf(parsed), next)
+                var baseRecord: Record? = null
+                val combined = mutableListOf<TrackEntry>()
+                val existingIds = HashSet<String>()
+                var hops = 0
+                while (combined.size < 25 && curToken != null && hops < 4) {
+                    val res = innerTube.browseContinuation(curToken!!, cookie = cookie)
+                    val parsed = InnerTubeParser.parseCollectionPage(id, res, offset = startOffset + combined.size)
+                    if (baseRecord == null) baseRecord = parsed.record
+                    if (parsed.entries.isEmpty()) {
+                        curToken = null
+                        break
+                    }
+                    val before = combined.size
+                    parsed.entries.forEach { entry ->
+                        if (existingIds.add(entry.track.id)) combined += entry
+                    }
+                    curToken = InnerTubeParser.continuationToken(res)
+                    if (combined.size == before) break
+                    hops++
+                }
+                val next = curToken
+                    ?.takeIf { combined.isNotEmpty() }
+                    ?.let { CatalogCursor("it:${startOffset + combined.size}:$it") }
+                val rec = baseRecord ?: Record(id, "", "", "", ArtKey.Night, null)
+                if (combined.isEmpty()) CatalogResult.Empty else CatalogResult.Success(listOf(RemotePlaylist(rec, combined)), next)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: IOException) {

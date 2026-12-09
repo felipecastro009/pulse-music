@@ -2367,10 +2367,14 @@ internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, o
     }
     val recent by model.recent.collectAsStateWithLifecycle()
     val downloaded by model.downloaded.collectAsStateWithLifecycle()
-    var remoteGenres by remember { mutableStateOf<List<RemoteMoodGenre>>(emptyList()) }
+    var remoteGenres by remember { mutableStateOf(model.cachedGenres) }
     LaunchedEffect(model.realPlayback) {
-        if (model.realPlayback) {
-            remoteGenres = model.youtube?.moodsAndGenres().orEmpty()
+        if (model.realPlayback && remoteGenres.isEmpty()) {
+            val loaded = model.youtube?.moodsAndGenres().orEmpty()
+            if (loaded.isNotEmpty()) {
+                model.cachedGenres = loaded
+                remoteGenres = loaded
+            }
         }
     }
     val suggestions = remember(input, recent, focus, model.realPlayback) {
@@ -2386,37 +2390,51 @@ internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, o
     var remote by remember { mutableStateOf<RemoteSearch?>(null) }
     var loadingMore by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    // Debug pilot: YouTube Music InnerTube answers songs, albums, and artists with official artwork.
-    var ytmTracks by remember { mutableStateOf<List<Track>>(emptyList()) }
-    var ytmAlbums by remember { mutableStateOf<List<Record>>(emptyList()) }
-    var ytmArtists by remember { mutableStateOf<List<Record>>(emptyList()) }
+    // Debug pilot: YouTube Music InnerTube answers songs, albums, artists, and playlists with official artwork.
+    val initialSearchCache = remember(query) { model.searchCache[query] }
+    var ytmTracks by remember(query) { mutableStateOf(initialSearchCache?.tracks.orEmpty()) }
+    var ytmAlbums by remember(query) { mutableStateOf(initialSearchCache?.albums.orEmpty()) }
+    var ytmArtists by remember(query) { mutableStateOf(initialSearchCache?.artists.orEmpty()) }
+    var remotePlaylists by remember(query) { mutableStateOf(initialSearchCache?.playlists) }
     var ytmLoading by remember { mutableStateOf(false) }
     LaunchedEffect(query) {
+        val youtube = model.youtube ?: return@LaunchedEffect
+        if (query.isBlank()) {
+            ytmTracks = emptyList()
+            ytmAlbums = emptyList()
+            ytmArtists = emptyList()
+            remotePlaylists = null
+            return@LaunchedEffect
+        }
+        model.searchCache[query]?.let { cached ->
+            ytmTracks = cached.tracks
+            ytmAlbums = cached.albums
+            ytmArtists = cached.artists
+            remotePlaylists = cached.playlists
+            return@LaunchedEffect
+        }
         ytmTracks = emptyList()
         ytmAlbums = emptyList()
         ytmArtists = emptyList()
-        val youtube = model.youtube ?: return@LaunchedEffect
-        if (query.isNotBlank()) {
-            ytmLoading = true
-            try {
-                coroutineScope {
-                    val songsDeferred = async { (youtube.searchTracks(query) as? CatalogResult.Success)?.items.orEmpty() }
-                    val albumsDeferred = async { (youtube.searchReleases(query) as? CatalogResult.Success)?.items.orEmpty() }
-                    val artistsDeferred = async { (youtube.searchArtists(query) as? CatalogResult.Success)?.items.orEmpty() }
-                    ytmTracks = songsDeferred.await()
-                    ytmAlbums = albumsDeferred.await()
-                    ytmArtists = artistsDeferred.await()
-                }
-            } finally {
-                ytmLoading = false
-            }
-        }
-    }
-    var remotePlaylists by remember { mutableStateOf<CatalogResult<Record>?>(null) }
-    LaunchedEffect(query, filter) {
         remotePlaylists = null
-        if (query.isNotBlank() && filter == SearchFilter.Playlists) {
-            remotePlaylists = model.youtube?.searchPlaylists(query)
+        ytmLoading = true
+        try {
+            coroutineScope {
+                val songsDeferred = async { (youtube.searchTracks(query) as? CatalogResult.Success)?.items.orEmpty() }
+                val albumsDeferred = async { (youtube.searchReleases(query) as? CatalogResult.Success)?.items.orEmpty() }
+                val artistsDeferred = async { (youtube.searchArtists(query) as? CatalogResult.Success)?.items.orEmpty() }
+                val playlistsDeferred = async { youtube.searchPlaylists(query) }
+                ytmTracks = songsDeferred.await()
+                ytmAlbums = albumsDeferred.await()
+                ytmArtists = artistsDeferred.await()
+                remotePlaylists = playlistsDeferred.await()
+                model.searchCache[query] = MusicModel.SearchCacheEntry(ytmTracks, ytmAlbums, ytmArtists, remotePlaylists)
+                if (model.searchCache.size > 12) {
+                    model.searchCache.keys.firstOrNull()?.let(model.searchCache::remove)
+                }
+            }
+        } finally {
+            ytmLoading = false
         }
     }
     var retryRemote by remember { mutableIntStateOf(0) }
@@ -2529,7 +2547,7 @@ internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, o
                                 SectionTitle(stringResource(R.string.ai_search_hint))
                             }
                             items(aiSearchTracks, key = { "ai-search-${it.id}" }) { track ->
-                                val active = playback.hasStarted && playback.track == track
+                                val active = playback.hasStarted && playback.track.id == track.id
                                 val isDownloaded = track.id in downloaded
                                 val rowTones = if (active) activeTrackTones(Neutral, tones(track.record)) else Neutral
                                 SearchTrackItem(track, active, playback.playing, isDownloaded, rowTones, onClick = {
@@ -2650,7 +2668,7 @@ internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, o
                     }
                     if (sectionTracks) item { SectionTitle(stringResource(R.string.songs)) }
                     items(tracksShown, key = { "faixa-${it.id}" }) { track ->
-                        val active = playback.hasStarted && playback.track == track
+                        val active = playback.hasStarted && playback.track.id == track.id
                         val isDownloaded = track.id in downloaded
                         val rowTones = if (active) activeTrackTones(Neutral, tones(track.record)) else Neutral
                         Box(Modifier.animateItem()) {
@@ -2683,35 +2701,47 @@ internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, o
                         }
                     }
                     if (real != null && (real.releasesNext != null || real.artistsNext != null)) item("carregar mais") {
-                        TextButton(onClick = {
-                            val source = model.remote ?: return@TextButton
+                        LaunchedEffect(real.releasesNext, real.artistsNext, loadingMore) {
+                            val source = model.remote ?: return@LaunchedEffect
+                            if (loadingMore) return@LaunchedEffect
                             val asked = query
                             loadingMore = true
-                            scope.launch {
+                            try {
                                 val next = source.searchRemote(asked, real)
                                 val current = remote as? RemoteSearch.Real
-                                // A failed page keeps the shown results and cursors so the user can retry.
                                 if (asked == query && current != null && next is RemoteSearch.Real) remote = RemoteSearch.Real(
                                     (current.releases + next.releases).distinctBy { it.id },
                                     (current.artists + next.artists).distinctBy { it.id },
                                     next.releasesNext, next.artistsNext
                                 )
+                            } finally {
                                 loadingMore = false
                             }
-                        }, enabled = !loadingMore, modifier = Modifier.padding(horizontal = 8.dp)) {
-                            Text(stringResource(R.string.mb_load_more))
+                        }
+                        Box(
+                            Modifier.fillMaxWidth().padding(vertical = 18.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(22.dp),
+                                color = Neutral.accent,
+                                strokeWidth = 2.2.dp
+                            )
                         }
                     }
-                    if (filter == SearchFilter.Playlists && model.youtube != null) {
+                    if ((filter == SearchFilter.Playlists || filter == SearchFilter.All) && model.youtube != null) {
                         val remoteItems = (remotePlaylists as? CatalogResult.Success)?.items.orEmpty()
                         when {
                             remoteItems.isNotEmpty() -> {
                                 item { SectionTitle(stringResource(R.string.playlists)) }
                                 items(remoteItems, key = { "ytm-playlist-${it.id}" }) { record ->
-                                    RecordRow(record, "ytm-playlist/${record.id}", onOpen, record.artist)
+                                    RecordRow(record, "ytm-playlist/${record.id}", {
+                                        model.remoteRecords[record.id] = record
+                                        onOpen(it)
+                                    }, record.artist)
                                 }
                             }
-                            remotePlaylists == null -> item {
+                            remotePlaylists == null && filter == SearchFilter.Playlists -> item {
                                 Column(
                                     Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
                                     verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -3204,7 +3234,7 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
             items(artists, key = { "artist-${it.id}" }) { RecordRow(it, "artist/${it.id}", open, stringResource(R.string.artist), it.artist) }
         }
         items(visibleTracks, key = { "faixa-${it.id}" }) { track ->
-            val active = playback.hasStarted && playback.track == track
+            val active = playback.hasStarted && playback.track.id == track.id
             val isDownloaded = track.id in downloaded
             val rowTones = if (active) activeTrackTones(Neutral, tones(track.record)) else Neutral
             Box(Modifier.animateItem()) {
@@ -3706,25 +3736,34 @@ internal fun RemoteDetail(id: String, artist: Boolean, model: MusicModel, back: 
                     is CatalogResult.Success -> (artistPage as CatalogResult.Success).next
                     else -> (state as? CatalogResult.Success<*>)?.next
                 }
-                if (next != null) item {
-                    TextButton(enabled = !requestingPage, onClick = {
-                        val source = model.remote ?: return@TextButton
+                if (next != null) item("artist-releases-more") {
+                    LaunchedEffect(next, requestingPage) {
+                        val source = model.remote ?: return@LaunchedEffect
+                        if (requestingPage) return@LaunchedEffect
                         requestingPage = true
-                        scope.launch {
-                            try {
-                                when (val page = source.artistReleases(id, next, 25)) {
-                                    is CatalogResult.Success -> {
-                                        extraReleases = extraReleases + page.items
-                                        artistPage = page
-                                    }
-                                    CatalogResult.Empty -> artistPage = page
-                                    else -> Unit
+                        try {
+                            when (val page = source.artistReleases(id, next, 25)) {
+                                is CatalogResult.Success -> {
+                                    extraReleases = extraReleases + page.items
+                                    artistPage = page
                                 }
-                            } finally {
-                                requestingPage = false
+                                CatalogResult.Empty -> artistPage = page
+                                else -> Unit
                             }
+                        } finally {
+                            requestingPage = false
                         }
-                    }) { Text(stringResource(R.string.mb_load_more)) }
+                    }
+                    Box(
+                        Modifier.fillMaxWidth().padding(vertical = 18.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(22.dp),
+                            color = colors.accent,
+                            strokeWidth = 2.2.dp
+                        )
+                    }
                 }
             }
     }

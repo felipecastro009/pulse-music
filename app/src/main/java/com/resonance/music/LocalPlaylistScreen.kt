@@ -122,7 +122,8 @@ internal fun AddToPlaylistDialog(track: Track, model: MusicModel, close: () -> U
 
 @Composable
 internal fun LocalPlaylistScreen(
-    id: Long, model: MusicModel, playback: Playback, saved: Set<String>, back: () -> Unit
+    id: Long, model: MusicModel, playback: Playback, saved: Set<String>, back: () -> Unit,
+    open: ((String) -> Unit)? = null
 ) {
     val playlists by model.playlists.collectAsStateWithLifecycle()
     val downloaded by model.downloaded.collectAsStateWithLifecycle()
@@ -152,7 +153,7 @@ internal fun LocalPlaylistScreen(
                 PlaylistTrackItem(entry.track, index + 1, active, playback.playing, entry.track.id in downloaded, null, colors,
                     { if (active) model.toggle() else model.playEntries(entries, entry.id) },
                     downloadProgress = downloading[entry.track.id]) {
-                    TrackMenu(entry.track, model, saved, colors, null)
+                    TrackMenu(entry.track, model, saved, colors, open)
                     Glyph(Icons.Default.Close, removedMsg, colors.ink.copy(alpha = .72f)) {
                         val removedTrack = entry.track
                         model.removePlaylistEntry(id, stored[index].id)
@@ -266,7 +267,8 @@ internal fun CollectionActions(
 internal fun RemotePlaylistScreen(
     id: String, model: MusicModel, playback: Playback, saved: Set<String>, back: () -> Unit, album: Boolean = false,
     initial: CatalogResult.Success<RemotePlaylist>? = null,
-    fallback: Tones = FloatingTokens.missingArtwork
+    fallback: Tones = FloatingTokens.missingArtwork,
+    open: ((String) -> Unit)? = null
 ) {
     val provider = model.youtube
     if (provider == null) {
@@ -319,10 +321,10 @@ internal fun RemotePlaylistScreen(
     EditorialDetail(title, kind, colors, back, hero = { anchor ->
         val count = if (entries.isEmpty()) "" else
             androidx.compose.ui.res.pluralStringResource(R.plurals.track_count, entries.size, entries.size)
-        EditorialHero(kind, title, colors, anchor, current?.artist.orEmpty(), count) { mod, radius ->
+        EditorialHero(kind, title, colors, anchor, current?.artist.orEmpty().ifBlank { cached?.artist.orEmpty() }, count) { mod, radius ->
             PlaybackArtwork(
-                current?.art?.takeIf { current.artworkUrl != null },
-                mod, radius.dp, colors, current?.artworkUrl,
+                paletteRecord?.art?.takeIf { paletteRecord.artworkUrl != null },
+                mod, radius.dp, colors, paletteRecord?.artworkUrl,
                 sharedKey = if (album) "ytm-album-$id" else "ytm-playlist-$id"
             )
         }
@@ -342,17 +344,17 @@ internal fun RemotePlaylistScreen(
                     { model.save(trackKey, entry.track) }, { model.toggleDownload(entry.track) },
                     downloadProgress = downloading[entry.track.id]
                 ) {
-                    if (model.realPlayback) TrackMenu(entry.track, model, saved, colors, null)
+                    if (model.realPlayback) TrackMenu(entry.track, model, saved, colors, open)
                 } else PlaylistTrackItem(
                     entry.track, index + 1, active, playback.playing, entry.track.id in downloaded,
                     null, colors, onTap, downloadProgress = downloading[entry.track.id]
                 ) {
-                    if (model.realPlayback) TrackMenu(entry.track, model, saved, colors, null)
+                    if (model.realPlayback) TrackMenu(entry.track, model, saved, colors, open)
                 }
             }
-            if (requesting || failed || cursor != null || entries.isEmpty()) item {
+            if (requesting || failed || cursor != null || entries.isEmpty()) item("playlist-footer") {
                 when {
-                    requesting -> Column(
+                    requesting && entries.isEmpty() -> Column(
                         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
@@ -366,11 +368,33 @@ internal fun RemotePlaylistScreen(
                         retry = { requesting = true; request++ },
                         colors = colors
                     )
-                    cursor != null -> TextButton(
-                        onClick = { requesting = true; request++ },
-                        colors = ButtonDefaults.textButtonColors(contentColor = colors.accent)
+                    cursor != null -> {
+                        LaunchedEffect(cursor, requesting) {
+                            if (!requesting) {
+                                requesting = true
+                                request++
+                            }
+                        }
+                        Box(
+                            Modifier.fillMaxWidth().padding(vertical = 20.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(22.dp),
+                                color = colors.accent,
+                                strokeWidth = 2.2.dp
+                            )
+                        }
+                    }
+                    requesting -> Box(
+                        Modifier.fillMaxWidth().padding(vertical = 20.dp),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Text(stringResource(R.string.mb_load_more))
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(22.dp),
+                            color = colors.accent,
+                            strokeWidth = 2.2.dp
+                        )
                     }
                     else -> ContentNotice(
                         stringResource(if (album) R.string.albums else R.string.playlists),

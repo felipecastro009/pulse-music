@@ -34,6 +34,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.unit.sp
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -463,6 +464,8 @@ internal fun PersonalMixScreen(
     val entries = remember(summary.tracks) {
         summary.tracks.mapIndexed { index, track -> TrackEntry("pmix-${kind.name}-$index-${track.id}", track) }
     }
+    val downloaded by model.downloaded.collectAsStateWithLifecycle()
+    val downloading by model.downloadingProgress.collectAsStateWithLifecycle()
     EditorialDetail(
         title = title,
         kind = DetailKind.Playlist,
@@ -490,15 +493,7 @@ internal fun PersonalMixScreen(
     ) {
         if (entries.isNotEmpty()) {
             item("pmix-actions") {
-                Box(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
-                    MusicActionGroup(
-                        colors = colors,
-                        saved = false,
-                        play = { model.playEntries(entries) },
-                        save = null,
-                        shuffle = { model.playEntries(entries.shuffled()) }
-                    ) {}
-                }
+                CollectionActions(model, entries, colors, playback)
             }
             itemsIndexed(entries, key = { _, entry -> entry.id }) { index, entry ->
                 val track = entry.track
@@ -508,10 +503,11 @@ internal fun PersonalMixScreen(
                     position = index + 1,
                     active = active,
                     playing = active && playback.playing,
-                    downloaded = false,
+                    downloaded = track.id in downloaded,
                     selection = null,
                     colors = colors,
-                    onClick = { model.playEntries(entries, entry.id) },
+                    onClick = { if (active) model.toggle() else model.playEntries(entries, entry.id) },
+                    downloadProgress = downloading[track.id],
                     menu = { TrackMenu(track, model, saved, colors, open) }
                 )
             }
@@ -611,28 +607,23 @@ internal fun StationDetailScreen(
         }
     ) {
         item("station-actions") {
-            Box(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
-                MusicActionGroup(
-                    colors = colors,
-                    saved = false,
-                    play = { if (entries.isNotEmpty()) model.playEntries(entries) },
-                    save = null,
-                    shuffle = { if (entries.isNotEmpty()) model.playEntries(entries.shuffled()) }
-                ) {}
-            }
+            if (entries.isNotEmpty()) CollectionActions(model, entries, colors, playback)
         }
         itemsIndexed(entries, key = { _, entry -> entry.id }) { index, entry ->
             val track = entry.track
             val active = playback.queue.isNotEmpty() && playback.track.id == track.id
+            val downloaded by model.downloaded.collectAsStateWithLifecycle()
+            val downloading by model.downloadingProgress.collectAsStateWithLifecycle()
             PlaylistTrackItem(
                 track = track,
                 position = index + 1,
                 active = active,
                 playing = active && playback.playing,
-                downloaded = false,
+                downloaded = track.id in downloaded,
                 selection = null,
                 colors = colors,
-                onClick = { model.playEntries(entries, entry.id) },
+                onClick = { if (active) model.toggle() else model.playEntries(entries, entry.id) },
+                downloadProgress = downloading[track.id],
                 menu = { TrackMenu(track, model, saved, colors, open) }
             )
         }
@@ -715,28 +706,23 @@ internal fun GenreDetailScreen(
     ) {
         if (entries.isNotEmpty()) {
             item("genre-actions") {
-                Box(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
-                    MusicActionGroup(
-                        colors = colors,
-                        saved = false,
-                        play = { model.playEntries(entries) },
-                        save = null,
-                        shuffle = { model.playEntries(entries.shuffled()) }
-                    ) {}
-                }
+                CollectionActions(model, entries, colors, playback)
             }
             itemsIndexed(entries, key = { _, entry -> entry.id }) { index, entry ->
                 val track = entry.track
                 val active = playback.queue.isNotEmpty() && playback.track.id == track.id
+                val downloaded by model.downloaded.collectAsStateWithLifecycle()
+                val downloading by model.downloadingProgress.collectAsStateWithLifecycle()
                 PlaylistTrackItem(
                     track = track,
                     position = index + 1,
                     active = active,
                     playing = active && playback.playing,
-                    downloaded = false,
+                    downloaded = track.id in downloaded,
                     selection = null,
                     colors = colors,
-                    onClick = { model.playEntries(entries, entry.id) },
+                    onClick = { if (active) model.toggle() else model.playEntries(entries, entry.id) },
+                    downloadProgress = downloading[track.id],
                     menu = { TrackMenu(track, model, saved, colors, open) }
                 )
             }

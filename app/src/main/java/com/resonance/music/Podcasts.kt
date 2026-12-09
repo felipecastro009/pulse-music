@@ -700,14 +700,20 @@ internal fun PodcastShowScreen(
         }
     ) {
         item("actions") {
+            val showActive = playback.hasStarted && episodes.any { it.id == activeTrackId }
+            val showPlaying = showActive && playback.playing
             Box(Modifier.padding(horizontal = 16.dp)) {
                 MusicActionGroup(
                     colors = colors,
                     saved = followed,
                     play = {
-                        val first = episodes.firstOrNull() ?: return@MusicActionGroup
                         haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                        model.playPodcastEpisode(episodes, first)
+                        if (showActive) {
+                            model.toggle()
+                        } else {
+                            val first = episodes.firstOrNull() ?: return@MusicActionGroup
+                            model.playPodcastEpisode(episodes, first)
+                        }
                     },
                     save = {
                         haptics.performHapticFeedback(
@@ -720,8 +726,8 @@ internal fun PodcastShowScreen(
                         val first = shuffled.firstOrNull() ?: return@MusicActionGroup
                         model.playPodcastEpisode(shuffled, first)
                     },
-                    primaryLabel = stringResource(R.string.podcasts_play_latest),
-                    primaryIcon = Icons.Default.PlayArrow,
+                    primaryLabel = stringResource(if (showPlaying) R.string.pause else R.string.podcasts_play_latest),
+                    primaryIcon = if (showPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
                     more = null
                 )
             }
@@ -741,19 +747,22 @@ internal fun PodcastShowScreen(
             itemsIndexed(episodes, key = { _, ep -> "show-ep-${ep.id}" }) { index, ep ->
                 val isActive = activeTrackId == ep.id
                 val savedFrac = inProgress.firstOrNull { it.trackId == ep.id }?.fraction
+                val downloadedIds by model.downloaded.collectAsStateWithLifecycle()
+                val downloadingMap by model.downloadingProgress.collectAsStateWithLifecycle()
                 Column {
                     PlaylistTrackItem(
                         ep,
                         index + 1,
                         isActive,
                         isActive && playback.playing,
-                        false,
+                        ep.id in downloadedIds,
                         null,
                         colors,
                         {
                             if (isActive) model.toggle()
                             else model.playPodcastEpisode(episodes, ep)
-                        }
+                        },
+                        downloadProgress = downloadingMap[ep.id]
                     ) {
                         TrackMenu(ep, model, saved, colors, open)
                     }
@@ -777,12 +786,21 @@ internal fun PodcastShowScreen(
             }
             if (cursor != null) {
                 item("episodes-more") {
-                    androidx.compose.material3.TextButton(
-                        onClick = { loading = true; pageTrigger++ },
-                        modifier = Modifier.padding(horizontal = 16.dp),
-                        colors = androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = colors.accent)
+                    LaunchedEffect(cursor, loading) {
+                        if (!loading) {
+                            loading = true
+                            pageTrigger++
+                        }
+                    }
+                    Box(
+                        Modifier.fillMaxWidth().padding(vertical = 20.dp),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Text(stringResource(R.string.mb_load_more))
+                        androidx.compose.material3.CircularProgressIndicator(
+                            modifier = Modifier.size(22.dp),
+                            color = colors.accent,
+                            strokeWidth = 2.2.dp
+                        )
                     }
                 }
             }

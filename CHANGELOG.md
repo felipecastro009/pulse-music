@@ -2,6 +2,22 @@
 
 All notable changes to **Pulse Music** are documented here.
 
+## [v0.7-alpha] — 2026-12-09
+
+### Added
+- **Infinite Scroll & Auto-Batching Pagination:** playlists, albums, podcast shows, search results, and artist discographies now load automatically as you scroll (zero manual *"Load more"* buttons), with YouTube Music playlists chaining continuations to deliver **25–30+ tracks per batch**.
+- **Search Playlists in "All" Tab:** searching under the default *All* filter now fetches matching YouTube Music playlists in parallel with songs, albums, and artists.
+
+### Changed
+- **Zero-Flash Back Navigation:** cached Search results (LRU per query), Home feed, account history, and moods/genres in `MusicModel` so returning from any item is instantaneous, plus a 5-minute TTL on `RESUMED` Home refreshes.
+- **Complete Track Overflow Menu Everywhere:** *Open Album*, *View Artist*, and *Download / Remove Download* are now consistently available across local playlists, remote playlists, albums, mixes, stations, genres, and podcasts.
+- **Unified Play/Pause & Live `OFFLINE` Badges:** synced active Play/Pause state and row tap-to-pause across Mixes, Stations, Genres, Podcasts, and Track Details, wired real `OFFLINE` pills and determinate download progress rings across all screens, and raised Artist popular songs display from 10 → 25.
+
+### Fixed
+- **Hero Artwork Flash:** `RemotePlaylistScreen` now renders cached cover art (`paletteRecord?.artworkUrl`) immediately while the track list loads, preserving smooth shared-element transitions.
+- **Synced Lyrics Drift:** `LyricsScreen` now uses `model.realDurationSeconds` instead of a hardcoded 180s fallback when track metadata omits duration.
+- **Active Track Highlight:** switched Search and Library active-track checks from full `Track` equality to `track.id` matching.
+
 ## [v0.6-alpha] — 2026-12-09
 
 ### Added
