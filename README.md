@@ -5,85 +5,68 @@
 <h1 align="center">Pulse Music</h1>
 
 <p align="center">
-  A native Android client for YouTube Music &amp; Podcasts, built with Kotlin, Jetpack Compose, and Media3.<br />
-  <sub>Currently in <strong>v0.5-alpha</strong> — R8-optimized release build (6.0 MB), actively tested on real hardware.</sub>
+  A native Android player for YouTube Music and podcasts, built with Kotlin, Jetpack Compose, and Media3.
 </p>
 
 <p align="center">
-  <img src="docs/assets/screen-home.png" alt="Pulse Music Home" width="240" />
-  &nbsp;&nbsp;
-  <img src="docs/assets/screen-player.png" alt="Pulse Music Player" width="240" />
-  &nbsp;&nbsp;
-  <img src="docs/assets/screen-search.png" alt="Pulse Music Search" width="240" />
+  <a href="https://github.com/felipecastro009/pulse-music/releases/download/v1.0.0-beta.3/pulse-music-v1.0.0-beta.3.apk"><strong>Download the Android APK</strong></a>
+  &nbsp;·&nbsp;
+  <a href="https://github.com/felipecastro009/pulse-music/releases/tag/v1.0.0-beta.3">Release notes</a>
+  &nbsp;·&nbsp;
+  Android 8.0 or later
 </p>
 
----
+<p align="center">
+  <img src="docs/assets/screen-home.png" alt="Pulse Music Home with music recommendations and discovery shelves" width="235" />
+  &nbsp;
+  <img src="docs/assets/screen-player.png" alt="Pulse Music player with album artwork, progress, and playback controls" width="235" />
+  &nbsp;
+  <img src="docs/assets/screen-search.png" alt="Pulse Music Search with genre and mood suggestions" width="235" />
+</p>
 
-## Why I built this
+## Install and sign in
 
-Most mobile music players either drown you in algorithmic clutter or feel like a thin wrapper over a web feed. Pulse Music started as an experiment to build a player that feels calm, tactile, and deliberate — closer to a physical studio deck than a social feed.
+1. Download [Pulse Music v1.0.0-beta.3](https://github.com/felipecastro009/pulse-music/releases/download/v1.0.0-beta.3/pulse-music-v1.0.0-beta.3.apk) from GitHub Releases. You can verify the file with the [SHA-256 checksum](https://github.com/felipecastro009/pulse-music/releases/download/v1.0.0-beta.3/pulse-music-v1.0.0-beta.3.apk.sha256).
+2. Open the APK on your Android device. If Android asks, allow installs from the app you used to open the file.
+3. To connect YouTube Music, select **Connect Google account** during setup or open **Settings → YouTube Music account → Sign in with Google**. Complete the sign-in on the Google page shown in Pulse Music. You can also use the app without an account.
 
-The interface follows a warm, high-contrast studio palette (`#ECEADF` paper surface in light mode, deep matte charcoal `#111013` in dark mode, cobalt accent, and tabular monospace metadata) paired with physics-based motion that stays out of the way when you just want to listen.
+Signing in makes your YouTube Music library available in Pulse Music and lets you save music to your account. Your session is stored on the device. To disconnect it, open **Settings → YouTube Music account → Sign out**.
 
-## What works in v0.5-alpha
+## What you can do
 
-- **Advanced Audio & Live Quality Badge** — Selectable audio quality (*High*, *Normal*, *Data saver*), hardware-accelerated 5-band Equalizer presets (*Studio*, *Bass*, *Vocal*, *Acoustic*), native *Skip Silence*, *Volume Normalization*, and a live monospace audio quality badge (`OPUS` / `AAC` / `OFFLINE`) right in the Player.
-- **Home Screen Widget & Android Auto** — Direction DJ home screen widget (light/dark, Prev / Play-Pause / Next) and Android Auto media session support.
+- **Listen to music.** Search for songs, albums, artists, and playlists. Use the queue and synced lyrics, switch supported tracks between audio and video, and adjust audio quality, equalizer, or volume normalization.
+- **Follow podcasts.** Browse the dedicated Podcasts tab, follow shows, resume episodes, and change playback speed.
+- **Make the library your own.** Save favorites, create local playlists, and download supported tracks for offline listening.
+- **Set up the app for your device.** Choose a light or dark theme, adjust the player’s artwork layout, and use any of 32 interface languages. Arabic, Persian, Hebrew, and Urdu use right-to-left navigation. Pulse Music respects Android’s reduced-motion setting.
 
-- **Real Offline Downloads** — Download tracks directly to local storage (`filesDir/audio`) with offline-first playback, storage size tracking, and one-tap clearing in Settings.
-- **R8-Optimized Release Builds** — Minified and resource-shrunk release APK (~5.9 MB vs 30 MB debug) for noticeably smoother Compose scrolling and transitions, plus built-in **Check for updates** via GitHub Releases.
+I built Pulse Music to make browsing a catalog and playing something feel like parts of the same app. The interface uses artwork-based color in the player, a compact mini player, and a home feed you can reorder.
 
-- **Player Cover Styles (`Studio` / `Immersive`)** — Choose between the framed studio square cover or an edge-to-edge full-bleed cover that melts into the player’s dominant surface color (with automatic transition to `16:9` when switching to video).
+## Beta feedback
 
-- **Guided First-Run Welcome** — Direction DJ onboarding with live theme preview, instant language switching, and optional Google / YouTube Music sign-in.
+Pulse Music uses an unofficial YouTube Music integration. Changes on YouTube Music can affect sign-in, catalog availability, or playback. If you hit a problem, [open an issue](https://github.com/felipecastro009/pulse-music/issues) with your device model, Android version, Pulse Music version, and steps to reproduce it. Keep account details and session data out of the report.
 
-- **YouTube Music playback &amp; account sync** — Sign in with your YouTube Music account (or browse anonymously), stream audio via Media3 ExoPlayer, and switch smoothly between music and synchronized `16:9` music videos (including fullscreen).
-- **Modular Home** — Customize which shelves appear and in what order (*Voltar a ouvir*, *Estações para você*, *Destaque do dia*, *Lançamentos*, *Fora do óbvio*, *Vídeos de Música*, *Descobertas diárias*, *Da comunidade*).
-- **Now Playing, Queue &amp; Synced Lyrics** — Dynamic artwork-tinted player with an in-player depth push-back queue (drag-to-reorder, recommendations, history), synchronized lyrics, and optional on-device-key Gemini lyric translation.
-- **Podcasts** — Dedicated tab with resume progress, playback speed controls (`1x`–`2x`), skip `-10s / +30s`, and show pages.
-- **Library &amp; Local Playlists** — Favorites, local playlists with Room persistence, undoable track removal, and grid/list views.
-- **Multilingual UI** — English, Portuguese (BR &amp; PT), Spanish, French, German, and Italian.
+## Build from source
 
-## Download
-
-Grab the latest alpha APK from the [Releases](https://github.com/felipecastro009/pulse-music/releases) page.
-
-> **Note:** This is an early alpha (`v0.5-alpha`). Expect rough edges, layout tweaks, and breaking changes as things settle.
-
-## Building from source
-
-Requirements:
-- Android Studio (or Gradle + JDK 17+)
-- Android SDK `compileSdk 37` / `minSdk 26`
+Use JDK 17 or later and install Android SDK Platform 37 and Build Tools 37.0.0. Android Studio is optional when using the Gradle wrapper.
 
 ```bash
 git clone https://github.com/felipecastro009/pulse-music.git
 cd pulse-music
-
-# Run unit tests, lint, and build the debug APK with real playback enabled
-RESONANCE_REAL_PLAYBACK=1 RESONANCE_YTM_PILOT=1 ./gradlew testDebugUnitTest lintDebug assembleDebug
+./gradlew testDebugUnitTest assembleRelease
 ```
 
-The generated APK will be at:
-```text
-app/build/outputs/apk/debug/app-debug.apk
+The release APK is at `app/build/outputs/apk/release/app-release.apk`. To enable real playback and sign-in in a debug build, use:
+
+```bash
+RESONANCE_REAL_PLAYBACK=1 RESONANCE_YTM_PILOT=1 ./gradlew assembleDebug
 ```
 
-### Optional AI features
-If you want lyric translation or AI-assisted discovery, you can add your own Gemini API key inside **Settings → Advanced &amp; AI**. The key is stored locally on your device and never shipped in the repository.
+The app uses Jetpack Compose and Material 3 Expressive for its interface, Media3 for playback, OkHttp for networking, Coil for artwork, and Room and Kotlin Serialization for local data.
 
-## Tech stack
+### Optional Gemini features
 
-- **UI:** Jetpack Compose + Material 3 Expressive
-- **Audio / Video:** AndroidX Media3 (`ExoPlayer` + `MediaSessionService`)
-- **Networking &amp; Extraction:** InnerTube + OkHttp + NewPipe Extractor
-- **Images:** Coil 3
-- **Persistence:** Room + Kotlin Serialization
-
-## Disclaimer
-
-Pulse Music is an independent open-source project and is not affiliated with, endorsed by, or connected to Google or YouTube.
+To use features such as lyric translation or episode summaries, add your own Gemini API key under **Settings → Advanced & AI**. Pulse Music stores the key on your device. Basic playback and browsing work without a Gemini key.
 
 ## License
 
-Licensed under the [GNU General Public License v3.0](LICENSE).
+Pulse Music is licensed under the [GNU General Public License v3.0](LICENSE). It is an independent project. Google and YouTube do not endorse it.
