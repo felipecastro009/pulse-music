@@ -13,6 +13,7 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.LibraryResult
 import androidx.media3.session.MediaLibraryService
@@ -38,10 +39,13 @@ internal object PlaybackServiceBridge {
     @Volatile var onPlayTrackById: ((String) -> Unit)? = null
     @Volatile private var sharedPlayer: ExoPlayer? = null
 
+    @OptIn(UnstableApi::class)
     fun player(context: Context): ExoPlayer {
         sharedPlayer?.let { return it }
         return synchronized(this) {
-            sharedPlayer ?: ExoPlayer.Builder(context.applicationContext)
+            val appCtx = context.applicationContext
+            sharedPlayer ?: ExoPlayer.Builder(appCtx)
+                .setMediaSourceFactory(DefaultMediaSourceFactory(ChunkedYouTubeDataSource.Factory(appCtx)))
                 .setAudioAttributes(
                     AudioAttributes.Builder()
                         .setUsage(C.USAGE_MEDIA)

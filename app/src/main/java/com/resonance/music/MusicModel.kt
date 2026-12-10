@@ -69,23 +69,15 @@ class MusicModel @JvmOverloads constructor(
     internal val stationSpecs = mutableMapOf<String, StationSpec>()
     internal val genreSpecs = mutableMapOf<String, GenreSpec>()
 
-    private val profilePrefs by lazy { getApplication<Application>().getSharedPreferences("account_profile", 0) }
+    // The account profile lives only in memory and is re-fetched at start (refreshAccountProfile).
     private val _accountProfile = MutableStateFlow<AccountProfile?>(null)
     internal val accountProfile = _accountProfile.asStateFlow()
     private var profileJob: Job? = null
 
     init {
+        // Earlier builds kept name, handle and avatar in plaintext SharedPreferences: delete that file.
         viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
-            val saved = profilePrefs.getString("name", null)?.takeIf(String::isNotBlank)?.let { name ->
-                AccountProfile(
-                    name = name,
-                    handle = profilePrefs.getString("handle", null),
-                    avatarUrl = profilePrefs.getString("avatar", null)
-                )
-            }
-            if (saved != null && _accountProfile.value == null) {
-                _accountProfile.value = saved
-            }
+            getApplication<Application>().deleteSharedPreferences("account_profile")
         }
     }
 
@@ -101,9 +93,6 @@ class MusicModel @JvmOverloads constructor(
             _accountAlbums.value = emptyList()
             _accountArtists.value = emptyList()
             _accountLibraryLoading.value = false
-            viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
-                profilePrefs.edit().clear().apply()
-            }
             return
         }
         val yt = youtube ?: return
@@ -111,11 +100,6 @@ class MusicModel @JvmOverloads constructor(
             val loaded = yt.accountProfile()
             if (loaded != null && ytmSession?.signedIn?.value != false) {
                 _accountProfile.value = loaded
-                profilePrefs.edit()
-                    .putString("name", loaded.name)
-                    .putString("handle", loaded.handle)
-                    .putString("avatar", loaded.avatarUrl)
-                    .apply()
             }
         }
     }
@@ -224,15 +208,7 @@ class MusicModel @JvmOverloads constructor(
         _offlineOnlyMode.value = enabled
     }
 
-    private val _autoplayEnabled = MutableStateFlow(true)
-    val autoplayEnabled = _autoplayEnabled.asStateFlow()
     private var lastAutoplaySeedId: String? = null
-
-    fun setAutoplayEnabled(enabled: Boolean) {
-        if (enabled == _autoplayEnabled.value) return
-        homePreferences.edit().putBoolean("autoplay_enabled", enabled).apply()
-        _autoplayEnabled.value = enabled
-    }
 
     private val _currentAudioInfo = MutableStateFlow<AudioStreamInfo?>(null)
     internal val currentAudioInfo = _currentAudioInfo.asStateFlow()
@@ -368,7 +344,6 @@ class MusicModel @JvmOverloads constructor(
     @Volatile private var cachedGeminiKey: String? = null
     private val _geminiConfigured = MutableStateFlow(false)
     val geminiConfigured = _geminiConfigured.asStateFlow()
-    val hasGeminiKey: Boolean get() = _geminiConfigured.value
 
     init {
         if (geminiKeyStore != null) {
@@ -533,7 +508,31 @@ class MusicModel @JvmOverloads constructor(
                     _currentAudioInfo.value = AudioStreamInfo("LOCAL", 0, isOffline = true)
                     resolveLocalAudioUri(application.filesDir, track.id)
                 }
-            }.also { it.crossfadeSeconds = _crossfadeSeconds.value }
+            }.also {
+                it.crossfadeSeconds = _crossfadeSeconds.value
+                // 403/410 on a remote stream (e.g. a seek rejected by the client that issued the URL): re-resolve once,
+                // skipping that client, so the ladder falls through to the seek-safe anonymous visionOS / ANDROID_VR path.
+                it.recoverUri = { track, failedUri ->
+                    if (!track.id.startsWith(YTM_PREFIX)) null else {
+                        RejectedStreamClients.reject(track.id.removePrefix(YTM_PREFIX), googleVideoClient(failedUri))
+                        ytm?.streamFormat(track, _audioQuality.value)?.url?.takeIf { url -> url != failedUri }
+                    }
+                }
+                // Same for video mode: re-resolve both the video and the audio URL, skipping the clients that failed.
+                it.recoverVideo = { track, failed ->
+                    if (!track.id.startsWith(YTM_PREFIX)) null else {
+                        val id = track.id.removePrefix(YTM_PREFIX)
+                        RejectedStreamClients.reject(id, googleVideoClient(failed.videoUrl))
+                        failed.audioUrl?.let(::googleVideoClient)?.let { c -> RejectedStreamClients.reject(id, c) }
+                        ytm?.videoStreams(track.id)?.takeIf { s -> s != failed }?.also { s -> putCachedVideoStreams(track.id, s) }
+                    }
+                }
+                it.onVideoFallback = {
+                    _videoMode.value = false
+                    _videoLoading.value = false
+                    transport?.videoPlayer?.clearVideoSurface()
+                }
+            }
         } ?: queue
     }
 
@@ -567,7 +566,7 @@ class MusicModel @JvmOverloads constructor(
         // automatically enqueue YouTube Music's official "Up Next" recommendations.
         viewModelScope.launch {
             playback.collect { state ->
-                if (!realPlayback || !_autoplayEnabled.value || _offlineOnlyMode.value) return@collect
+                if (!realPlayback || _offlineOnlyMode.value) return@collect
                 if (!state.hasStarted || !state.playing || state.repeat != RepeatMode.Off) return@collect
                 if (state.queue.isEmpty() || state.index < state.queue.lastIndex) return@collect
                 val seed = state.track
@@ -798,7 +797,6 @@ class MusicModel @JvmOverloads constructor(
         ytmSession?.signOut()
         viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             homeFeedCache.clear()
-            profilePrefs.edit().clear().apply()
         }
         ytm?.clearCache()
         synchronized(videoStreamsCache) { videoStreamsCache.clear() }
@@ -930,17 +928,6 @@ class MusicModel @JvmOverloads constructor(
     fun createPlaylist(name: String, track: Track) {
         if (name.isBlank()) return
         viewModelScope.launch { library.createPlaylistWithTrack(name.trim(), track.librarySnapshot()) }
-    }
-
-    fun createPlaylistWithTracks(name: String, tracks: List<Track>) {
-        val clean = name.trim()
-        if (clean.isBlank() || tracks.isEmpty()) return
-        viewModelScope.launch {
-            val id = library.insertPlaylist(LocalPlaylist(name = clean))
-            tracks.forEach { track ->
-                library.addEntry(LocalPlaylistEntry(playlistId = id, snapshot = track.librarySnapshot()))
-            }
-        }
     }
 
     internal suspend fun importSpotifyPlaylist(

@@ -35,14 +35,30 @@ class YouTubeMusicSessionTest {
 
     @Test fun restoresStoredSessionAndSignOutClearsStoreAndWebCookies() {
         var webCleared = false
+        var loggedOut: String? = null
         val store = FakeStore("SAPISID=placeholder")
-        val session = YouTubeMusicSession(store) { webCleared = true }
+        val session = YouTubeMusicSession(store, { webCleared = true }, { loggedOut = it })
         assertTrue(session.signedIn.value)
         session.signOut()
         assertNull(store.value)
         assertNull(session.cookie())
         assertFalse(session.signedIn.value)
         assertTrue(webCleared)
+        Thread.sleep(200)
+        assertEquals("SAPISID=placeholder", loggedOut)
+    }
+
+    @Test fun loginAllowlistAcceptsOnlySignInHosts() {
+        listOf(
+            "https://accounts.google.com/v3/signin", "https://accounts.youtube.com/accounts/SetSID",
+            "https://music.youtube.com/", "https://www.youtube.com/", "https://accounts.google.de/x",
+            "https://accounts.google.com.br/x", "https://www.google.com/recaptcha/enterprise/anchor"
+        ).forEach { assertTrue(it, isAllowedLoginUrl(it)) }
+        listOf(
+            "http://accounts.google.com/", "https://sites.google.com/x", "https://evil.youtube.com/",
+            "https://accounts.google.com.evil.com/", "https://evilaccounts.google.com/", "https://www.google.com/search",
+            "https://accounts.google.com@evil.com/", "https://youtube.com.evil.com/", "javascript:alert(1)", "not a url"
+        ).forEach { assertFalse(it, isAllowedLoginUrl(it)) }
     }
 
     @Test fun unreadableStoreStaysAnonymous() {

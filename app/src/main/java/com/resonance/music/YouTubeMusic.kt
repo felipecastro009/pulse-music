@@ -1,12 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Resonance
-// Derived from Prism by Yigder (https://github.com/Yigder/Prism) at 38b926d082, GPL-3.0-or-later:
-//   app/src/main/java/com/prism/music/data/stream/StreamResolver.kt (resolve: visionOS then NewPipe ladder;
-//   NewPipeDownloader: OkHttp downloader, 429 as ReCaptchaException)
-// YouTube Music provider (DEC-RAES-013/016/017): debug only, behind BuildConfig.YTM_PILOT. Anonymous by default;
-// stream resolution uses the signed-in session only when one exists (V16-11).
-// Uses the NewPipeExtractor v0.26.5 library (GPL-3.0, https://github.com/TeamNewPipe/NewPipeExtractor) as the
-// anonymous fallback of the Prism@38b926d082 ladder; the visionOS direct step derived from Prism is in VisionOs.kt.
+// YouTube Music provider: pure native Kotlin InnerTube + visionOS / ANDROID_VR direct player clients.
+// Anonymous by default; stream resolution uses the signed-in session only when one exists.
 package com.resonance.music
 
 import kotlinx.coroutines.CancellationException
@@ -14,14 +9,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.JsonObject
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
-import okhttp3.RequestBody.Companion.toRequestBody
-import org.schabi.newpipe.extractor.Page
-import org.schabi.newpipe.extractor.ServiceList
-import org.schabi.newpipe.extractor.channel.ChannelInfoItem
-import org.schabi.newpipe.extractor.playlist.PlaylistInfoItem
-import org.schabi.newpipe.extractor.services.youtube.linkHandler.YoutubeSearchQueryHandlerFactory
-import org.schabi.newpipe.extractor.stream.StreamInfoItem
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 
@@ -39,7 +28,7 @@ internal fun bestThumbnail(thumbnails: List<Pair<String, Int>>): String? =
 /** One audio format offered for a video; [drm] marks formats with DRM families, which are never played. */
 data class YtmFormat(val url: String, val mimeType: String, val bitrate: Int, val drm: Boolean)
 
-/** Network side of the provider; the app uses NewPipe, JVM tests use a fake (no real network). */
+/** Network side of the provider; the app uses native InnerTube/visionOS, JVM tests use a fake (no real network). */
 interface YouTubeMusicBackend {
     suspend fun search(query: String): List<YtmSong>
     suspend fun searchPlaylists(query: String): List<Record> = emptyList()
@@ -609,16 +598,15 @@ class YouTubeMusicProvider(private val backend: YouTubeMusicBackend, private val
 // Pilot switch read when MusicModel is created; instrumented tests can turn it off so gates never reach the network.
 internal var youTubeMusicPilot = BuildConfig.YTM_PILOT
 
-// Null when the flag is off (always in release): Buscar and playback keep the simulated catalog.
+// Null when BuildConfig.YTM_PILOT is off (the release build currently enables it; pending decision): Buscar and playback keep the simulated catalog.
 fun youTubeMusicSource(
     enabled: Boolean = youTubeMusicPilot,
     session: () -> String? = { null },
-    backend: () -> YouTubeMusicBackend = { NewPipeBackend }
+    backend: () -> YouTubeMusicBackend = { NativeInnerTubeBackend }
 ): YouTubeMusicProvider? = if (enabled) YouTubeMusicProvider(backend(), session) else null
 
-// Real backend: NewPipe's YouTube service (anonymous; NewPipe deciphers sig and n itself, authorized in debug by DEC-RAES-016).
-internal object NewPipeBackend : YouTubeMusicBackend {
-    init { org.schabi.newpipe.extractor.NewPipe.init(OkHttpDownloader()) }
+// Pure native Kotlin backend: InnerTube (WEB_REMIX) for catalog/search/account + visionOS / ANDROID_VR for direct media.
+internal object NativeInnerTubeBackend : YouTubeMusicBackend {
     private val innerTube = InnerTubeClient(AUTH_HTTP)
 
     private inline fun <T> safeOrEmpty(block: () -> List<T>): List<T> = try {
@@ -629,66 +617,28 @@ internal object NewPipeBackend : YouTubeMusicBackend {
         emptyList()
     }
 
-    override suspend fun search(query: String): List<YtmSong> {
-        val fromInnerTube = safeOrEmpty {
-            innerTube.search(query, InnerTubeClient.FILTER_SONGS)
-                .findAll("musicResponsiveListItemRenderer")
-                .mapNotNull { InnerTubeParser.parseSong(it) }
-        }
-        if (fromInnerTube.isNotEmpty()) return fromInnerTube
-        return withContext(Dispatchers.IO) {
-            val service = org.schabi.newpipe.extractor.ServiceList.YouTube
-            val handler = service.searchQHFactory.fromQuery(
-                query, listOf(org.schabi.newpipe.extractor.services.youtube.linkHandler.YoutubeSearchQueryHandlerFactory.MUSIC_SONGS), ""
-            )
-            val extractor = service.getSearchExtractor(handler)
-            extractor.fetchPage()
-            extractor.initialPage.items.filterIsInstance<org.schabi.newpipe.extractor.stream.StreamInfoItem>().mapNotNull { item ->
-                val id = runCatching { service.streamLHFactory.getId(item.url) }.getOrNull() ?: return@mapNotNull null
-                YtmSong(id, item.name, listOfNotNull(item.uploaderName?.takeIf(String::isNotBlank)), null, item.duration.coerceAtLeast(0L).toInt(),
-                    bestThumbnail(item.thumbnails.map { it.url to it.width }))
-            }
-        }
+    override suspend fun search(query: String): List<YtmSong> = safeOrEmpty {
+        innerTube.search(query, InnerTubeClient.FILTER_SONGS)
+            .findAll("musicResponsiveListItemRenderer")
+            .mapNotNull { InnerTubeParser.parseSong(it) }
     }
 
-    override suspend fun searchPlaylists(query: String): List<Record> {
-        val fromInnerTube = safeOrEmpty {
-            innerTube.search(query, InnerTubeClient.FILTER_PLAYLISTS)
-                .findAll("musicResponsiveListItemRenderer")
-                .mapNotNull { InnerTubeParser.parseCollectionRow(it, albumsOnly = false) }
-        }
-        if (fromInnerTube.isNotEmpty()) return fromInnerTube
-        return searchCollections(query, YoutubeSearchQueryHandlerFactory.MUSIC_PLAYLISTS)
+    override suspend fun searchPlaylists(query: String): List<Record> = safeOrEmpty {
+        innerTube.search(query, InnerTubeClient.FILTER_PLAYLISTS)
+            .findAll("musicResponsiveListItemRenderer")
+            .mapNotNull { InnerTubeParser.parseCollectionRow(it, albumsOnly = false) }
     }
 
-    override suspend fun searchAlbums(query: String): List<Record> {
-        val fromInnerTube = safeOrEmpty {
-            innerTube.search(query, InnerTubeClient.FILTER_ALBUMS)
-                .findAll("musicResponsiveListItemRenderer")
-                .mapNotNull { InnerTubeParser.parseCollectionRow(it, albumsOnly = true) }
-        }
-        if (fromInnerTube.isNotEmpty()) return fromInnerTube
-        return searchCollections(query, YoutubeSearchQueryHandlerFactory.MUSIC_ALBUMS)
+    override suspend fun searchAlbums(query: String): List<Record> = safeOrEmpty {
+        innerTube.search(query, InnerTubeClient.FILTER_ALBUMS)
+            .findAll("musicResponsiveListItemRenderer")
+            .mapNotNull { InnerTubeParser.parseCollectionRow(it, albumsOnly = true) }
     }
 
-    override suspend fun searchArtists(query: String): List<Record> {
-        val fromInnerTube = safeOrEmpty {
-            innerTube.search(query, InnerTubeClient.FILTER_ARTISTS)
-                .findAll("musicResponsiveListItemRenderer")
-                .mapNotNull { InnerTubeParser.parseArtistRow(it) }
-        }
-        if (fromInnerTube.isNotEmpty()) return fromInnerTube
-        return withContext(Dispatchers.IO) {
-            val service = ServiceList.YouTube
-            val extractor = service.getSearchExtractor(query, listOf(YoutubeSearchQueryHandlerFactory.MUSIC_ARTISTS), "")
-            extractor.fetchPage()
-            extractor.initialPage.items.filterIsInstance<ChannelInfoItem>().mapNotNull { item ->
-                val id = runCatching { service.channelLHFactory.getId(item.url) }.getOrNull()
-                    ?.substringAfterLast('/')?.takeIf(String::isNotBlank) ?: return@mapNotNull null
-                Record(id, "", item.name, "", ArtKey.Night,
-                    bestThumbnail(item.thumbnails.map { it.url to it.width }))
-            }
-        }
+    override suspend fun searchArtists(query: String): List<Record> = safeOrEmpty {
+        innerTube.search(query, InnerTubeClient.FILTER_ARTISTS)
+            .findAll("musicResponsiveListItemRenderer")
+            .mapNotNull { InnerTubeParser.parseArtistRow(it) }
     }
 
     override suspend fun artistPage(browseId: String): RemoteArtistPage? = artistPage(browseId, cookie = null)
@@ -787,31 +737,26 @@ internal object NewPipeBackend : YouTubeMusicBackend {
     override suspend fun episodeContext(videoId: String): EpisodeContext? = withContext(Dispatchers.IO) {
         if (!SAFE_VIDEO_ID.matches(videoId)) return@withContext null
         runCatching {
-            val info = org.schabi.newpipe.extractor.stream.StreamInfo.getInfo(
-                org.schabi.newpipe.extractor.ServiceList.YouTube, "https://www.youtube.com/watch?v=$videoId"
-            )
-            val description = info.description?.content.orEmpty()
+            val res = visionOs.player(videoId, cookie = null)
+            val rawDescription = res.str("videoDetails", "shortDescription").orEmpty()
+            val chapters = extractChaptersFromDescription(rawDescription)
+            val description = rawDescription
                 .replace(Regex("<[^>]+>"), " ")
                 .replace(Regex("\\s+"), " ")
                 .trim()
                 .take(6_000)
                 .takeIf(String::isNotBlank)
 
-            val chapters = info.streamSegments.orEmpty().take(50).mapNotNull { seg ->
-                val title = seg.title?.trim().orEmpty()
-                if (title.isBlank()) return@mapNotNull null
-                val s = seg.startTimeSeconds
-                val time = if (s >= 3600) "%d:%02d:%02d".format(s / 3600, (s % 3600) / 60, s % 60)
-                else "%d:%02d".format(s / 60, s % 60)
-                "$time $title"
-            }
-
-            val subtitles = info.subtitles.orEmpty()
-            val chosenSub = subtitles
-                .filter { it.content.startsWith("https://") }
-                .sortedWith(compareBy<org.schabi.newpipe.extractor.stream.SubtitlesStream> { it.isAutoGenerated })
-                .firstOrNull()
-            val transcript = chosenSub?.content?.let { subUrl ->
+            val preferredLang = java.util.Locale.getDefault().language.lowercase(java.util.Locale.ROOT)
+            val captionTracks = res.arr("captions", "playerCaptionsTracklistRenderer", "captionTracks")
+                .orEmpty()
+                .mapNotNull { it as? JsonObject }
+                .filter { it.str("baseUrl")?.startsWith("https://") == true }
+                .sortedWith(
+                    compareBy<JsonObject> { it.str("kind").equals("asr", ignoreCase = true) }
+                        .thenByDescending { it.str("languageCode").orEmpty().lowercase(java.util.Locale.ROOT).startsWith(preferredLang) }
+                )
+            val transcript = captionTracks.firstOrNull()?.str("baseUrl")?.let { subUrl ->
                 runCatching {
                     val parsedUrl = subUrl.toHttpUrlOrNull() ?: return@runCatching null
                     val host = parsedUrl.host.lowercase(java.util.Locale.ROOT)
@@ -821,9 +766,9 @@ internal object NewPipeBackend : YouTubeMusicBackend {
                         )
                     if (!allowedHost) return@runCatching null
                     val req = okhttp3.Request.Builder().url(parsedUrl).build()
-                    AUTH_HTTP.newCall(req).execute().use { res ->
-                        if (!res.isSuccessful) return@use null
-                        val source = res.body.source()
+                    AUTH_HTTP.newCall(req).execute().use { resp ->
+                        if (!resp.isSuccessful) return@use null
+                        val source = resp.body.source()
                         val maxBytes = 2L * 1024L * 1024L
                         source.request(maxBytes)
                         val bytes = source.buffer.readByteArray(minOf(source.buffer.size, maxBytes))
@@ -835,6 +780,20 @@ internal object NewPipeBackend : YouTubeMusicBackend {
             if (description == null && chapters.isEmpty() && transcript == null) null
             else EpisodeContext(description = description, chapters = chapters, transcript = transcript)
         }.getOrNull()
+    }
+
+    private fun extractChaptersFromDescription(rawDescription: String): List<String> {
+        if (rawDescription.isBlank()) return emptyList()
+        val lineRegex = Regex("""^\s*[\[(]?((?:\d{1,2}:)?\d{1,2}:\d{2})[\])]?\s*[-–—:|]?\s*(.+)$""")
+        return rawDescription.lineSequence()
+            .mapNotNull { line ->
+                val match = lineRegex.matchEntire(line) ?: return@mapNotNull null
+                val time = match.groupValues[1].trim()
+                val title = match.groupValues[2].trim().trimStart('-', '–', '—', ':', '|').trim()
+                if (title.length < 2) null else "$time $title"
+            }
+            .take(50)
+            .toList()
     }
 
     private fun cleanSubtitleText(raw: String): String? {
@@ -1008,35 +967,19 @@ internal object NewPipeBackend : YouTubeMusicBackend {
         emptyList()
     }
 
-    override suspend fun artistChannelMeta(channelId: String): Pair<String?, String?> = withContext(Dispatchers.IO) {
-        runCatching {
-            val service = ServiceList.YouTube
-            val extractor = service.getChannelExtractor(service.channelLHFactory.fromId(channelId))
-            extractor.fetchPage()
-            val art = bestThumbnail(extractor.banners.map { it.url to it.width })
-                ?: bestThumbnail(extractor.avatars.map { it.url to it.width })
-            val bio = extractor.description?.trim()?.takeIf(String::isNotBlank)
-            art to bio
-        }.getOrDefault(null to null)
+    override suspend fun artistChannelMeta(channelId: String): Pair<String?, String?> = try {
+        val cleanId = if (channelId.startsWith("MPLAUC")) channelId.removePrefix("MPLA") else channelId
+        val page = InnerTubeParser.parseArtistPage(cleanId, innerTube.browse(cleanId))
+        page.artworkUrl to page.description.takeIf(String::isNotBlank)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        null to null
     }
 
     override suspend fun artistArtwork(channelId: String): String? = artistChannelMeta(channelId).first
 
-    private suspend fun searchCollections(query: String, filter: String): List<Record> = withContext(Dispatchers.IO) {
-        val service = ServiceList.YouTube
-        val extractor = service.getSearchExtractor(query, listOf(filter), "")
-        extractor.fetchPage()
-        extractor.initialPage.items.filterIsInstance<PlaylistInfoItem>().mapNotNull { item ->
-            val id = runCatching { service.playlistLHFactory.getId(item.url) }.getOrNull() ?: return@mapNotNull null
-            Record(id, item.name, item.uploaderName.orEmpty(), "", ArtKey.Night,
-                bestThumbnail(item.thumbnails.map { it.url to it.width }))
-        }
-    }
-
-    // Page objects live only in the anonymous catalog adapter. The UI receives an opaque local cursor.
     private val SAFE_COLLECTION_ID = Regex("^[A-Za-z0-9_.-]{2,128}$")
-    private data class PlaylistPage(val playlistId: String, val record: Record, val page: Page, val offset: Int)
-    private val playlistPages = mutableMapOf<CatalogCursor, PlaylistPage>()
 
     override suspend fun playlist(id: String, cursor: CatalogCursor?): CatalogResult<RemotePlaylist> =
         playlist(id, cursor, cookie = null)
@@ -1059,7 +1002,7 @@ internal object NewPipeBackend : YouTubeMusicBackend {
                 return CatalogResult.Success(listOf(RemotePlaylist(rec, entries)), null)
             }
         }
-        if (cursor == null && (id == "LM" || id == "SE" || id.startsWith("MPREb_") || id.startsWith("MPSPP") || id.startsWith("OLAK") || id.startsWith("PL") || id.startsWith("RD") || id.startsWith("VL") || id.startsWith("FEmusic_"))) {
+        if (cursor == null) {
             val isDirectBrowse = id.startsWith("MPREb_") || id.startsWith("MPSPP") || id.startsWith("FEmusic_")
             val browseId = if (isDirectBrowse || id.startsWith("VL")) id else "VL$id"
             suspend fun fetchViaInnerTube(authCookie: String?): CatalogResult<RemotePlaylist>? = try {
@@ -1138,53 +1081,22 @@ internal object NewPipeBackend : YouTubeMusicBackend {
                 CatalogResult.Empty
             }
         }
-        return withContext(Dispatchers.IO) {
-            val service = ServiceList.YouTube
-            val previous = cursor?.let { synchronized(playlistPages) { playlistPages[it] } }
-            if (cursor != null && previous?.playlistId != id) return@withContext CatalogResult.NotConfigured
-            val extractor = service.getPlaylistExtractor(service.playlistLHFactory.fromId(id))
-            val record = previous?.record ?: run {
-                extractor.fetchPage()
-                val title = runCatching { extractor.name }.getOrDefault("")
-                val credit = runCatching { extractor.uploaderName }.getOrNull().orEmpty()
-                val artwork = runCatching { bestThumbnail(extractor.thumbnails.map { it.url to it.width }) }.getOrNull()
-                Record(id, title, credit, "", ArtKey.Night, artwork)
-            }
-            val page = if (previous == null) extractor.initialPage else extractor.getPage(previous.page)
-            val offset = previous?.offset ?: 0
-            val entries = page.items.mapIndexedNotNull { index, item: StreamInfoItem ->
-                val videoId = runCatching { service.streamLHFactory.getId(item.url) }.getOrNull() ?: return@mapIndexedNotNull null
-                val url = bestThumbnail(item.thumbnails.map { it.url to it.width })
-                val artists = listOfNotNull(item.uploaderName?.takeIf(String::isNotBlank))
-                val track = Track(YTM_PREFIX + videoId, item.name, record.copy(artworkUrl = url),
-                    item.duration.coerceAtLeast(0L).toInt(), artists, artwork = ArtKey.Night.takeIf { url != null })
-                TrackEntry("$id:${offset + index}", track)
-            }
-            val next = page.nextPage?.takeIf(Page::isValid)?.let {
-                val nextOffset = offset + page.items.size
-                val key = CatalogCursor("$id:$nextOffset")
-                synchronized(playlistPages) {
-                    if (playlistPages.size >= 64) playlistPages.remove(playlistPages.keys.first())
-                    playlistPages[key] = PlaylistPage(id, record, it, nextOffset)
-                }
-                key
-            }
-            CatalogResult.Success(listOf(RemotePlaylist(record, entries)), next)
-        }
+        return CatalogResult.Empty
     }
 
     private val visionOs = VisionOsClient(AUTH_HTTP)
 
-    // Prism's ladder: visionOS direct first (no deciphering, signed in when there is a session), NewPipe (always
-    // anonymous) when it gives no audio or fails.
+    // Native direct ladder: visionOS first (signed-in when a session exists), with ANDROID_VR fallback inside VisionOsClient.
     override suspend fun audioFormats(videoId: String, cookie: String?): List<YtmFormat> = withContext(Dispatchers.IO) {
         if (!SAFE_VIDEO_ID.matches(videoId)) return@withContext emptyList()
         val direct = try {
             visionOsAudio(visionOs.player(videoId, cookie))
+        } catch (e: CancellationException) {
+            throw e
         } catch (_: Exception) {
             emptyList()
         }
-        direct.filterNot { it.isProtected() }.ifEmpty { newPipeFormats(videoId) }
+        direct.filterNot { it.isProtected() }
     }
 
     private fun isAllowedVideoHost(rawUrl: String): Boolean {
@@ -1196,52 +1108,12 @@ internal object NewPipeBackend : YouTubeMusicBackend {
 
     override suspend fun videoStreams(videoId: String, cookie: String?): YtmVideoStreams? = withContext(Dispatchers.IO) {
         if (!SAFE_VIDEO_ID.matches(videoId)) return@withContext null
-        runCatching {
-            val info = org.schabi.newpipe.extractor.stream.StreamInfo.getInfo(
-                org.schabi.newpipe.extractor.ServiceList.YouTube, "https://www.youtube.com/watch?v=$videoId"
-            )
-            val progressive = org.schabi.newpipe.extractor.stream.DeliveryMethod.PROGRESSIVE_HTTP
-            // Prefer adaptive 720p-1080p MP4 video-only + best audio for crisp quality and hardware decoding.
-            val bestVideoOnly = info.videoOnlyStreams.orEmpty()
-                .filter {
-                    it.isUrl && it.deliveryMethod == progressive &&
-                        isAllowedVideoHost(it.content) &&
-                        it.format?.mimeType?.contains("mp4", ignoreCase = true) == true
-                }
-                .sortedWith(
-                    compareByDescending<org.schabi.newpipe.extractor.stream.VideoStream> {
-                        val h = it.resolution.filter(Char::isDigit).toIntOrNull() ?: 0
-                        if (h in 480..1080) h else h / 2
-                    }
-                )
-                .firstOrNull()
-            val bestAudio = info.audioStreams.orEmpty()
-                .filter { it.isUrl && it.deliveryMethod == progressive && isAllowedVideoHost(it.content) }
-                .maxByOrNull { it.averageBitrate }
-            if (bestVideoOnly != null && bestAudio != null) {
-                return@runCatching YtmVideoStreams(videoUrl = bestVideoOnly.content, audioUrl = bestAudio.content)
-            }
-            // Fallback to muxed progressive MP4 stream (contains both video and audio).
-            val muxed = info.videoStreams.orEmpty()
-                .filter { it.isUrl && it.deliveryMethod == progressive && isAllowedVideoHost(it.content) }
-                .maxByOrNull { it.resolution.filter(Char::isDigit).toIntOrNull() ?: 0 }
-            muxed?.let { YtmVideoStreams(videoUrl = it.content, audioUrl = null) }
-        }.getOrNull()
-    }
-
-    private fun newPipeFormats(videoId: String): List<YtmFormat> {
-        if (!SAFE_VIDEO_ID.matches(videoId)) return emptyList()
-        val info = org.schabi.newpipe.extractor.stream.StreamInfo.getInfo(
-            org.schabi.newpipe.extractor.ServiceList.YouTube, "https://www.youtube.com/watch?v=$videoId"
-        )
-        return info.audioStreams.map { stream ->
-            YtmFormat(
-                url = stream.content,
-                mimeType = stream.format?.mimeType.orEmpty(),
-                bitrate = stream.averageBitrate,
-                // NewPipe exposes no DRM family; anything that is not a plain progressive URL is treated as protected.
-                drm = !stream.isUrl || stream.deliveryMethod != org.schabi.newpipe.extractor.stream.DeliveryMethod.PROGRESSIVE_HTTP
-            )
+        try {
+            visionOsVideoStreams(visionOs.player(videoId, cookie), ::isAllowedVideoHost)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
         }
     }
 }
@@ -1257,26 +1129,3 @@ private val AUTH_HTTP = HTTP.newBuilder()
     .followRedirects(false)
     .followSslRedirects(false)
     .build()
-
-// NewPipe Downloader over OkHttp 5.5.0. Requests and responses are never logged.
-private class OkHttpDownloader : org.schabi.newpipe.extractor.downloader.Downloader() {
-    private val client = HTTP
-
-    override fun execute(request: org.schabi.newpipe.extractor.downloader.Request): org.schabi.newpipe.extractor.downloader.Response {
-        val data = request.dataToSend()
-        val body = data?.toRequestBody()
-        val builder = okhttp3.Request.Builder().url(request.url()).method(request.httpMethod(), body)
-        request.headers().forEach { (name, values) -> values.forEach { builder.addHeader(name, it) } }
-        if (request.headers().keys.none { it.equals("User-Agent", ignoreCase = true) }) builder.header("User-Agent", USER_AGENT)
-        client.newCall(builder.build()).execute().use { response ->
-            if (response.code == 429) throw org.schabi.newpipe.extractor.exceptions.ReCaptchaException("reCaptcha", request.url())
-            return org.schabi.newpipe.extractor.downloader.Response(
-                response.code, response.message, response.headers.toMultimap(), response.body.string(), response.request.url.toString()
-            )
-        }
-    }
-
-    private companion object {
-        const val USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:128.0) Gecko/20100101 Firefox/128.0"
-    }
-}

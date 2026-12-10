@@ -22,6 +22,8 @@ import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -32,6 +34,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -39,7 +42,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.painter.BitmapPainter
 import coil3.compose.AsyncImage
 import coil3.imageLoader
 import coil3.request.ImageRequest
@@ -51,11 +53,16 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -141,6 +148,8 @@ internal data class Tones(val surface: Color, val container: Color, val ink: Col
     val elevated get() = lerp(container, ink, .055f)
     val highlight get() = lerp(container, accent, .075f)
     val depth get() = Brush.verticalGradient(0f to container, .46f to highlight, 1f to surface)
+    /** Pale tonal ink for the stroke icons of the action dock: ink nudged toward accent. */
+    val strokeInk get() = lerp(ink, accent, .22f)
 }
 
 enum class ThemeMode { System, Dark, Light }
@@ -179,7 +188,6 @@ internal object RadiusTokens {
     val card = 14.dp
     val compactCard = 18.dp
     val mini = 20.dp
-    val feature = 22.dp
     val recap = 24.dp
     val pill = 28.dp
     val sheet = 28.dp
@@ -203,16 +211,25 @@ internal object FloatingTokens {
     val navigationPadding = 4.dp
     val navigationTabPadding = 4.dp
 
-    /** Returns the capsule width: labels wrap inside their slot instead of widening the capsule. */
-    fun navigationWidth(available: Dp) = available.coerceAtMost(navigationMaxWidth)
+    /** The standard capsule can grow to keep translated labels legible. */
+    fun navigationWidth(available: Dp, widestLabel: Dp, slots: Int): Dp {
+        val preferred = (widestLabel + navigationTabPadding * 2) * slots + navigationPadding * 2
+        return preferred.coerceAtLeast(navigationMaxWidth).coerceAtMost(available)
+    }
 
-    /** Returns the lines each label needs in its tab slot; [labels] are single-line widths at the current font scale. */
-    fun navigationLabelLines(width: Dp, labels: List<Dp>): List<Int> {
-        val slot = (width - navigationPadding * 2) / labels.size - navigationTabPadding * 2
-        return labels.map { kotlin.math.ceil(it / slot).toInt() }
+    fun navigationSlots(width: Dp, labelWidths: List<Dp>): List<Dp> {
+        val count = labelWidths.size
+        val equal = width / count
+        val demand = labelWidths.map { (it + navigationTabPadding * 2 - navigationHeight).coerceAtLeast(0.dp) }
+        if (equal <= navigationHeight || demand.max() + navigationHeight <= equal) return List(count) { equal }
+        val remaining = width - navigationHeight * count
+        val requested = demand.fold(0.dp, Dp::plus)
+        val proportional = (remaining.value / requested.value).coerceAtMost(1f)
+        val spare = (remaining - requested).coerceAtLeast(0.dp) / count
+        return demand.map { navigationHeight + it * proportional + spare }
     }
     val surface get() = if (isAppLightTheme) Color(0xFFFFFFFF) else Color(0xFF252628)
-    val outline get() = if (isAppLightTheme) Color(0xFFD5DCE8) else Color(0xFF363739)
+    val outline get() = if (isAppLightTheme) Color(0xFFDAD5C8) else Color(0xFF363739)
 
     fun navigationSurface(context: Tones) =
         if (readableOn(context.surface) == Color.White) graphite else Color(0xFFF3F0EB)
@@ -541,9 +558,9 @@ internal fun ResonanceTheme(mode: ThemeMode = ThemeMode.Dark, content: @Composab
             tertiary = NeutralLight.accent, onTertiary = NeutralLight.onAccent,
             tertiaryContainer = NeutralSelectionLight, onTertiaryContainer = NeutralLight.ink,
             surfaceVariant = NeutralLight.container, onSurfaceVariant = NeutralMutedLight,
-            surfaceContainerLow = Color(0xFFF0F2F8), surfaceContainer = NeutralLight.container,
-            surfaceContainerHigh = Color(0xFFDFE5F0), surfaceContainerHighest = NeutralSelectionLight,
-            outline = Color(0xFF7B8494), outlineVariant = Color(0xFFCFD6E4)
+            surfaceContainerLow = Color(0xFFF3F1E8), surfaceContainer = NeutralLight.container,
+            surfaceContainerHigh = Color(0xFFE6E2D5), surfaceContainerHighest = NeutralSelectionLight,
+            outline = Color(0xFF837D72), outlineVariant = Color(0xFFD5CFC1)
         )
     } else {
         darkColorScheme(
@@ -635,108 +652,119 @@ internal fun MusicActionGroup(
     saved: Boolean,
     play: () -> Unit,
     save: (() -> Unit)?,
-    shuffle: () -> Unit,
+    shuffle: (() -> Unit)?,
     primaryLabel: String? = null,
-    primaryIcon: ImageVector = Icons.Default.PlayArrow,
+    primaryIcon: ImageVector = StrokeIcons.Play,
+    leading: (@Composable () -> Unit)? = null,
     download: (@Composable () -> Unit)? = null,
     more: (@Composable (secondaryInMenu: Boolean) -> Unit)? = null
 ) {
     val haptics = LocalHapticFeedback.current
-    val circleFill = lerp(colors.surface, colors.ink, if (readableOn(colors.surface) == Color.White) .14f else .09f)
-    val circleBorder = colors.ink.copy(alpha = .10f)
+    val isDark = readableOn(colors.surface) == Color.White
+    val dockFill = lerp(colors.surface, if (isDark) Color.Black else colors.ink, if (isDark) .34f else .08f)
+    val effectiveLabel = primaryLabel ?: androidx.compose.ui.res.stringResource(
+        if (primaryIcon == StrokeIcons.Pause) R.string.pause else R.string.play
+    )
+    // Narrow screens give the icon group a larger share (still fixed) so four icons keep fitting.
+    val narrow = LocalConfiguration.current.screenWidthDp < 360
+    // Action Bar Pill: tonal dock, primary pill with a fixed width share (label changes never resize it)
+    // and the secondary stroke icons evenly distributed over the remaining width.
     Row(
-        Modifier.fillMaxWidth().padding(vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+        Modifier.fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 6.dp)
+            .height(64.dp)
+            .clip(CircleShape)
+            .background(dockFill)
+            .padding(6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(
-            Modifier.size(52.dp)
-                .clip(CircleShape)
-                .background(circleFill)
-                .border(0.75.dp, circleBorder, CircleShape),
-            contentAlignment = Alignment.Center
-        ) {
-            Glyph(Icons.Default.Shuffle, androidx.compose.ui.res.stringResource(R.string.play_shuffled), colors.ink, shuffle)
-        }
         val primaryInteraction = remember { MutableInteractionSource() }
         Button(
             onClick = play,
-            modifier = Modifier.widthIn(min = 128.dp)
-                .height(60.dp)
-                .tactilePress(primaryInteraction, .95f),
+            modifier = Modifier
+                .weight(1f)
+                .height(52.dp)
+                .tactilePress(primaryInteraction, .95f)
+                .semantics { contentDescription = effectiveLabel },
             shape = CircleShape,
             interactionSource = primaryInteraction,
             colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent),
-            contentPadding = PaddingValues(horizontal = 24.dp)
+            contentPadding = PaddingValues(horizontal = 12.dp)
         ) {
-            val resolvedLabel = primaryLabel
             AnimatedContent(
-                targetState = primaryIcon to resolvedLabel,
+                targetState = primaryIcon to effectiveLabel,
+                modifier = Modifier.clearAndSetSemantics {},
                 transitionSpec = {
                     if (MotionSystem.reducedMotion()) fadeIn(snap()) togetherWith fadeOut(snap())
-                    else (fadeIn(tween(MotionSystem.feedback)) + scaleIn(initialScale = .90f, animationSpec = tween(MotionSystem.feedback)))
-                        .togetherWith(fadeOut(tween(MotionSystem.feedback)))
+                    else fadeIn(tween(MotionSystem.feedback)) togetherWith fadeOut(tween(MotionSystem.feedback))
                 },
+                contentAlignment = Alignment.Center,
                 label = "primary-action-morph"
             ) { (icon, text) ->
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(icon, androidx.compose.ui.res.stringResource(R.string.play), Modifier.size(28.dp))
-                    if (!text.isNullOrBlank()) {
-                        Spacer(Modifier.width(6.dp))
-                        Text(text, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
-                    }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Icon(icon, contentDescription = null, Modifier.size(22.dp))
+                    Text(
+                        text,
+                        Modifier.weight(1f, fill = false),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
         }
-        if (save != null) {
-            Box(
-                Modifier.size(52.dp)
-                    .clip(CircleShape)
-                    .background(if (saved) colors.accent.copy(alpha = .18f) else circleFill)
-                    .border(0.75.dp, if (saved) colors.accent.copy(alpha = .40f) else circleBorder, CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                IconButton(
-                    onClick = {
-                        haptics.performHapticFeedback(
-                            if (saved) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn
-                        )
-                        save()
-                    },
-                    modifier = Modifier.size(52.dp)
-                ) {
-                    AnimatedContent(
-                        targetState = saved,
-                        transitionSpec = {
-                            if (MotionSystem.reducedMotion()) fadeIn(snap()) togetherWith fadeOut(snap())
-                            else (fadeIn(tween(MotionSystem.feedback)) + scaleIn(initialScale = .82f, animationSpec = tween(MotionSystem.feedback)))
-                                .togetherWith(fadeOut(tween(MotionSystem.feedback)))
+        val slot = Modifier.weight(1f)
+        Row(
+            Modifier.weight(if (narrow) 1.3f else 1f),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (shuffle != null) {
+                Box(slot, contentAlignment = Alignment.Center) {
+                    Glyph(StrokeIcons.Shuffle, androidx.compose.ui.res.stringResource(R.string.play_shuffled), colors.strokeInk, shuffle)
+                }
+            }
+            if (leading != null) {
+                Box(slot, contentAlignment = Alignment.Center) { leading() }
+            }
+            if (download != null) {
+                Box(slot, contentAlignment = Alignment.Center) { download() }
+            }
+            if (save != null) {
+                Box(slot, contentAlignment = Alignment.Center) {
+                    IconButton(
+                        onClick = {
+                            haptics.performHapticFeedback(
+                                if (saved) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn
+                            )
+                            save()
                         },
-                        label = "save-morph"
-                    ) { isSaved ->
-                        Icon(
-                            if (isSaved) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-                            androidx.compose.ui.res.stringResource(
-                                if (isSaved) R.string.remove_from_library else R.string.save_to_library
-                            ),
-                            tint = if (isSaved) colors.accent else colors.ink
-                        )
+                        modifier = Modifier.size(48.dp)
+                    ) {
+                        AnimatedContent(
+                            targetState = saved,
+                            transitionSpec = {
+                                if (MotionSystem.reducedMotion()) fadeIn(snap()) togetherWith fadeOut(snap())
+                                else (fadeIn(tween(MotionSystem.feedback)) + scaleIn(initialScale = .82f, animationSpec = tween(MotionSystem.feedback)))
+                                    .togetherWith(fadeOut(tween(MotionSystem.feedback)))
+                            },
+                            label = "save-morph"
+                        ) { isSaved ->
+                            Icon(
+                                if (isSaved) StrokeIcons.HeartFilled else StrokeIcons.Heart,
+                                androidx.compose.ui.res.stringResource(
+                                    if (isSaved) R.string.remove_from_library else R.string.save_to_library
+                                ),
+                                Modifier.size(24.dp),
+                                tint = if (isSaved) colors.accent else colors.strokeInk
+                            )
+                        }
                     }
                 }
             }
-        }
-        if (download != null) {
-            download()
-        }
-        if (more != null) {
-            Box(
-                Modifier.size(52.dp)
-                    .clip(CircleShape)
-                    .background(circleFill)
-                    .border(0.75.dp, circleBorder, CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                more(false)
+            if (more != null) {
+                Box(slot, contentAlignment = Alignment.Center) { more(false) }
             }
         }
     }
@@ -952,6 +980,47 @@ internal fun PulseChip(
 }
 
 @Composable
+internal fun StudioSearchField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    hint: String,
+    onSearch: () -> Unit,
+    modifier: Modifier = Modifier,
+    onFocusChange: (Boolean) -> Unit = {}
+) {
+    var focused by remember { mutableStateOf(false) }
+    val inset by animateDpAsState(if (focused) 8.dp else 16.dp, MotionSystem.spatialSpec(), label = "campo de busca")
+    TextField(
+        value = value,
+        onValueChange = onValueChange,
+        modifier = modifier.fillMaxWidth().padding(horizontal = inset, vertical = 8.dp)
+            .onFocusChanged {
+                focused = it.hasFocus
+                onFocusChange(it.hasFocus)
+            },
+        placeholder = { Text(hint, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+        trailingIcon = {
+            if (value.isNotBlank()) {
+                Glyph(Icons.Default.Close, androidx.compose.ui.res.stringResource(R.string.clear_search), Neutral.ink) {
+                    onValueChange("")
+                }
+            }
+        },
+        singleLine = true,
+        shape = RoundedCornerShape(RadiusTokens.pill),
+        colors = TextFieldDefaults.colors(
+            focusedContainerColor = NeutralSelection,
+            unfocusedContainerColor = Neutral.container,
+            focusedIndicatorColor = Color.Transparent,
+            unfocusedIndicatorColor = Color.Transparent
+        ),
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        keyboardActions = KeyboardActions(onSearch = { onSearch() })
+    )
+}
+
+@Composable
 internal fun StudioScreenHeader(
     eyebrow: String,
     title: String,
@@ -970,6 +1039,7 @@ internal fun StudioScreenHeader(
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(
                 eyebrow.uppercase(),
+                Modifier.fillMaxWidth(),
                 color = Neutral.accent,
                 style = MaterialTheme.typography.labelSmall.copy(
                     fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
@@ -982,14 +1052,16 @@ internal fun StudioScreenHeader(
             )
             Text(
                 title,
+                Modifier.fillMaxWidth(),
                 color = Neutral.ink,
                 style = MaterialTheme.typography.headlineMedium,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
             if (!subtitle.isNullOrBlank()) {
                 Text(
                     subtitle,
+                    Modifier.fillMaxWidth(),
                     color = Neutral.ink.copy(alpha = .66f),
                     style = MaterialTheme.typography.bodySmall,
                     maxLines = 1,
@@ -1038,9 +1110,45 @@ private fun ActionGroupPreview() {
                 contextual(Color(0xFFFFB77C), false), contextual(Color(0xFF9060C6), false)
             ).forEach { colors ->
                 MusicActionGroup(colors, false, {}, {}, {}) {
-                    Glyph(Icons.Default.MoreVert, androidx.compose.ui.res.stringResource(R.string.more_options), colors.ink) {}
+                    Glyph(StrokeIcons.MoreVertical, androidx.compose.ui.res.stringResource(R.string.more_options), colors.strokeInk) {}
                 }
             }
         }
+    }
+}
+
+/** Locale the app UI currently uses; set by [AppLanguages.wrap] before API 33, otherwise the process default. */
+internal object AppLocale {
+    @Volatile var current: java.util.Locale? = null
+    fun get(): java.util.Locale = current ?: java.util.Locale.getDefault()
+}
+
+private val titleCaseSmallWords: Map<String, Set<String>> = mapOf(
+    "pt" to setOf("de", "da", "do", "das", "dos", "e", "a", "o", "as", "os", "em", "na", "no", "nas", "nos", "com", "para"),
+    "es" to setOf("de", "del", "la", "las", "el", "los", "y", "e", "o", "u", "en", "con", "para", "por", "a", "al"),
+    "it" to setOf("di", "del", "dello", "della", "dei", "degli", "delle", "da", "in", "con", "su", "per", "tra", "fra", "e", "ed", "il", "lo", "la", "i", "gli", "le", "a", "al"),
+    "fr" to setOf("de", "du", "des", "la", "le", "les", "et", "en", "au", "aux", "à", "dans", "sur", "pour", "par", "avec", "ou"),
+    "en" to setOf("a", "an", "the", "and", "but", "or", "nor", "for", "of", "in", "on", "at", "to", "by", "from", "with", "as", "vs")
+)
+
+/**
+ * Converts titles that are entirely upper-case (at least 3 letters, digits and punctuation ignored)
+ * to title case using [locale]. Connector words stay lower-case after the first word only for languages with a
+ * word list (pt, es, it, fr, en); other languages just capitalise each word. Scripts without case and
+ * mixed-case titles are returned unchanged.
+ */
+internal fun String.displayCase(locale: java.util.Locale = AppLocale.get()): String {
+    val letters = filter(Char::isLetter)
+    if (letters.length < 3 || letters != letters.uppercase(locale) || letters == letters.lowercase(locale)) return this
+    val small = titleCaseSmallWords[locale.language].orEmpty()
+    var first = true
+    return split(" ").joinToString(" ") { word ->
+        val lower = word.lowercase(locale)
+        val out = if (!first && lower in small) lower
+        else lower.indexOfFirst(Char::isLetter).let { i ->
+            if (i < 0) lower else lower.substring(0, i) + lower[i].titlecase(locale) + lower.substring(i + 1)
+        }
+        first = false
+        out
     }
 }

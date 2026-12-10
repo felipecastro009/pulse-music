@@ -13,9 +13,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PersonAdd
-import androidx.compose.material.icons.filled.Radio
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
@@ -139,7 +137,7 @@ internal fun RemoteArtistScreen(
                 }
                 if (hasSongs) {
                     val shuffle = { model.play(current.songs.shuffled()) }
-                    Box(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+                    Box(Modifier.padding(vertical = 4.dp)) {
                         MusicActionGroup(
                             colors = colors,
                             saved = following,
@@ -147,15 +145,15 @@ internal fun RemoteArtistScreen(
                             save = null,
                             shuffle = shuffle,
                             primaryLabel = stringResource(if (following) R.string.following else R.string.follow),
-                            primaryIcon = if (following) Icons.Default.Check else Icons.Default.PersonAdd
+                            primaryIcon = if (following) StrokeIcons.Check else StrokeIcons.PersonAdd
                         ) { compact ->
                             if (!compact) {
-                                Glyph(Icons.Default.Radio, stringResource(R.string.radio), colors.ink) {
+                                Glyph(StrokeIcons.Radio, stringResource(R.string.radio), colors.strokeInk) {
                                     model.play(current.songs)
                                 }
                             } else {
                                 Box {
-                                    Glyph(Icons.Default.MoreVert, stringResource(R.string.more_options), colors.ink) { menu = true }
+                                    Glyph(StrokeIcons.MoreVertical, stringResource(R.string.more_options), colors.strokeInk) { menu = true }
                                     DropdownMenu(
                                         menu,
                                         onDismissRequest = { menu = false },
@@ -449,7 +447,15 @@ internal fun TrackDetails(
                 }
             } else if (tracks.isNotEmpty() && model.realPlayback) {
                 val entries = remember(tracks) { tracks.map { TrackEntry("detail:${it.id}", it) } }
-                CollectionActions(model, entries, colors, playback)
+                val saveKey = libraryKey(LibraryKind.Album, track.record.id)
+                CollectionActions(
+                    model = model,
+                    entries = entries,
+                    colors = colors,
+                    playback = playback,
+                    isSaved = saveKey in saved,
+                    onSave = { model.save(saveKey) }
+                )
             }
         }
         if (!loading && artistAlbums.isEmpty()) item {

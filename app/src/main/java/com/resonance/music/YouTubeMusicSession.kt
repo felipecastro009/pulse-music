@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Session detection derived from Prism by Yigder (https://github.com/Yigder/Prism) at 38b926d082, GPL-3.0:
 //   app/src/main/java/com/prism/music/ui/screens/LoginScreen.kt (checkCookies: SAPISID / __Secure-3PAPISID)
-// Adapted for Resonance (DEC-RAES-015/017): debug only, the session lives only in an encrypted file in noBackupFilesDir.
+// Adapted for Resonance (DEC-RAES-015/017): gated by BuildConfig.YTM_PILOT (currently enabled in release too; pending Felipe's
+// distribution decision), the session lives only in an encrypted file in noBackupFilesDir.
 // Cookie values are never logged, shown or written anywhere else.
 package com.resonance.music
 
@@ -15,7 +16,7 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
-// Login flag (DEC-RAES-017): on only in debug builds with the YTM pilot; always off in release.
+// Login flag (DEC-RAES-017): follows BuildConfig.YTM_PILOT, which the release build currently enables (pending decision).
 internal var youTubeMusicLogin = BuildConfig.YTM_PILOT
 
 private val SESSION_COOKIES = setOf("SAPISID", "__Secure-3PAPISID")
@@ -33,6 +34,28 @@ internal fun sapisidHash(cookieHeader: String, origin: String, nowSeconds: Long)
     return "SAPISIDHASH ${nowSeconds}_" + digest.joinToString("") { "%02x".format(it) }
 }
 
+private val LOGOUT_HTTP = okhttp3.OkHttpClient.Builder()
+    .connectTimeout(5, java.util.concurrent.TimeUnit.SECONDS)
+    .readTimeout(5, java.util.concurrent.TimeUnit.SECONDS)
+    .callTimeout(8, java.util.concurrent.TimeUnit.SECONDS)
+    .followRedirects(false)
+    .followSslRedirects(false)
+    .build()
+
+/**
+ * Asks YouTube to end the session behind [cookieHeader]. The stored header only carries youtube.com cookies, so it is
+ * sent to that host alone and redirects are never followed (no cookie reaches another host). Blocking; failures ignored.
+ */
+internal fun requestServerLogout(cookieHeader: String) {
+    runCatching {
+        val request = okhttp3.Request.Builder()
+            .url("https://www.youtube.com/logout")
+            .header("Cookie", cookieHeader)
+            .build()
+        LOGOUT_HTTP.newCall(request).execute().close()
+    }
+}
+
 /** Where the session cookie is kept; the app uses [KeystoreSessionStore], JVM tests use a fake. */
 interface SessionStore {
     fun read(): String?
@@ -41,7 +64,11 @@ interface SessionStore {
 }
 
 /** Holds the YouTube Music session; [cookie] is null on the anonymous path (the default). */
-class YouTubeMusicSession(private val store: SessionStore, private val clearWebCookies: () -> Unit = {}) {
+class YouTubeMusicSession(
+    private val store: SessionStore,
+    private val clearWebCookies: () -> Unit = {},
+    private val serverLogout: (String) -> Unit = ::requestServerLogout
+) {
     @Volatile
     private var cached: String? = runCatching { store.read() }.getOrNull()?.takeIf(::hasYtmSession)
     private val _signedIn = MutableStateFlow(cached != null)
@@ -58,7 +85,9 @@ class YouTubeMusicSession(private val store: SessionStore, private val clearWebC
         return true
     }
 
+    /** Best-effort server-side logout on a background thread, then wipes the local session. */
     fun signOut() {
+        cached?.let { cookie -> Thread { runCatching { serverLogout(cookie) } }.apply { isDaemon = true }.start() }
         store.clear()
         clearWebCookies()
         cached = null

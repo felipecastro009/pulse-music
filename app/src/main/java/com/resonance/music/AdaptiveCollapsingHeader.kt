@@ -5,7 +5,8 @@ import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.Alignment
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -28,7 +29,6 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.lerp
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
@@ -47,8 +47,11 @@ internal class CollapsingHeaderState(
     private val list: LazyListState,
     private val titleItemIndex: Int,
     private val travel: Float,
-    private val dockLead: Float
+    private val dockLead: Float,
+    private val fromRest: Boolean = false
 ) {
+    // Hero title centre while the list is at rest; compact heroes sit near the top bar, so progress is measured from here.
+    private var restY by mutableStateOf<Float?>(null)
     private var hero by mutableStateOf<TitleSlot?>(null)
     private var dock by mutableStateOf<TitleSlot?>(null)
     private var overlayOrigin by mutableStateOf(Offset.Zero)
@@ -62,13 +65,19 @@ internal class CollapsingHeaderState(
         when {
             list.firstVisibleItemIndex > titleItemIndex -> 1f
             start == null || end == null -> 0f
+            fromRest && restY != null ->
+                ((restY!! - start.centerY) / (restY!! - end.centerY - dockLead).coerceAtLeast(1f)).coerceIn(0f, 1f)
             else -> (1f - (start.centerY - end.centerY - dockLead) / travel).coerceIn(0f, 1f)
         }
     }
     val protection get() = progress
 
     fun heroAnchor() = Modifier
-        .onGloballyPositioned { hero = it.titleSlot() }
+        .onGloballyPositioned {
+            val slot = it.titleSlot()
+            hero = slot
+            if (fromRest && list.firstVisibleItemIndex == 0 && list.firstVisibleItemScrollOffset == 0) restY = slot.centerY
+        }
         .clearAndSetSemantics {}
         .drawWithContent { if (!ready || !titleMeasured) drawContent() }
 
@@ -99,10 +108,10 @@ internal class CollapsingHeaderState(
 }
 
 @Composable
-internal fun rememberCollapsingHeader(list: LazyListState, titleItemIndex: Int): CollapsingHeaderState {
+internal fun rememberCollapsingHeader(list: LazyListState, titleItemIndex: Int, fromRest: Boolean = false): CollapsingHeaderState {
     val density = LocalDensity.current
-    return remember(list, titleItemIndex, density) {
-        with(density) { CollapsingHeaderState(list, titleItemIndex, 76.dp.toPx(), 36.dp.toPx()) }
+    return remember(list, titleItemIndex, density, fromRest) {
+        with(density) { CollapsingHeaderState(list, titleItemIndex, 76.dp.toPx(), 36.dp.toPx(), fromRest) }
     }
 }
 
@@ -128,8 +137,9 @@ internal fun AdaptiveCollapsingHeader(
             val scale = (1f - progress * 0.14f).coerceIn(0.86f, 1f)
             Text(
                 title,
-                Modifier.absoluteOffset { state.position(rtl) }
-                    .widthIn(min = if (centered) width else 0.dp, max = width)
+                Modifier.align(if (rtl) Alignment.TopEnd else Alignment.TopStart)
+                    .absoluteOffset { state.position(rtl) }
+                    .width(width)
                     .then(state.measureTitle())
                     .graphicsLayer {
                         alpha = heroAlpha

@@ -8,13 +8,11 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.painterResource
 import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
@@ -23,10 +21,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.automirrored.filled.ViewList
@@ -45,7 +40,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.pluralStringResource
@@ -55,13 +49,11 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -284,7 +276,7 @@ internal fun Home(open: (String) -> Unit, play: (Record) -> Unit,
                     else -> R.string.pulse_mix_evening
                 }
                 val stationsPart = if (stationSeeds.isNotEmpty()) {
-                    " · ${stringResource(R.string.pulse_stations_ready, stationSeeds.size)}"
+                    " · ${pluralStringResource(R.plurals.pulse_stations_ready, stationSeeds.size, stationSeeds.size)}"
                 } else ""
                 Row(
                     Modifier.fillMaxWidth()
@@ -399,7 +391,6 @@ internal fun Home(open: (String) -> Unit, play: (Record) -> Unit,
         }
         val emitSingleShelf: (RemoteHomeShelf, Int?, String, String?) -> Unit = { shelf, titleRes, shelfMode, indexTag ->
             val forceWide = shelfMode == "videos"
-            val isReleases = shelfMode == "releases"
             val isCommunity = shelfMode == "community"
             item("shelf-title-${titleRes ?: shelf.title}") {
                 Column(Modifier.padding(top = 8.dp)) {
@@ -685,11 +676,8 @@ internal fun Home(open: (String) -> Unit, play: (Record) -> Unit,
                 }
             }
         }
-        val findShelf: (List<String>) -> RemoteHomeShelf? = { keywords ->
-            homeFeed.shelves.firstOrNull { shelf ->
-                val lower = shelf.title.trim().lowercase()
-                keywords.any { it in lower }
-            }
+        val findShelf: (Set<String>, List<String>) -> RemoteHomeShelf? = { ids, keywords ->
+            findHomeShelf(homeFeed.shelves, ids, keywords)
         }
         if (realPlayback && loadingTheme) {
             item("theme-loading") {
@@ -873,7 +861,7 @@ internal fun Home(open: (String) -> Unit, play: (Record) -> Unit,
                         }
                     }
                     HomeModule.Releases -> {
-                        val shelf = findShelf(listOf("lançamento", "lancamento", "release", "novedad", "nouveaut", "neuerscheinung", "uscit"))
+                        val shelf = findShelf(HomeShelfIds.releases, listOf("lançamento", "lancamento", "release", "novedad", "nouveaut", "neuerscheinung", "uscit"))
                             ?: (homeFeed.releases + realReleases)
                                 .filter { it.artworkUrl != null }
                                 .distinctBy(Record::id)
@@ -883,7 +871,7 @@ internal fun Home(open: (String) -> Unit, play: (Record) -> Unit,
                         if (shelf != null) emitSingleShelf(shelf, R.string.home_module_releases, "releases", nextSectionIndex())
                     }
                     HomeModule.MusicVideos -> {
-                        val shelf = findShelf(listOf("vídeo", "video", "clipe", "clip", "mv"))
+                        val shelf = findShelf(HomeShelfIds.videos, listOf("vídeo", "video", "clipe", "clip", "mv"))
                             ?: run {
                                 val allShelfSongs = homeFeed.shelves.flatMap { it.items }.filterIsInstance<RemoteHomeItem.Song>().map { it.track }
                                 val pool = (allShelfSongs + basedOnTracks + homeFeed.quickPicks + listenAgain)
@@ -897,7 +885,7 @@ internal fun Home(open: (String) -> Unit, play: (Record) -> Unit,
                         if (shelf != null) emitSingleShelf(shelf, R.string.home_module_music_videos, "videos", nextSectionIndex())
                     }
                     HomeModule.DailyDiscover -> {
-                        val shelf = findShelf(listOf("descoberta", "discover", "descubrimiento", "découverte", "entdeckung", "scopert", "recomendad", "para você", "para ti", "for you"))
+                        val shelf = findShelf(emptySet(), listOf("descoberta", "discover", "descubrimiento", "découverte", "entdeckung", "scopert", "recomendad", "para você", "para ti", "for you"))
                             ?: run {
                                 val quickKeys = quickGridTracks.mapTo(mutableSetOf()) { normalizedTrackKey(it) }
                                 val pool = (homeFeed.quickPicks + basedOnTracks.reversed() + favoriteTracks)
@@ -912,7 +900,7 @@ internal fun Home(open: (String) -> Unit, play: (Record) -> Unit,
                         if (shelf != null) emitSingleShelf(shelf, R.string.home_module_daily_discover, "default", nextSectionIndex())
                     }
                     HomeModule.Community -> {
-                        val shelf = findShelf(listOf("comunidade", "community", "comunidad", "communauté", "comunità"))
+                        val shelf = findShelf(emptySet(), listOf("comunidade", "community", "comunidad", "communauté", "comunità"))
                         if (shelf != null) emitSingleShelf(shelf, R.string.home_module_community, "community", nextSectionIndex())
                     }
                 }
@@ -1281,7 +1269,12 @@ internal fun Home(open: (String) -> Unit, play: (Record) -> Unit,
 }
 
 @Composable
-private fun StudioSectionTitle(indexTag: String, title: String, accent: Color) {
+internal fun StudioSectionTitle(
+    indexTag: String,
+    title: String,
+    accent: Color = Neutral.accent,
+    trailing: (@Composable () -> Unit)? = null
+) {
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -1297,12 +1290,14 @@ private fun StudioSectionTitle(indexTag: String, title: String, accent: Color) {
         )
         Text(
             title,
+            Modifier.weight(1f),
             color = Neutral.ink,
             style = MaterialTheme.typography.titleLarge,
             fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
+        trailing?.invoke()
     }
 }
 
@@ -1567,7 +1562,8 @@ private fun HomeCustomizeSheet(
     val haptics = LocalHapticFeedback.current
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        containerColor = Neutral.surface,
+        shape = RoundedCornerShape(topStart = RadiusTokens.sheet, topEnd = RadiusTokens.sheet),
+        containerColor = Neutral.container,
         contentColor = Neutral.ink
     ) {
         Column(
@@ -1667,174 +1663,6 @@ private fun HomeCustomizeSheet(
                 }
             }
         }
-    }
-}
-
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-internal fun EditorialFeatureCard(
-    eyebrow: String,
-    title: String,
-    subtitle: String,
-    artworkUrl: String?,
-    record: Record,
-    isActive: Boolean = false,
-    isPlaying: Boolean = false,
-    onCardClick: () -> Unit,
-    onCardLongPress: (() -> Unit)? = null,
-    onPlayClick: () -> Unit
-) {
-    val interaction = remember { MutableInteractionSource() }
-    val cardTones = tones(record.takeIf { it.artworkUrl != null }, FloatingTokens.missingArtwork)
-    val shape = RoundedCornerShape(22.dp)
-    Box(
-        Modifier.width(236.dp).height(276.dp)
-            .tactilePress(interaction, .965f)
-            .clip(shape)
-            .border(0.75.dp, Neutral.ink.copy(alpha = if (isAppLightTheme) .08f else .06f), shape)
-            .combinedClickable(
-                interactionSource = interaction,
-                indication = ripple(),
-                onClick = onCardClick,
-                onLongClick = onCardLongPress
-            )
-    ) {
-        PlaybackArtwork(ArtKey.Night, Modifier.fillMaxSize(), 22.dp, cardTones, artworkUrl)
-        Box(
-            Modifier.fillMaxSize().background(
-                Brush.verticalGradient(
-                    0f to Color.Transparent,
-                    .42f to Color.Transparent,
-                    (if (isAppLightTheme) .68f else .74f) to cardTones.surface.copy(alpha = if (isAppLightTheme) .92f else .84f),
-                    1f to cardTones.surface.copy(alpha = if (isAppLightTheme) 1f else .97f)
-                )
-            )
-        )
-        if (isActive) {
-            Box(
-                Modifier.align(Alignment.TopEnd).padding(12.dp)
-                    .clip(CircleShape)
-                    .background(Color.Black.copy(alpha = .62f))
-                    .padding(horizontal = 8.dp, vertical = 6.dp)
-            ) {
-                Equalizer(isPlaying, Color.White)
-            }
-        }
-        Row(
-            Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = 14.dp, end = 8.dp, bottom = 12.dp),
-            verticalAlignment = Alignment.Bottom,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    eyebrow,
-                    color = cardTones.accent,
-                    style = MaterialTheme.typography.labelSmall,
-                    letterSpacing = .6.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    title,
-                    color = cardTones.ink,
-                    style = MaterialTheme.typography.titleMedium,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-                if (subtitle.isNotBlank()) {
-                    Text(
-                        subtitle,
-                        color = cardTones.ink.copy(alpha = .78f),
-                        style = MaterialTheme.typography.bodySmall,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
-            TonalPlayButton(cardTones, onPlayClick, stringResource(R.string.play_item, title))
-        }
-    }
-}
-
-private val moodCardAccents = listOf(
-    Color(0xFF4F8A8B),
-    Color(0xFFC27D4B),
-    Color(0xFF6B7FD7),
-    Color(0xFF8C6BB1),
-    Color(0xFF5D9C76),
-    Color(0xFFB86B77)
-)
-
-@Composable
-private fun HomeShortcutPill(
-    kind: PersonalMixKind,
-    label: String,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit
-) {
-    val interaction = remember { MutableInteractionSource() }
-    val shape = RoundedCornerShape(14.dp)
-    Row(
-        modifier
-            .heightIn(min = 52.dp)
-            .tactilePress(interaction, .96f)
-            .clip(shape)
-            .background(lerp(Neutral.container, kind.startColor, .24f))
-            .border(1.dp, Neutral.ink.copy(alpha = .07f), shape)
-            .clickable(interactionSource = interaction, indication = ripple(), onClick = onClick)
-            .padding(6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        EditorialMixCover(kind = kind, title = label, modifier = Modifier.size(40.dp), cornerRadius = 10.dp, compact = true)
-        Text(
-            label,
-            Modifier.weight(1f).padding(end = 6.dp),
-            color = Neutral.ink,
-            style = MaterialTheme.typography.titleSmall,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-    }
-}
-
-@Composable
-private fun PersonalMixHeroCard(
-    kind: PersonalMixKind,
-    title: String,
-    subtitle: String,
-    onCardClick: () -> Unit,
-    onPlayClick: () -> Unit
-) {
-    val interaction = remember { MutableInteractionSource() }
-    val cardTones = Tones(
-        surface = kind.endColor,
-        container = kind.startColor,
-        ink = readableOn(kind.endColor),
-        accent = kind.accentColor,
-        onAccent = readableOn(kind.accentColor)
-    )
-    Box(
-        Modifier.width(152.dp).height(172.dp)
-            .tactilePress(interaction, .96f)
-            .clip(RoundedCornerShape(18.dp))
-            .border(1.dp, kind.accentColor.copy(alpha = .24f), RoundedCornerShape(18.dp))
-            .clickable(interactionSource = interaction, indication = ripple(), onClick = onCardClick)
-    ) {
-        EditorialMixCover(
-            kind = kind,
-            title = title,
-            subtitle = subtitle,
-            modifier = Modifier.fillMaxSize(),
-            cornerRadius = 18.dp,
-            compact = false
-        )
-        TonalPlayButton(
-            cardTones,
-            onPlayClick,
-            stringResource(R.string.play_item, title),
-            Modifier.align(Alignment.TopEnd).padding(6.dp)
-        )
     }
 }
 
@@ -1949,7 +1777,6 @@ private fun SpotifyStationCard(
 ) {
     val interaction = remember { MutableInteractionSource() }
     val shape = RoundedCornerShape(16.dp)
-    val stationCode = "R${paletteIndex + 1}"
     Column(
         Modifier.width(152.dp)
             .tactilePress(interaction, .97f)
@@ -1958,48 +1785,18 @@ private fun SpotifyStationCard(
         Box(
             Modifier.fillMaxWidth().aspectRatio(1f)
                 .clip(shape)
-                .background(Neutral.container)
-                .border(0.75.dp, Neutral.ink.copy(alpha = .08f), shape)
         ) {
-            // Full-bleed artist artwork (Spotify / Apple Music craft — no empty box)
-            PlaybackArtwork(ArtKey.Night, Modifier.fillMaxSize(), 16.dp, FloatingTokens.missingArtwork, centerArtworkUrl)
-            // Subtle top scrim for R1 · RADIO badge legibility without dimming the cover art
-            Box(
-                Modifier.fillMaxSize().background(
-                    Brush.verticalGradient(
-                        0f to Color.Black.copy(alpha = .28f),
-                        0.36f to Color.Transparent,
-                        1f to Color.Transparent
-                    )
-                )
+            // Unified custom Radio collage/poster — identical to RadioStationScreen hero for 100% visual continuity.
+            val palettes = if (isAppLightTheme) STATION_PALETTES_LIGHT else STATION_PALETTES_DARK
+            StationHeroArtwork(
+                palette = palettes[paletteIndex % palettes.size],
+                artistName = artistName,
+                centerArtworkUrl = centerArtworkUrl,
+                leftArtworkUrl = leftArtworkUrl,
+                rightArtworkUrl = rightArtworkUrl,
+                modifier = Modifier.fillMaxSize(),
+                cornerRadius = 16.dp
             )
-            // Compact frosted badge: R1 · RADIO
-            Row(
-                Modifier.align(Alignment.TopStart).padding(start = 9.dp, top = 9.dp)
-                    .clip(CircleShape)
-                    .background(Color.Black.copy(alpha = .58f))
-                    .padding(horizontal = 8.dp, vertical = 3.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Text(
-                    stationCode,
-                    color = Color.White,
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
-                        fontFeatureSettings = "tnum",
-                        fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
-                    )
-                )
-                Text(
-                    stringResource(R.string.station_badge),
-                    color = Color.White.copy(alpha = .78f),
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
-                        letterSpacing = 0.8.sp
-                    )
-                )
-            }
             if (isActive) {
                 Box(
                     Modifier.align(Alignment.TopEnd).padding(8.dp)
@@ -2031,203 +1828,16 @@ private fun SpotifyStationCard(
 }
 
 @Composable
-private fun RetrospectiveRecapCard(
-    summary: PersonalMixSummary,
-    onCardClick: () -> Unit,
-    onPlayClick: () -> Unit
-) {
-    val interaction = remember { MutableInteractionSource() }
-    val kind = PersonalMixKind.Rewind
-    val lead = summary.tracks.firstOrNull()
-    val artTones = lead?.record?.takeIf { it.artworkUrl != null }?.let { tones(it) }
-    val accent = artTones?.accent ?: kind.accentColor
-    val surfaceTop = artTones?.container ?: kind.startColor
-    val surfaceBottom = artTones?.surface ?: kind.endColor
-    val cardTones = Tones(
-        surface = surfaceBottom,
-        container = surfaceTop,
-        ink = readableOn(surfaceBottom),
-        accent = accent,
-        onAccent = readableOn(accent)
+internal fun SectionTitle(title: String, colors: Tones = Neutral, maxLines: Int = 1) {
+    Text(
+        title,
+        Modifier.padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 2.dp),
+        color = colors.ink,
+        style = MaterialTheme.typography.titleLarge,
+        fontWeight = FontWeight.Bold,
+        maxLines = maxLines,
+        overflow = TextOverflow.Ellipsis
     )
-    val shape = RoundedCornerShape(24.dp)
-    Box(
-        Modifier.padding(horizontal = 16.dp).fillMaxWidth()
-            .tactilePress(interaction, .975f)
-            .clip(shape)
-            .background(
-                Brush.linearGradient(
-                    0f to lerp(Neutral.container, surfaceTop, .72f),
-                    1f to lerp(Neutral.surface, surfaceBottom, .88f)
-                )
-            )
-            .border(1.dp, accent.copy(alpha = .28f), shape)
-            .clickable(interactionSource = interaction, indication = ripple(), onClick = onCardClick)
-            .padding(16.dp)
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Row(
-                Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Icon(kind.icon, contentDescription = null, tint = accent, modifier = Modifier.size(16.dp))
-                    Text(
-                        stringResource(R.string.home_retrospective_eyebrow),
-                        color = accent,
-                        style = MaterialTheme.typography.labelMedium,
-                        letterSpacing = 1.sp
-                    )
-                }
-                Text(
-                    summary.subtitle,
-                    color = Neutral.ink.copy(alpha = .74f),
-                    style = MaterialTheme.typography.labelMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            Row(
-                Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp)
-            ) {
-                if (summary.coverUrl != null) {
-                    PlaybackArtwork(ArtKey.Night, Modifier.size(84.dp), 16.dp, cardTones, summary.coverUrl)
-                } else {
-                    EditorialMixCover(kind, stringResource(R.string.home_retrospective), modifier = Modifier.size(84.dp), cornerRadius = 16.dp, compact = true)
-                }
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text(
-                        lead?.title ?: stringResource(R.string.home_retrospective),
-                        color = Neutral.ink,
-                        style = MaterialTheme.typography.titleLarge,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    val leadArtist = lead?.artistLabel?.takeIf(String::isNotBlank)
-                    if (leadArtist != null) {
-                        Text(
-                            leadArtist,
-                            color = Neutral.ink.copy(alpha = .76f),
-                            style = MaterialTheme.typography.bodyMedium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-                TonalPlayButton(cardTones, onPlayClick, stringResource(R.string.play_item, stringResource(R.string.home_retrospective)))
-            }
-        }
-    }
-}
-
-@Composable
-private fun CompactMixCard(
-    title: String,
-    subtitle: String,
-    artworkUrl: String?,
-    record: Record,
-    onCardClick: () -> Unit,
-    onPlayClick: () -> Unit
-) {
-    val interaction = remember { MutableInteractionSource() }
-    val cardTones = tones(record.takeIf { it.artworkUrl != null }, FloatingTokens.missingArtwork)
-    val shape = RoundedCornerShape(18.dp)
-    Box(
-        Modifier.width(152.dp).height(172.dp)
-            .tactilePress(interaction, .96f)
-            .clip(shape)
-            .clickable(interactionSource = interaction, indication = ripple(), onClick = onCardClick)
-    ) {
-        PlaybackArtwork(ArtKey.Night, Modifier.fillMaxSize(), 18.dp, cardTones, artworkUrl)
-        Box(
-            Modifier.fillMaxSize().background(
-                Brush.verticalGradient(
-                    0f to Color.Transparent,
-                    .45f to Color.Transparent,
-                    .76f to cardTones.surface.copy(alpha = .85f),
-                    1f to cardTones.surface.copy(alpha = .97f)
-                )
-            )
-        )
-        TonalPlayButton(
-            cardTones,
-            onPlayClick,
-            stringResource(R.string.play_item, title),
-            Modifier.align(Alignment.TopEnd).padding(6.dp)
-        )
-        Column(
-            Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp)
-        ) {
-            Text(
-                title,
-                color = cardTones.ink,
-                style = MaterialTheme.typography.titleSmall,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-            if (subtitle.isNotBlank()) {
-                Text(
-                    subtitle,
-                    color = cardTones.ink.copy(alpha = .75f),
-                    style = MaterialTheme.typography.bodySmall,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun MoodExploreCard(label: String, selected: Boolean, index: Int, onClick: () -> Unit) {
-    val interaction = remember { MutableInteractionSource() }
-    val tint = moodCardAccents[index % moodCardAccents.size]
-    val shape = RoundedCornerShape(18.dp)
-    Box(
-        Modifier.width(140.dp).height(72.dp)
-            .tactilePress(interaction, .95f)
-            .clip(shape)
-            .background(
-                Brush.linearGradient(
-                    0f to lerp(Neutral.container, tint, if (selected) .42f else .22f),
-                    1f to lerp(Neutral.surface, tint, if (selected) .24f else .08f)
-                )
-            )
-            .border(
-                width = if (selected) 1.5.dp else 1.dp,
-                color = if (selected) tint.copy(alpha = .85f) else Neutral.ink.copy(alpha = .08f),
-                shape = shape
-            )
-            .clickable(interactionSource = interaction, indication = ripple(), onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 12.dp)
-    ) {
-        Text(
-            label,
-            Modifier.align(Alignment.BottomStart),
-            color = Neutral.ink,
-            style = MaterialTheme.typography.titleMedium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-    }
-}
-
-@Composable
-internal fun ScreenTitle(title: String) {
-    Text(title, Modifier.padding(start = 16.dp, top = 4.dp, bottom = 2.dp),
-        style = MaterialTheme.typography.headlineLarge)
-}
-
-@Composable
-internal fun SectionTitle(title: String, colors: Tones = Neutral) {
-    Text(title, Modifier.padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 2.dp), color = colors.ink, style = MaterialTheme.typography.titleLarge)
 }
 
 @Composable
@@ -2267,7 +1877,7 @@ private fun RecordRow(
     title: String = record.name, artworkKey: String? = null
 ) {
     ListItem(
-        supportingContent = { Text(subtitle, style = MaterialTheme.typography.bodySmall) },
+        supportingContent = { Text(subtitle, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         leadingContent = {
             if ((route.startsWith("mb-") || route.startsWith("ytm-")) && record.artworkUrl == null) {
                 PlaybackArtwork(null, Modifier.size(52.dp), 9.dp, FloatingTokens.missingArtwork)
@@ -2275,7 +1885,7 @@ private fun RecordRow(
         },
         modifier = Modifier.clickable { open(route) },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent)
-    ) { Text(title, style = MaterialTheme.typography.titleMedium) }
+    ) { Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis) }
 }
 
 // Visible data-source label in Buscar: MusicBrainz attribution, loading or simulated-catalog fallback.
@@ -2316,11 +1926,12 @@ private enum class SearchFilter(@param:StringRes val label: Int) {
 
 @Composable
 internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, open: (String) -> Unit) {
+    val historyArrow = if (androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl)
+        Icons.Default.NorthEast else Icons.Default.NorthWest
     var input by rememberSaveable { mutableStateOf("") }
     var query by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableStateOf(SearchFilter.All) }
     var focus by remember { mutableStateOf(false) }
-    val inset by animateDpAsState(if (focus) 8.dp else 16.dp, MotionSystem.spatialSpec(), label = "campo de busca")
     val focusManager = LocalFocusManager.current
     BackHandler(enabled = focus || input.isNotBlank()) {
         focusManager.clearFocus()
@@ -2600,7 +2211,7 @@ internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, o
                         items(suggestions, key = { "sugestão-$it" }) { suggestion ->
                             ListItem(
                                 leadingContent = { Icon(Icons.Default.Search, null) },
-                                trailingContent = { Icon(Icons.Default.NorthWest, null) },
+                                trailingContent = { Icon(historyArrow, null) },
                                 modifier = Modifier.clickable {
                                     input = suggestion
                                     query = suggestion
@@ -2617,10 +2228,12 @@ internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, o
                             ContentNotice(stringResource(R.string.no_results), stringResource(R.string.search_hint))
                         }
                     }
-                    if (model.realPlayback && filter == SearchFilter.All && !ytmLoading) {
-                        val exactArtist = ytmArtists.firstOrNull {
+                    val exactArtist = if (model.realPlayback && filter == SearchFilter.All && !ytmLoading) {
+                        ytmArtists.firstOrNull {
                             sameMusicCredit(it.artist, query) || it.artist.startsWith(query.trim(), ignoreCase = true)
                         }
+                    } else null
+                    if (model.realPlayback && filter == SearchFilter.All && !ytmLoading) {
                         val topSong = ytmTracks.firstOrNull()
                         if (exactArtist != null) item("top-result-artist") {
                             val topTones = tones(exactArtist.takeIf { it.artworkUrl != null })
@@ -2683,7 +2296,7 @@ internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, o
                             }
                         }
                     }
-                    val featuredTopSongId = if (filter == SearchFilter.All && !ytmLoading && ytmArtists.none { it.artist.equals(query.trim(), ignoreCase = true) || (query.trim().length >= 3 && it.artist.contains(query.trim(), ignoreCase = true)) }) ytmTracks.firstOrNull()?.id else null
+                    val featuredTopSongId = if (model.realPlayback && filter == SearchFilter.All && !ytmLoading && exactArtist == null) ytmTracks.firstOrNull()?.id else null
                     val listedTracks = if (featuredTopSongId != null) tracksShown.filterNot { it.id == featuredTopSongId } else tracksShown
                     if (listedTracks.isNotEmpty()) item { SectionTitle(stringResource(R.string.songs)) }
                     items(listedTracks, key = { "faixa-${it.id}" }) { track ->
@@ -2783,8 +2396,18 @@ internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, o
                 }
             } else {
                 val list = rememberLazyListState()
-                val genrePairs = remember(remoteGenres) {
-                    (if (remoteGenres.isNotEmpty()) remoteGenres.take(18) else DEFAULT_SEARCH_GENRES)
+                val defaultSearchGenres = listOf(
+                    RemoteMoodGenre("MPB", 0xFF34D399),
+                    RemoteMoodGenre(stringResource(R.string.search_genre_rock), 0xFFF87171),
+                    RemoteMoodGenre(stringResource(R.string.search_genre_pop), 0xFFF472B6),
+                    RemoteMoodGenre(stringResource(R.string.search_genre_electronic), 0xFF60A5FA),
+                    RemoteMoodGenre(stringResource(R.string.search_genre_hiphop), 0xFFFB923C),
+                    RemoteMoodGenre(stringResource(R.string.search_genre_jazz), 0xFFA78BFA),
+                    RemoteMoodGenre(stringResource(R.string.search_genre_indie), 0xFF2DD4BF),
+                    RemoteMoodGenre(stringResource(R.string.search_genre_samba), 0xFFFBBF24)
+                )
+                val genrePairs = remember(remoteGenres, defaultSearchGenres) {
+                    (if (remoteGenres.isNotEmpty()) remoteGenres.take(18) else defaultSearchGenres)
                         .distinctBy { it.title }
                         .chunked(2)
                 }
@@ -2794,7 +2417,7 @@ internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, o
                     if (recent.isNotEmpty()) {
                         item {
                             Row(Modifier.fillMaxWidth().padding(end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Box(Modifier.weight(1f)) { SectionTitle(stringResource(R.string.recent_searches)) }
+                                Box(Modifier.weight(1f)) { SectionTitle(stringResource(R.string.recent_searches), maxLines = 2) }
                                 TextButton(onClick = model::clearSearches) { Text(stringResource(R.string.clear)) }
                             }
                         }
@@ -2805,14 +2428,14 @@ internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, o
                                     if (track != null) TrackArtwork(track, Neutral, 36.dp)
                                     else Icon(Icons.Default.History, null)
                                 },
-                                supportingContent = track?.let { { Text(displayArtist(it)) } },
-                                trailingContent = { Icon(Icons.Default.NorthWest, null) },
+                                supportingContent = track?.let { { Text(displayArtist(it), maxLines = 1, overflow = TextOverflow.Ellipsis) } },
+                                trailingContent = { Icon(historyArrow, null) },
                                 modifier = Modifier.clickable { input = value },
                                 colors = ListItemDefaults.colors(containerColor = Color.Transparent)
-                            ) { Text(value, style = MaterialTheme.typography.titleMedium) }
+                            ) { Text(value, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                         }
                     }
-                    item { SectionTitle(stringResource(R.string.explore_genres_moods)) }
+                    item { SectionTitle(stringResource(R.string.explore_genres_moods), maxLines = 2) }
                     if (model.realPlayback) {
                         items(genrePairs, key = { "genre-pair-${it.first().title}" }) { pair ->
                             Row(
@@ -2910,18 +2533,17 @@ internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, o
                 eyebrow = stringResource(R.string.studio_eyebrow_search),
                 title = stringResource(R.string.nav_search)
             )
-            TextField(
-                input, { input = it }, placeholder = { Text(stringResource(R.string.search_hint)) },
-                leadingIcon = { Icon(Icons.Default.Search, null) },
-                trailingIcon = { if (input.isNotBlank()) Glyph(Icons.Default.Close, stringResource(R.string.clear_search), Neutral.ink) { input = "" } },
-                modifier = Modifier.fillMaxWidth().padding(horizontal = inset, vertical = 8.dp).testTag("campo-busca").onFocusChanged { focus = it.hasFocus },
-                singleLine = true, shape = RoundedCornerShape(28.dp),
-                colors = TextFieldDefaults.colors(
-                    focusedContainerColor = NeutralSelection, unfocusedContainerColor = Neutral.container,
-                    focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent
-                ),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = { query = input.trim(); model.rememberSearch(query); focusManager.clearFocus() })
+            StudioSearchField(
+                value = input,
+                onValueChange = { input = it },
+                hint = stringResource(R.string.search_hint),
+                onSearch = {
+                    query = input.trim()
+                    model.rememberSearch(query)
+                    focusManager.clearFocus()
+                },
+                modifier = Modifier.testTag("campo-busca"),
+                onFocusChange = { focus = it }
             )
         }
 
@@ -3025,15 +2647,17 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
         }
         item {
             val shape = RoundedCornerShape(18.dp)
-            Row(
+            val stackActions = LocalDensity.current.fontScale >= 1.3f
+            androidx.compose.foundation.layout.FlowRow(
                 Modifier.padding(horizontal = 16.dp).fillMaxWidth()
                     .clip(shape)
                     .background(Neutral.container)
                     .border(1.dp, Neutral.ink.copy(alpha = .08f), shape)
                     .padding(14.dp),
-                verticalAlignment = Alignment.CenterVertically
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                Column(Modifier.weight(1f).clickable { filter = "Favoritas" }.heightIn(min = 48.dp),
+                Column((if (stackActions) Modifier.fillMaxWidth() else Modifier.weight(1f).align(Alignment.CenterVertically)).clickable { filter = "Favoritas" }.heightIn(min = 48.dp),
                     verticalArrangement = Arrangement.Center) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Icon(Icons.Default.Favorite, null, Modifier.size(18.dp), Neutral.accent)
@@ -3050,6 +2674,7 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
                 }
                 if (favorites.isNotEmpty()) {
                     FilledTonalButton(
+                        modifier = if (stackActions) Modifier else Modifier.align(Alignment.CenterVertically),
                         onClick = {
                             val order = favorites.shuffled()
                             if (order.isNotEmpty()) model.play(order)
@@ -3121,7 +2746,7 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
                             stringResource(R.string.spotify_import_card_subtitle),
                             color = NeutralMuted,
                             style = MaterialTheme.typography.bodySmall,
-                            maxLines = 1,
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
@@ -3132,7 +2757,7 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
         item {
             Row(Modifier.fillMaxWidth().padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f)) {
-                    SectionTitle(stringResource(if (filter == "Downloads") R.string.simulated_downloads else R.string.saved_items))
+                    SectionTitle(stringResource(if (filter == "Downloads") R.string.simulated_downloads else R.string.saved_items), maxLines = 2)
                 }
                 TextButton(onClick = { alphabetical = !alphabetical }) {
                     Icon(Icons.AutoMirrored.Filled.Sort, null, Modifier.size(18.dp))
@@ -3430,7 +3055,7 @@ internal fun Detail(
                 } }
                 if (!artist && !sidePane) item { info(Modifier.fillMaxWidth()) }
                 item {
-                    Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                    Box(Modifier.padding(vertical = 8.dp)) {
                         val save = {
                             model.save(saveId)
                             haptics.performHapticFeedback(
@@ -3446,13 +3071,13 @@ internal fun Detail(
                                 save = null,
                                 shuffle = shuffle,
                                 primaryLabel = stringResource(if (saveId in saved) R.string.following else R.string.follow),
-                                primaryIcon = if (saveId in saved) Icons.Default.Check else Icons.Default.PersonAdd
+                                primaryIcon = if (saveId in saved) StrokeIcons.Check else StrokeIcons.PersonAdd
                             ) { compactActions ->
                                 if (!compactActions) {
-                                    Glyph(Icons.Default.Radio, stringResource(R.string.radio), colors.ink) { model.play(tracks) }
+                                    Glyph(StrokeIcons.Radio, stringResource(R.string.radio), colors.strokeInk) { model.play(tracks) }
                                 } else {
                                     Box {
-                                        Glyph(Icons.Default.MoreVert, stringResource(R.string.more_options), colors.ink) { menu = true }
+                                        Glyph(StrokeIcons.MoreVertical, stringResource(R.string.more_options), colors.strokeInk) { menu = true }
                                         DropdownMenu(
                                             menu,
                                             onDismissRequest = { menu = false },
@@ -3469,7 +3094,7 @@ internal fun Detail(
                             }
                         } else MusicActionGroup(colors, saveId in saved, { model.playEntries(entries) }, save, shuffle) { compactActions ->
                             Box {
-                                Glyph(Icons.Default.MoreVert, stringResource(R.string.more_options), colors.ink) { menu = true }
+                                Glyph(StrokeIcons.MoreVertical, stringResource(R.string.more_options), colors.strokeInk) { menu = true }
                                 DropdownMenu(
                                     menu,
                                     onDismissRequest = { menu = false },
@@ -3558,7 +3183,7 @@ internal fun Detail(
                             model.catalog.records.filter { it.artist == record.artist }.forEach { release ->
                                 Column(Modifier.fillMaxWidth(.48f)) {
                                     Cover(release, Modifier.fillMaxWidth().aspectRatio(1f).clearAndSetSemantics {}.clickable { open("record/${release.id}") })
-                                    RecordCaption(release, "record/${release.id}", open)
+                                    RecordCaption(release, "record/${release.id}", open, colors)
                                 }
                             }
                         }
@@ -3788,14 +3413,3 @@ internal fun RemoteDetail(id: String, artist: Boolean, model: MusicModel, back: 
             }
     }
 }
-
-private val DEFAULT_SEARCH_GENRES = listOf(
-    RemoteMoodGenre("MPB", 0xFF34D399),
-    RemoteMoodGenre("Rock", 0xFFF87171),
-    RemoteMoodGenre("Pop", 0xFFF472B6),
-    RemoteMoodGenre("Eletrônica", 0xFF60A5FA),
-    RemoteMoodGenre("Hip-Hop", 0xFFFB923C),
-    RemoteMoodGenre("Jazz", 0xFFA78BFA),
-    RemoteMoodGenre("Indie", 0xFF2DD4BF),
-    RemoteMoodGenre("Samba", 0xFFFBBF24)
-)

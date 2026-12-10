@@ -19,19 +19,16 @@
         <item quantity="one">%d track</item>
         <item quantity="other">%d tracks</item>
     </plurals>
-    <string name="mb_attribution">Data: MusicBrainz (CC0)</string>
     <string name="mb_fallback">Simulated catalog: MusicBrainz unavailable</string>
     <string name="mb_loading">Searching MusicBrainz…</string>
     <string name="mb_metadata_only">Playback unavailable: metadata only</string>
-    <string name="mb_load_more">Load more</string>
     <string name="simulation_suffix">%1$s · Simulation</string>
     <string name="open_player">Open player</string>
     <string name="collapse_player">Collapse player</string>
     <string name="next_track">Next track</string>
-    <string name="up_next">Up next</string>
-    <string name="cast_unavailable">Casting unavailable in simulated playback</string>
     <string name="more_options">More options</string>
     <string name="open_album">Open album</string>
+    <string name="view_show">View show</string>
     <string name="view_artist">View artist</string>
     <string name="add_favorite">Add to favorites</string>
     <string name="remove_favorite">Remove from favorites</string>
@@ -126,7 +123,6 @@
     <string name="queue">Queue</string>
     <string name="up_next_count">Up next (%1$d)</string>
     <string name="time_remaining">%1$s left</string>
-    <string name="queue_ends">End of queue</string>
     <string name="reorder_item">Reorder %1$s</string>
     <string name="move_up">Move up</string>
     <string name="move_down">Move down</string>
@@ -155,7 +151,7 @@
     <string name="simulate_download_of">Simulate download of %1$s</string>
     <string name="remove_simulated_download_of">Remove simulated download of %1$s</string>
     <string name="mix_mpb_soul">MPB and soul</string>
-    <string name="mix_mostarda_title">Mostarda &amp; Vinil</string>
+    <string name="mix_mostarda_title" translatable="false">Mostarda &amp; Vinil</string>
     <string name="genre_hint_indie">Indie and tropical</string>
     <string name="genre_hint_classics">Classics and new scene</string>
     <string name="genre_hint_acoustic">Acoustic guitar and voice</string>
@@ -176,9 +172,7 @@
     <string name="home_new_releases">New releases</string>
     <string name="home_market_releases">New releases · %1$s</string>
     <string name="home_for_you">New for you</string>
-    <string name="home_shortcut_on_repeat">On repeat</string>
     <string name="home_retrospective">Retrospective</string>
-    <string name="home_retrospective_eyebrow">REWIND</string>
     <string name="home_top_month">Top of the month</string>
     <string name="home_market_setting">Catalog region</string>
     <string name="home_market_global">Worldwide</string>
@@ -189,20 +183,24 @@
     <string name="podcasts_results">Podcast results</string>
     <string name="podcasts_empty_search">No podcasts found.</string>
     <string name="podcasts_continue">Continue listening</string>
-    <string name="podcasts_your_shows">Your shows</string>
     <string name="podcasts_empty_feed">Nothing here right now.</string>
-    <string name="podcasts_play_latest">Play latest</string>
-    <string name="podcasts_follow">Follow</string>
-    <string name="podcasts_following">Following</string>
     <string name="podcasts_episodes">Episodes</string>
     <string name="podcasts_no_episodes">No episodes yet.</string>
-    <string name="skip_back_15">Rewind 15 seconds</string>
+    <string name="podcasts_todays_edition">Today’s edition</string>
+    <string name="podcasts_featured_shows">Featured shows</string>
+    <string name="podcasts_new_episodes">New episodes</string>
+    <string name="podcasts_spotlight_tag">FEATURED</string>
+    <string name="podcasts_resume">Resume</string>
+    <string name="podcasts_gemini_summary">Gemini AI summary</string>
+    <string name="podcasts_continue_counter">%1$d of %2$d</string>
+    <string name="podcasts_remaining_listened">%1$s left · %2$d%% listened</string>
+    <string name="podcasts_percent_listened">%1$d%% listened</string>
+    <string name="podcasts_show_episode">%1$s · Ep. %2$d</string>
     <string name="skip_back_10">Rewind 10 seconds</string>
     <string name="skip_forward_10">Forward 10 seconds</string>
     <string name="badge_new">New</string>
     <string name="settings_advanced_ai">Advanced &amp; AI</string>
     <string name="undo">Undo</string>
-    <string name="studio_eyebrow_podcasts">EPISODES</string>
     <string name="studio_eyebrow_search">EXPLORE</string>
     <string name="studio_eyebrow_library">YOUR COLLECTION</string>
     <string name="onboarding_skip">Skip</string>
@@ -210,7 +208,7 @@
     <string name="onboarding_next">Continue</string>
     <string name="onboarding_finish">Start listening</string>
     <string name="onboarding_continue_without_account">Continue without account</string>
-    <string name="onboarding_eyebrow_welcome">01 · PULSE MUSIC</string>
+    <string name="onboarding_eyebrow_welcome" translatable="false">01 · PULSE MUSIC</string>
     <string name="onboarding_welcome_title">Music, front and center.</string>
     <string name="onboarding_welcome_body">Pulse Music is a calm, native client for YouTube Music and Podcasts — designed to keep your listening focused, tactile, and distraction-free.</string>
     <string name="onboarding_feat_playback_title">Synced audio &amp; video</string>
@@ -237,7 +235,10 @@
     <string name="ai_info_tooltip">Today, your Gemini API key unlocks:\n• Live lyric translation in the Player\n• “Off the beaten path” recommendations on Home\n• Podcast episode summaries\n• AI-assisted search for longer queries\n\nOptional — your key stays strictly on this device.</string>
     <string name="settings_offline_downloads">Offline downloads</string>
     <string name="settings_offline_empty">No tracks downloaded yet</string>
-    <string name="settings_offline_usage">%1$d tracks · %2$s (tap to clear)</string>
+    <plurals name="settings_offline_usage">
+        <item quantity="one">%1$d track · %2$s (tap to clear)</item>
+        <item quantity="other">%1$d tracks · %2$s (tap to clear)</item>
+    </plurals>
     <string name="settings_offline_cleared">Offline downloads cleared</string>
     <string name="settings_check_updates">Check for updates</string>
     <string name="settings_updates_checking">Checking GitHub Releases…</string>
@@ -260,7 +261,6 @@
     <string name="widget_idle_subtitle">Tap to open Pulse Music</string>
     <string name="skip_forward_30">Forward 30 seconds</string>
     <string name="playback_speed">Speed</string>
-    <string name="ai_section_title">Smart features</string>
     <string name="ai_provider_name">Gemini API</string>
     <string name="ai_status_ready">Connected</string>
     <string name="ai_status_off">Add a free Google AI Studio key</string>
@@ -270,24 +270,11 @@
     <string name="ai_test_key">Test</string>
     <string name="ai_test_ok">Connected</string>
     <string name="ai_test_fail">Invalid key. Check and try again.</string>
-    <string name="ai_dj_title">Smart DJ</string>
-    <string name="ai_dj_subtitle">What are you in the mood for?</string>
-    <string name="ai_dj_hint">Acoustic songs for a rainy night</string>
-    <string name="ai_dj_generate">Create mix</string>
-    <string name="ai_dj_generating">Building your mix…</string>
-    <string name="ai_dj_play_all">Play mix</string>
-    <string name="ai_dj_save_playlist">Save playlist</string>
-    <string name="ai_dj_saved">Saved to Library</string>
-    <string name="ai_dj_chip_bubble">Surprise me</string>
-    <string name="ai_dj_chip_focus">Focus</string>
-    <string name="ai_dj_chip_energy">Workout</string>
-    <string name="ai_dj_chip_night">Late night</string>
     <string name="ai_setup_prompt">Add your Gemini key in Settings to use this.</string>
     <string name="ai_open_settings">Open Settings</string>
     <string name="ai_discovery_title">Something new</string>
     <string name="ai_lyrics_translate">Translate</string>
     <string name="ai_lyrics_original">Original</string>
-    <string name="ai_lyrics_about">Story</string>
     <string name="ai_lyrics_loading">Translating…</string>
     <string name="ai_search_cta">Smart search</string>
     <string name="ai_search_hint">Matched from your description</string>
@@ -321,7 +308,6 @@
     <string name="station_badge">RADIO</string>
     <string name="station_of">%1$s Radio</string>
     <string name="station_with">With %1$s and more</string>
-    <string name="welcome_back">Welcome</string>
     <string name="mode_music">Music</string>
     <string name="mode_video">Video</string>
     <string name="video_fullscreen">Fullscreen</string>
@@ -335,7 +321,6 @@
     <string name="home_module_quick_grid">Jump back in</string>
     <string name="home_module_stations">Stations for you</string>
     <string name="home_module_editorial_hero">Featured today</string>
-    <string name="home_module_recap">Recap</string>
     <string name="home_module_discovery">Off the beaten path</string>
     <string name="home_module_releases">New releases</string>
     <string name="home_module_music_videos">Music Videos</string>
@@ -349,8 +334,10 @@
     <string name="pulse_eyebrow_morning">Morning focus</string>
     <string name="pulse_eyebrow_afternoon">Afternoon rhythm</string>
     <string name="pulse_eyebrow_evening">Calm evening</string>
-    <string name="pulse_resume_track">Resume %1$s</string>
-    <string name="pulse_stations_ready">%1$d stations</string>
+    <plurals name="pulse_stations_ready">
+        <item quantity="one">%1$d station</item>
+        <item quantity="other">%1$d stations</item>
+    </plurals>
     <string name="pulse_mix_morning">Morning mix</string>
     <string name="pulse_mix_afternoon">Afternoon mix</string>
     <string name="pulse_mix_evening">Evening mix</string>
@@ -370,14 +357,33 @@
     <string name="spotify_import_action">Import</string>
     <string name="spotify_import_loading">Reading Spotify playlist…</string>
     <string name="spotify_import_progress">Importing “%1$s” · %2$d of %3$d</string>
-    <string name="spotify_import_success">%1$d of %2$d tracks imported into “%3$s”</string>
+    <plurals name="spotify_import_success">
+        <item quantity="one">%1$d of %2$d track imported into “%3$s”</item>
+        <item quantity="other">%1$d of %2$d tracks imported into “%3$s”</item>
+    </plurals>
     <string name="spotify_import_error_url">Invalid Spotify playlist link.</string>
     <string name="spotify_import_error_fetch">Could not load this playlist. Make sure it is public.</string>
     <string name="spotify_import_error_empty">This playlist has no visible tracks.</string>
     <string name="spotify_import_error_matches">No matching tracks found on YouTube Music.</string>
-    <string name="autoplay_label">Autoplay ∞</string>
     <string name="spotify_import_save_ytm">Also save to my YouTube Music account</string>
     <string name="autoplay_desc">Keep playing similar songs when the queue ends</string>
     <string name="playlist_empty_title">This playlist is empty</string>
     <string name="playlist_empty_hint">Open the menu on any song to add it here.</string>
+    <string name="podcast_singular">Podcast</string>
+    <string name="podcasts_latest_episode">Latest episode</string>
+    <plurals name="episode_count">
+        <item quantity="one">%d episode</item>
+        <item quantity="other">%d episodes</item>
+    </plurals>
+    <string name="duration_hours_minutes">%1$dh %2$dm</string>
+    <string name="duration_seconds">%1$ds</string>
+    <string name="language_auto_badge">AUTO</string>
+    <string name="search_genre_rock">Rock</string>
+    <string name="search_genre_pop">Pop</string>
+    <string name="search_genre_electronic">Electronic</string>
+    <string name="search_genre_hiphop">Hip-Hop</string>
+    <string name="search_genre_jazz">Jazz</string>
+    <string name="search_genre_indie">Indie</string>
+    <string name="search_genre_samba">Samba</string>
+    <string name="spotify_import_default_name">Spotify playlist</string>
 </resources>

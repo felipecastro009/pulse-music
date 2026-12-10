@@ -10,7 +10,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.toggleable
@@ -57,18 +56,11 @@ private fun TrackSurface(
     onClick: () -> Unit, selection: Boolean? = null, divide: Boolean = true,
     body: @Composable RowScope.() -> Unit
 ) {
-    val isTonalDetail = colors.surface != Neutral.surface
-    val cardRestFill = if (isTonalDetail) {
-        if (readableOn(colors.surface) == Color.White) lerp(colors.surface, Color.Black, .24f)
-        else lerp(colors.container, Color.White, .38f)
-    } else {
-        Color.Transparent
-    }
     val fill by animateColorAsState(
         when {
             selection == true -> colors.selected
             active -> colors.highlight
-            else -> cardRestFill
+            else -> Color.Transparent
         },
         MotionSystem.tweenSpec(MotionSystem.state), label = "superfície da faixa"
     )
@@ -78,23 +70,19 @@ private fun TrackSurface(
     val unavailable = stringResource(R.string.state_unavailable)
     val playingState = stringResource(R.string.state_playing)
     val pausedState = stringResource(R.string.state_paused)
-    Column(Modifier.fillMaxWidth().padding(horizontal = if (isTonalDetail) 16.dp else 12.dp)) {
-        val cardBorder = if (isTonalDetail) {
-            Modifier.border(0.75.dp, colors.ink.copy(alpha = if (active) .20f else .08f), TrackShape)
-        } else Modifier
+    Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
         Row(
             Modifier.fillMaxWidth().heightIn(min = height).clip(TrackShape).background(fill)
-                .then(cardBorder)
                 .then(interaction).semantics {
                     if (!track.available) stateDescription = unavailable
                     else if (active) stateDescription = if (playing) playingState else pausedState
-                }.padding(horizontal = if (isTonalDetail) 10.dp else 4.dp, vertical = 4.dp),
+                }.padding(horizontal = 6.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             content = body
         )
-        if (divide && !isTonalDetail) HorizontalDivider(
+        if (divide) HorizontalDivider(
             Modifier.padding(horizontal = 8.dp), thickness = Dp.Hairline,
-            color = if (active || selection == true) Color.Transparent else colors.ink.copy(alpha = .16f)
+            color = if (active || selection == true) Color.Transparent else colors.ink.copy(alpha = .11f)
         )
     }
 }
@@ -212,6 +200,7 @@ internal fun DownloadProgressGlyph(
     label: String,
     modifier: Modifier = Modifier.size(48.dp),
     ringSize: Dp = 24.dp,
+    idleTint: Color = colors.trackSecondary,
     onClick: () -> Unit
 ) {
     val isDownloading = progress != null
@@ -254,14 +243,14 @@ internal fun DownloadProgressGlyph(
                         )
                     }
                     Icon(
-                        Icons.Default.FileDownload,
+                        StrokeIcons.Download,
                         label,
                         Modifier.size(ringSize * 0.52f),
                         colors.accent
                     )
                 }
-                2 -> Icon(Icons.Default.DownloadDone, label, Modifier.size(21.dp), colors.accent)
-                else -> Icon(Icons.Default.FileDownload, label, Modifier.size(21.dp), colors.trackSecondary)
+                2 -> Icon(StrokeIcons.DownloadDone, label, Modifier.size(24.dp), colors.accent)
+                else -> Icon(StrokeIcons.Download, label, Modifier.size(24.dp), idleTint)
             }
         }
     }
@@ -304,6 +293,7 @@ private fun TrackDownloadBadge(downloaded: Boolean, colors: Tones, downloadProgr
 
 @Composable
 private fun TrackDuration(duration: String, colors: Tones) {
+    if (duration.isBlank()) return
     Text(duration, Modifier.padding(start = 2.dp).widthIn(min = 34.dp),
         color = colors.trackSecondary, style = MaterialTheme.typography.bodySmall.copy(
             fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
@@ -323,13 +313,7 @@ internal fun AlbumTrackItem(
         TrackIndex(position, true, active, playing, colors, selection)
         TrackLabel(track, colors, Modifier.weight(1f).padding(start = 6.dp), active, showDuration = true)
         if (selection == null) {
-            if (track.available) DownloadProgressGlyph(
-                downloaded = downloaded,
-                progress = downloadProgress,
-                colors = colors,
-                label = stringResource(if (downloaded) R.string.remove_simulated_download_of else R.string.simulate_download_of, track.title),
-                onClick = onDownload
-            ) else Spacer(Modifier.width(48.dp))
+            if (track.available) TrackDownloadBadge(downloaded, colors, downloadProgress)
             TrackFavorite(track, saved, colors, onFavorite)
             menu()
         }

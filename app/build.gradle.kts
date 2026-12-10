@@ -1,6 +1,7 @@
 plugins {
     alias(libs.plugins.android)
     alias(libs.plugins.compose)
+    alias(libs.plugins.serialization)
     alias(libs.plugins.ksp)
 }
 
@@ -12,8 +13,8 @@ android {
         applicationId = "com.resonance.music"
         minSdk = 26
         targetSdk = 36
-        versionCode = 11
-        versionName = "1.0.0-beta.2"
+        versionCode = 12
+        versionName = "1.0.0-beta.3"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("boolean", "MB_PILOT", "false")
         buildConfigField("String", "MB_USER_AGENT", "\"\"")
@@ -56,7 +57,6 @@ dependencies {
     implementation(libs.lifecycle)
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.session)
-    implementation(libs.newpipe.extractor)
     implementation(libs.okhttp)
     implementation(libs.coil.compose)
     implementation(libs.coil.network.okhttp)
@@ -69,7 +69,7 @@ dependencies {
     testImplementation(libs.junit)
     androidTestImplementation(platform(libs.bom))
     androidTestImplementation("androidx.compose.ui:ui-test-junit4")
-    androidTestImplementation("androidx.test:runner:1.7.0")
     androidTestImplementation("androidx.test.espresso:espresso-core:3.7.0")
+    androidTestImplementation("androidx.test:runner:1.7.0")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
 }

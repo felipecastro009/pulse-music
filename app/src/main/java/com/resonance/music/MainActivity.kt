@@ -16,7 +16,6 @@ import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
@@ -65,6 +64,7 @@ import kotlin.math.roundToInt
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.testTag
@@ -82,9 +82,13 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.res.stringResource
 import androidx.activity.compose.LocalActivity
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.Lifecycle
@@ -192,6 +196,7 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
         LaunchedEffect(Unit) { RecomposeCounter.report() }
     }
     WarmCatalogArtwork(model.catalog.records)
+    val forwardDirection = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1 else 1
     val nav = rememberNavController()
     val playback by model.playback.collectAsStateWithLifecycle()
     val saved by model.saved.collectAsStateWithLifecycle()
@@ -453,10 +458,10 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                                         slideInVertically(tween(240, easing = emphasizedEnter)) { it / 4 } +
                                             fadeIn(tween(180, easing = emphasizedEnter))
                                     isUtilitySheetRoute(target) ->
-                                        slideInHorizontally(tween(240, easing = emphasizedEnter)) { it }
+                                        slideInHorizontally(tween(240, easing = emphasizedEnter)) { it * forwardDirection }
                                     srcTab != null && dstTab != null -> EnterTransition.None
                                     else ->
-                                        slideInHorizontally(tween(240, easing = emphasizedEnter)) { (it * 0.24f).roundToInt() } +
+                                        slideInHorizontally(tween(240, easing = emphasizedEnter)) { (it * 0.24f).roundToInt() * forwardDirection } +
                                             fadeIn(tween(180, easing = emphasizedEnter))
                                 }
                             },
@@ -470,11 +475,11 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                                     isOverlayRoute(target) ->
                                         ExitTransition.KeepUntilTransitionsFinished
                                     isUtilitySheetRoute(target) ->
-                                        slideOutHorizontally(tween(240, easing = emphasizedEnter)) { -it / 6 } +
+                                        slideOutHorizontally(tween(240, easing = emphasizedEnter)) { -it * forwardDirection / 6 } +
                                             fadeOut(tween(240, easing = LinearEasing), targetAlpha = 0.88f)
                                     srcTab != null && dstTab != null -> ExitTransition.None
                                     else ->
-                                        slideOutHorizontally(tween(200, easing = emphasizedExit)) { -(it * 0.08f).roundToInt() } +
+                                        slideOutHorizontally(tween(200, easing = emphasizedExit)) { -(it * 0.08f).roundToInt() * forwardDirection } +
                                             fadeOut(tween(180, easing = emphasizedExit), targetAlpha = 0.88f)
                                 }
                             },
@@ -488,11 +493,11 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                                     isOverlayRoute(source) ->
                                         fadeIn(tween(160, easing = emphasizedEnter))
                                     isUtilitySheetRoute(source) ->
-                                        slideInHorizontally(tween(200, easing = emphasizedEnter)) { -it / 6 } +
+                                        slideInHorizontally(tween(200, easing = emphasizedEnter)) { -it * forwardDirection / 6 } +
                                             fadeIn(tween(180, easing = LinearEasing), initialAlpha = 0.88f)
                                     srcTab != null && dstTab != null -> EnterTransition.None
                                     else ->
-                                        slideInHorizontally(tween(200, easing = emphasizedEnter)) { -(it * 0.08f).roundToInt() } +
+                                        slideInHorizontally(tween(200, easing = emphasizedEnter)) { -(it * 0.08f).roundToInt() * forwardDirection } +
                                             fadeIn(tween(180, easing = emphasizedEnter), initialAlpha = 0.88f)
                                 }
                             },
@@ -507,10 +512,10 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                                         slideOutVertically(tween(180, easing = emphasizedExit)) { it / 4 } +
                                             fadeOut(tween(150))
                                     isUtilitySheetRoute(source) ->
-                                        slideOutHorizontally(tween(190, easing = emphasizedExit)) { it }
+                                        slideOutHorizontally(tween(190, easing = emphasizedExit)) { it * forwardDirection }
                                     srcTab != null && dstTab != null -> ExitTransition.None
                                     else ->
-                                        slideOutHorizontally(tween(180, easing = emphasizedExit)) { (it * 0.20f).roundToInt() } +
+                                        slideOutHorizontally(tween(180, easing = emphasizedExit)) { (it * 0.20f).roundToInt() * forwardDirection } +
                                             fadeOut(tween(150))
                                 }
                             }
@@ -1197,7 +1202,7 @@ internal fun FloatingNavigation(
     onSelect: (Int) -> Unit
 ) {
     val haptics = LocalHapticFeedback.current
-    val presence by animateFloatAsState(if (loaded) 1f else 0f, tween(MotionSystem.color), label = "pigmento")
+    val presence by animateFloatAsState(if (loaded) 1f else 0f, MotionSystem.tweenSpec(MotionSystem.color), label = "pigmento")
     val targetColors = FloatingTokens.navigationColors(context, music, presence)
     val navColors = key(isAppLightTheme) {
         val navColorSpec: androidx.compose.animation.core.AnimationSpec<Color> =
@@ -1215,6 +1220,15 @@ internal fun FloatingNavigation(
     val continuity = LocalSurfaceContinuity.current
     val pillShape = RoundedCornerShape(RadiusTokens.pill)
     val density = LocalDensity.current
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val labels = tabs.map { stringResource(it) }
+    val labelStyle = MaterialTheme.typography.labelSmall
+    val measurer = rememberTextMeasurer()
+    val labelWidths = labels.map { label ->
+        val width = measurer.measure(AnnotatedString(label), labelStyle.copy(fontWeight = FontWeight.SemiBold),
+            softWrap = false, maxLines = 1).size.width
+        with(density) { width.toDp() + 2.dp }
+    }
     var dragIndex by remember { mutableStateOf<Int?>(null) }
     var dragOffsetPx by remember { mutableStateOf<Float?>(null) }
     val activeIndex = dragIndex ?: selected
@@ -1222,7 +1236,9 @@ internal fun FloatingNavigation(
     val latestOnSelect by rememberUpdatedState(onSelect)
     BoxWithConstraints(
         Modifier.layout { measurable, constraints ->
-            val width = FloatingTokens.navigationWidth(constraints.maxWidth.toDp()).roundToPx()
+            val width = FloatingTokens.navigationWidth(
+                constraints.maxWidth.toDp(), labelWidths.max(), labels.size
+            ).roundToPx().coerceAtLeast(constraints.minWidth)
             val placeable = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
             layout(placeable.width, placeable.height) { placeable.place(0, 0) }
         }.testTag("floating-navigation")
@@ -1233,75 +1249,67 @@ internal fun FloatingNavigation(
                 Brush.verticalGradient(listOf(ink.copy(alpha = .14f), ink.copy(alpha = .06f))),
                 pillShape
             )
-            .pointerInput(enabled, tabs.size) {
-                if (!enabled) return@pointerInput
-                detectHorizontalDragGestures(
-                    onDragStart = { start ->
-                        val pad = with(density) { FloatingTokens.navigationPadding.toPx() }
-                        val innerWidth = (size.width - pad * 2f).coerceAtLeast(1f)
-                        val slot = innerWidth / tabs.size
-                        val relX = (start.x - pad).coerceIn(0f, innerWidth)
-                        val idx = (relX / slot).toInt().coerceIn(0, tabs.lastIndex)
-                        dragIndex = idx
-                        dragOffsetPx = (relX - slot / 2f).coerceIn(0f, innerWidth - slot)
-                    },
-                    onDragEnd = {
-                        val target = dragIndex
-                        dragIndex = null
-                        dragOffsetPx = null
-                        if (target != null && target != latestSelected) {
-                            latestOnSelect(target)
-                        }
-                    },
-                    onDragCancel = {
-                        dragIndex = null
-                        dragOffsetPx = null
-                    },
-                    onHorizontalDrag = { change, _ ->
-                        change.consume()
-                        val pad = with(density) { FloatingTokens.navigationPadding.toPx() }
-                        val innerWidth = (size.width - pad * 2f).coerceAtLeast(1f)
-                        val slot = innerWidth / tabs.size
-                        val relX = (change.position.x - pad).coerceIn(0f, innerWidth)
-                        val idx = (relX / slot).toInt().coerceIn(0, tabs.lastIndex)
-                        if (idx != dragIndex) {
-                            haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                            dragIndex = idx
-                        }
-                        dragOffsetPx = (relX - slot / 2f).coerceIn(0f, innerWidth - slot)
-                    }
-                )
-            }
-            .padding(4.dp).selectableGroup()
+            .padding(FloatingTokens.navigationPadding).selectableGroup()
     ) {
-        val width = maxWidth / tabs.size
-        val animatedOffset by animateDpAsState(width * activeIndex, MotionSystem.spatialSpec(), label = "aba")
+        val widths = FloatingTokens.navigationSlots(maxWidth, labelWidths)
+        val starts = widths.runningFold(0.dp, Dp::plus)
+        val animatedOffset by animateDpAsState(starts[activeIndex], MotionSystem.spatialSpec(), label = "aba")
+        val animatedWidth by animateDpAsState(widths[activeIndex], MotionSystem.spatialSpec(), label = "largura da aba")
         val inset = 3.dp
         val pillOffsetPx = dragOffsetPx ?: with(density) { animatedOffset.toPx() }
-        Box(Modifier.matchParentSize()) {
-            Box(
-                Modifier.offset { IntOffset((pillOffsetPx + inset.toPx()).roundToInt(), 0) }
-                    .width(width - inset * 2).fillMaxHeight().padding(vertical = 2.dp)
-                    .background(selection, RoundedCornerShape(RadiusTokens.recap))
+        Box(Modifier.fillMaxWidth().pointerInput(enabled, rtl, starts) {
+            if (!enabled) return@pointerInput
+            fun updateDrag(position: Float, haptic: Boolean) {
+                val fromStart = (if (rtl) size.width - position else position).coerceIn(0f, size.width.toFloat())
+                val index = (starts.indexOfLast { it.toPx() <= fromStart }).coerceIn(0, labels.lastIndex)
+                if (haptic && index != dragIndex) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                dragIndex = index
+                val slot = widths[index].toPx()
+                dragOffsetPx = (fromStart - slot / 2f).coerceIn(0f, (size.width - slot).coerceAtLeast(0f))
+            }
+            detectHorizontalDragGestures(
+                onDragStart = { updateDrag(it.x, haptic = false) },
+                onDragEnd = {
+                    val target = dragIndex
+                    dragIndex = null
+                    dragOffsetPx = null
+                    if (target != null && target != latestSelected) latestOnSelect(target)
+                },
+                onDragCancel = {
+                    dragIndex = null
+                    dragOffsetPx = null
+                },
+                onHorizontalDrag = { change, _ ->
+                    change.consume()
+                    updateDrag(change.position.x, haptic = true)
+                }
             )
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            tabs.forEachIndexed { index, title ->
-                val isSelected = index == activeIndex
-                val tint = if (isSelected) selectedInk else ink.copy(alpha = .74f)
-                val target = Modifier.weight(1f).heightIn(min = FloatingTokens.navigationHeight).clip(RoundedCornerShape(RadiusTokens.recap))
-                    .selectable(index == selected, enabled = enabled, role = Role.Tab, onClick = {
-                        if (index != selected) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                        onSelect(index)
-                    })
-                Column(target.padding(horizontal = 4.dp, vertical = 5.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically)) {
-                    Icon(if (isSelected) tabIconsSelected[index] else tabIconsOutlined[index], null, Modifier.size(20.dp), tint)
-                    Text(stringResource(title), color = tint,
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                        maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+        }) {
+            Box(Modifier.matchParentSize()) {
+                Box(
+                    Modifier.offset { IntOffset((pillOffsetPx + inset.toPx()).roundToInt(), 0) }
+                        .width(animatedWidth - inset * 2).fillMaxHeight().padding(vertical = 2.dp)
+                        .background(selection, RoundedCornerShape(RadiusTokens.recap))
+                )
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                labels.forEachIndexed { index, label ->
+                    val isSelected = index == activeIndex
+                    val tint = if (isSelected) selectedInk else ink.copy(alpha = .74f)
+                    val target = Modifier.weight(widths[index].value).heightIn(min = FloatingTokens.navigationHeight).clip(RoundedCornerShape(RadiusTokens.recap))
+                        .selectable(index == selected, enabled = enabled, role = Role.Tab, onClick = {
+                            if (index != selected) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                            onSelect(index)
+                        })
+                    Column(target.padding(horizontal = FloatingTokens.navigationTabPadding, vertical = 5.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically)) {
+                        Icon(if (isSelected) tabIconsSelected[index] else tabIconsOutlined[index], null, Modifier.size(20.dp), tint)
+                        Text(label, color = tint,
+                            style = labelStyle,
+                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                            maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+                    }
                 }
             }
         }

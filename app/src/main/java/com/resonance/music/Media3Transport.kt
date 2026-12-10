@@ -10,7 +10,13 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DataSource
+import androidx.media3.datasource.DataSpec
+import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.datasource.HttpDataSource
+import androidx.media3.datasource.HttpUtil
+import androidx.media3.datasource.TransferListener
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.MergingMediaSource
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
@@ -29,6 +35,13 @@ internal class Media3Transport(context: Context) : AudioTransport {
     override var onEnded: () -> Unit = {}
     override var onFailed: () -> Unit = {}
     override val positionMs get() = player.currentPosition
+    // Seek target the user asked for until the player reaches READY at it; a failed seek keeps that position, not the stale one.
+    @Volatile private var pendingSeekMs: Long? = null
+    override val resumePositionMs get() = pendingSeekMs ?: player.currentPosition.coerceAtLeast(0L)
+    override var videoStreams: YtmVideoStreams? = null
+        private set
+    override var failureHttpStatus: Int = 0
+        private set
     override val durationMs get() = player.duration.takeIf { it != C.TIME_UNSET } ?: 0L
 
     private val effects = AudioEffectsController()
@@ -41,6 +54,7 @@ internal class Media3Transport(context: Context) : AudioTransport {
         override fun onPlaybackStateChanged(state: Int) {
             if (state == Player.STATE_ENDED) onEnded()
             if (state == Player.STATE_READY) {
+                pendingSeekMs = null
                 applyEffectsNow()
                 publishAudioFormat()
             }
@@ -50,7 +64,12 @@ internal class Media3Transport(context: Context) : AudioTransport {
             publishAudioFormat()
         }
 
-        override fun onPlayerError(error: PlaybackException) = onFailed()
+        override fun onPlayerError(error: PlaybackException) {
+            android.util.Log.e("PulsePlayer", "PlaybackException: ${error.errorCodeName} (${error.cause?.javaClass?.simpleName})")
+            failureHttpStatus = generateSequence<Throwable>(error) { it.cause }
+                .filterIsInstance<HttpDataSource.InvalidResponseCodeException>().firstOrNull()?.responseCode ?: 0
+            onFailed()
+        }
     }
 
     @OptIn(UnstableApi::class)
@@ -140,6 +159,9 @@ internal class Media3Transport(context: Context) : AudioTransport {
         }
         lastAudioUri = uri
         lastTrack = track
+        videoStreams = null
+        pendingSeekMs = null
+        failureHttpStatus = 0
         lastLoadedOffline = uri.startsWith("file://", ignoreCase = true)
         ensureServiceBound()
         val item = MediaItem.Builder()
@@ -155,13 +177,22 @@ internal class Media3Transport(context: Context) : AudioTransport {
      * so audio and video share one hardware clock (perfect lip-sync).
      */
     @OptIn(UnstableApi::class)
-    fun switchToVideo(videoUrl: String, audioUrl: String?, track: Track?): Boolean {
+    fun switchToVideo(
+        videoUrl: String,
+        audioUrl: String?,
+        track: Track?,
+        positionMs: Long? = null,
+        playWhenReady: Boolean? = null
+    ): Boolean {
         if (!isAllowedPlaybackUri(videoUrl)) return false
         if (audioUrl != null && !isAllowedPlaybackUri(audioUrl)) return false
         ensureServiceBound()
-        val pos = player.currentPosition.coerceAtLeast(0L)
-        val wasPlaying = player.playWhenReady
-        val dsFactory = DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(false)
+        val pos = positionMs?.coerceAtLeast(0L) ?: player.currentPosition.coerceAtLeast(0L)
+        val wasPlaying = playWhenReady ?: player.playWhenReady
+        if (positionMs != null) pendingSeekMs = pos
+        videoStreams = YtmVideoStreams(videoUrl, audioUrl)
+        failureHttpStatus = 0
+        val dsFactory = ChunkedYouTubeDataSource.Factory(appContext)
         val progFactory = ProgressiveMediaSource.Factory(dsFactory)
         val videoItem = MediaItem.Builder()
             .setUri(videoUrl)
@@ -180,12 +211,16 @@ internal class Media3Transport(context: Context) : AudioTransport {
         return true
     }
 
+    override fun loadVideo(streams: YtmVideoStreams, track: Track?, positionMs: Long, playWhenReady: Boolean): Boolean =
+        switchToVideo(streams.videoUrl, streams.audioUrl, track, positionMs, playWhenReady)
+
     fun switchToAudioOnly() {
         val pos = player.currentPosition.coerceAtLeast(0L)
         val wasPlaying = player.playWhenReady
         player.clearVideoSurface()
         val audioUri = lastAudioUri ?: return
         if (!isAllowedPlaybackUri(audioUri)) return
+        videoStreams = null
         val item = MediaItem.Builder()
             .setUri(audioUri)
             .setMediaMetadata(buildMetadata(lastTrack))
@@ -201,7 +236,10 @@ internal class Media3Transport(context: Context) : AudioTransport {
     }
 
     override fun pause() = player.pause()
-    override fun seekTo(ms: Long) = player.seekTo(ms)
+    override fun seekTo(ms: Long) {
+        pendingSeekMs = ms.coerceAtLeast(0L)
+        player.seekTo(ms)
+    }
     override fun setSpeed(speed: Float) { player.setPlaybackSpeed(speed.coerceIn(0.5f, 3f)) }
     override fun setVolume(volume: Float) { player.volume = volume.coerceIn(0f, 1f) }
 
@@ -213,5 +251,163 @@ internal class Media3Transport(context: Context) : AudioTransport {
         player.pause()
         controllerFuture?.let { MediaController.releaseFuture(it) }
         controllerFuture = null
+    }
+}
+
+/**
+ * Media3 [DataSource] that splits requests to `*.googlevideo.com` into 512 KB HTTP Range chunks
+ * (returning HTTP 206 cleanly on native visionOS / ANDROID_VR streams without JS signature solving)
+ * while delegating local `file://` and other URIs untouched to [DefaultDataSource].
+ * Each chunk is fetched with the User-Agent of the client that issued the URL (`c=` query parameter).
+ */
+@UnstableApi
+internal class ChunkedYouTubeDataSource(
+    context: Context,
+    private val httpFactory: DefaultHttpDataSource.Factory = DefaultHttpDataSource.Factory()
+        .setAllowCrossProtocolRedirects(false)
+) : DataSource {
+    private val appContext = context.applicationContext
+    private val httpSource: DefaultHttpDataSource = httpFactory.createDataSource()
+    private val fallbackSource: DefaultDataSource = DefaultDataSource(
+        appContext,
+        httpFactory.createDataSource().also { it.setRequestProperty("User-Agent", YtClientIdentity.visionOsUa(YtClientIdentity.currentGl())) }
+    )
+
+    private var chunked = false
+    private var baseSpec: DataSpec? = null
+    private var currentPos = 0L
+    private var requestedEnd = C.LENGTH_UNSET.toLong()
+    private var chunkRemaining = 0L
+    private var httpOpen = false
+    private var fallbackOpen = false
+
+    class Factory(private val context: Context) : DataSource.Factory {
+        // No factory-level User-Agent: it would override the per-request one chosen from the URL's client.
+        private val httpFactory = DefaultHttpDataSource.Factory()
+            .setAllowCrossProtocolRedirects(false)
+        override fun createDataSource(): DataSource = ChunkedYouTubeDataSource(context, httpFactory)
+    }
+
+    override fun addTransferListener(transferListener: TransferListener) {
+        httpSource.addTransferListener(transferListener)
+        fallbackSource.addTransferListener(transferListener)
+    }
+
+    private fun isYouTubeMediaHost(uri: Uri): Boolean {
+        if (!uri.scheme.equals("https", ignoreCase = true)) return false
+        val host = uri.host?.lowercase(java.util.Locale.ROOT) ?: return false
+        return host == "googlevideo.com" || host.endsWith(".googlevideo.com")
+    }
+
+    override fun open(dataSpec: DataSpec): Long {
+        close()
+        if (!isYouTubeMediaHost(dataSpec.uri)) {
+            chunked = false
+            fallbackOpen = true
+            return fallbackSource.open(dataSpec)
+        }
+        chunked = true
+        baseSpec = dataSpec
+        currentPos = dataSpec.position
+        val unset = C.LENGTH_UNSET.toLong()
+        val clen = dataSpec.uri.getQueryParameter("clen")?.toLongOrNull()
+        requestedEnd = when {
+            dataSpec.length != unset && clen != null -> minOf(dataSpec.position + dataSpec.length, clen)
+            dataSpec.length != unset -> dataSpec.position + dataSpec.length
+            clen != null -> clen
+            else -> unset
+        }
+        if (!openNextChunk(initial = true)) return 0L
+        // The first chunk's Content-Range may reveal the document size when `clen` was absent.
+        return if (requestedEnd != unset) (requestedEnd - dataSpec.position).coerceAtLeast(0L) else unset
+    }
+
+    private fun openNextChunk(initial: Boolean = false): Boolean {
+        val spec = baseSpec ?: return false
+        val unset = C.LENGTH_UNSET.toLong()
+        if (requestedEnd != unset && currentPos >= requestedEnd) return false
+        val chunkLen = if (requestedEnd != unset) minOf(CHUNK_SIZE, requestedEnd - currentPos) else CHUNK_SIZE
+        if (chunkLen <= 0L) return false
+        val endByte = currentPos + chunkLen - 1L
+        // Any `range` already in the URL is replaced, never duplicated.
+        val rangedUri = Uri.parse(googleVideoRangeUrl(spec.uri.toString(), currentPos, endByte))
+        val chunkSpec = spec.buildUpon()
+            .setUri(rangedUri)
+            .setPosition(0L)
+            .setLength(C.LENGTH_UNSET.toLong())
+            .build()
+        httpSource.setRequestProperty("User-Agent", YtClientIdentity.userAgentForUrl(spec.uri.toString()))
+        val opened = try {
+            httpSource.open(chunkSpec)
+        } catch (e: HttpDataSource.InvalidResponseCodeException) {
+            httpOpen = false
+            if (BuildConfig.DEBUG) {
+                android.util.Log.w("PulseAudio", "googlevideo HTTP ${e.responseCode} c=${googleVideoClient(spec.uri.toString())} range=$currentPos-$endByte")
+            }
+            // 416 past the end of the media is end of input, but only for continuation chunks; an initial one is a real error.
+            if (e.responseCode == 416 && !initial) return false
+            throw e
+        }
+        httpOpen = true
+        chunkRemaining = if (opened != unset) opened else chunkLen
+        if (requestedEnd == unset) {
+            val total = HttpUtil.getDocumentSize(httpSource.responseHeaders.entries.firstOrNull { it.key.equals("Content-Range", ignoreCase = true) }?.value?.firstOrNull())
+            if (total != unset) requestedEnd = total
+            else if (opened != unset && opened < chunkLen) requestedEnd = currentPos + opened
+        }
+        return true
+    }
+
+    override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+        if (!chunked) return fallbackSource.read(buffer, offset, length)
+        if (length == 0) return 0
+        while (true) {
+            if (chunkRemaining == 0L || !httpOpen) {
+                closeHttpOnly()
+                if (!openNextChunk()) return C.RESULT_END_OF_INPUT
+            }
+            val read = httpSource.read(buffer, offset, length)
+            if (read == C.RESULT_END_OF_INPUT) {
+                closeHttpOnly()
+                if (requestedEnd != C.LENGTH_UNSET.toLong() && currentPos >= requestedEnd) {
+                    return C.RESULT_END_OF_INPUT
+                }
+                if (!openNextChunk()) return C.RESULT_END_OF_INPUT
+                continue
+            }
+            currentPos += read
+            if (chunkRemaining != C.LENGTH_UNSET.toLong()) {
+                chunkRemaining = (chunkRemaining - read).coerceAtLeast(0L)
+            }
+            return read
+        }
+    }
+
+    override fun getUri(): Uri? = if (chunked) httpSource.uri ?: baseSpec?.uri else fallbackSource.uri
+
+    override fun getResponseHeaders(): Map<String, List<String>> =
+        if (chunked) httpSource.responseHeaders else fallbackSource.responseHeaders
+
+    private fun closeHttpOnly() {
+        if (httpOpen) {
+            httpOpen = false
+            runCatching { httpSource.close() }
+        }
+    }
+
+    override fun close() {
+        closeHttpOnly()
+        if (fallbackOpen) {
+            fallbackOpen = false
+            runCatching { fallbackSource.close() }
+        }
+        baseSpec = null
+        chunkRemaining = 0L
+        requestedEnd = C.LENGTH_UNSET.toLong()
+        chunked = false
+    }
+
+    private companion object {
+        const val CHUNK_SIZE = 512L * 1024L
     }
 }

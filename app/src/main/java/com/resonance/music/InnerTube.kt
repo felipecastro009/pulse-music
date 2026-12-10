@@ -5,7 +5,7 @@
 //   app/src/main/java/com/prism/music/data/innertube/InnerTube.kt (WEB_REMIX client, visitor/version bootstrap)
 //   app/src/main/java/com/prism/music/data/innertube/Parser.kt (responsive, twoRow, panelVideo, shelves)
 //   app/src/main/java/com/prism/music/data/innertube/YouTubeMusic.kt (search, artist, album, playlist, next)
-// Adapted for Resonance: debug pilot behind BuildConfig.YTM_PILOT; anonymous by default, optional session cookie.
+// Adapted for Resonance: pilot gated by BuildConfig.YTM_PILOT (currently enabled in release too; pending decision); anonymous by default, optional session cookie.
 package com.resonance.music
 
 import kotlinx.coroutines.Dispatchers
@@ -54,8 +54,24 @@ data class RemoteHomeShelf(
     val title: String,
     val strapline: String? = null,
     val items: List<RemoteHomeItem>,
-    val isSongRows: Boolean = false
+    val isSongRows: Boolean = false,
+    /** Language-independent id of the shelf's "more" destination (e.g. `FEmusic_new_releases_albums`), when the renderer exposes one. */
+    val browseId: String? = null
 )
+
+/** Browse ids YouTube Music uses for the home sections [findHomeShelf] recognises without title keywords. */
+object HomeShelfIds {
+    val releases = setOf("FEmusic_new_releases_albums", "FEmusic_new_releases")
+    val videos = setOf("FEmusic_new_releases_videos")
+}
+
+/** First shelf whose [RemoteHomeShelf.browseId] is in [browseIds], else the first whose title contains a keyword. */
+fun findHomeShelf(shelves: List<RemoteHomeShelf>, browseIds: Set<String>, keywords: List<String>): RemoteHomeShelf? =
+    shelves.firstOrNull { it.browseId != null && it.browseId in browseIds }
+        ?: shelves.firstOrNull { shelf ->
+            val lower = shelf.title.trim().lowercase()
+            keywords.any { it in lower }
+        }
 
 data class RemoteHomeFeed(
     val chips: List<RemoteHomeChip> = emptyList(),
@@ -534,12 +550,16 @@ internal object InnerTubeParser {
                     val contents = s.arr("contents").orEmpty()
                     val isSongRows = contents.firstOrNull().obj("musicResponsiveListItemRenderer") != null
                     val items = contents.mapNotNull(::parseHomeItem).distinctBy(RemoteHomeItem::id)
-                    if (items.isNotEmpty()) shelves += RemoteHomeShelf(title, strapline, items, isSongRows)
+                    val browseId = header.str("moreContentButton", "buttonRenderer", "navigationEndpoint", "browseEndpoint", "browseId")
+                        ?: header.obj("title").arr("runs")?.firstOrNull().str("navigationEndpoint", "browseEndpoint", "browseId")
+                    if (items.isNotEmpty()) shelves += RemoteHomeShelf(title, strapline, items, isSongRows, browseId?.takeIf(String::isNotBlank))
                 }
                 node.obj("musicShelfRenderer")?.let { s ->
                     val title = s.obj("title").text()?.takeIf(String::isNotBlank) ?: return@let
                     val items = s.arr("contents").orEmpty().mapNotNull(::parseHomeItem).distinctBy(RemoteHomeItem::id)
-                    if (items.isNotEmpty()) shelves += RemoteHomeShelf(title, null, items, isSongRows = true)
+                    val browseId = s.str("bottomEndpoint", "browseEndpoint", "browseId")
+                        ?: s.obj("title").arr("runs")?.firstOrNull().str("navigationEndpoint", "browseEndpoint", "browseId")
+                    if (items.isNotEmpty()) shelves += RemoteHomeShelf(title, null, items, isSongRows = true, browseId = browseId?.takeIf(String::isNotBlank))
                 }
             }
         }

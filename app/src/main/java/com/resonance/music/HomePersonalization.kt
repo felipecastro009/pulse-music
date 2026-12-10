@@ -91,9 +91,8 @@ internal enum class PersonalMixKind(
 internal data class PersonalMixSummary(
     val tracks: List<Track>,
     val subtitle: String,
-    val totalMinutes: Int = 0,
     val topArtist: String = "",
-    val coverUrl: String? = null
+    val minutes: Int = 0
 )
 
 /**
@@ -264,15 +263,12 @@ internal class MonthlyPlayStats(private val prefs: SharedPreferences) {
         val mergedHistory = (history + accountHistory).distinctBy(Track::id)
         val tracks = topOfMonth(mergedHistory, favorites)
         if (tracks.isEmpty()) return PersonalMixSummary(emptyList(), "")
-        val counts = readCounts()
-        val totalPlays = counts.values.sum()
         val lead = tracks.first()
         val mins = tracks.sumOf { if (it.seconds > 0) it.seconds else 210 } / 60
         val topArtist = tracks.map { it.artistLabel }.filter(String::isNotBlank)
             .groupingBy { it }.eachCount().maxByOrNull { it.value }?.key
             ?: lead.artistLabel
-        val subtitle = if (mins > 0) "${lead.title} · $mins min" else lead.title
-        return PersonalMixSummary(tracks, subtitle, mins, topArtist, lead.record.artworkUrl)
+        return PersonalMixSummary(tracks, lead.title, topArtist, mins)
     }
 
     fun retrospectiveSummary(
@@ -288,11 +284,7 @@ internal class MonthlyPlayStats(private val prefs: SharedPreferences) {
         if (merged.isEmpty()) return PersonalMixSummary(emptyList(), "")
         val mins = merged.sumOf { if (it.seconds > 0) it.seconds else 210 } / 60
         val lead = merged.first()
-        val subtitle = buildString {
-            append(lead.artistLabel.ifBlank { lead.title })
-            if (mins > 0) append(" · $mins min")
-        }
-        return PersonalMixSummary(merged, subtitle, mins, lead.artistLabel, lead.record.artworkUrl)
+        return PersonalMixSummary(merged, lead.artistLabel.ifBlank { lead.title }, lead.artistLabel, mins)
     }
 }
 
@@ -460,6 +452,7 @@ internal fun PersonalMixScreen(
         accent = kind.accentColor,
         onAccent = readableOn(kind.accentColor)
     )
+    val subtitleText = if (summary.minutes > 0) "${summary.subtitle} · ${stringResource(R.string.minutes, summary.minutes)}" else summary.subtitle
     val entries = remember(summary.tracks) {
         summary.tracks.mapIndexed { index, track -> TrackEntry("pmix-${kind.name}-$index-${track.id}", track) }
     }
@@ -476,12 +469,12 @@ internal fun PersonalMixScreen(
                 title = title,
                 colors = colors,
                 titleModifier = titleModifier,
-                subtitle = summary.subtitle,
+                subtitle = subtitleText,
                 artwork = { mod, radius ->
                     EditorialMixCover(
                         kind = kind,
                         title = title,
-                        subtitle = summary.subtitle,
+                        subtitle = subtitleText,
                         modifier = mod,
                         cornerRadius = radius.dp,
                         compact = false

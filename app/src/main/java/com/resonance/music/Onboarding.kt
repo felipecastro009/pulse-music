@@ -24,7 +24,6 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -145,14 +144,18 @@ internal fun OnboardingScreen(
                     Modifier.fillMaxWidth(progress).height(3.dp).clip(CircleShape).background(Neutral.accent)
                 )
             }
-            TextButton(
-                onClick = {
-                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    onFinish()
-                },
-                modifier = Modifier.heightIn(min = 48.dp)
-            ) {
-                Text(stringResource(R.string.onboarding_skip), color = NeutralMuted)
+            if (step < totalSteps - 1) {
+                TextButton(
+                    onClick = {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onFinish()
+                    },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text(stringResource(R.string.onboarding_skip), color = NeutralMuted)
+                }
+            } else {
+                Spacer(Modifier.height(48.dp))
             }
         }
 
@@ -211,11 +214,12 @@ internal fun OnboardingScreen(
                         haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         step -= 1
                     },
-                    modifier = Modifier.height(54.dp),
-                    shape = RoundedCornerShape(RadiusTokens.pill),
+                    modifier = Modifier.size(54.dp),
+                    shape = CircleShape,
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
                     border = androidx.compose.foundation.BorderStroke(1.dp, Neutral.ink.copy(alpha = .14f))
                 ) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back), Modifier.size(18.dp), Neutral.ink)
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back), Modifier.size(20.dp), Neutral.ink)
                 }
             }
             if (step < totalSteps - 1) {

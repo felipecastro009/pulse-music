@@ -35,3 +35,13 @@ O progresso único da expansão regula a opacidade da navegação e a área de p
 ### Passagem dos títulos em detalhes
 
 A distância medida entre o título editorial e a linha dos controles governa posição, tamanho tipográfico e proteção tonal. O título permanece nítido e opaco durante a transformação. O SurfaceContinuity desenha o conteúdo, o desfoque localizado e a proteção em sequência, sob os controles. A rolagem pode parar ou reverter em qualquer ponto da trajetória.
+
+## Busca e Podcasts
+
+- Buscar e Podcasts compartilham a expansão horizontal do campo em foco. A expansão é reversível, usa a mola de MotionSystem e acompanha o foco sem controlar o teclado.
+- O carregamento inicial de Programas em destaque ocupa a mesma faixa horizontal, largura de capa e altura de texto dos cartões carregados. Os placeholders usam o shimmer global, que fica estático com movimento reduzido.
+- A Action Bar Pill conserva o espaço do botão principal ao alternar entre reproduzir, retomar e pausar. O fade afeta o conteúdo visual, enquanto o rótulo acessível segue o estado atual.
+
+## Movimento reduzido no player
+
+Com as animações do sistema desativadas, o título longo fica estático com reticências, a capa mantém a escala ao reproduzir ou pausar e o arrasto continua a responder ao toque. O gesto direto desloca a capa sem os efeitos decorativos de escala, rotação ou transparência.
