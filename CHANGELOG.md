@@ -1,6 +1,15 @@
 # Changelog
 
 All notable changes to **Pulse Music** are documented here.
+This project adheres to [Semantic Versioning](https://semver.org/lang/pt-BR/).
+
+## [v1.0.0-beta.2] — 2026-12-10
+
+### Performance
+- **Instant InnerTube Cold Start (~995 ms faster):** removed the blocking `GET https://music.youtube.com` HTML bootstrap (`ensureBootstrap()`) on startup. `InnerTubeClient` now fires its first HTTP/2 `POST` immediately using dynamic UTC `clientVersion` and captures `visitorData` from `responseContext.visitorData`, falling back to HTML bootstrap lazily only on HTTP 400.
+
+### Versioning
+- Adopted strict **Semantic Versioning (`MAJOR.MINOR.PATCH-prerelease`)** starting with `1.0.0-beta.2`.
 
 ## [v1.0-beta] — 2026-12-09
 

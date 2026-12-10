@@ -737,12 +737,18 @@ internal class InnerTubeClient(
         urlQuery: String = "",
         cookieOverride: String? = null
     ): JsonObject {
-        ensureBootstrap()
+        // Zero-latency cold start (ytmusicapi pattern): skip blocking HTML bootstrap and let
+        // responseContext.visitorData populate on the first POST; only bootstrap lazily on HTTP 400.
         return try {
             postOnce(endpoint, body, anonymous, urlQuery, cookieOverride, stripVisitor = false)
         } catch (e: IOException) {
-            if (e.message?.contains("HTTP 400") != true || visitorData.isBlank()) throw e
-            postOnce(endpoint, body, anonymous, urlQuery, cookieOverride, stripVisitor = true)
+            if (e.message?.contains("HTTP 400") != true) throw e
+            if (visitorData.isNotBlank()) {
+                postOnce(endpoint, body, anonymous, urlQuery, cookieOverride, stripVisitor = true)
+            } else {
+                ensureBootstrap()
+                postOnce(endpoint, body, anonymous, urlQuery, cookieOverride, stripVisitor = false)
+            }
         }
     }
 
