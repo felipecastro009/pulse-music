@@ -52,6 +52,7 @@ Use JDK 17 or later and install Android SDK Platform 37 and Build Tools 37.0.0. 
 ```bash
 git clone https://github.com/felipecastro009/pulse-music.git
 cd pulse-music
+git switch --detach v1.0.0-beta.3
 ./gradlew testDebugUnitTest assembleRelease
 ```
 
