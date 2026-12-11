@@ -4,6 +4,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Bundle
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -14,10 +15,14 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.session.CommandButton
 import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.LibraryResult
 import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
+import androidx.media3.session.SessionCommand
+import androidx.media3.session.SessionError
+import androidx.media3.session.SessionResult
 import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
@@ -37,6 +42,10 @@ internal object PlaybackServiceBridge {
     @Volatile var onSkipPrevious: (() -> Unit)? = null
     @Volatile var onSetPlaying: ((Boolean) -> Unit)? = null
     @Volatile var onPlayTrackById: ((String) -> Unit)? = null
+    @Volatile var onToggleLike: (() -> Unit)? = null
+    @Volatile var onSeekBySeconds: ((Int) -> Unit)? = null
+    /** Whether the current track is in favourites; drives the heart custom action. */
+    val currentLiked = kotlinx.coroutines.flow.MutableStateFlow(false)
     @Volatile private var sharedPlayer: ExoPlayer? = null
 
     @OptIn(UnstableApi::class)
@@ -71,8 +80,35 @@ internal object PlaybackServiceBridge {
 class SonaPlaybackService : MediaLibraryService() {
     private var mediaLibrarySession: MediaLibrarySession? = null
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val uiScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val likeCommand = SessionCommand(ACTION_LIKE, Bundle.EMPTY)
+    private val backCommand = SessionCommand(ACTION_BACK_15, Bundle.EMPTY)
+    private val forwardCommand = SessionCommand(ACTION_FORWARD_30, Bundle.EMPTY)
+
+    private val metadataListener = object : Player.Listener {
+        override fun onMediaMetadataChanged(mediaMetadata: MediaMetadata) = refreshButtons()
+    }
+
+    private fun refreshButtons() {
+        val session = mediaLibrarySession ?: return
+        val liked = PlaybackServiceBridge.currentLiked.value
+        val buttons = mutableListOf<CommandButton>()
+        if (session.player.mediaMetadata.mediaType == MediaMetadata.MEDIA_TYPE_PODCAST_EPISODE) {
+            buttons += CommandButton.Builder(CommandButton.ICON_SKIP_BACK_15)
+                .setSessionCommand(backCommand).setDisplayName(getString(R.string.skip_back_15)).build()
+            buttons += CommandButton.Builder(CommandButton.ICON_SKIP_FORWARD_30)
+                .setSessionCommand(forwardCommand).setDisplayName(getString(R.string.skip_forward_30)).build()
+        }
+        buttons += CommandButton.Builder(if (liked) CommandButton.ICON_HEART_FILLED else CommandButton.ICON_HEART_UNFILLED)
+            .setSessionCommand(likeCommand)
+            .setDisplayName(getString(if (liked) R.string.remove_favorite else R.string.add_favorite)).build()
+        session.setMediaButtonPreferences(buttons)
+    }
 
     companion object {
+        private const val ACTION_LIKE = "com.resonance.music.action.LIKE"
+        private const val ACTION_BACK_15 = "com.resonance.music.action.BACK_15"
+        private const val ACTION_FORWARD_30 = "com.resonance.music.action.FORWARD_30"
         private const val ROOT_ID = "pulse_root"
         private const val FAVORITES_ID = "pulse_favorites"
         private const val RECENT_ID = "pulse_recent"
@@ -161,11 +197,27 @@ class SonaPlaybackService : MediaLibraryService() {
                     .remove(Player.COMMAND_CHANGE_MEDIA_ITEMS)
                     .remove(Player.COMMAND_SET_PLAYLIST_METADATA)
                     .build()
-                val sessionCommands = MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS
+                val sessionCommands = MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon()
+                    .add(likeCommand).add(backCommand).add(forwardCommand).build()
                 return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
                     .setAvailableSessionCommands(sessionCommands)
                     .setAvailablePlayerCommands(restricted)
                     .build()
+            }
+
+            override fun onCustomCommand(
+                session: MediaSession,
+                controller: MediaSession.ControllerInfo,
+                customCommand: SessionCommand,
+                args: Bundle
+            ): ListenableFuture<SessionResult> {
+                when (customCommand.customAction) {
+                    ACTION_LIKE -> PlaybackServiceBridge.onToggleLike?.invoke()
+                    ACTION_BACK_15 -> PlaybackServiceBridge.onSeekBySeconds?.invoke(-15)
+                    ACTION_FORWARD_30 -> PlaybackServiceBridge.onSeekBySeconds?.invoke(30)
+                    else -> return Futures.immediateFuture(SessionResult(SessionError.ERROR_NOT_SUPPORTED))
+                }
+                return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
             }
 
             override fun onGetLibraryRoot(
@@ -236,6 +288,8 @@ class SonaPlaybackService : MediaLibraryService() {
         mediaLibrarySession = MediaLibrarySession.Builder(this, forwarding, callback)
             .setSessionActivity(contentIntent)
             .build()
+        basePlayer.addListener(metadataListener)
+        uiScope.launch { PlaybackServiceBridge.currentLiked.collect { refreshButtons() } }
     }
 
     private fun browsableFolder(id: String, title: String, type: Int): MediaItem =
@@ -282,6 +336,8 @@ class SonaPlaybackService : MediaLibraryService() {
 
     override fun onDestroy() {
         serviceScope.cancel()
+        uiScope.cancel()
+        mediaLibrarySession?.player?.removeListener(metadataListener)
         mediaLibrarySession?.release()
         mediaLibrarySession = null
         super.onDestroy()

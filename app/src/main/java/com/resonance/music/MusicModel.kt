@@ -559,6 +559,11 @@ class MusicModel @JvmOverloads constructor(
             PlaybackServiceBridge.onSetPlaying = { wantPlay ->
                 if (playback.value.playing != wantPlay) toggle()
             }
+            PlaybackServiceBridge.onToggleLike = {
+                val t = playback.value.track
+                if (playback.value.hasStarted) save(libraryKey(LibraryKind.Track, t.id), t)
+            }
+            PlaybackServiceBridge.onSeekBySeconds = { seekBySeconds(it) }
             PlaybackServiceBridge.onPlayTrackById = { trackId ->
                 viewModelScope.launch {
                     val pool = (offlineTracks.value + savedTracks.value + listeningHistory.value + catalog.tracks)
@@ -887,6 +892,16 @@ class MusicModel @JvmOverloads constructor(
         .stateIn(viewModelScope, SharingStarted.Eagerly, legacyFavorites.map { LibraryFavorite(it) })
     val saved = favorites.map { entries -> entries.mapTo(mutableSetOf(), LibraryFavorite::id) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, legacyFavorites)
+
+    init {
+        // Declared after `saved` so the flow is not null while the class initialises.
+        if (transport != null) {
+            viewModelScope.launch {
+                playback.combine(saved) { state, ids -> state.hasStarted && libraryKey(LibraryKind.Track, state.track.id) in ids }
+                    .collect { PlaybackServiceBridge.currentLiked.value = it }
+            }
+        }
+    }
     val savedTracks = favorites.map { entries -> entries.mapNotNull { it.snapshot?.let(::libraryTrack) } }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     internal val playlists = library.playlists().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())

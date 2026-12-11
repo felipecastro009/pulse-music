@@ -13,10 +13,10 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.DefaultDataSource
-import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.HttpDataSource
 import androidx.media3.datasource.HttpUtil
 import androidx.media3.datasource.TransferListener
+import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.MergingMediaSource
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
@@ -142,6 +142,7 @@ internal class Media3Transport(context: Context) : AudioTransport {
             setTitle(track.title)
             setArtist(track.artistLabel.ifBlank { track.record.artist })
             setAlbumTitle(track.record.name)
+            if (track.isPodcast) setMediaType(MediaMetadata.MEDIA_TYPE_PODCAST_EPISODE)
             track.record.artworkUrl?.takeIf(String::isNotBlank)?.let { raw ->
                 val upgraded = preferredArtworkUrl(raw, 544)
                 val parsed = runCatching { Uri.parse(upgraded) }.getOrNull()
@@ -164,6 +165,7 @@ internal class Media3Transport(context: Context) : AudioTransport {
         failureHttpStatus = 0
         lastLoadedOffline = uri.startsWith("file://", ignoreCase = true)
         ensureServiceBound()
+        player.setAudioAttributes(playbackAudioAttributes(track?.isPodcast == true), true)
         val item = MediaItem.Builder()
             .setUri(uri)
             .setMediaMetadata(buildMetadata(track))
@@ -263,11 +265,10 @@ internal class Media3Transport(context: Context) : AudioTransport {
 @UnstableApi
 internal class ChunkedYouTubeDataSource(
     context: Context,
-    private val httpFactory: DefaultHttpDataSource.Factory = DefaultHttpDataSource.Factory()
-        .setAllowCrossProtocolRedirects(false)
+    private val httpFactory: HttpDataSource.Factory = YOUTUBE_HTTP_FACTORY
 ) : DataSource {
     private val appContext = context.applicationContext
-    private val httpSource: DefaultHttpDataSource = httpFactory.createDataSource()
+    private val httpSource: HttpDataSource = httpFactory.createDataSource()
     private val fallbackSource: DefaultDataSource = DefaultDataSource(
         appContext,
         httpFactory.createDataSource().also { it.setRequestProperty("User-Agent", YtClientIdentity.visionOsUa(YtClientIdentity.currentGl())) }
@@ -282,10 +283,7 @@ internal class ChunkedYouTubeDataSource(
     private var fallbackOpen = false
 
     class Factory(private val context: Context) : DataSource.Factory {
-        // No factory-level User-Agent: it would override the per-request one chosen from the URL's client.
-        private val httpFactory = DefaultHttpDataSource.Factory()
-            .setAllowCrossProtocolRedirects(false)
-        override fun createDataSource(): DataSource = ChunkedYouTubeDataSource(context, httpFactory)
+        override fun createDataSource(): DataSource = ChunkedYouTubeDataSource(context)
     }
 
     override fun addTransferListener(transferListener: TransferListener) {
@@ -342,15 +340,20 @@ internal class ChunkedYouTubeDataSource(
         } catch (e: HttpDataSource.InvalidResponseCodeException) {
             httpOpen = false
             if (BuildConfig.DEBUG) {
-                val urlIp = spec.uri.getQueryParameter("ip").orEmpty()
-                val family = if (urlIp.contains(':')) "v6" else if (urlIp.isNotEmpty()) "v4" else "none"
-                android.util.Log.w("PulseAudio", "googlevideo HTTP ${e.responseCode} c=${googleVideoClient(spec.uri.toString())} range=$currentPos-$endByte urlIp=$family")
+                android.util.Log.w("PulseAudio", "googlevideo HTTP ${e.responseCode} c=${googleVideoClient(spec.uri.toString())} range=$currentPos-$endByte urlIp=${streamUrlIpFamily(spec.uri.toString())} conn=${Ipv4FirstDns.familyFor(spec.uri.host.orEmpty())}")
             }
             // 416 past the end of the media is end of input, but only for continuation chunks; an initial one is a real error.
             if (e.responseCode == 416 && !initial) return false
             throw e
         }
         httpOpen = true
+        if (BuildConfig.DEBUG && initial) {
+            val urlFamily = streamUrlIpFamily(spec.uri.toString())
+            val connFamily = Ipv4FirstDns.familyFor(spec.uri.host.orEmpty())
+            if (urlFamily != "none" && connFamily != "none" && urlFamily != connFamily) {
+                android.util.Log.w("PulseAudio", "googlevideo family mismatch urlIp=$urlFamily conn=$connFamily")
+            }
+        }
         chunkRemaining = if (opened != unset) opened else chunkLen
         if (requestedEnd == unset) {
             val total = HttpUtil.getDocumentSize(httpSource.responseHeaders.entries.firstOrNull { it.key.equals("Content-Range", ignoreCase = true) }?.value?.firstOrNull())
@@ -411,5 +414,11 @@ internal class ChunkedYouTubeDataSource(
 
     private companion object {
         const val CHUNK_SIZE = 512L * 1024L
+
+        // No factory-level User-Agent: it would override the per-request one chosen from the URL's client.
+        // Same Dns as the InnerTube client so the connection family matches the `ip=` the URL was issued for.
+        val YOUTUBE_HTTP_FACTORY: HttpDataSource.Factory = OkHttpDataSource.Factory(
+            okhttp3.OkHttpClient.Builder().dns(Ipv4FirstDns).followSslRedirects(false).build()
+        )
     }
 }
