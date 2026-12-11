@@ -294,6 +294,23 @@ internal fun contrast(a: Color, b: Color): Float {
     return (maxOf(first, second) + .05f) / (minOf(first, second) + .05f)
 }
 
+/** Lerp ladder toward ink until the color reaches 4.5:1 against every given background, then ink, then black or white. */
+private fun accentLadder(accent: Color, ink: Color, backgrounds: List<Color>): Color =
+    (listOf(accent) + listOf(.25f, .45f, .65f).map { lerp(accent, ink, it) } + ink + listOf(Color.Black, Color.White))
+        .let { ladder -> ladder.firstOrNull { c -> backgrounds.all { contrast(c, it) >= 4.5f } }
+            ?: ladder.maxBy { c -> backgrounds.minOf { contrast(c, it) } } }
+
+/** Accent of the main screens: the playing track's accent when it reads on the page, else a darkened or lightened step of it. */
+internal fun screenAccent(music: Tones?, mediaLoaded: Boolean, page: Tones = Neutral): Color =
+    if (!mediaLoaded || music == null) page.accent
+    else accentLadder(music.accent, page.ink, listOf(page.surface, page.container))
+
+/** Accent text over a tonal surface, nudged toward ink until it reaches 4.5:1. */
+internal fun accentText(accent: Color, background: Color, ink: Color): Color =
+    accentLadder(accent, ink, listOf(background))
+
+internal val LocalScreenAccent = compositionLocalOf { Neutral.accent }
+
 internal fun contextualLight(seed: Color): Tones {
     val channelMin = minOf(seed.red, seed.green, seed.blue)
     val channelMax = maxOf(seed.red, seed.green, seed.blue)
@@ -921,7 +938,6 @@ internal fun PulseLaunchEntrance(onFinished: () -> Unit) {
                     "PULSE",
                     color = ink,
                     style = MaterialTheme.typography.labelLarge.copy(
-                        fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
                         fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
                         letterSpacing = 6.sp
                     )
@@ -1043,9 +1059,8 @@ internal fun StudioScreenHeader(
             Text(
                 eyebrow.uppercase(),
                 Modifier.fillMaxWidth(),
-                color = Neutral.accent,
+                color = LocalScreenAccent.current,
                 style = MaterialTheme.typography.labelSmall.copy(
-                    fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
                     letterSpacing = 1.6.sp,
                     fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
                     fontFeatureSettings = "tnum"

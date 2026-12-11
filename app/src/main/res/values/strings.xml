@@ -387,4 +387,10 @@
     <string name="search_genre_samba">Samba</string>
     <string name="spotify_import_default_name">Spotify playlist</string>
     <string name="about_album">About the album</string>
+    <string name="podcast_excerpt_search">Find a passage</string>
+    <string name="podcast_excerpt_no_matches">No matching passages</string>
+    <string name="podcast_excerpt_unavailable">This passage is unavailable right now.</string>
+    <string name="podcast_excerpt_query">Search the transcript</string>
+    <string name="podcast_excerpt_no_transcript">No timed transcript for this episode.</string>
+    <string name="podcast_summary_regenerate">Generate again</string>
 </resources>

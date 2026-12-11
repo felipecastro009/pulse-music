@@ -362,3 +362,13 @@ internal fun QueueTrackItem(
         trailing()
     }
 }
+
+/**
+ * Returns the id of the entry that should render as active. Prefers the exact queue entry, then falls back to the
+ * first entry with the same track id (the queue may have been built from another surface). Null before playback starts.
+ */
+internal fun activeEntryId(entries: List<TrackEntry>, playback: Playback): String? {
+    if (!playback.hasStarted) return null
+    return entries.firstOrNull { it.id == playback.entryId }?.id
+        ?: entries.firstOrNull { it.track.id == playback.track.id }?.id
+}

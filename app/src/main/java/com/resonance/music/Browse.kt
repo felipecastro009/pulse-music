@@ -69,7 +69,7 @@ internal fun Home(open: (String) -> Unit, play: (Record) -> Unit,
     rhythms: Set<String> = emptySet(), toggleRhythm: (String) -> Unit = {},
     openRemoteRecord: (Record) -> Unit = { open("mb-record/${it.id}") },
     homeFeed: RemoteHomeFeed = RemoteHomeFeed(),
-    ambientAccent: Color = Neutral.accent,
+    ambientAccent: Color = LocalScreenAccent.current,
     openYtmAlbum: (Record) -> Unit = { open("ytm-album/${it.id}") },
     openYtmPlaylist: (Record) -> Unit = { open("ytm-playlist/${it.id}") },
     playYtmPlaylist: (Record) -> Unit = openYtmPlaylist,
@@ -175,8 +175,7 @@ internal fun Home(open: (String) -> Unit, play: (Record) -> Unit,
     val activeTheme = selectedTheme
     val loadingTheme = themeLoading
     val lastListenedTrack = quickGridTracks.firstOrNull()
-    val lastListenedTones = tones(lastListenedTrack?.record?.takeIf { it.artworkUrl != null }, Neutral)
-    val effectiveAmbient = if (activeTrackId != null) ambientAccent else lastListenedTones.accent
+    val effectiveAmbient = ambientAccent
     val feedBody: @Composable () -> Unit = {
         LazyColumn(
             Modifier.fillMaxSize().scrollAwareContinuity(list), state = list,
@@ -213,7 +212,7 @@ internal fun Home(open: (String) -> Unit, play: (Record) -> Unit,
                         }
                         .graphicsLayer { rotationZ = -90f },
                     color = effectiveAmbient,
-                    fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                     fontSize = 9.sp,
                     fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
                     letterSpacing = 1.6.sp,
@@ -309,7 +308,7 @@ internal fun Home(open: (String) -> Unit, play: (Record) -> Unit,
                         "${stringResource(mixLabelRes)}$stationsPart",
                         Modifier.weight(1f),
                         color = Neutral.ink,
-                        fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                         fontSize = 12.sp,
                         fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
                         maxLines = 1,
@@ -322,8 +321,8 @@ internal fun Home(open: (String) -> Unit, play: (Record) -> Unit,
                     ) {
                         Text(
                             stringResource(R.string.play_short).uppercase(),
-                            color = effectiveAmbient,
-                            fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                            color = accentText(effectiveAmbient, lerp(stripBg, effectiveAmbient, .18f), Neutral.ink),
+                            style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                             fontSize = 11.sp,
                             fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
                             letterSpacing = 1.1.sp
@@ -1031,9 +1030,9 @@ internal fun Home(open: (String) -> Unit, play: (Record) -> Unit,
                                         stringResource(R.string.badge_new),
                                         Modifier.align(Alignment.TopStart).padding(8.dp)
                                             .clip(CircleShape)
-                                            .background(Neutral.accent)
+                                            .background(LocalScreenAccent.current)
                                             .padding(horizontal = 8.dp, vertical = 2.dp),
-                                        color = Neutral.onAccent,
+                                        color = readableOn(LocalScreenAccent.current),
                                         style = MaterialTheme.typography.labelSmall
                                     )
                                 }
@@ -1280,7 +1279,7 @@ internal fun Home(open: (String) -> Unit, play: (Record) -> Unit,
 internal fun StudioSectionTitle(
     indexTag: String,
     title: String,
-    accent: Color = Neutral.accent,
+    accent: Color = LocalScreenAccent.current,
     trailing: (@Composable () -> Unit)? = null
 ) {
     Row(
@@ -1291,7 +1290,7 @@ internal fun StudioSectionTitle(
         Text(
             indexTag,
             color = accent,
-            fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+            style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
             fontSize = 11.sp,
             fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
             letterSpacing = 1.sp
@@ -1337,6 +1336,7 @@ private fun BitChordQuickGrid(
     onLongPress: ((Track) -> Unit)?
 ) {
     val haptics = LocalHapticFeedback.current
+    val accent = LocalScreenAccent.current
     val columns = remember(tracks) { tracks.take(8).chunked(2) }
     val rowState = rememberLazyListState()
     val fling = rememberSnapFlingBehavior(lazyListState = rowState)
@@ -1419,8 +1419,8 @@ private fun BitChordQuickGrid(
                             }
                             Text(
                                 badgeLabel,
-                                color = if (active || (colIndex == 0 && rowIndex == 0)) Neutral.accent else NeutralMuted,
-                                fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                                color = if (active || (colIndex == 0 && rowIndex == 0)) accent else NeutralMuted,
+                                style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold,
                                 letterSpacing = 0.8.sp,
@@ -1428,7 +1428,7 @@ private fun BitChordQuickGrid(
                             )
                             Text(
                                 track.title,
-                                color = if (active) Neutral.accent else Neutral.ink,
+                                color = if (active) accent else Neutral.ink,
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.SemiBold,
                                 maxLines = 1,
@@ -1507,7 +1507,7 @@ private fun BitChordFeaturedHero(
             Text(
                 "★ ${stringResource(R.string.home_featured_eyebrow).uppercase()}",
                 color = Color.White.copy(alpha = .94f),
-                fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                 fontSize = 10.sp,
                 fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
                 letterSpacing = 1.1.sp
@@ -1720,7 +1720,7 @@ internal fun StationHeroArtwork(
             Text(
                 stringResource(R.string.station_badge),
                 color = Color.White.copy(alpha = .92f),
-                fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                 fontSize = 10.sp,
                 fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
                 letterSpacing = 1.sp
@@ -1785,6 +1785,7 @@ private fun SpotifyStationCard(
 ) {
     val interaction = remember { MutableInteractionSource() }
     val shape = RoundedCornerShape(16.dp)
+    val accent = LocalScreenAccent.current
     Column(
         Modifier.width(152.dp)
             .tactilePress(interaction, .97f)
@@ -1809,17 +1810,17 @@ private fun SpotifyStationCard(
                 Box(
                     Modifier.align(Alignment.TopEnd).padding(8.dp)
                         .clip(CircleShape)
-                        .background(Neutral.accent)
+                        .background(accent)
                         .padding(horizontal = 6.dp, vertical = 4.dp)
                 ) {
-                    Equalizer(isPlaying, Neutral.onAccent)
+                    Equalizer(isPlaying, readableOn(accent))
                 }
             }
         }
         Text(
             stringResource(R.string.station_of, artistName),
             Modifier.padding(top = 7.dp),
-            color = if (isActive) Neutral.accent else Neutral.ink,
+            color = if (isActive) accent else Neutral.ink,
             style = MaterialTheme.typography.titleMedium,
             fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
             maxLines = 1,
@@ -1884,16 +1885,39 @@ private fun RecordRow(
     record: Record, route: String, open: (String) -> Unit, subtitle: String,
     title: String = record.name, artworkKey: String? = null
 ) {
-    ListItem(
-        supportingContent = { Text(subtitle, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        leadingContent = {
-            if ((route.startsWith("mb-") || route.startsWith("ytm-")) && record.artworkUrl == null) {
-                PlaybackArtwork(null, Modifier.size(52.dp), 9.dp, FloatingTokens.missingArtwork)
-            } else Cover(record, Modifier.size(52.dp), 9, sharedKey = artworkKey)
-        },
-        modifier = Modifier.clickable { open(route) },
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent)
-    ) { Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 64.dp).clickable { open(route) }.padding(horizontal = 16.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        if ((route.startsWith("mb-") || route.startsWith("ytm-")) && record.artworkUrl == null) {
+            PlaybackArtwork(null, Modifier.size(52.dp), 10.dp, FloatingTokens.missingArtwork)
+        } else Cover(record, Modifier.size(52.dp), 10, sharedKey = artworkKey)
+        Column(Modifier.weight(1f)) {
+            Text(title, color = Neutral.ink, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(subtitle, color = NeutralMuted, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+/** Library row subtitle in "Type · detail" form; just [kindOnly] when the detail is blank. */
+internal fun collectionSubtitle(detail: String, typed: String, kindOnly: String): String =
+    if (detail.isBlank()) kindOnly else typed
+
+@Composable
+private fun collectionSubtitle(detail: String, @StringRes typedRes: Int, @StringRes kindRes: Int): String =
+    collectionSubtitle(detail, if (detail.isBlank()) "" else stringResource(typedRes, detail), stringResource(kindRes))
+
+/** Genre tile background and label color: the genre color softened toward the page, nudged until the label reaches 4.5:1. */
+internal fun genreTileColors(argb: Long, light: Boolean, surface: Color): Pair<Color, Color> {
+    val base = Color(argb)
+    var step = if (light) .35f else .55f
+    var bg = lerp(base, surface, step)
+    while (step < 1f && contrast(readableOn(bg), bg) < 4.5f) {
+        step = minOf(1f, step + .05f)
+        bg = lerp(base, surface, step)
+    }
+    return bg to readableOn(bg)
 }
 
 // Visible data-source label in Buscar: MusicBrainz attribution, loading or simulated-catalog fallback.
@@ -1934,6 +1958,7 @@ private enum class SearchFilter(@param:StringRes val label: Int) {
 
 @Composable
 internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, open: (String) -> Unit) {
+    val accent = LocalScreenAccent.current
     val historyArrow = if (androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl)
         Icons.Default.NorthEast else Icons.Default.NorthWest
     var input by rememberSaveable { mutableStateOf("") }
@@ -2170,10 +2195,10 @@ internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, o
                                     colors = FilterChipDefaults.filterChipColors(
                                         containerColor = Neutral.container,
                                         labelColor = Neutral.ink,
-                                        iconColor = Neutral.accent,
+                                        iconColor = accent,
                                         selectedContainerColor = Neutral.selected,
-                                        selectedLabelColor = Neutral.accent,
-                                        selectedLeadingIconColor = Neutral.accent
+                                        selectedLabelColor = accentText(accent, Neutral.selected, Neutral.ink),
+                                        selectedLeadingIconColor = accent
                                     )
                                 )
                             }
@@ -2364,7 +2389,7 @@ internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, o
                         ) {
                             CircularProgressIndicator(
                                 modifier = Modifier.size(22.dp),
-                                color = Neutral.accent,
+                                color = accent,
                                 strokeWidth = 2.2.dp
                             )
                         }
@@ -2426,7 +2451,7 @@ internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, o
                         item {
                             Row(Modifier.fillMaxWidth().padding(end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Box(Modifier.weight(1f)) { SectionTitle(stringResource(R.string.recent_searches), maxLines = 2) }
-                                TextButton(onClick = model::clearSearches) { Text(stringResource(R.string.clear)) }
+                                TextButton(onClick = model::clearSearches, colors = ButtonDefaults.textButtonColors(contentColor = accent)) { Text(stringResource(R.string.clear)) }
                             }
                         }
                         items(recent, key = { it }) { value ->
@@ -2434,11 +2459,11 @@ internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, o
                             ListItem(
                                 leadingContent = {
                                     if (track != null) TrackArtwork(track, Neutral, 36.dp)
-                                    else Icon(Icons.Default.History, null)
+                                    else Icon(Icons.Default.History, null, Modifier.size(20.dp), NeutralMuted)
                                 },
                                 supportingContent = track?.let { { Text(displayArtist(it), maxLines = 1, overflow = TextOverflow.Ellipsis) } },
-                                trailingContent = { Icon(historyArrow, null) },
-                                modifier = Modifier.clickable { input = value },
+                                trailingContent = { Icon(historyArrow, null, Modifier.size(20.dp), NeutralMuted) },
+                                modifier = Modifier.heightIn(min = 56.dp).clickable { input = value },
                                 colors = ListItemDefaults.colors(containerColor = Color.Transparent)
                             ) { Text(value, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                         }
@@ -2447,19 +2472,18 @@ internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, o
                     if (model.realPlayback) {
                         items(genrePairs, key = { "genre-pair-${it.first().title}" }) { pair ->
                             Row(
-                                Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                                Modifier.fillMaxWidth().height(IntrinsicSize.Min).padding(horizontal = 16.dp),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 pair.forEach { genre ->
-                                    val stripe = Color(genre.colorArgb)
+                                    val (tileColor, tileInk) = genreTileColors(genre.colorArgb, isAppLightTheme, Neutral.surface)
                                     val tileInteraction = remember { MutableInteractionSource() }
-                                    val tileShape = RoundedCornerShape(12.dp)
+                                    val tileShape = RoundedCornerShape(20.dp)
                                     Box(
-                                        Modifier.weight(1f).height(54.dp)
+                                        Modifier.weight(1f).fillMaxHeight().heightIn(min = 88.dp)
                                             .tactilePress(tileInteraction, .97f)
                                             .clip(tileShape)
-                                            .background(Neutral.container)
-                                            .border(0.75.dp, Neutral.ink.copy(alpha = .07f), tileShape)
+                                            .background(tileColor)
                                             .clickable(interactionSource = tileInteraction, indication = ripple()) {
                                                 focusManager.clearFocus()
                                                 val key = "g-${genre.title.hashCode().toUInt()}"
@@ -2467,19 +2491,13 @@ internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, o
                                                 open("genre/$key")
                                             }
                                     ) {
-                                        Box(
-                                            Modifier.align(Alignment.CenterStart)
-                                                .fillMaxHeight()
-                                                .width(4.5.dp)
-                                                .background(stripe)
-                                        )
                                         Text(
                                             genre.title,
-                                            Modifier.align(Alignment.CenterStart).padding(start = 15.dp, end = 12.dp),
-                                            color = Neutral.ink,
-                                            style = MaterialTheme.typography.titleSmall,
+                                            Modifier.align(Alignment.CenterStart).padding(horizontal = 16.dp, vertical = 12.dp),
+                                            color = tileInk,
+                                            style = MaterialTheme.typography.titleMedium,
                                             fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
-                                            maxLines = 1,
+                                            maxLines = 2,
                                             overflow = TextOverflow.Ellipsis
                                         )
                                     }
@@ -2654,31 +2672,33 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
             Filters(labels, labels[keys.indexOf(filter)]) { filter = keys[labels.indexOf(it)] }
         }
         item {
-            val shape = RoundedCornerShape(18.dp)
+            val shape = RoundedCornerShape(24.dp)
             val stackActions = LocalDensity.current.fontScale >= 1.3f
+            val accent = LocalScreenAccent.current
             androidx.compose.foundation.layout.FlowRow(
                 Modifier.padding(horizontal = 16.dp).fillMaxWidth()
                     .clip(shape)
-                    .background(Neutral.container)
-                    .border(1.dp, Neutral.ink.copy(alpha = .08f), shape)
-                    .padding(14.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+                    .background(Brush.horizontalGradient(listOf(lerp(Neutral.container, accent, .10f), lerp(Neutral.container, accent, .28f))))
+                    .heightIn(min = 88.dp)
+                    .padding(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Column((if (stackActions) Modifier.fillMaxWidth() else Modifier.weight(1f).align(Alignment.CenterVertically)).clickable { filter = "Favoritas" }.heightIn(min = 48.dp),
-                    verticalArrangement = Arrangement.Center) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Icon(Icons.Default.Favorite, null, Modifier.size(18.dp), Neutral.accent)
-                        Text(stringResource(R.string.liked), color = Neutral.ink, style = MaterialTheme.typography.titleMedium)
-                    }
-                    Text(
-                        pluralStringResource(R.plurals.track_count, if (favorites.size == 0) 2 else favorites.size, favorites.size),
-                        color = NeutralMuted,
-                        style = MaterialTheme.typography.bodySmall.copy(
-                            fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
-                            fontFeatureSettings = "tnum"
+                Row((if (stackActions) Modifier.fillMaxWidth() else Modifier.weight(1f).align(Alignment.CenterVertically)).clickable { filter = "Favoritas" },
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Box(
+                        Modifier.size(64.dp).clip(RoundedCornerShape(16.dp)).background(lerp(Neutral.container, accent, .14f)),
+                        contentAlignment = Alignment.Center
+                    ) { Icon(StrokeIcons.Heart, null, Modifier.size(28.dp), accent) }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
+                        Text(stringResource(R.string.liked), color = Neutral.ink, style = MaterialTheme.typography.titleMedium,
+                            maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(
+                            pluralStringResource(R.plurals.track_count, if (favorites.size == 0) 2 else favorites.size, favorites.size),
+                            color = NeutralMuted,
+                            style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum")
                         )
-                    )
+                    }
                 }
                 if (favorites.isNotEmpty()) {
                     FilledTonalButton(
@@ -2688,11 +2708,11 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
                             if (order.isNotEmpty()) model.play(order)
                         },
                         colors = ButtonDefaults.filledTonalButtonColors(
-                            containerColor = Neutral.accent,
-                            contentColor = Neutral.onAccent
+                            containerColor = Neutral.ink,
+                            contentColor = Neutral.surface
                         )
                     ) {
-                        Icon(Icons.Default.Shuffle, null, Modifier.size(18.dp))
+                        Icon(StrokeIcons.Shuffle, null, Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
                         Text(stringResource(R.string.shuffle))
                     }
@@ -2705,14 +2725,14 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
                 Row(
                     Modifier.padding(horizontal = 16.dp).fillMaxWidth()
                         .clip(shape)
-                        .background(Neutral.accent.copy(alpha = .12f))
-                        .border(0.75.dp, Neutral.accent.copy(alpha = .35f), shape)
+                        .background(LocalScreenAccent.current.copy(alpha = .12f))
+                        .border(0.75.dp, LocalScreenAccent.current.copy(alpha = .35f), shape)
                         .clickable { filter = "Downloads" }
                         .padding(horizontal = 14.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Icon(Icons.Default.DownloadDone, null, Modifier.size(18.dp), Neutral.accent)
+                    Icon(Icons.Default.DownloadDone, null, Modifier.size(18.dp), LocalScreenAccent.current)
                     Text(
                         stringResource(R.string.library_offline_only_banner),
                         color = Neutral.ink,
@@ -2738,10 +2758,10 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
                     Box(
                         Modifier.size(40.dp)
                             .clip(RoundedCornerShape(12.dp))
-                            .background(Neutral.accent.copy(alpha = .16f)),
+                            .background(LocalScreenAccent.current.copy(alpha = .16f)),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(Icons.Default.LibraryMusic, null, Modifier.size(20.dp), Neutral.accent)
+                        Icon(Icons.Default.LibraryMusic, null, Modifier.size(20.dp), LocalScreenAccent.current)
                     }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
@@ -2767,7 +2787,7 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
                 Box(Modifier.weight(1f)) {
                     SectionTitle(stringResource(if (filter == "Downloads") R.string.simulated_downloads else R.string.saved_items), maxLines = 2)
                 }
-                TextButton(onClick = { alphabetical = !alphabetical }) {
+                TextButton(onClick = { alphabetical = !alphabetical }, colors = ButtonDefaults.textButtonColors(contentColor = LocalScreenAccent.current)) {
                     Icon(Icons.AutoMirrored.Filled.Sort, null, Modifier.size(18.dp))
                     Spacer(Modifier.width(4.dp))
                     Text(stringResource(if (alphabetical) R.string.sort_alphabetical else R.string.sort_catalog))
@@ -2810,7 +2830,11 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
                                 }
                             } else {
                                 visibleRecords.forEach { record ->
-                                    RecordRow(record, "record/${record.id}", open, record.artist, artworkKey = "coleção-${record.id}")
+                                    RecordRow(record, "record/${record.id}", open,
+                                        collectionSubtitle(record.artist,
+                                            if (record.id == "mostarda") R.string.playlist_with else R.string.album_with,
+                                            if (record.id == "mostarda") R.string.playlists else R.string.albums),
+                                        artworkKey = "coleção-${record.id}")
                                 }
                                 visiblePlaylists.forEach { playlist ->
                                     LibraryPlaylist(playlist, model, false, open)
@@ -2856,9 +2880,9 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
             } else {
                 items(cloudItems, key = { (prefix, item) -> "cloud-$prefix-${item.id}" }) { (prefix, item) ->
                     val route = "$prefix/${item.id}"
-                    val subtitle = item.artist.ifBlank {
-                        stringResource(if (prefix == "ytm-album") R.string.albums else R.string.playlists)
-                    }
+                    val subtitle = collectionSubtitle(item.artist,
+                        if (prefix == "ytm-album") R.string.album_with else R.string.playlist_with,
+                        if (prefix == "ytm-album") R.string.albums else R.string.playlists)
                     Box(Modifier.animateItem()) {
                         RecordRow(
                             item, route,
@@ -2877,7 +2901,7 @@ internal fun Library(model: MusicModel, playback: Playback, saved: Set<String>, 
                     RecordRow(
                         artist, "ytm-artist/${artist.id}",
                         { model.remoteRecords[artist.id] = artist; open(it) },
-                        artist.genre.ifBlank { stringResource(R.string.artist) },
+                        collectionSubtitle(artist.genre, R.string.artist_with, R.string.artist),
                         artist.artist
                     )
                 }
@@ -2962,7 +2986,7 @@ private fun LibraryPlaylist(playlist: LocalPlaylist, model: MusicModel, grid: Bo
     } else {
         ListItem(
             leadingContent = { artSlot(Modifier.size(52.dp), 9.dp) },
-            supportingContent = { Text(count, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) },
+            supportingContent = { Text(stringResource(R.string.playlist_with, count), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) },
             modifier = Modifier.clickable(onClick = select).heightIn(min = 48.dp),
             colors = ListItemDefaults.colors(containerColor = Color.Transparent)
         ) { Text(playlist.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis) }
@@ -2999,7 +3023,7 @@ internal fun Detail(
             }
         }
     }
-    val currentId = currentEntryId(entries, playback)
+    val currentId = activeEntryId(entries, playback)
     fun endSelection() {
         selecting = false
         selectedIds = emptyList()
@@ -3209,17 +3233,13 @@ internal fun Detail(
     }
 }
 
-private fun currentEntryId(entries: List<TrackEntry>, playback: Playback): String? =
-    if (!playback.hasStarted) null else entries.firstOrNull { it.id == playback.entryId && it.track == playback.track }?.id
-        ?: entries.firstOrNull { it.track == playback.track }?.id
-
 @Composable
 internal fun ArtistTracks(
     record: Record, model: MusicModel, playback: Playback, saved: Set<String>, colors: Tones,
     back: () -> Unit, open: (String) -> Unit
 ) {
     val entries = remember(record) { model.catalog.entriesFor(record) }
-    val activeId = currentEntryId(entries, playback)
+    val activeId = activeEntryId(entries, playback)
     val edge = LocalSurfaceContinuity.current
     val list = rememberLazyListState()
     Column(Modifier.fillMaxSize().background(colors.surface).padding(top = edge.top)) {

@@ -676,7 +676,6 @@ internal fun PodcastShowScreen(
                         stringResource(R.string.podcast_singular).uppercase(),
                         color = colors.accent,
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
                             letterSpacing = 1.1.sp
                         ),
                         fontWeight = FontWeight.Bold,
@@ -803,9 +802,8 @@ internal fun PodcastShowScreen(
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(
                                     stringResource(R.string.podcasts_continue).uppercase(),
-                                    color = colors.accent,
+                                    color = accentText(colors.accent, lerp(colors.container, colors.accent, .2f), colors.ink),
                                     style = MaterialTheme.typography.labelSmall.copy(
-                                        fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
                                         letterSpacing = 0.9.sp
                                     ),
                                     fontWeight = FontWeight.Bold
@@ -847,7 +845,6 @@ internal fun PodcastShowScreen(
                                 remainingLabel,
                                 color = colors.ink.copy(alpha = .72f),
                                 style = MaterialTheme.typography.labelSmall.copy(
-                                    fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
                                     fontFeatureSettings = "tnum"
                                 )
                             )
@@ -978,7 +975,6 @@ private fun ShowEpisodeRow(
                         .padding(horizontal = 6.dp, vertical = 3.dp),
                     color = if (isActive) colors.accent else colors.ink.copy(alpha = .78f),
                     style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
                         fontFeatureSettings = "tnum"
                     ),
                     fontWeight = FontWeight.Bold,
@@ -1070,10 +1066,14 @@ private fun PodcastSpotlightCard(
     val episodeNo = remember(item.title) { episodeNumber(item.title) }
     val showLine = if (episodeNo != null) stringResource(R.string.podcasts_show_episode, item.showName, episodeNo) else item.showName
     val artShape = RoundedCornerShape(RadiusTokens.card)
+    val cardBase = lerp(cardTones.container, cardTones.accent, .22f)
+    // Real backgrounds under the accent text: the card with its corner glow, and the chip tint over the card.
+    val eyebrowColor = accentText(cardTones.accent, lerp(cardTones.container, cardTones.accent, .4f), cardTones.ink)
+    val chipColor = accentText(cardTones.accent, lerp(cardBase, cardTones.accent, .18f), cardTones.ink)
     Column(
         Modifier.fillMaxWidth()
             .clip(shape)
-            .background(Brush.linearGradient(listOf(lerp(cardTones.container, cardTones.accent, .22f), cardTones.surface)))
+            .background(Brush.linearGradient(listOf(cardBase, cardTones.surface)))
             .drawBehind {
                 val glow = 60.dp.toPx()
                 val corner = Offset(size.width, 0f)
@@ -1100,7 +1100,7 @@ private fun PodcastSpotlightCard(
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(
                     showLine,
-                    color = cardTones.accent,
+                    color = eyebrowColor,
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
@@ -1171,10 +1171,10 @@ private fun PodcastSpotlightCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(5.dp)
             ) {
-                Icon(Icons.Default.AutoAwesome, null, Modifier.size(13.dp), cardTones.accent)
+                Icon(Icons.Default.AutoAwesome, null, Modifier.size(13.dp), chipColor)
                 Text(
                     stringResource(R.string.podcasts_gemini_summary),
-                    color = cardTones.accent,
+                    color = chipColor,
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1
@@ -1195,6 +1195,7 @@ private fun PodcastEpisodeRow(
     val shape = RoundedCornerShape(RadiusTokens.card)
     val artShape = RoundedCornerShape(RadiusTokens.thumb)
     val number = remember(episode.title) { episodeNumber(episode.title) }
+    val accent = LocalScreenAccent.current
     Row(
         Modifier.fillMaxWidth()
             .tactilePress(interaction, .98f)
@@ -1221,7 +1222,7 @@ private fun PodcastEpisodeRow(
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(
                 episode.title,
-                color = if (isActive) Neutral.accent else Neutral.ink,
+                color = if (isActive) accent else Neutral.ink,
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 2,
@@ -1238,14 +1239,14 @@ private fun PodcastEpisodeRow(
         val playing = isActive && isPlaying
         Box(
             Modifier.size(34.dp).clip(CircleShape)
-                .background(if (isActive) Neutral.accent else Neutral.ink.copy(alpha = .08f)),
+                .background(if (isActive) accent else Neutral.ink.copy(alpha = .08f)),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 if (playing) StrokeIcons.Pause else StrokeIcons.Play,
                 stringResource(if (playing) R.string.pause else R.string.play),
                 Modifier.size(18.dp),
-                if (isActive) readableOn(Neutral.accent) else Neutral.ink
+                if (isActive) readableOn(accent) else Neutral.ink
             )
         }
     }

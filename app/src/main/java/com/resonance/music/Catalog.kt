@@ -26,7 +26,8 @@ data class TrackEntry(val id: String, val track: Track)
 data class EpisodeContext(
     val description: String? = null,
     val chapters: List<String> = emptyList(),
-    val transcript: String? = null
+    val transcript: String? = null,
+    val transcriptCues: List<TranscriptCue> = emptyList()
 )
 
 data class RemoteMoodGenre(
@@ -153,7 +154,7 @@ interface CatalogRepository {
     suspend fun podcastsFeed(forceRefresh: Boolean = false): RemoteHomeFeed = RemoteHomeFeed()
     suspend fun accountPodcasts(): List<Record> = emptyList()
     suspend fun searchPodcasts(query: String): List<Record> = emptyList()
-    suspend fun episodeContext(trackId: String): EpisodeContext? = null
+    suspend fun episodeContext(trackId: String, withTimedCues: Boolean = false): EpisodeContext? = null
     suspend fun moodsAndGenres(): List<RemoteMoodGenre> = emptyList()
     suspend fun genreTracks(title: String, params: String? = null): List<Track> = emptyList()
     suspend fun accountProfile(): AccountProfile? = null
@@ -246,11 +247,17 @@ private val uploadSuffix = Regex("""\s*[\[(](?:from\s+.+|official (?:music )?(?:
 private val apostrophes = Regex("['’]")
 private val titleSeparators = Regex("""[\p{P}\p{Z}\s]+""")
 
-private fun Track.suggestionTitle() = normalized(title.trim())
-    .replace(uploadSuffix, "")
-    .replace(apostrophes, "")
-    .replace(titleSeparators, " ")
-    .trim()
+private val versionSuffix = Regex("""\s*[-–—|\[(]\s*(?:ao vivo|en vivo|en directo|live|acustic[oa]|acoustic|unplugged)\s*[\])]?$""")
+private val creditSuffix = Regex("""\s+[-–—|]\s+([^–—|]+)$""")
+
+private fun Track.suggestionTitle(): String {
+    val name = normalized(title.trim()).replace(uploadSuffix, "").replace(versionSuffix, "")
+    val suffix = creditSuffix.find(name)
+    val withoutCredit = if (suffix != null && suffix.groupValues[1].trim() in suggestionCredits()) {
+        name.substring(0, suffix.range.first)
+    } else name
+    return withoutCredit.replace(apostrophes, "").replace(titleSeparators, " ").trim()
+}
 
 private val artistSeparators = Regex("""\s*[,;、&]\s*|\s+(?:e|and|y)\s+""")
 

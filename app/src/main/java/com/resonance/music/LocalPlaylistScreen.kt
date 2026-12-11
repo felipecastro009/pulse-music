@@ -68,7 +68,7 @@ internal fun AddToPlaylistDialog(track: Track, model: MusicModel, close: () -> U
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            Icon(Icons.Default.QueueMusic, null, Modifier.size(20.dp), Neutral.accent)
+                            Icon(Icons.Default.QueueMusic, null, Modifier.size(20.dp), LocalScreenAccent.current)
                             Text(
                                 playlist.name,
                                 color = Neutral.ink,
@@ -90,7 +90,7 @@ internal fun AddToPlaylistDialog(track: Track, model: MusicModel, close: () -> U
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedContainerColor = Neutral.surface,
                     unfocusedContainerColor = Neutral.surface,
-                    focusedBorderColor = Neutral.accent,
+                    focusedBorderColor = LocalScreenAccent.current,
                     unfocusedBorderColor = Neutral.ink.copy(alpha = .12f),
                     focusedTextColor = Neutral.ink,
                     unfocusedTextColor = Neutral.ink
@@ -107,7 +107,7 @@ internal fun AddToPlaylistDialog(track: Track, model: MusicModel, close: () -> U
                     enabled = name.isNotBlank(),
                     onClick = { model.createPlaylist(name, track); close() },
                     shape = RoundedCornerShape(RadiusTokens.pill),
-                    colors = ButtonDefaults.buttonColors(containerColor = Neutral.accent, contentColor = Neutral.onAccent)
+                    colors = ButtonDefaults.buttonColors(containerColor = LocalScreenAccent.current, contentColor = readableOn(LocalScreenAccent.current))
                 ) {
                     Text(stringResource(R.string.create_playlist))
                 }
@@ -130,6 +130,7 @@ internal fun LocalPlaylistScreen(
     }
     val title = playlists.firstOrNull { it.id == id }?.name ?: stringResource(R.string.playlists)
     val artwork = entries.firstOrNull { it.track.record.artworkUrl != null }?.track
+    val currentId = activeEntryId(entries, playback)
     val colors = tones(artwork?.record, FloatingTokens.missingArtwork)
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -145,7 +146,7 @@ internal fun LocalPlaylistScreen(
             if (entries.isNotEmpty()) item { CollectionActions(model, entries, colors, playback) }
             else item { ContentNotice(stringResource(R.string.playlist_empty_title), stringResource(R.string.playlist_empty_hint), colors = colors) }
             itemsIndexed(entries, key = { _, entry -> entry.id }) { index, entry ->
-                val active = playback.hasStarted && playback.entryId == entry.id
+                val active = entry.id == currentId
                 PlaylistTrackItem(entry.track, index + 1, active, playback.playing, entry.track.id in downloaded, null, colors,
                     { if (active) model.toggle() else model.playEntries(entries, entry.id) },
                     downloadProgress = downloading[entry.track.id]) {
@@ -305,6 +306,7 @@ internal fun RemotePlaylistScreen(
     val downloading by model.downloadingProgress.collectAsStateWithLifecycle()
     val current = record
     val cached = model.remoteRecords[id]
+    val currentId = activeEntryId(entries, playback)
     val title = current?.name?.ifBlank { null }
         ?: cached?.name?.ifBlank { null }
         ?: stringResource(if (album) R.string.albums else R.string.playlists)
@@ -348,7 +350,7 @@ internal fun RemotePlaylistScreen(
                 )
             }
             itemsIndexed(entries, key = { _, entry -> entry.id }) { index, entry ->
-                val active = playback.hasStarted && playback.entryId == entry.id
+                val active = entry.id == currentId
                 val trackKey = libraryKey(LibraryKind.Track, entry.track.id)
                 val onTap: () -> Unit = {
                     if (model.realPlayback) {

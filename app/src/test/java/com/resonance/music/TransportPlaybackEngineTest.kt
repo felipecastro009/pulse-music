@@ -119,6 +119,13 @@ class TransportPlaybackEngineTest {
         assertEquals(manual + listOf(live, acoustic), engine.playback.value.queue)
     }
 
+    @Test fun radioSuggestionsIgnoreARepeatedArtistCreditInAnUploadTitle() {
+        val studio = tracks[0].copy(title = "Maravilhado", artists = listOf("Nívea Soares"))
+        val live = studio.copy(id = "live", title = "Maravilhado (Ao Vivo)", seconds = 455)
+        val alternateUpload = live.copy(id = "upload", title = "MARAVILHADO - NÍVEA SOARES | AO VIVO", seconds = 458)
+        assertEquals(listOf(studio, live), listOf(studio, live, alternateUpload).uniqueSuggestions())
+    }
+
     @Test fun newQueueWithRepeatedEntryIdLoadsTheNewTrack() {
         engine.play(listOf(tracks[0]))
         engine.play(listOf(tracks[1]))

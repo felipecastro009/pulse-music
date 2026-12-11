@@ -342,7 +342,9 @@ internal class ChunkedYouTubeDataSource(
         } catch (e: HttpDataSource.InvalidResponseCodeException) {
             httpOpen = false
             if (BuildConfig.DEBUG) {
-                android.util.Log.w("PulseAudio", "googlevideo HTTP ${e.responseCode} c=${googleVideoClient(spec.uri.toString())} range=$currentPos-$endByte")
+                val urlIp = spec.uri.getQueryParameter("ip").orEmpty()
+                val family = if (urlIp.contains(':')) "v6" else if (urlIp.isNotEmpty()) "v4" else "none"
+                android.util.Log.w("PulseAudio", "googlevideo HTTP ${e.responseCode} c=${googleVideoClient(spec.uri.toString())} range=$currentPos-$endByte urlIp=$family")
             }
             // 416 past the end of the media is end of input, but only for continuation chunks; an initial one is a real error.
             if (e.responseCode == 416 && !initial) return false

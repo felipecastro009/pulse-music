@@ -46,6 +46,7 @@ internal data class SurfaceContinuity(
     val lower: Color,
     val hero: Boolean = false,
     val keyboard: Boolean = false,
+    val miniPlayer: Boolean = false,
     val floatingProtection: Float = 1f,
     val glassSupported: Boolean = false,
     val floatingProtectionProvider: () -> Float = { floatingProtection }
@@ -53,8 +54,8 @@ internal data class SurfaceContinuity(
     val enabled get() = mode != ContinuityMode.Off
     val bottom get() = if (keyboard) 0.dp else navigationInset + floatingHeight
     val floatingGlass get() = glassSupported && mode == ContinuityMode.Hybrid && !keyboard
-    val miniOpacity get() = if (floatingGlass) .97f else if (enabled) MiniTranslucency else 1f
-    val navigationOpacity get() = if (floatingGlass) .87f else if (enabled) NavigationTranslucency else 1f
+    val miniOpacity get() = if (enabled) MiniTranslucency else 1f
+    val navigationOpacity get() = if (enabled) NavigationTranslucency else 1f
 
     fun padding(top: Dp = this.top, bottom: Dp = this.bottom,
         start: Dp = 0.dp, end: Dp = 0.dp) =
@@ -104,35 +105,28 @@ internal fun Modifier.scrollAwareContinuity(
     collapsingHeader: CollapsingHeaderState? = null
 ): Modifier {
     val edge = LocalSurfaceContinuity.current
-    if (!edge.enabled && collapsingHeader == null) return this
+    val veil = edge.enabled || edge.floatingHeight > 0.dp || lowerControls > 0.dp
+    if (!edge.enabled && collapsingHeader == null && !veil) return this
     val blur = edge.floatingGlass
     val density = LocalDensity.current
     val effects = if (blur) remember(density) {
         with(density) { listOf(2.dp, 4.dp, 6.dp).map { BlurEffect(it.toPx(), it.toPx(), TileMode.Clamp) } }
     } else emptyList()
-    val lowerEffect = if (blur) remember(density) {
-        with(density) { BlurEffect(18.dp.toPx(), 18.dp.toPx(), TileMode.Clamp) }
-    } else null
     val source = if (blur) rememberGraphicsLayer() else null
     val stripe = if (blur) rememberGraphicsLayer() else null
     val feather = if (blur) rememberGraphicsLayer() else null
-    val bottomStripe = if (blur) rememberGraphicsLayer() else null
-    val bottomFeather = if (blur) rememberGraphicsLayer() else null
 
     return drawWithContent {
         val scroll = continuityProgress(state.firstVisibleItemIndex, state.firstVisibleItemScrollOffset, 42.dp.toPx())
         val progress = collapsingHeader?.let { collapsingProtection(it.protection, scroll) } ?: scroll
-        val topHeight = (edge.top + elevatedHeader + if (edge.hero) 25.dp else 22.dp).toPx()
+        val topHeight = if (!edge.enabled && collapsingHeader == null) 0f else (edge.top + elevatedHeader + if (edge.hero) 25.dp else 22.dp).toPx()
             .coerceAtMost(size.height * .25f)
-        val lowerHeight = if (!edge.enabled || edge.keyboard) 0f else (edge.navigationInset + edge.floatingHeight * edge.floatingProtectionProvider() + lowerControls + 22.dp).toPx()
-            .coerceAtMost(size.height * .32f)
-        val upperBlur = progress >= .10f
-        val lowerBlur = lowerBackdropActive(lowerHeight, state.canScrollForward, edge.floatingHeight, lowerControls)
-        if (source != null && stripe != null && feather != null && (upperBlur || lowerBlur)) {
+        val upperBlur = topHeight > 0f && progress >= .10f
+        if (source != null && stripe != null && feather != null && upperBlur) {
             val drawScope = this
             source.record { drawScope.drawContent() }
             drawLayer(source)
-            fun strip(y: Float, height: Float, top: Boolean, strength: Float,
+            fun strip(y: Float, height: Float, strength: Float,
                 stripLayer: androidx.compose.ui.graphics.layer.GraphicsLayer,
                 maskLayer: androidx.compose.ui.graphics.layer.GraphicsLayer) {
                 val w = size.width.roundToInt()
@@ -140,26 +134,19 @@ internal fun Modifier.scrollAwareContinuity(
                 if (w <= 0 || h <= 0) return
                 val extent = IntSize(w, h)
                 stripLayer.record(drawScope, layoutDirection, extent) { translate(top = -y) { drawLayer(source) } }
-                stripLayer.renderEffect = if (top) effects[(strength * (effects.size - 1)).roundToInt()] else lowerEffect
+                stripLayer.renderEffect = effects[(strength * (effects.size - 1)).roundToInt()]
                 stripLayer.clip = true
                 maskLayer.compositingStrategy = CompositingStrategy.Offscreen
                 maskLayer.record(drawScope, layoutDirection, extent) {
                     drawLayer(stripLayer)
-                    val solid = Color.White.copy(alpha = if (top) .15f + strength * .33f else .92f)
-                    drawRect(Brush.verticalGradient(
-                        if (top) listOf(solid, Color.Transparent) else listOf(Color.Transparent, solid)
-                    ), blendMode = BlendMode.DstIn)
+                    val solid = Color.White.copy(alpha = .15f + strength * .33f)
+                    drawRect(Brush.verticalGradient(listOf(solid, Color.Transparent)), blendMode = BlendMode.DstIn)
                 }
                 translate(top = y) { drawLayer(maskLayer) }
             }
-            if (upperBlur) {
-                val blurHeight = if (collapsingHeader == null) topHeight
-                    else (edge.top + elevatedHeader).toPx().coerceAtMost(topHeight)
-                strip(0f, blurHeight, true, progress, stripe, feather)
-            }
-            if (lowerBlur && bottomStripe != null && bottomFeather != null) {
-                strip(size.height - lowerHeight, lowerHeight, false, .46f, bottomStripe, bottomFeather)
-            }
+            val blurHeight = if (collapsingHeader == null) topHeight
+                else (edge.top + elevatedHeader).toPx().coerceAtMost(topHeight)
+            strip(0f, blurHeight, progress, stripe, feather)
         } else drawContent()
 
         if (topHeight > 0f && (edge.hero || (collapsingHeader == null && progress > 0f))) {
@@ -182,15 +169,24 @@ internal fun Modifier.scrollAwareContinuity(
                 1f to Color.Transparent, endY = topHeight
             ), size = Size(size.width, topHeight))
         }
-        if (lowerHeight > 0f) {
-            val start = size.height - lowerHeight
-            val alpha = if (state.canScrollForward) .78f else .48f
-            drawRect(Brush.verticalGradient(.02f to Color.Transparent, .62f to edge.lower.copy(alpha = alpha * .44f),
-                1f to edge.lower.copy(alpha = alpha), startY = start, endY = size.height),
-                topLeft = Offset(0f, start), size = Size(size.width, lowerHeight))
-        }
     }
 }
+
+/** Length of the fade above the solid bottom strip, so list content leaves smoothly without a hard cut. */
+internal val LowerFade = 12.dp
+
+/** Alpha of the solid bottom strip behind the floating surfaces: opaque, so no content reads through it. */
+internal const val LowerSolidAlpha = 1f
+
+/** Distance from the bottom edge to the middle of the navigation pill: 12 dp bottom padding plus half of its 56 dp. */
+internal val NavigationPillMiddle = 40.dp
+
+/**
+ * Height of the solid strip, from the screen bottom: it reaches the top of the mini player when it is visible,
+ * otherwise the vertical middle of the navigation pill. The footer part shrinks with [protection] while the nav slides away.
+ */
+internal fun lowerSolidHeight(navigationInset: Dp, floatingHeight: Dp, miniPlayer: Boolean, protection: Float, lowerControls: Dp): Dp =
+    navigationInset + (if (miniPlayer) floatingHeight else floatingHeight.coerceAtMost(NavigationPillMiddle)) * protection + lowerControls
 
 /** Composes this color, with its alpha, over an opaque [backdrop] in sRGB, as the renderer blends it. */
 internal fun Color.over(backdrop: Color): Color {

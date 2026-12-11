@@ -63,12 +63,13 @@ class FloatingLabelContrastTest {
         // V9-04-F01/V14-07-F05/V15-07-F01: black and white content text behind any capsule stays below 1.08:1.
         val surfaces = (listOf(Neutral, Neutral.copy(surface = Color.White), FloatingTokens.missingArtwork) + palettes)
             .map(::rendered).flatMap { listOf(it.surface, it.container, FloatingTokens.miniTop(it), miniPlayerBase(it)) }
-        listOf(ContinuityMode.Hybrid, ContinuityMode.Off).forEach { mode ->
-            val continuity = edge.copy(mode = mode)
+        // Both the glass path (Android 12+) and the fallback path stay opaque enough.
+        listOf(ContinuityMode.Hybrid to true, ContinuityMode.Hybrid to false, ContinuityMode.Off to false).forEach { (mode, glass) ->
+            val continuity = edge.copy(mode = mode, glassSupported = glass)
             surfaces.forEach { surface ->
                 listOf(continuity.navigationOpacity, continuity.miniOpacity).forEach { opacity ->
                     val ghost = ghostContrast(surface, opacity)
-                    assertTrue("$mode $surface a $opacity: $ghost", ghost < 1.08f)
+                    assertTrue("$mode glass=$glass $surface a $opacity: $ghost", ghost < 1.08f)
                 }
             }
         }

@@ -250,6 +250,25 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
     }
     val playerTones = tones(paletteRecord, FloatingTokens.missingArtwork)
     val mediaLoaded = playback.hasStarted || (PlaybackProbe.enabled && track != null)
+    var showPlayerEpisodeSummary by remember(track?.id) { mutableStateOf(false) }
+    var showPlayerExcerptSearch by remember(track?.id) { mutableStateOf(false) }
+    if (mediaLoaded && track?.isPodcast == true && showPlayerExcerptSearch) {
+        PodcastExcerptSearchSheet(
+            track = track,
+            model = model,
+            colors = playerTones,
+            onDismiss = { showPlayerExcerptSearch = false }
+        )
+    }
+    if (mediaLoaded && track?.isPodcast == true && showPlayerEpisodeSummary) {
+        EpisodeAiSummarySheet(
+            track = track,
+            model = model,
+            colors = playerTones,
+            openSettings = { open("settings") },
+            onDismiss = { showPlayerEpisodeSummary = false }
+        )
+    }
     var editorialTones by remember(entry?.id) { mutableStateOf<Tones?>(null) }
     val publishEditorialTones: (Tones) -> Unit = { editorialTones = it }
     val isRealDetail = route in listOf("mb-record/{id}", "mb-artist/{id}", "ytm-artist/{id}", "ytm-album/{id}", "ytm-playlist/{id}", "ytm-podcast/{id}", "track-detail/{kind}/{id}", "local-playlist/{id}")
@@ -350,6 +369,7 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
         val continuity = SurfaceContinuity(
             if (p >= .96f) ContinuityMode.Off else continuityMode, statusInset, navigationInset,
             footerPadding, frame.surface, lowerTint, hero = artistHero, keyboard = imeVisible,
+            miniPlayer = floating.miniPlayer,
             floatingProtection = 1f, glassSupported = supportsFloatingGlass(),
             floatingProtectionProvider = protectionProvider
         )
@@ -429,10 +449,13 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                 MotionSystem.spatialSpec(), label = " botão compartilhado")
             val emphasizedEnter = remember { CubicBezierEasing(0.23f, 1f, 0.32f, 1f) }
             val emphasizedExit = remember { CubicBezierEasing(0.23f, 1f, 0.32f, 1f) }
+            val targetAccent = remember(playerTones, mediaLoaded, isAppLightTheme) { screenAccent(playerTones, mediaLoaded) }
+            val screenAccentColor by animateColorAsState(targetAccent, MotionSystem.tweenSpec(MotionSystem.color), label = "acento da tela")
             Box(Modifier.fillMaxSize().onGloballyPositioned { rootOffset = it.positionInRoot() }) {
                 Box(Modifier.fillMaxSize().then(
                     if (p >= .90f) Modifier.clearAndSetSemantics { hideFromAccessibility() } else Modifier
                 )) {
+                    CompositionLocalProvider(LocalScreenAccent provides screenAccentColor) {
                     SharedTransitionLayout(Modifier.fillMaxSize()) {
                         val transition = this
                         val showOnboardingOnStart = remember {
@@ -688,7 +711,7 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                                                     open("mb-record/${record.id}")
                                                 },
                                                 homeFeed = if (selectedTheme.isNotBlank() && themeFeed != null) themeFeed!! else homeFeed,
-                                                ambientAccent = if (mediaLoaded) playerTones.accent else Neutral.accent,
+                                                ambientAccent = screenAccentColor,
                                                 openYtmAlbum = { record ->
                                                     model.remoteRecords[record.id] = record
                                                     open("ytm-album/${record.id}")
@@ -1020,6 +1043,7 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                             }
                         }
                     }
+                    }
                     var lastVisibleTab by remember { mutableIntStateOf(0) }
                     if (floating.tab != null) lastVisibleTab = floating.tab
                     androidx.compose.animation.AnimatedVisibility(
@@ -1099,7 +1123,9 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                             progress = p, sharedArtwork = artworkShared, drawBehindTop = lifted,
                             coverBounds = { fullCover = it }, titleBounds = { fullTitle = it },
                             compactTitle = miniTitle, expandedTitle = fullTitle, movingCover = artwork,
-                            primaryBounds = { expandedPrimary = it }, sharedPrimary = sharedControl
+                            primaryBounds = { expandedPrimary = it }, sharedPrimary = sharedControl,
+                            openEpisodeSummary = { showPlayerEpisodeSummary = true },
+                            openEpisodeSearch = { showPlayerExcerptSearch = true }
                         )
                     }
                     if (artworkShared && artwork != null) {
@@ -1233,7 +1259,7 @@ internal fun FloatingNavigation(
             layout(placeable.width, placeable.height) { placeable.place(0, 0) }
         }.testTag("floating-navigation")
             .clip(pillShape)
-            .tonalTranslucency(lerp(surface, ink, .04f), surface, continuity.navigationOpacity.coerceAtLeast(.94f), tonalVeil = !continuity.floatingGlass, pill = true)
+            .tonalTranslucency(lerp(surface, ink, .04f), surface, continuity.navigationOpacity, tonalVeil = !continuity.floatingGlass, pill = true)
             .border(
                 0.75.dp,
                 Brush.verticalGradient(listOf(ink.copy(alpha = .14f), ink.copy(alpha = .06f))),

@@ -44,7 +44,7 @@ interface YouTubeMusicBackend {
     suspend fun homeFeed(params: String? = null, cookie: String? = null): RemoteHomeFeed = RemoteHomeFeed()
     suspend fun podcastsFeed(cookie: String? = null): RemoteHomeFeed = RemoteHomeFeed()
     suspend fun accountPodcasts(cookie: String? = null): List<Record> = emptyList()
-    suspend fun episodeContext(videoId: String): EpisodeContext? = null
+    suspend fun episodeContext(videoId: String, withTimedCues: Boolean = false): EpisodeContext? = null
     suspend fun moodsAndGenres(): List<RemoteMoodGenre> = emptyList()
     suspend fun genreTracks(title: String, params: String? = null): List<Track> = emptyList()
     suspend fun accountProfile(cookie: String? = null): AccountProfile? = null
@@ -238,10 +238,10 @@ class YouTubeMusicProvider(private val backend: YouTubeMusicBackend, private val
         }
     }
 
-    override suspend fun episodeContext(trackId: String): EpisodeContext? {
+    override suspend fun episodeContext(trackId: String, withTimedCues: Boolean): EpisodeContext? {
         if (!trackId.startsWith(YTM_PREFIX)) return null
         return try {
-            backend.episodeContext(trackId.removePrefix(YTM_PREFIX))
+            backend.episodeContext(trackId.removePrefix(YTM_PREFIX), withTimedCues)
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -736,10 +736,10 @@ internal object NativeInnerTubeBackend : YouTubeMusicBackend {
         (rows + cards).distinctBy(Record::id)
     }.getOrDefault(emptyList())
 
-    override suspend fun episodeContext(videoId: String): EpisodeContext? = withContext(Dispatchers.IO) {
+    override suspend fun episodeContext(videoId: String, withTimedCues: Boolean): EpisodeContext? = withContext(Dispatchers.IO) {
         if (!SAFE_VIDEO_ID.matches(videoId)) return@withContext null
         runCatching {
-            val res = visionOs.player(videoId, cookie = null)
+            val res = visionOs.player(videoId)
             val rawDescription = res.str("videoDetails", "shortDescription").orEmpty()
             val chapters = extractChaptersFromDescription(rawDescription)
             val description = rawDescription
@@ -758,7 +758,7 @@ internal object NativeInnerTubeBackend : YouTubeMusicBackend {
                     compareBy<JsonObject> { it.str("kind").equals("asr", ignoreCase = true) }
                         .thenByDescending { it.str("languageCode").orEmpty().lowercase(java.util.Locale.ROOT).startsWith(preferredLang) }
                 )
-            val transcript = captionTracks.firstOrNull()?.str("baseUrl")?.let { subUrl ->
+            val rawTranscript = captionTracks.firstOrNull()?.str("baseUrl")?.let { subUrl ->
                 runCatching {
                     val parsedUrl = subUrl.toHttpUrlOrNull() ?: return@runCatching null
                     val host = parsedUrl.host.lowercase(java.util.Locale.ROOT)
@@ -767,20 +767,31 @@ internal object NativeInnerTubeBackend : YouTubeMusicBackend {
                             host == "googlevideo.com" || host.endsWith(".googlevideo.com")
                         )
                     if (!allowedHost) return@runCatching null
-                    val req = okhttp3.Request.Builder().url(parsedUrl).build()
-                    AUTH_HTTP.newCall(req).execute().use { resp ->
-                        if (!resp.isSuccessful) return@use null
-                        val source = resp.body.source()
-                        val maxBytes = 2L * 1024L * 1024L
-                        source.request(maxBytes)
-                        val bytes = source.buffer.readByteArray(minOf(source.buffer.size, maxBytes))
-                        cleanSubtitleText(bytes.toString(Charsets.UTF_8))
+                    fun readCaptions(url: okhttp3.HttpUrl): String? {
+                        val request = okhttp3.Request.Builder().url(url).build()
+                        val call = AUTH_HTTP.newCall(request)
+                        call.timeout().timeout(6, java.util.concurrent.TimeUnit.SECONDS)
+                        return call.execute().use { response ->
+                            if (!response.isSuccessful) return@use null
+                            val source = response.body.source()
+                            val maxBytes = 2L * 1024L * 1024L
+                            source.request(maxBytes)
+                            val bytes = source.buffer.readByteArray(minOf(source.buffer.size, maxBytes))
+                            bytes.toString(Charsets.UTF_8).takeIf(String::isNotBlank)
+                        }
                     }
+
+                    val vttUrl = parsedUrl.newBuilder().setQueryParameter("fmt", "vtt").build()
+                    if (withTimedCues && vttUrl != parsedUrl) {
+                        runCatching { readCaptions(vttUrl) }.getOrNull() ?: readCaptions(parsedUrl)
+                    } else readCaptions(parsedUrl)
                 }.getOrNull()
             }
 
-            if (description == null && chapters.isEmpty() && transcript == null) null
-            else EpisodeContext(description = description, chapters = chapters, transcript = transcript)
+            val transcript = rawTranscript?.let(::cleanSubtitleText)
+            val cues = if (withTimedCues) rawTranscript?.let(::parseWebVtt).orEmpty() else emptyList()
+            if (description == null && chapters.isEmpty() && transcript == null && cues.isEmpty()) null
+            else EpisodeContext(description = description, chapters = chapters, transcript = transcript, transcriptCues = cues)
         }.getOrNull()
     }
 
@@ -1108,11 +1119,11 @@ internal object NativeInnerTubeBackend : YouTubeMusicBackend {
 
     private val visionOs = VisionOsClient(AUTH_HTTP)
 
-    // Native direct ladder: visionOS first (signed-in when a session exists), with ANDROID_VR fallback inside VisionOsClient.
+    // Native direct ladder: anonymous visionOS first, with ANDROID_VR and iOS fallbacks inside VisionOsClient.
     override suspend fun audioFormats(videoId: String, cookie: String?): List<YtmFormat> = withContext(Dispatchers.IO) {
         if (!SAFE_VIDEO_ID.matches(videoId)) return@withContext emptyList()
         val direct = try {
-            visionOsAudio(visionOs.player(videoId, cookie))
+            visionOsAudio(visionOs.player(videoId))
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -1131,7 +1142,7 @@ internal object NativeInnerTubeBackend : YouTubeMusicBackend {
     override suspend fun videoStreams(videoId: String, cookie: String?): YtmVideoStreams? = withContext(Dispatchers.IO) {
         if (!SAFE_VIDEO_ID.matches(videoId)) return@withContext null
         try {
-            visionOsVideoStreams(visionOs.player(videoId, cookie), ::isAllowedVideoHost)
+            visionOsVideoStreams(visionOs.player(videoId), ::isAllowedVideoHost)
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {

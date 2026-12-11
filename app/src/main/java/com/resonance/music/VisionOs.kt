@@ -146,12 +146,6 @@ internal fun googleVideoRangeUrl(url: String, start: Long, endInclusive: Long): 
     return parsed.newBuilder().removeAllQueryParameters("range").addQueryParameter("range", "$start-$endInclusive").build().toString()
 }
 
-/** Offset of the seek-safety probe: ~75% into the stream when `clen` is known (late ranges are what PO-token 403s hit). */
-internal fun probeRangeStart(url: String): Long {
-    val clen = url.toHttpUrlOrNull()?.queryParameter("clen")?.toLongOrNull() ?: return 524_288L
-    return if (clen > 16L) (clen / 4L * 3L).coerceAtMost(clen - 8L) else 0L
-}
-
 /**
  * Clients a video's player response must not come from, because a stream from them already failed with HTTP 403/410
  * (V19 seek fix). [VisionOsClient.player] skips stages whose client is listed; bounded, in memory only.
@@ -174,8 +168,7 @@ internal class VisionOsClient(private val http: OkHttpClient) {
     @Volatile
     private var visitor: String? = null
 
-    private fun post(endpoint: String, body: JsonObject, visitor: String?, cookie: String? = null): JsonObject {
-        val auth = cookie?.let { sapisidHash(it, ORIGIN, System.currentTimeMillis() / 1000) }
+    private fun post(endpoint: String, body: JsonObject, visitor: String?): JsonObject {
         val payload = buildJsonObject {
             putJsonObject("context") {
                 putJsonObject("client") {
@@ -204,19 +197,10 @@ internal class VisionOsClient(private val http: OkHttpClient) {
             .header("X-YouTube-Client-Name", "101")
             .header("X-YouTube-Client-Version", VERSION)
             .apply { if (visitor != null) header("X-Goog-Visitor-Id", visitor) }
-            .apply {
-                if (cookie != null && auth != null) {
-                    header("Cookie", cookie)
-                    header("Authorization", auth)
-                    header("Origin", ORIGIN)
-                    header("X-Origin", ORIGIN)
-                    header("X-Goog-AuthUser", "0")
-                }
-            }
             .build()
         http.newCall(req).execute().use { resp ->
             val text = resp.body.string()
-            if (!resp.isSuccessful) throw IOException("YouTube returned HTTP ${resp.code}")
+            if (!resp.isSuccessful) throw IOException("YouTube returned HTTP ${resp.code}${errorDetail(text)}")
             return Json.parseToJsonElement(text).jsonObject
         }
     }
@@ -309,99 +293,12 @@ internal class VisionOsClient(private val http: OkHttpClient) {
             ?: throw IOException("No visitor id")).also { visitor = it }
     }
 
-    private fun postIosMusic(videoId: String, visitor: String?, cookie: String): JsonObject {
-        val auth = sapisidHash(cookie, MUSIC_ORIGIN, System.currentTimeMillis() / 1000)
-        val payload = buildJsonObject {
-            putJsonObject("context") {
-                putJsonObject("client") {
-                    put("clientName", "IOS_MUSIC")
-                    put("clientVersion", IOS_MUSIC_VERSION)
-                    put("deviceMake", "Apple")
-                    put("deviceModel", "iPhone16,2")
-                    put("osName", "iPhone")
-                    put("osVersion", "18.3.2.22D82")
-                    put("hl", currentHl())
-                    put("gl", currentGl())
-                    put("utcOffsetMinutes", 0)
-                    if (visitor != null) put("visitorData", visitor)
-                }
-            }
-            put("videoId", videoId)
-            put("contentCheckOk", true)
-            put("racyCheckOk", true)
-        }
-        val req = Request.Builder()
-            .url("$MUSIC_ORIGIN/youtubei/v1/player?prettyPrint=false")
-            .post(payload.toString().toRequestBody("application/json".toMediaType()))
-            .header("User-Agent", IOS_MUSIC_UA)
-            .header("X-Goog-Api-Format-Version", "2")
-            .header("X-YouTube-Client-Name", "26")
-            .header("X-YouTube-Client-Version", IOS_MUSIC_VERSION)
-            .apply { if (visitor != null) header("X-Goog-Visitor-Id", visitor) }
-            .apply {
-                if (auth != null) {
-                    header("Cookie", cookie)
-                    header("Authorization", auth)
-                    header("Origin", MUSIC_ORIGIN)
-                    header("X-Origin", MUSIC_ORIGIN)
-                    header("X-Goog-AuthUser", "0")
-                }
-            }
-            .build()
-        http.newCall(req).execute().use { resp ->
-            val text = resp.body.string()
-            if (!resp.isSuccessful) throw IOException("YouTube Music iOS returned HTTP ${resp.code}")
-            return Json.parseToJsonElement(text).jsonObject
-        }
-    }
-
-    private fun bestPremiumAudioUrl(res: JsonObject): Pair<Int, String>? {
-        if (res.str("playabilityStatus", "status") != "OK") return null
-        val best = res.arr("streamingData", "adaptiveFormats").orEmpty()
-            .mapNotNull { it as? JsonObject }
-            .filter { o ->
-                val mime = o.str("mimeType").orEmpty()
-                val br = (o.str("averageBitrate") ?: o.str("bitrate"))?.toIntOrNull() ?: 0
-                !isProtected(o) && mime.startsWith("audio/") && br >= 200_000 && o.str("url") != null
-            }
-            .maxByOrNull { (it.str("averageBitrate") ?: it.str("bitrate"))?.toIntOrNull() ?: 0 }
-            ?: return null
-        val url = best.str("url") ?: return null
-        val br = (best.str("averageBitrate") ?: best.str("bitrate"))?.toIntOrNull() ?: 0
-        return br to url
-    }
-
-    private fun audioSummary(res: JsonObject?): String {
-        if (res == null) return "null"
-        val st = res.str("playabilityStatus", "status")
-        val fmts = res.arr("streamingData", "adaptiveFormats").orEmpty()
-            .mapNotNull { it as? JsonObject }
-            .filter { it.str("mimeType").orEmpty().startsWith("audio/") && it.str("url") != null && !isProtected(it) }
-            .map { "${it.str("itag")}:${((it.str("averageBitrate") ?: it.str("bitrate"))?.toIntOrNull() ?: 0) / 1000}k" }
-        return "status=$st fmts=$fmts"
-    }
-
     /**
-     * Proves a late-offset 8-byte range request succeeds (no GVS PO-token HTTP 403 on seek) before committing to a
-     * Premium stream; the probe sits at ~75% of `clen` so streams that only serve the start are rejected up front.
+     * Player response for [videoId], anonymous only: visionOS with visitorData (seek-safe), then ANDROID_VR and iOS.
+     * The signed-in IOS_MUSIC and visionOS requests were removed: YouTube answers them with HTTP 400 INVALID_ARGUMENT
+     * (verified on device, 2026-12-11), so they only added latency before the anonymous path.
      */
-    private fun probeRangeOk(rawUrl: String, userAgent: String): Int = runCatching {
-        val start = probeRangeStart(rawUrl)
-        val req = Request.Builder()
-            .url(googleVideoRangeUrl(rawUrl, start, start + 7L))
-            .header("User-Agent", userAgent)
-            .build()
-        http.newCall(req).execute().use { resp -> resp.code }
-    }.getOrDefault(-1)
-
-    /**
-     * Player response for [videoId]:
-     * 1. When signed in, tries authenticated IOS_MUSIC (music.youtube.com) then authenticated VISIONOS to unlock
-     *    Premium 256 kbps (itag 141 AAC / 774 Opus), verifying mid-track seek safety with an 8-byte probe.
-     * 2. Otherwise uses anonymous visionOS with visitorData (zero PO-token 403s on seek),
-     *    with signed-in fallback for age-restricted/private videos, then ANDROID_VR / iOS.
-     */
-    fun player(videoId: String, cookie: String? = null): JsonObject {
+    fun player(videoId: String): JsonObject {
         val body = buildJsonObject {
             put("videoId", videoId)
             put("contentCheckOk", true)
@@ -410,46 +307,18 @@ internal class VisionOsClient(private val http: OkHttpClient) {
         val v = runCatching { visitor() }.getOrNull()
         val rejected = RejectedStreamClients.rejected(videoId)
 
-        // After a 403/410 on this video, the signed-in Premium stages are skipped: the ladder restarts at anonymous visionOS.
-        var authedVision: JsonObject? = null
-        if (cookie != null && rejected.isEmpty()) {
-            val iosMusic = runCatching { postIosMusic(videoId, v, cookie) }.getOrNull()
-            val iosMusicPrem = iosMusic?.let(::bestPremiumAudioUrl)
-            if (iosMusic != null && iosMusicPrem != null) {
-                val code = probeRangeOk(iosMusicPrem.second, IOS_MUSIC_UA)
-                debugLog { "IOS_MUSIC $videoId ${audioSummary(iosMusic)} probe=$code" }
-                if (code == 200 || code == 206) return iosMusic
-            } else {
-                debugLog { "IOS_MUSIC $videoId ${audioSummary(iosMusic)}" }
-            }
-        }
-        if (cookie != null && ("VISIONOS" !in rejected)) {
-            authedVision = runCatching { post("player", body, v, cookie) }.getOrNull()
-            val visionPrem = authedVision?.let(::bestPremiumAudioUrl)
-            if (authedVision != null && visionPrem != null && rejected.isEmpty()) {
-                val code = probeRangeOk(visionPrem.second, YtClientIdentity.visionOsUa(currentGl()))
-                debugLog { "VISIONOS_AUTH $videoId ${audioSummary(authedVision)} probe=$code" }
-                if (code == 200 || code == 206) return authedVision
-            } else {
-                debugLog { "VISIONOS_AUTH $videoId ${audioSummary(authedVision)}" }
-            }
-        }
-
         // Standard seek-safe anonymous visionOS path.
-        var res = if ("VISIONOS" in rejected) null else runCatching { post("player", body, v, null) }.getOrNull()
+        var res = if ("VISIONOS" in rejected) null else runCatching { post("player", body, v) }.getOrNull()
         if (res != null && hasDirectStreams(res)) return res
 
         // Refresh visitor once if bot-checked on anonymous visionOS.
         if (res?.str("playabilityStatus", "status") == "LOGIN_REQUIRED") {
             synchronized(this) { visitor = null }
             val freshV = runCatching { visitor() }.getOrNull()
-            val retry = runCatching { post("player", body, freshV, null) }.getOrNull()
+            val retry = runCatching { post("player", body, freshV) }.getOrNull()
             if (retry != null && hasDirectStreams(retry)) return retry
             if (retry != null) res = retry
         }
-
-        // Signed-in visionOS fallback (e.g. age-restricted or account-only content).
-        if (authedVision != null && "VISIONOS" !in rejected && hasDirectStreams(authedVision)) return authedVision
 
         // Native ANDROID_VR / iOS fallbacks.
         val vr = if ("ANDROID_VR" in rejected) null else runCatching { postAndroidVr(videoId, visitor) }.getOrNull()
@@ -457,21 +326,25 @@ internal class VisionOsClient(private val http: OkHttpClient) {
 
         val ios = if ("IOS" in rejected) null else runCatching { postIos(videoId, visitor) }.getOrNull()
         if (ios != null && hasDirectStreams(ios)) return ios
-        return res ?: authedVision ?: vr ?: ios ?: throw IOException("Unable to load player response for $videoId")
+        return res ?: vr ?: ios ?: throw IOException("Unable to load player response for $videoId")
     }
 
     private companion object {
-        const val ORIGIN = "https://www.youtube.com"
-        const val MUSIC_ORIGIN = "https://music.youtube.com"
         const val VERSION = YtClientIdentity.VISIONOS_VERSION
         const val IOS_VERSION = YtClientIdentity.IOS_VERSION
         const val IOS_UA = YtClientIdentity.IOS_UA
-        const val IOS_MUSIC_VERSION = YtClientIdentity.IOS_MUSIC_VERSION
-        const val IOS_MUSIC_UA = YtClientIdentity.IOS_MUSIC_UA
         const val VR_VERSION = YtClientIdentity.VR_VERSION
         const val VR_UA = YtClientIdentity.VR_UA
         fun currentHl(): String = YtClientIdentity.currentHl()
         fun currentGl(): String = YtClientIdentity.currentGl()
+        /** Status and message of a YouTube error body (never contains request headers or credentials). */
+        fun errorDetail(body: String): String = runCatching {
+            val err = Json.parseToJsonElement(body).jsonObject["error"] as? JsonObject ?: return@runCatching ""
+            val status = err.str("status").orEmpty()
+            val message = err.str("message").orEmpty().take(160)
+            " $status $message".trimEnd()
+        }.getOrDefault("")
+
         fun debugLog(message: () -> String) {
             if (BuildConfig.DEBUG) android.util.Log.i("PulseAudio", message())
         }

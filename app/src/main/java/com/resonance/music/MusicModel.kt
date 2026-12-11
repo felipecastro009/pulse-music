@@ -59,6 +59,8 @@ class MusicModel @JvmOverloads constructor(
 
     private val homePreferences = application.getSharedPreferences("home_preferences", 0)
     internal val homeFeedCache = HomeFeedDiskCache(application)
+    internal val podcastSummaryCache = PodcastSummaryCache(File(application.noBackupFilesDir, "podcast-summaries"))
+    private val failedPodcastSummaries = java.util.concurrent.ConcurrentHashMap.newKeySet<Pair<String, String>>()
     internal val playStats = MonthlyPlayStats(homePreferences)
     internal val podcastStore = PodcastStore(application.getSharedPreferences("podcasts_store", 0))
     private val _podcastsFeed = MutableStateFlow(RemoteHomeFeed())
@@ -260,7 +262,11 @@ class MusicModel @JvmOverloads constructor(
     }
 
     fun clearCaches() {
-        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) { homeFeedCache.clear() }
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            homeFeedCache.clear()
+            podcastSummaryCache.clear()
+            failedPodcastSummaries.clear()
+        }
         ytm?.clearCache()
         synchronized(videoStreamsCache) { videoStreamsCache.clear() }
     }
@@ -834,6 +840,36 @@ class MusicModel @JvmOverloads constructor(
     override fun toggle() = engine.toggle()
     override fun next() = engine.next()
     override fun previous() = engine.previous()
+    internal suspend fun generatePodcastSummary(track: Track, languageTag: String, force: Boolean): AiPodcastSummary? {
+        val apiKey = geminiApiKey() ?: return null
+        val key = track.id to languageTag
+        return viewModelScope.async {
+            podcastSummaryCache.getOrGenerate(track.id, languageTag, force) {
+                if (!force && key in failedPodcastSummaries) return@getOrGenerate null
+                if (android.util.Log.isLoggable("PulseSummary", android.util.Log.DEBUG)) {
+                    android.util.Log.d("PulseSummary", "Gemini summary requested")
+                }
+                val context = withTimeoutOrNull(15_000L) { youtube?.episodeContext(track.id) }
+                val showName = track.record.name.ifBlank { track.artistLabel }
+                GeminiClient.summarizeEpisode(apiKey, track.title, showName, context, languageTag).also {
+                    if (it == null) failedPodcastSummaries.add(key) else failedPodcastSummaries.remove(key)
+                }
+            }
+        }.await()
+    }
+
+    internal fun playPodcastExcerpt(trackId: String, startMs: Long): Boolean {
+        val state = playback.value
+        val duration = transport?.durationMs ?: return false
+        if (!state.hasStarted || !state.track.isPodcast || state.track.id != trackId ||
+            startMs !in 0 until duration ||
+            state.phase !in setOf(PlaybackPhase.Playing, PlaybackPhase.Paused)
+        ) return false
+        seek(startMs / duration.toFloat())
+        if (!state.playing) toggle()
+        return true
+    }
+
     override fun seek(fraction: Float) = engine.seek(fraction)
     override fun shuffle() = engine.shuffle()
     override fun repeat() = engine.repeat()

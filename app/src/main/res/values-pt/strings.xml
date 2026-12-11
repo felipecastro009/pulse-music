@@ -391,4 +391,10 @@
     <string name="search_genre_samba">Samba</string>
     <string name="spotify_import_default_name">Playlist do Spotify</string>
     <string name="about_album">Sobre o álbum</string>
+    <string name="podcast_excerpt_search">Buscar trecho</string>
+    <string name="podcast_excerpt_no_matches">Nenhum trecho encontrado</string>
+    <string name="podcast_excerpt_unavailable">Este trecho está indisponível no momento.</string>
+    <string name="podcast_excerpt_query">Buscar na transcrição</string>
+    <string name="podcast_excerpt_no_transcript">Este episódio não tem uma transcrição com tempos.</string>
+    <string name="podcast_summary_regenerate">Gerar novamente</string>
 </resources>

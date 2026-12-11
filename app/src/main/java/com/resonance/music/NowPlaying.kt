@@ -276,11 +276,11 @@ internal fun Player(
     modifier: Modifier, panelClip: Modifier, progress: Float, sharedArtwork: Boolean, drawBehindTop: Boolean,
     coverBounds: (Rect) -> Unit, titleBounds: (Rect) -> Unit,
     compactTitle: Rect?, expandedTitle: Rect?, movingCover: Rect?,
-    primaryBounds: (Rect) -> Unit, sharedPrimary: Boolean
+    primaryBounds: (Rect) -> Unit, sharedPrimary: Boolean,
+    openEpisodeSummary: () -> Unit, openEpisodeSearch: () -> Unit
 ) {
     val track = playback.track
     var menu by remember { mutableStateOf(false) }
-    var showEpisodeSummary by remember(track.id) { mutableStateOf(false) }
     var showQueue by remember { mutableStateOf(false) }
     var fullscreenVideo by remember(track.id) { mutableStateOf(false) }
     val videoMode by model.videoMode.collectAsStateWithLifecycle()
@@ -452,8 +452,15 @@ internal fun Player(
             } else {
                 Spacer(Modifier.size(48.dp))
             }
-            Box(Modifier.background(colors.elevated, CircleShape)) {
-                Glyph(Icons.Default.MoreVert, stringResource(R.string.more_options), colors.ink) { menu = true }
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (track.isPodcast) {
+                    Box(Modifier.background(colors.elevated, CircleShape)) {
+                        Glyph(Icons.Default.Search, stringResource(R.string.podcast_excerpt_search), colors.ink, openEpisodeSearch)
+                    }
+                }
+                Box(Modifier.background(colors.elevated, CircleShape)) {
+                    Glyph(Icons.Default.MoreVert, stringResource(R.string.more_options), colors.ink) { menu = true }
+                }
             }
         }
         if (fullscreenVideo && videoMode) {
@@ -462,15 +469,6 @@ internal fun Player(
                 playback = playback,
                 colors = colors,
                 onDismiss = { fullscreenVideo = false }
-            )
-        }
-        if (showEpisodeSummary) {
-            EpisodeAiSummarySheet(
-                track = track,
-                model = model,
-                colors = colors,
-                openSettings = { open("settings") },
-                onDismiss = { showEpisodeSummary = false }
             )
         }
         if (menu) {
@@ -486,12 +484,22 @@ internal fun Player(
         }
         BoxWithConstraints(Modifier.weight(1f)) {
             val viewport = maxHeight
-            val room = (viewport - 620.dp).coerceIn(0.dp, 22.dp)
+            val playerDensity = LocalDensity.current
+            // Height of the content at minimum gaps, measured once laid out; the spare room is spread by playerGaps.
+            var contentBasePx by remember { mutableIntStateOf(0) }
+            val gaps = if (contentBasePx == 0) PlayerGaps(PLAYER_COVER_TITLE_MIN, 0.dp)
+                else playerGaps(viewport - PLAYER_TOP_PADDING, with(playerDensity) { contentBasePx.toDp() })
+            val appliedCoverExtraPx by rememberUpdatedState(with(playerDensity) { (gaps.coverTitle - PLAYER_COVER_TITLE_MIN).roundToPx() })
             Column(
                 Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = viewport)
-                    .padding(horizontal = 20.dp, vertical = 8.dp),
+                    .padding(start = 20.dp, end = 20.dp, top = PLAYER_TOP_PADDING),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
+                Spacer(Modifier.height(gaps.top))
+                Column(
+                    Modifier.fillMaxWidth().onSizeChanged { contentBasePx = it.height - appliedCoverExtraPx },
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
                 Spacer(Modifier.height(6.dp))
                 BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                     val artworkSize = minOf(maxWidth * .94f, 356.dp, (viewport - 340.dp).coerceAtLeast(148.dp))
@@ -675,7 +683,7 @@ internal fun Player(
                     }
                     }
                 }
-                Spacer(Modifier.height(14.dp + room * .75f))
+                Spacer(Modifier.height(gaps.coverTitle))
                 Row(
                     Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -759,7 +767,7 @@ internal fun Player(
                             stringResource(if (favorite) R.string.remove_favorite else R.string.add_favorite))
                     }
                 }
-                Spacer(Modifier.height(14.dp + room * .45f))
+                Spacer(Modifier.height(14.dp))
                 val playbackSpeed by model.playbackSpeed.collectAsStateWithLifecycle()
                 val actionBarShape = RoundedCornerShape(22.dp)
                 val actionBarBg = colors.ink.copy(
@@ -777,8 +785,9 @@ internal fun Player(
                         PlaybackAction(
                             StrokeIcons.Sparkle,
                             stringResource(R.string.ai_podcast_summary),
-                            colors.accent
-                        ) { showEpisodeSummary = true }
+                            colors.accent,
+                            onClick = openEpisodeSummary
+                        )
                     } else {
                         PlaybackAction(Icons.Outlined.Lyrics, stringResource(R.string.lyrics), colors.ink) { open("lyrics") }
                     }
@@ -815,11 +824,13 @@ internal fun Player(
                     }
                 }
                 Column(Modifier.fillMaxWidth().then(chromeLayer)) {
-                    Spacer(Modifier.height(8.dp + room * .25f))
+                    Spacer(Modifier.height(8.dp))
                     ExpressiveProgress(model, playback, colors, motionVisible = progress > .28f && !showQueue && !fullscreenVideo)
-                    Spacer(Modifier.height(8.dp + room * .375f))
+                    Spacer(Modifier.height(8.dp))
                     PlayerControls(model, playback.playing, colors, primaryBounds, sharedPrimary, progress, isPodcast = track.isPodcast)
                 }
+                }
+                Spacer(Modifier.height(PLAYER_BOTTOM_GAP))
             }
         }
     }
@@ -1029,6 +1040,24 @@ private fun SidePlaybackButton(width: Dp, height: Dp, previous: Boolean, colors:
     }
 }
 
+internal val PLAYER_COVER_TITLE_MIN = 14.dp
+internal val PLAYER_COVER_TITLE_MAX = 48.dp
+internal val PLAYER_TOP_PADDING = 8.dp
+internal val PLAYER_BOTTOM_GAP = 24.dp
+
+internal data class PlayerGaps(val coverTitle: Dp, val top: Dp)
+
+/**
+ * Spreads the spare vertical room of the maximized player. [content] is the content height with the cover-title gap at
+ * its minimum; the bottom gap is fixed. The cover-title gap takes 40% of the spare room up to the maximum and the rest
+ * goes above the cover; without spare room the minimum gap is returned and nothing is added above.
+ */
+internal fun playerGaps(viewport: Dp, content: Dp): PlayerGaps {
+    val spare = (viewport - content - PLAYER_BOTTOM_GAP).coerceAtLeast(0.dp)
+    val extra = minOf(spare * .4f, PLAYER_COVER_TITLE_MAX - PLAYER_COVER_TITLE_MIN)
+    return PlayerGaps(PLAYER_COVER_TITLE_MIN + extra, spare - extra)
+}
+
 @Composable
 internal fun ExpressiveProgress(
     model: MusicModel, playback: Playback, colors: Tones, compact: Boolean = false, motionVisible: Boolean = true,
@@ -1104,8 +1133,9 @@ internal fun ExpressiveProgress(
                         strokeWidth = segmentThickness, cap = StrokeCap.Round, pathEffect = remainingDash
                     )
                     if (progressX > 0) {
-                        val waveHeight = (if (compact) 2.15.dp else 4.9.dp).toPx() * amplitude
-                        val waveLength = minOf((if (compact) 28.dp else 36.dp).toPx(), progressX * 1.5f)
+                        val waveLength = (if (compact) 28.dp else 36.dp).toPx()
+                        // The wave grows with the played width and is flat until one period is reached, so a few pixels of progress never draw a spike.
+                        val waveHeight = (if (compact) 2.15.dp else 4.9.dp).toPx() * amplitude * (progressX / waveLength).coerceAtMost(1f)
                         val taperDistance = minOf(9.dp.toPx(), progressX * .36f)
                         path.rewind()
                         path.moveTo(x(0f), mid)

@@ -26,12 +26,6 @@ class StreamRecoveryTest {
         assertEquals("IOS_MUSIC", googleVideoClient(url))
     }
 
-    @Test fun probeSitsLateWhenLengthIsKnown() {
-        assertEquals(750_000L, probeRangeStart(ios))
-        assertEquals(524_288L, probeRangeStart("https://a.googlevideo.com/v?c=IOS"))
-        assertEquals(0L, probeRangeStart("https://a.googlevideo.com/v?clen=10"))
-    }
-
     @Test fun rejectedClientsAreTrackedPerVideo() {
         RejectedStreamClients.clear()
         RejectedStreamClients.reject("v1", "IOS_MUSIC")

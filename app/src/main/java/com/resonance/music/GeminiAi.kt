@@ -25,12 +25,14 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,7 +45,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -133,6 +137,7 @@ internal class GeminiKeyStore(dir: File) {
     }
 }
 
+@Serializable
 internal data class AiPodcastSummary(
     val headline: String = "",
     val overview: String = "",
@@ -550,24 +555,42 @@ internal fun EpisodeAiSummarySheet(
     val hasKey by model.geminiConfigured.collectAsStateWithLifecycle()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val sheetSurface = lerp(colors.surface, colors.container, .42f)
+    val scope = rememberCoroutineScope()
+    var reading by remember(track.id, langTag) { mutableStateOf(true) }
+    var generating by remember(track.id, langTag) { mutableStateOf(false) }
+    var summary by remember(track.id, langTag) { mutableStateOf<AiPodcastSummary?>(null) }
+    var failed by remember(track.id, langTag) { mutableStateOf(false) }
 
-    var loading by remember(track.id) { mutableStateOf(hasKey) }
-    var summary by remember(track.id) { mutableStateOf<AiPodcastSummary?>(null) }
-    var failed by remember(track.id) { mutableStateOf(false) }
-
-    LaunchedEffect(track.id, hasKey) {
-        if (!hasKey) return@LaunchedEffect
-        val apiKey = model.geminiApiKey() ?: return@LaunchedEffect
-        loading = true
-        failed = false
-        val context = kotlinx.coroutines.withTimeoutOrNull(15_000L) {
-            model.youtube?.episodeContext(track.id)
+    LaunchedEffect(track.id, langTag, hasKey) {
+        summary = model.podcastSummaryCache.read(track.id, langTag)
+        if (android.util.Log.isLoggable("PulseSummary", android.util.Log.DEBUG)) {
+            android.util.Log.d("PulseSummary", if (summary == null) "Summary cache miss" else "Summary cache hit")
         }
-        val showName = track.record.name.ifBlank { track.artistLabel }
-        val res = GeminiClient.summarizeEpisode(apiKey, track.title, showName, context, langTag)
-        summary = res
-        failed = res == null
-        loading = false
+        reading = false
+        if (summary == null && hasKey) {
+            generating = true
+            failed = false
+            try {
+                summary = model.generatePodcastSummary(track, langTag, force = false)
+                failed = summary == null
+            } finally {
+                generating = false
+            }
+        }
+    }
+
+    fun regenerate() {
+        if (generating) return
+        generating = true
+        failed = false
+        scope.launch {
+            try {
+                val generated = model.generatePodcastSummary(track, langTag, force = true)
+                if (generated != null) summary = generated else failed = true
+            } finally {
+                generating = false
+            }
+        }
     }
 
     ModalBottomSheet(
@@ -612,34 +635,31 @@ internal fun EpisodeAiSummarySheet(
                 }
             }
 
-            if (!hasKey) {
-                Text(
-                    stringResource(R.string.ai_setup_prompt),
-                    color = colors.ink.copy(alpha = .85f),
-                    style = MaterialTheme.typography.bodyMedium
-                )
-                Button(
-                    onClick = { onDismiss(); openSettings() },
-                    colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
-                ) {
-                    Text(stringResource(R.string.ai_open_settings))
-                }
-            } else if (loading) {
+            if (failed) {
+                Text(stringResource(R.string.ai_error_generic), style = MaterialTheme.typography.bodyMedium)
+            }
+            val savedSummary = summary
+            if (reading || generating && savedSummary == null) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     ShimmerBox(Modifier.fillMaxWidth().height(16.dp), colors, RoundedCornerShape(8.dp))
-                    ShimmerBox(Modifier.fillMaxWidth(.85f).height(14.dp), colors, RoundedCornerShape(7.dp))
-                    ShimmerBox(Modifier.fillMaxWidth(.70f).height(14.dp), colors, RoundedCornerShape(7.dp))
+                    ShimmerBox(Modifier.fillMaxWidth(.85f).height(14.dp), colors, RoundedCornerShape(8.dp))
                 }
-            } else if (failed || summary == null) {
-                val detail = GeminiClient.lastError
-                Text(
-                    if (!detail.isNullOrBlank()) "${stringResource(R.string.ai_error_generic)} ($detail)"
-                    else stringResource(R.string.ai_error_generic),
-                    color = colors.ink.copy(alpha = .76f),
-                    style = MaterialTheme.typography.bodyMedium
-                )
+            } else if (savedSummary == null) {
+                if (!hasKey) {
+                    Text(stringResource(R.string.ai_setup_prompt), style = MaterialTheme.typography.bodyMedium)
+                    Button(
+                        onClick = { onDismiss(); openSettings() },
+                        colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
+                    ) {
+                        Text(stringResource(R.string.ai_open_settings))
+                    }
+                } else if (failed) {
+                    TextButton(onClick = ::regenerate) {
+                        Text(stringResource(R.string.podcast_summary_regenerate))
+                    }
+                }
             } else {
-                val s = summary!!
+                val s = savedSummary
                 if (s.vibe.isNotBlank()) {
                     Box(
                         Modifier.clip(RoundedCornerShape(RadiusTokens.pill))
@@ -702,6 +722,11 @@ internal fun EpisodeAiSummarySheet(
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.Medium
                         )
+                    }
+                }
+                if (hasKey) {
+                    TextButton(onClick = ::regenerate, enabled = !generating) {
+                        Text(stringResource(R.string.podcast_summary_regenerate))
                     }
                 }
             }
