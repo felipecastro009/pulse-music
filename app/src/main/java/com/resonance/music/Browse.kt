@@ -1949,13 +1949,6 @@ internal fun TrackMenu(
     }
 }
 
-private enum class SearchFilter(@param:StringRes val label: Int) {
-    All(R.string.filter_all), Tracks(R.string.songs), Albums(R.string.albums), Artists(R.string.artists),
-    Playlists(R.string.playlists);
-
-    fun includes(category: SearchFilter) = this == All || this == category
-}
-
 @Composable
 internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, open: (String) -> Unit) {
     val accent = LocalScreenAccent.current
@@ -1963,7 +1956,7 @@ internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, o
         Icons.Default.NorthEast else Icons.Default.NorthWest
     var input by rememberSaveable { mutableStateOf("") }
     var query by rememberSaveable { mutableStateOf("") }
-    var filter by rememberSaveable { mutableStateOf(SearchFilter.All) }
+    var filter by rememberSaveable { mutableStateOf(SearchScope.All) }
     var focus by remember { mutableStateOf(false) }
     val focusManager = LocalFocusManager.current
     BackHandler(enabled = focus || input.isNotBlank()) {
@@ -1998,7 +1991,7 @@ internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, o
     }
     LaunchedEffect(input) {
         if (input.isNotBlank()) delay(280L)
-        else filter = SearchFilter.All
+        else filter = SearchScope.All
         query = input.trim()
     }
     // Debug pilot: MusicBrainz answers Buscar; null while loading, Fallback when offline, 429/503 or not configured.
@@ -2072,13 +2065,21 @@ internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, o
             ytmLoading = false
         }
     }
+    // Podcast shows come from searchPodcasts, queried only while the Podcasts or Episodes chip is active; null while loading.
+    var podcastSearch by remember(query) { mutableStateOf<List<Record>?>(null) }
+    LaunchedEffect(query, filter.usesPodcastSearch) {
+        val youtube = model.youtube
+        if (query.isBlank() || !filter.usesPodcastSearch || youtube == null) return@LaunchedEffect
+        if (podcastSearch == null) podcastSearch = youtube.searchPodcasts(query)
+    }
+    val podcastLoading = filter.usesPodcastSearch && model.youtube != null && podcastSearch == null
     var retryRemote by remember { mutableIntStateOf(0) }
     val geminiConfigured by model.geminiConfigured.collectAsStateWithLifecycle()
     val aiSearchScope = rememberCoroutineScope()
     val aiLangTag = androidx.compose.ui.platform.LocalConfiguration.current.locales[0].toLanguageTag()
     var aiSearchTracks by remember(query) { mutableStateOf<List<Track>>(emptyList()) }
     var aiSearchLoading by remember(query) { mutableStateOf(false) }
-    val artistFilter = filter == SearchFilter.Artists
+    val artistFilter = filter == SearchScope.Artists
     LaunchedEffect(query, artistFilter, retryRemote) {
         remote = null
         val source = model.remote ?: return@LaunchedEffect
@@ -2116,10 +2117,11 @@ internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, o
                         )
                     }
                 }
-                val tracksShown = if (filter.includes(SearchFilter.Tracks)) found.tracks else emptyList()
-                val albumsShown = if (filter.includes(SearchFilter.Albums)) found.collections.filter { it.id != "mostarda" } else emptyList()
-                val playlistsShown = if (filter.includes(SearchFilter.Playlists)) found.collections.filter { it.id == "mostarda" } else emptyList()
-                val artistsShown = if (filter.includes(SearchFilter.Artists)) found.artists else emptyList()
+                val tracksShown = tracksForScope(found.tracks, filter)
+                val podcastsShown = podcastShowsForScope(filter, podcastShowsFrom(found.tracks), podcastSearch.orEmpty(), tracksShown.isNotEmpty())
+                val albumsShown = if (filter.includes(SearchScope.Albums)) found.collections.filter { it.id != "mostarda" } else emptyList()
+                val playlistsShown = if (filter.includes(SearchScope.Playlists)) found.collections.filter { it.id == "mostarda" } else emptyList()
+                val artistsShown = if (filter.includes(SearchScope.Artists)) found.artists else emptyList()
                 val sectionTracks = tracksShown.isNotEmpty()
                 val onOpen: (String) -> Unit = { route ->
                     model.rememberSearch(query)
@@ -2130,9 +2132,9 @@ internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, o
                 LazyColumn(Modifier.fillMaxSize().scrollAwareContinuity(list, elevatedHeader = header),
                     state = list, contentPadding = edge.padding(top = edge.top + header + 4.dp, bottom = edge.bottom + 28.dp)) {
                     item("filtros de busca") {
-                        val labels = SearchFilter.entries.map { stringResource(it.label) }
+                        val labels = SearchScope.entries.map { stringResource(it.label) }
                         Filters(labels, labels[filter.ordinal]) { label ->
-                            filter = SearchFilter.entries[labels.indexOf(label)]
+                            filter = SearchScope.entries[labels.indexOf(label)]
                         }
                     }
                     if (focus && liveSuggestions.isNotEmpty()) {
@@ -2255,19 +2257,16 @@ internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, o
                             ) { Text(suggestion, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                         }
                     }
-                    if (!ytmLoading && (real != null || simulated) && !sectionTracks && albumsShown.isEmpty() && playlistsShown.isEmpty() && artistsShown.isEmpty()) {
-                        if (filter != SearchFilter.Playlists || model.youtube == null ||
+                    if (!ytmLoading && !podcastLoading && (real != null || simulated) && !sectionTracks && albumsShown.isEmpty() && playlistsShown.isEmpty() && artistsShown.isEmpty() && podcastsShown.isEmpty()) {
+                        if (filter != SearchScope.Playlists || model.youtube == null ||
                             remotePlaylists == CatalogResult.Empty) item {
                             ContentNotice(stringResource(R.string.no_results), stringResource(R.string.search_hint))
                         }
                     }
-                    val exactArtist = if (model.realPlayback && filter == SearchFilter.All && !ytmLoading) {
-                        ytmArtists.firstOrNull {
-                            sameMusicCredit(it.artist, query) || it.artist.startsWith(query.trim(), ignoreCase = true)
-                        }
-                    } else null
-                    if (model.realPlayback && filter == SearchFilter.All && !ytmLoading) {
-                        val topSong = ytmTracks.firstOrNull()
+                    val best = if (model.realPlayback && filter == SearchScope.All && !ytmLoading) bestResult(query, ytmArtists, ytmTracks) else null
+                    val exactArtist = (best as? BestResult.OfArtist)?.artist
+                    if (model.realPlayback && filter == SearchScope.All && !ytmLoading) {
+                        val topSong = (best as? BestResult.OfTrack)?.track
                         if (exactArtist != null) item("top-result-artist") {
                             val topTones = tones(exactArtist.takeIf { it.artworkUrl != null })
                             val interaction = remember { MutableInteractionSource() }
@@ -2329,9 +2328,9 @@ internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, o
                             }
                         }
                     }
-                    val featuredTopSongId = if (model.realPlayback && filter == SearchFilter.All && !ytmLoading && exactArtist == null) ytmTracks.firstOrNull()?.id else null
+                    val featuredTopSongId = (best as? BestResult.OfTrack)?.track?.id
                     val listedTracks = if (featuredTopSongId != null) tracksShown.filterNot { it.id == featuredTopSongId } else tracksShown
-                    if (listedTracks.isNotEmpty()) item { SectionTitle(stringResource(R.string.songs)) }
+                    if (listedTracks.isNotEmpty()) item { SectionTitle(stringResource(if (filter == SearchScope.Episodes) R.string.podcasts_episodes else R.string.songs)) }
                     items(listedTracks, key = { "faixa-${it.id}" }) { track ->
                         val active = playback.hasStarted && playback.track.id == track.id
                         val isDownloaded = track.id in downloaded
@@ -2340,6 +2339,7 @@ internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, o
                             SearchTrackItem(track, active, playback.playing, isDownloaded, rowTones, onClick = {
                                 model.rememberSearch(query)
                                 if (active) model.toggle()
+                                else if (track.isPodcast) model.playPodcastEpisode(listedTracks.filter { it.isPodcast }, track)
                                 else model.play(if (track.id.startsWith(YTM_PREFIX)) ytmTracks else model.catalog.tracksFor(track.record), track)
                                 focusManager.clearFocus()
                             }) { TrackMenu(track, model, saved, Neutral, open, isDownloaded) }
@@ -2364,6 +2364,21 @@ internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, o
                                 stringResource(R.string.artist), record.artist)
                             else -> RecordRow(record, "artist/${record.id}", onOpen, stringResource(R.string.artist_with, record.genre), record.artist)
                         }
+                    }
+                    if (podcastLoading && podcastsShown.isEmpty() && (filter == SearchScope.Podcasts || !sectionTracks)) item("carregando podcasts") {
+                        Column(
+                            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            repeat(3) {
+                                ShimmerBox(Modifier.fillMaxWidth().height(56.dp), Neutral, RoundedCornerShape(14.dp))
+                            }
+                        }
+                    }
+                    if (podcastsShown.isNotEmpty()) item { SectionTitle(stringResource(R.string.nav_podcasts)) }
+                    items(podcastsShown, key = { "podcast-${it.id}" }) { record ->
+                        RecordRow(record, "ytm-podcast/${record.id}", { model.remoteRecords[record.id] = record; onOpen(it) },
+                            record.artist.ifBlank { stringResource(R.string.nav_podcasts) })
                     }
                     if (real != null && (real.releasesNext != null || real.artistsNext != null)) item("carregar mais") {
                         LaunchedEffect(real.releasesNext, real.artistsNext, loadingMore) {
@@ -2394,7 +2409,7 @@ internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, o
                             )
                         }
                     }
-                    if ((filter == SearchFilter.Playlists || filter == SearchFilter.All) && model.youtube != null) {
+                    if ((filter == SearchScope.Playlists || filter == SearchScope.All) && model.youtube != null) {
                         val remoteItems = (remotePlaylists as? CatalogResult.Success)?.items.orEmpty()
                         when {
                             remoteItems.isNotEmpty() -> {
@@ -2406,7 +2421,7 @@ internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, o
                                     }, record.artist)
                                 }
                             }
-                            remotePlaylists == null && filter == SearchFilter.Playlists -> item {
+                            remotePlaylists == null && filter == SearchScope.Playlists -> item {
                                 Column(
                                     Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
                                     verticalArrangement = Arrangement.spacedBy(10.dp)
