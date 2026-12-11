@@ -324,6 +324,7 @@ internal fun AlbumTrackItem(
 internal fun PlaylistTrackItem(
     track: Track, position: Int, active: Boolean, playing: Boolean, downloaded: Boolean,
     selection: Boolean?, colors: Tones, onClick: () -> Unit, downloadProgress: Float? = null,
+    handle: (@Composable () -> Unit)? = null,
     menu: @Composable () -> Unit
 ) {
     TrackSurface(track, colors, active, playing, 70.dp, onClick, selection) {
@@ -332,7 +333,10 @@ internal fun PlaylistTrackItem(
         TrackLabel(track, colors, Modifier.weight(1f).padding(horizontal = 9.dp), active)
         TrackDownloadBadge(downloaded, colors, downloadProgress)
         TrackDuration(track.durationLabel.takeIf { track.seconds > 0 }.orEmpty(), colors)
-        if (selection == null) menu()
+        if (selection == null) {
+            menu()
+            handle?.invoke()
+        }
     }
 }
 

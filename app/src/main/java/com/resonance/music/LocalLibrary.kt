@@ -76,6 +76,16 @@ internal abstract class LibraryDao {
     @Query("DELETE FROM playlist_entries WHERE id = :entryId AND playlistId = :playlistId")
     abstract suspend fun removeEntry(playlistId: Long, entryId: Long)
 
+    @Query("DELETE FROM playlist_entries WHERE playlistId = :playlistId")
+    abstract suspend fun clearEntries(playlistId: Long)
+
+    /** Persists a new order: the entries are re-inserted so the `ORDER BY id` of [entries] follows [ordered]. */
+    @Transaction
+    open suspend fun reorderEntries(playlistId: Long, ordered: List<LocalPlaylistEntry>) {
+        clearEntries(playlistId)
+        ordered.forEach { addEntry(it.copy(id = 0, playlistId = playlistId)) }
+    }
+
     @Transaction
     open suspend fun createPlaylistWithTrack(name: String, snapshot: String) {
         val id = insertPlaylist(LocalPlaylist(name = name))

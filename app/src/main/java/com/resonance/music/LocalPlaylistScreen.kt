@@ -5,7 +5,20 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material.icons.filled.DragIndicator
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.zIndex
+import androidx.compose.animation.core.animateFloatAsState
+import kotlin.math.roundToInt
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Pause
@@ -125,9 +138,14 @@ internal fun LocalPlaylistScreen(
     val downloaded by model.downloaded.collectAsStateWithLifecycle()
     val downloading by model.downloadingProgress.collectAsStateWithLifecycle()
     val stored by remember(id) { model.playlistEntries(id) }.collectAsStateWithLifecycle(initialValue = emptyList())
-    val entries = remember(stored) {
-        stored.map { TrackEntry("playlist:${it.id}", libraryTrack(it.snapshot)) }
+    // Order shown while dragging or right after a move; resets to the stored order once the store re-emits.
+    var pendingOrder by remember(stored) { mutableStateOf<List<LocalPlaylistEntry>?>(null) }
+    val shown = pendingOrder ?: stored
+    val latestStored by rememberUpdatedState(stored)
+    val entries = remember(shown) {
+        shown.map { TrackEntry("playlist:${it.id}", libraryTrack(it.snapshot)) }
     }
+    val hapticView = LocalView.current
     val title = playlists.firstOrNull { it.id == id }?.name ?: stringResource(R.string.playlists)
     val artwork = entries.firstOrNull { it.track.record.artworkUrl != null }?.track
     val currentId = activeEntryId(entries, playback)
@@ -147,12 +165,60 @@ internal fun LocalPlaylistScreen(
             else item { ContentNotice(stringResource(R.string.playlist_empty_title), stringResource(R.string.playlist_empty_hint), colors = colors) }
             itemsIndexed(entries, key = { _, entry -> entry.id }) { index, entry ->
                 val active = entry.id == currentId
+                val currentIndex by rememberUpdatedState(index)
+                val lastIndex by rememberUpdatedState(shown.lastIndex)
+                var distance by remember { mutableFloatStateOf(0f) }
+                var rowHeight by remember { mutableIntStateOf(0) }
+                var raised by remember { mutableStateOf(false) }
+                val reorderLabel = stringResource(R.string.reorder_item, entry.track.title)
+                val moveUpLabel = stringResource(R.string.move_up)
+                val moveDownLabel = stringResource(R.string.move_down)
+                val settle by animateFloatAsState(distance, MotionSystem.spatial(), label = "ordem da playlist")
+                fun reorder(from: Int, to: Int, persist: Boolean) {
+                    val moved = (pendingOrder ?: latestStored).moved(from, to)
+                    pendingOrder = moved
+                    if (persist) model.reorderPlaylist(id, moved)
+                    hapticView.playerSegmentTick()
+                }
+                Box(Modifier.animateItem(placementSpec = if (raised) null else MotionSystem.spatial())
+                    .zIndex(if (raised) 1f else 0f)
+                    .offset { IntOffset(0, (if (raised) distance else settle).roundToInt()) }
+                    .fillMaxWidth().onSizeChanged { rowHeight = it.height }
+                    .background(if (raised) colors.selected else Color.Transparent)) {
                 PlaylistTrackItem(entry.track, index + 1, active, playback.playing, entry.track.id in downloaded, null, colors,
                     { if (active) model.toggle() else model.playEntries(entries, entry.id) },
-                    downloadProgress = downloading[entry.track.id]) {
+                    downloadProgress = downloading[entry.track.id],
+                    handle = if (entries.size < 2) null else {
+                        {
+                            Box(
+                                Modifier.size(width = 40.dp, height = 48.dp).pointerInput(entry.id) {
+                                    var dragIndex = 0
+                                    detectVerticalDragGestures(
+                                        onDragStart = { dragIndex = currentIndex; distance = 0f; raised = true },
+                                        onDragCancel = { raised = false; distance = 0f; pendingOrder?.let { model.reorderPlaylist(id, it) } },
+                                        onDragEnd = { raised = false; distance = 0f; pendingOrder?.let { model.reorderPlaylist(id, it) } }
+                                    ) { change, amount ->
+                                        change.consume()
+                                        val step = dragReorderStep(distance + amount, rowHeight, dragIndex, 0, lastIndex)
+                                        if (step.index != dragIndex) {
+                                            reorder(dragIndex, step.index, persist = false)
+                                            dragIndex = step.index
+                                        }
+                                        distance = step.distance
+                                    }
+                                }.semantics {
+                                    contentDescription = reorderLabel
+                                    customActions = listOfNotNull(
+                                        if (index > 0) CustomAccessibilityAction(moveUpLabel) { reorder(index, index - 1, persist = true); true } else null,
+                                        if (index < shown.lastIndex) CustomAccessibilityAction(moveDownLabel) { reorder(index, index + 1, persist = true); true } else null
+                                    )
+                                }, contentAlignment = Alignment.Center
+                            ) { Icon(Icons.Default.DragIndicator, null, Modifier.size(20.dp), tint = colors.ink.copy(alpha = .6f)) }
+                        }
+                    }) {
                     TrackMenu(entry.track, model, saved, colors, open, onRemoveFromPlaylist = {
                         val removedTrack = entry.track
-                        model.removePlaylistEntry(id, stored[index].id)
+                        model.removePlaylistEntry(id, shown[index].id)
                         scope.launch {
                             snackbarHostState.currentSnackbarData?.dismiss()
                             val res = snackbarHostState.showSnackbar(
@@ -165,6 +231,7 @@ internal fun LocalPlaylistScreen(
                             }
                         }
                     })
+                }
                 }
             }
         }

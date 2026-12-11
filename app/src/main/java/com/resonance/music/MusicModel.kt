@@ -1006,6 +1006,10 @@ class MusicModel @JvmOverloads constructor(
         return SpotifyImportResult(playlistName = payload.name, matchedCount = matched.size, totalCount = total)
     }
 
+    internal fun reorderPlaylist(playlistId: Long, ordered: List<LocalPlaylistEntry>) {
+        viewModelScope.launch { library.reorderEntries(playlistId, ordered) }
+    }
+
     fun removePlaylistEntry(playlistId: Long, entryId: Long) {
         viewModelScope.launch { library.removeEntry(playlistId, entryId) }
     }
