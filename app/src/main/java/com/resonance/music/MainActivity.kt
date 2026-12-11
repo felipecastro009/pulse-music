@@ -1238,7 +1238,7 @@ internal fun FloatingNavigation(
     val density = LocalDensity.current
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val labels = tabs.map { stringResource(it) }
-    val labelStyle = MaterialTheme.typography.labelSmall
+    val labelStyle = MaterialTheme.typography.labelSmall.capFontScale()
     val measurer = rememberTextMeasurer()
     val labelWidths = labels.map { label ->
         val width = measurer.measure(AnnotatedString(label), labelStyle.copy(fontWeight = FontWeight.SemiBold),
@@ -1306,12 +1306,13 @@ internal fun FloatingNavigation(
                     Modifier.offset { IntOffset((pillOffsetPx + inset.toPx()).roundToInt(), 0) }
                         .width(animatedWidth - inset * 2).fillMaxHeight().padding(vertical = 2.dp)
                         .background(selection, RoundedCornerShape(RadiusTokens.recap))
+                        .then(if (isHighContrast) Modifier.border(1.5.dp, ink, RoundedCornerShape(RadiusTokens.recap)) else Modifier)
                 )
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 labels.forEachIndexed { index, label ->
                     val isSelected = index == activeIndex
-                    val tint = if (isSelected) selectedInk else ink.copy(alpha = .74f)
+                    val tint = if (isSelected) selectedInk else ink.copy(alpha = if (isHighContrast) 1f else .74f)
                     val target = Modifier.weight(widths[index].value).heightIn(min = FloatingTokens.navigationHeight).clip(RoundedCornerShape(RadiusTokens.recap))
                         .selectable(index == selected, enabled = enabled, role = Role.Tab, onClick = {
                             if (index != selected) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)

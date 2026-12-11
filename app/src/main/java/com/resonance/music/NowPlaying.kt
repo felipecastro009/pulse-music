@@ -77,6 +77,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -145,6 +146,8 @@ internal fun MiniPlayer(
     primaryBounds: (Rect) -> Unit, sharedPrimary: Boolean
 ) {
     val track = playback.track
+    val miniTitleStyle = MaterialTheme.typography.titleMedium.capFontScale()
+    val miniArtistStyle = MaterialTheme.typography.bodySmall.capFontScale()
     val continuity = LocalSurfaceContinuity.current
     val glass = continuity.floatingGlass && miniLabelsLegible(colors, continuity.miniOpacity)
     val opacity = (1f - progress * 4f).coerceIn(0f, 1f)
@@ -229,14 +232,14 @@ internal fun MiniPlayer(
                 Column(Modifier.weight(1f).padding(start = 12.dp, end = 6.dp)
                     .onGloballyPositioned { titleBounds(it.resonanceBounds()) }) {
                     Text(track.title, color = colors.ink, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        style = miniTitleStyle, fontWeight = FontWeight.SemiBold)
                     Text(
                         when {
                             playback.phase == PlaybackPhase.Failed -> stringResource(R.string.state_unavailable)
                             model.realPlayback -> displayArtist(track)
                             else -> stringResource(R.string.simulation_suffix, displayArtist(track))
                         }, color = lerp(colors.ink, colors.container, .12f),
-                        style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        style = miniArtistStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
             Row(Modifier.clip(CircleShape).background(FloatingTokens.orbitalSurface(colors))
@@ -1063,7 +1066,6 @@ internal fun ExpressiveProgress(
     model: MusicModel, playback: Playback, colors: Tones, compact: Boolean = false, motionVisible: Boolean = true,
     queue: Boolean = false
 ) {
-    val haptics = LocalHapticFeedback.current
     val fraction = model.progress.collectAsStateWithLifecycle()
     val realSeconds by model.realDurationSeconds.collectAsStateWithLifecycle()
     val effectiveSeconds = if (realSeconds > 0) realSeconds else playback.track.seconds
@@ -1094,6 +1096,12 @@ internal fun ExpressiveProgress(
         derivedStateOf { if (dragging) slider.value else fraction.value }
     }
     val progressLabel = stringResource(R.string.track_progress)
+    val progressStateFormat = stringResource(R.string.player_progress_state)
+    val hapticView = LocalView.current
+    val isPodcast = playback.track.isPodcast
+    val seekStep = accessibilitySeekStep(isPodcast)
+    val seekBackLabel = stringResource(if (isPodcast) R.string.skip_back_30 else R.string.skip_back_10)
+    val seekForwardLabel = stringResource(if (isPodcast) R.string.skip_forward_30 else R.string.skip_forward_10)
     LaunchedEffect(slider, fraction) {
         snapshotFlow { fraction.value }.collect { if (!dragging) slider.value = it }
     }
@@ -1105,19 +1113,29 @@ internal fun ExpressiveProgress(
         Slider(
             state = slider,
             onValueChange = {
+                if (!dragging) hapticView.playerSegmentTick()
                 dragging = true
                 slider.value = it
             },
             onValueChangeFinished = {
                 dragging = false
                 model.seek(slider.value)
-                haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
             },
             // 48dp touch target in both sizes. The M3 Slider sizes itself to max(track, thumb) and ignores the
             // outer height, so the track canvas is 48dp tall; the drawing stays on its vertical center.
             modifier = Modifier.fillMaxWidth().requiredHeight(48.dp)
                 .then(if (compact) Modifier.testTag("mini-progress") else Modifier)
-                .semantics { contentDescription = progressLabel },
+                .semantics {
+                    contentDescription = progressLabel
+                    progressBarRangeInfo = ProgressBarRangeInfo(displayFraction.value.coerceIn(0f, 1f), 0f..1f)
+                    progressStateDescription(displayFraction.value, effectiveSeconds) { elapsed, total ->
+                        String.format(progressStateFormat, elapsed, total)
+                    }?.let { stateDescription = it }
+                    customActions = listOf(
+                        CustomAccessibilityAction(seekBackLabel) { model.seekBySeconds(-seekStep); true },
+                        CustomAccessibilityAction(seekForwardLabel) { model.seekBySeconds(seekStep); true }
+                    )
+                },
             thumb = { Box(Modifier.size(if (compact) 7.dp else 12.dp).background(colors.accent, CircleShape)) },
             track = { state ->
                 Canvas(Modifier.fillMaxWidth().height(48.dp)) {

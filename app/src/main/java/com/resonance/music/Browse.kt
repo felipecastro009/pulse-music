@@ -213,7 +213,7 @@ internal fun Home(open: (String) -> Unit, play: (Record) -> Unit,
                         .graphicsLayer { rotationZ = -90f },
                     color = effectiveAmbient,
                     style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                    fontSize = 9.sp,
+                    fontSize = 11.sp,
                     fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
                     letterSpacing = 1.6.sp,
                     maxLines = 1,
@@ -1421,7 +1421,7 @@ private fun BitChordQuickGrid(
                                 badgeLabel,
                                 color = if (active || (colIndex == 0 && rowIndex == 0)) accent else NeutralMuted,
                                 style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                                fontSize = 10.sp,
+                                fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 letterSpacing = 0.8.sp,
                                 maxLines = 1
@@ -1508,7 +1508,7 @@ private fun BitChordFeaturedHero(
                 "★ ${stringResource(R.string.home_featured_eyebrow).uppercase()}",
                 color = Color.White.copy(alpha = .94f),
                 style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                fontSize = 10.sp,
+                fontSize = 11.sp,
                 fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
                 letterSpacing = 1.1.sp
             )
@@ -1721,7 +1721,7 @@ internal fun StationHeroArtwork(
                 stringResource(R.string.station_badge),
                 color = Color.White.copy(alpha = .92f),
                 style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                fontSize = 10.sp,
+                fontSize = 11.sp,
                 fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
                 letterSpacing = 1.sp
             )

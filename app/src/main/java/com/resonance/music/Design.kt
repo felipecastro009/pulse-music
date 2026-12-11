@@ -163,9 +163,34 @@ internal val NeutralMutedDark = Color(0xFFBDC3CE)
 internal val NeutralMutedLight = Color(0xFF5D5850)
 
 internal var isAppLightTheme by mutableStateOf(false)
-internal val Neutral get() = if (isAppLightTheme) NeutralLight else NeutralDark
+
+/** True while the system asks for more contrast (see [systemWantsMoreContrast]); set by [ResonanceTheme]. */
+internal var isHighContrast by mutableStateOf(false)
+
+internal const val AaContrast = 4.5f
+internal const val AaaContrast = 7f
+
+/** Contrast the accent guard asks for: AA normally, AAA when the system asks for more contrast. */
+internal fun accentGuard(highContrast: Boolean = isHighContrast): Float = if (highContrast) AaaContrast else AaContrast
+
+/** Pure black or white, whichever contrasts more with [background]. */
+internal fun fullContrastInk(background: Color): Color = if (background.luminance() > .179f) Color.Black else Color.White
+
+/** Neutral tones with full-contrast ink and an accent that keeps 7:1 on its surface and container. */
+internal fun highContrastTones(base: Tones): Tones {
+    val accent = accentLadder(base.accent, fullContrastInk(base.surface), listOf(base.surface, base.container), AaaContrast)
+    return base.copy(ink = fullContrastInk(base.surface), accent = accent, onAccent = fullContrastInk(accent))
+}
+
+private val NeutralDarkHighContrast = highContrastTones(NeutralDark)
+private val NeutralLightHighContrast = highContrastTones(NeutralLight)
+
+internal val Neutral get() = when {
+    isAppLightTheme -> if (isHighContrast) NeutralLightHighContrast else NeutralLight
+    else -> if (isHighContrast) NeutralDarkHighContrast else NeutralDark
+}
 internal val NeutralSelection get() = if (isAppLightTheme) NeutralSelectionLight else NeutralSelectionDark
-internal val NeutralMuted get() = if (isAppLightTheme) NeutralMutedLight else NeutralMutedDark
+internal val NeutralMuted get() = if (isHighContrast) Neutral.ink else if (isAppLightTheme) NeutralMutedLight else NeutralMutedDark
 
 internal object DetailTokens {
     val editorialLabelGap = 12.dp
@@ -252,13 +277,14 @@ internal object FloatingTokens {
         val dark = surface.luminance() < .25f
         val ink = if (dark) graphiteInk else readableOn(surface)
         val rawAccent = music?.accent ?: ink
-        val contextualAccent = if (contrast(rawAccent, surface) >= 4.5f) rawAccent
+        val guard = accentGuard()
+        val contextualAccent = if (contrast(rawAccent, surface) >= guard) rawAccent
             else lerp(music?.container ?: surface, ink, .70f)
         val musicalAccent = lerp(ink, contextualAccent, presence)
         val idleSelection = if (dark) graphiteSelected else lerp(surface, ink, .14f)
         val selection = lerp(idleSelection, lerp(surface, musicalAccent, .15f), presence)
         val selectedInk = listOf(musicalAccent, lerp(musicalAccent, ink, .46f))
-            .firstOrNull { contrast(it, selection) >= 4.5f } ?: ink
+            .firstOrNull { contrast(it, selection) >= guard } ?: ink
         return NavigationColors(surface, ink, selection, selectedInk)
     }
 
@@ -294,20 +320,27 @@ internal fun contrast(a: Color, b: Color): Float {
     return (maxOf(first, second) + .05f) / (minOf(first, second) + .05f)
 }
 
-/** Lerp ladder toward ink until the color reaches 4.5:1 against every given background, then ink, then black or white. */
-private fun accentLadder(accent: Color, ink: Color, backgrounds: List<Color>): Color =
+/** Lerp ladder toward ink until the color reaches [minContrast] against every given background, then ink, then black or white. */
+private fun accentLadder(accent: Color, ink: Color, backgrounds: List<Color>, minContrast: Float = AaContrast): Color =
     (listOf(accent) + listOf(.25f, .45f, .65f).map { lerp(accent, ink, it) } + ink + listOf(Color.Black, Color.White))
-        .let { ladder -> ladder.firstOrNull { c -> backgrounds.all { contrast(c, it) >= 4.5f } }
+        .let { ladder -> ladder.firstOrNull { c -> backgrounds.all { contrast(c, it) >= minContrast } }
             ?: ladder.maxBy { c -> backgrounds.minOf { contrast(c, it) } } }
 
-/** Accent of the main screens: the playing track's accent when it reads on the page, else a darkened or lightened step of it. */
-internal fun screenAccent(music: Tones?, mediaLoaded: Boolean, page: Tones = Neutral): Color =
-    if (!mediaLoaded || music == null) page.accent
-    else accentLadder(music.accent, page.ink, listOf(page.surface, page.container))
+/**
+ * Accent of the main screens: the playing track's accent when it reads on the page, else a darkened or lightened step of it.
+ * [minContrast] is 4.5:1 by default and 7:1 when the system asks for more contrast.
+ */
+internal fun screenAccent(
+    music: Tones?, mediaLoaded: Boolean, page: Tones = Neutral, minContrast: Float = accentGuard()
+): Color =
+    if (!mediaLoaded || music == null) {
+        if (minContrast <= AaContrast) page.accent
+        else accentLadder(page.accent, page.ink, listOf(page.surface, page.container), minContrast)
+    } else accentLadder(music.accent, page.ink, listOf(page.surface, page.container), minContrast)
 
-/** Accent text over a tonal surface, nudged toward ink until it reaches 4.5:1. */
-internal fun accentText(accent: Color, background: Color, ink: Color): Color =
-    accentLadder(accent, ink, listOf(background))
+/** Accent text over a tonal surface, nudged toward ink until it reaches [minContrast] (4.5:1, or 7:1 in high contrast). */
+internal fun accentText(accent: Color, background: Color, ink: Color, minContrast: Float = accentGuard()): Color =
+    accentLadder(accent, ink, listOf(background), minContrast)
 
 internal val LocalScreenAccent = compositionLocalOf { Neutral.accent }
 
@@ -565,7 +598,8 @@ internal fun ResonanceTheme(mode: ThemeMode = ThemeMode.Dark, content: @Composab
         ThemeMode.System -> !androidx.compose.foundation.isSystemInDarkTheme()
     }
     isAppLightTheme = light
-    val scheme = if (light) {
+    isHighContrast = systemWantsMoreContrast(LocalContext.current)
+    val baseScheme = if (light) {
         lightColorScheme(
             surface = NeutralLight.surface, background = NeutralLight.surface, onSurface = NeutralLight.ink,
             onBackground = NeutralLight.ink, primary = NeutralLight.accent, onPrimary = NeutralLight.onAccent,
@@ -593,6 +627,9 @@ internal fun ResonanceTheme(mode: ThemeMode = ThemeMode.Dark, content: @Composab
             surfaceContainerHigh = Color(0xFF2B303B), surfaceContainerHighest = NeutralSelectionDark,
             outline = NeutralOutline, outlineVariant = NeutralSelectionDark
         )
+    }
+    val scheme = if (!isHighContrast) baseScheme else Neutral.let { n ->
+        baseScheme.copy(onSurface = n.ink, onBackground = n.ink, onSurfaceVariant = n.ink, primary = n.accent, tertiary = n.accent)
     }
     MaterialExpressiveTheme(
         motionScheme = MotionScheme.expressive(),

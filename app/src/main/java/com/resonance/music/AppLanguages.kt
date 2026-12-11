@@ -1135,7 +1135,7 @@ internal object AppLanguages {
                                         style = MaterialTheme.typography.labelSmall.copy(
                                             fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
                                             fontFeatureSettings = "tnum",
-                                            fontSize = 10.sp
+                                            fontSize = 11.sp
                                         ),
                                         fontWeight = FontWeight.SemiBold,
                                         maxLines = 1
