@@ -654,7 +654,7 @@ internal fun PodcastShowScreen(
             val artShape = RoundedCornerShape(20.dp)
             Row(
                 Modifier.fillMaxWidth()
-                    .padding(top = topInset + 56.dp, start = 20.dp, end = 20.dp, bottom = 6.dp),
+                    .padding(top = topInset + 68.dp, start = 20.dp, end = 20.dp, bottom = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(16.dp)
             ) {
