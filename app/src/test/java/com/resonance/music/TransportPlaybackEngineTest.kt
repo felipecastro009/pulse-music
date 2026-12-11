@@ -2,6 +2,11 @@ package com.resonance.music
 
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -69,6 +74,49 @@ class TransportPlaybackEngineTest {
         assertEquals("e1", engine.playback.value.entryId)
         assertEquals(PlaybackPhase.Playing, engine.playback.value.phase)
         assertEquals(2, transport.loads.size)
+    }
+
+    @Test fun autoplayRetriesAnEmptyQueueAndPlaysTheRecommendationOnCompletion() = runBlocking {
+        val seed = tracks[0].copy(id = YTM_PREFIX + "seed")
+        val suggestion = tracks[1].copy(id = YTM_PREFIX + "suggestion")
+        val duplicateSeed = seed.copy(id = YTM_PREFIX + "other-upload")
+        var seedRequests = 0
+        val autoplay = launch {
+            engine.keepAutoplayFilled(MutableStateFlow(false)) { trackId ->
+                if (trackId != seed.id) emptyList()
+                else if (++seedRequests == 1) listOf(duplicateSeed)
+                else listOf(suggestion, suggestion)
+            }
+        }
+        try {
+            engine.play(listOf(seed))
+            val filled = withTimeout(5_000) { engine.playback.first { it.queue.size > 1 } }
+            assertEquals(2, seedRequests)
+            assertEquals(listOf(seed, suggestion), filled.queue)
+            assertEquals(seed, filled.track)
+
+            transport.finish()
+            assertEquals(suggestion, engine.playback.value.track)
+            assertEquals("file:/audio/${suggestion.id}", transport.loads.last())
+            assertTrue(transport.playing)
+        } finally {
+            autoplay.cancel()
+        }
+    }
+
+    @Test fun radioSuggestionsKeepDifferentVersionsAndExistingManualEntries() {
+        val studio = tracks[0].copy(title = "Canção", seconds = 240)
+        val duplicate = studio.copy(id = "duplicate", title = "Cancao (From Somewhere)", seconds = 280)
+        val live = studio.copy(id = "live", title = "Canção - Ao Vivo", record = studio.record.copy(name = "Ao Vivo"), artists = listOf("FHOP Music", "Caio Freitas"))
+        val duplicateLive = live.copy(id = "live-upload", title = "Canção (Ao Vivo)", seconds = 400, artists = listOf("Caio Freitas e FHOP Music"))
+        val acoustic = studio.copy(id = "acoustic", title = "Canção (Acústico)")
+        val manual = listOf(studio, duplicate)
+        engine.play(manual)
+        val additions = listOf(studio, duplicate, live, duplicateLive, acoustic)
+            .uniqueSuggestions(existing = engine.playback.value.queue)
+        additions.forEach(engine::enqueue)
+        assertEquals(listOf(live, acoustic), additions)
+        assertEquals(manual + listOf(live, acoustic), engine.playback.value.queue)
     }
 
     @Test fun newQueueWithRepeatedEntryIdLoadsTheNewTrack() {

@@ -3,6 +3,14 @@
 All notable changes to **Pulse Music** are documented here.
 This project adheres to [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
+## [v1.0.0-beta.4] — 2026-12-10
+
+- Retry automatic queue suggestions when the first response yields no playable additions.
+- Filter repeat recommendations in radio and autoplay while keeping distinct live and acoustic editions and manually queued entries.
+- Show a tonal YouTube Premium badge on Home when the subscription is confirmed.
+- Put full album descriptions below the track list and refine artist and collection controls.
+- Update the APK download, Google sign-in instructions, and screenshots in the README.
+
 ## [v1.0.0-beta.2] — 2026-12-10
 
 ### Performance

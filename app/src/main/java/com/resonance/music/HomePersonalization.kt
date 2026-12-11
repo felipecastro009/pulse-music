@@ -560,11 +560,9 @@ internal fun StationDetailScreen(
 
     androidx.compose.runtime.LaunchedEffect(spec.id) {
         loading = true
+        val seed = listOf(spec.seedTrack)
         val recs = model.youtube?.recommendations(spec.seedTrack.id).orEmpty()
-            .filter { it.id != spec.seedTrack.id }
-            .distinctBy(Track::id)
-            .take(19)
-        tracks = (listOf(spec.seedTrack) + recs).distinctBy(Track::id)
+        tracks = seed + recs.uniqueSuggestions(existing = seed, limit = 19)
         loading = false
     }
 

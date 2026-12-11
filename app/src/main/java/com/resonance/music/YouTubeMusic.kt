@@ -9,7 +9,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonObject
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
@@ -818,8 +820,28 @@ internal object NativeInnerTubeBackend : YouTubeMusicBackend {
     override suspend fun accountProfile(cookie: String?): AccountProfile? = runCatching {
         if (cookie == null || !hasYtmSession(cookie)) return@runCatching null
         val res = innerTube.accountMenu(cookie)
-        InnerTubeParser.parseAccountProfile(res)
+        val profile = InnerTubeParser.parseAccountProfile(res) ?: return@runCatching null
+        profile.copy(isPremium = confirmYouTubePremium(cookie))
     }.getOrNull()
+
+    private suspend fun confirmYouTubePremium(cookie: String): Boolean = withContext(Dispatchers.IO) {
+        val request = okhttp3.Request.Builder()
+            .url("https://www.youtube.com/paid_memberships?hl=en")
+            .header("Cookie", cookie)
+            .header("User-Agent", "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36")
+            .build()
+        // AUTH_HTTP disallows redirects, so the account cookie stays on YouTube.
+        val call = AUTH_HTTP.newCall(request)
+        call.timeout().timeout(6, java.util.concurrent.TimeUnit.SECONDS)
+        runCatching {
+            call.execute().use { response ->
+                if (!response.isSuccessful) return@use false
+                val data = Regex("""var ytInitialData = (\{[^\n]*?\});</script>""")
+                    .find(response.body.string())?.groupValues?.get(1) ?: return@use false
+                InnerTubeParser.hasConfirmedYouTubePremium(Json.parseToJsonElement(data).jsonObject)
+            }
+        }.getOrDefault(false)
+    }
 
     override suspend fun moodsAndGenres(): List<RemoteMoodGenre> = runCatching {
         val res = innerTube.browse("FEmusic_moods_and_genres")
@@ -998,7 +1020,7 @@ internal object NativeInnerTubeBackend : YouTubeMusicBackend {
             if (watch != null && watch.tracks.isNotEmpty()) {
                 val firstTrack = watch.tracks.first()
                 val rec = Record(id, firstTrack.title, firstTrack.artistLabel, "", ArtKey.Night, firstTrack.record.artworkUrl)
-                val entries = watch.tracks.mapIndexed { idx, t -> TrackEntry("$id:$idx", t) }
+                val entries = watch.tracks.uniqueSuggestions().mapIndexed { idx, t -> TrackEntry("$id:$idx", t) }
                 return CatalogResult.Success(listOf(RemotePlaylist(rec, entries)), null)
             }
         }

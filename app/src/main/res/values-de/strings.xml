@@ -384,4 +384,5 @@
     <string name="search_genre_indie">Indie</string>
     <string name="search_genre_samba">Samba</string>
     <string name="spotify_import_default_name">Spotify-Playlist</string>
+    <string name="about_album">Über das Album</string>
 </resources>

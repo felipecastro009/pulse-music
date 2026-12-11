@@ -714,57 +714,60 @@ internal fun MusicActionGroup(
                 }
             }
         }
-        val slot = Modifier.weight(1f)
-        Row(
-            Modifier.weight(if (narrow) 1.3f else 1f),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            if (shuffle != null) {
-                Box(slot, contentAlignment = Alignment.Center) {
-                    Glyph(StrokeIcons.Shuffle, androidx.compose.ui.res.stringResource(R.string.play_shuffled), colors.strokeInk, shuffle)
+        val hasSecondaryActions = shuffle != null || leading != null || download != null || save != null || more != null
+        if (hasSecondaryActions) {
+            val slot = Modifier.weight(1f)
+            Row(
+                Modifier.weight(if (narrow) 1.3f else 1f),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (shuffle != null) {
+                    Box(slot, contentAlignment = Alignment.Center) {
+                        Glyph(StrokeIcons.Shuffle, androidx.compose.ui.res.stringResource(R.string.play_shuffled), colors.strokeInk, shuffle)
+                    }
                 }
-            }
-            if (leading != null) {
-                Box(slot, contentAlignment = Alignment.Center) { leading() }
-            }
-            if (download != null) {
-                Box(slot, contentAlignment = Alignment.Center) { download() }
-            }
-            if (save != null) {
-                Box(slot, contentAlignment = Alignment.Center) {
-                    IconButton(
-                        onClick = {
-                            haptics.performHapticFeedback(
-                                if (saved) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn
-                            )
-                            save()
-                        },
-                        modifier = Modifier.size(48.dp)
-                    ) {
-                        AnimatedContent(
-                            targetState = saved,
-                            transitionSpec = {
-                                if (MotionSystem.reducedMotion()) fadeIn(snap()) togetherWith fadeOut(snap())
-                                else (fadeIn(tween(MotionSystem.feedback)) + scaleIn(initialScale = .82f, animationSpec = tween(MotionSystem.feedback)))
-                                    .togetherWith(fadeOut(tween(MotionSystem.feedback)))
+                if (leading != null) {
+                    Box(slot, contentAlignment = Alignment.Center) { leading() }
+                }
+                if (download != null) {
+                    Box(slot, contentAlignment = Alignment.Center) { download() }
+                }
+                if (save != null) {
+                    Box(slot, contentAlignment = Alignment.Center) {
+                        IconButton(
+                            onClick = {
+                                haptics.performHapticFeedback(
+                                    if (saved) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn
+                                )
+                                save()
                             },
-                            label = "save-morph"
-                        ) { isSaved ->
-                            Icon(
-                                if (isSaved) StrokeIcons.HeartFilled else StrokeIcons.Heart,
-                                androidx.compose.ui.res.stringResource(
-                                    if (isSaved) R.string.remove_from_library else R.string.save_to_library
-                                ),
-                                Modifier.size(24.dp),
-                                tint = if (isSaved) colors.accent else colors.strokeInk
-                            )
+                            modifier = Modifier.size(48.dp)
+                        ) {
+                            AnimatedContent(
+                                targetState = saved,
+                                transitionSpec = {
+                                    if (MotionSystem.reducedMotion()) fadeIn(snap()) togetherWith fadeOut(snap())
+                                    else (fadeIn(tween(MotionSystem.feedback)) + scaleIn(initialScale = .82f, animationSpec = tween(MotionSystem.feedback)))
+                                        .togetherWith(fadeOut(tween(MotionSystem.feedback)))
+                                },
+                                label = "save-morph"
+                            ) { isSaved ->
+                                Icon(
+                                    if (isSaved) StrokeIcons.HeartFilled else StrokeIcons.Heart,
+                                    androidx.compose.ui.res.stringResource(
+                                        if (isSaved) R.string.remove_from_library else R.string.save_to_library
+                                    ),
+                                    Modifier.size(24.dp),
+                                    tint = if (isSaved) colors.accent else colors.strokeInk
+                                )
+                            }
                         }
                     }
                 }
-            }
-            if (more != null) {
-                Box(slot, contentAlignment = Alignment.Center) { more(false) }
+                if (more != null) {
+                    Box(slot, contentAlignment = Alignment.Center) { more(false) }
+                }
             }
         }
     }

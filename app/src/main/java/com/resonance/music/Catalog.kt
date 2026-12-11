@@ -38,12 +38,18 @@ data class RemoteMoodGenre(
 data class AccountProfile(
     val name: String,
     val handle: String? = null,
-    val avatarUrl: String? = null
+    val avatarUrl: String? = null,
+    val isPremium: Boolean = false
 )
 
 data class CatalogPage<T>(val items: List<T>, val nextOffset: Int?)
 
-data class RemotePlaylist(val record: Record, val entries: List<TrackEntry>)
+data class RemotePlaylist(
+    val record: Record,
+    val entries: List<TrackEntry>,
+    val releaseYear: String? = null,
+    val description: String? = null
+)
 data class CatalogSearch(val tracks: List<Track>, val collections: List<Record>, val artists: List<Record>)
 
 // Opaque continuation token: callers only hand it back to the repository that produced it.
@@ -232,6 +238,68 @@ fun textMatches(query: String, metadata: String): Boolean {
 
 private fun normalized(value: String) =
     Normalizer.normalize(value.lowercase(Locale.ROOT), Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "")
+
+private val liveRecording = Regex("""\b(ao vivo|en vivo|en directo|live)\b""")
+private val acousticRecording = Regex("""\b(acustic[oa]|acoustic|unplugged)\b""")
+
+private val uploadSuffix = Regex("""\s*[\[(](?:from\s+.+|official (?:music )?(?:video|audio))[\])]$""")
+private val apostrophes = Regex("['’]")
+private val titleSeparators = Regex("""[\p{P}\p{Z}\s]+""")
+
+private fun Track.suggestionTitle() = normalized(title.trim())
+    .replace(uploadSuffix, "")
+    .replace(apostrophes, "")
+    .replace(titleSeparators, " ")
+    .trim()
+
+private val artistSeparators = Regex("""\s*[,;、&]\s*|\s+(?:e|and|y)\s+""")
+
+private fun Track.suggestionCredits(): Set<String> =
+    artists.asSequence()
+        .flatMap { artistSeparators.splitToSequence(normalized(it)) }
+        .map(String::trim)
+        .filter(String::isNotEmpty)
+        .toSet()
+
+private fun Track.versionMarkers(): Pair<Boolean, Boolean> {
+    val name = normalized(title)
+    val live = liveRecording.containsMatchIn(name)
+    val acoustic = acousticRecording.containsMatchIn(name)
+    if (live || acoustic) return live to acoustic
+    val album = normalized(record.name)
+    return liveRecording.containsMatchIn(album) to acousticRecording.containsMatchIn(album)
+}
+
+internal fun Iterable<Track>.uniqueSuggestions(
+    existing: List<Track> = emptyList(),
+    limit: Int = Int.MAX_VALUE
+): List<Track> {
+    val seenIds = existing.mapTo(HashSet(), Track::id)
+    val byTitle = existing.groupByTo(mutableMapOf(), Track::suggestionTitle)
+    return buildList {
+        for (track in this@uniqueSuggestions) {
+            if (size >= limit) break
+            if (!track.available || !seenIds.add(track.id)) continue
+            val title = track.suggestionTitle()
+            val peers = byTitle.getOrPut(title) { mutableListOf() }
+            val version = track.versionMarkers()
+            val credits = track.suggestionCredits()
+            val duplicate = title.isNotEmpty() && credits.isNotEmpty() && !track.isPodcast && peers.any { peer ->
+                if (peer.isPodcast || version != peer.versionMarkers()) return@any false
+                val otherCredits = peer.suggestionCredits()
+                credits == otherCredits || (
+                    track.seconds > 0 && peer.seconds > 0 &&
+                        kotlin.math.abs(track.seconds - peer.seconds) <= 3 &&
+                        credits.any(otherCredits::contains)
+                )
+            }
+            if (!duplicate) {
+                add(track)
+                peers += track
+            }
+        }
+    }
+}
 
 // A recording match needs title, shared artist credit and compatible playing time.
 internal fun matchingRecording(track: Track, candidates: List<Track>): Track? {

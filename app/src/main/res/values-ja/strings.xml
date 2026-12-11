@@ -378,4 +378,5 @@
     <string name="search_genre_indie">インディー</string>
     <string name="search_genre_samba">サンバ</string>
     <string name="spotify_import_default_name">Spotify のプレイリスト</string>
+    <string name="about_album">アルバムについて</string>
 </resources>

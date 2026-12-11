@@ -96,6 +96,7 @@ class MusicModel @JvmOverloads constructor(
             return
         }
         val yt = youtube ?: return
+        _accountProfile.update { it?.copy(isPremium = false) }
         profileJob = viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             val loaded = yt.accountProfile()
             if (loaded != null && ytmSession?.signedIn?.value != false) {
@@ -208,7 +209,6 @@ class MusicModel @JvmOverloads constructor(
         _offlineOnlyMode.value = enabled
     }
 
-    private var lastAutoplaySeedId: String? = null
 
     private val _currentAudioInfo = MutableStateFlow<AudioStreamInfo?>(null)
     internal val currentAudioInfo = _currentAudioInfo.asStateFlow()
@@ -562,22 +562,9 @@ class MusicModel @JvmOverloads constructor(
                 }
             }
         }
-        // Infinite Autoplay: when the last track in the queue starts playing and Repeat is Off,
-        // automatically enqueue YouTube Music's official "Up Next" recommendations.
-        viewModelScope.launch {
-            playback.collect { state ->
-                if (!realPlayback || _offlineOnlyMode.value) return@collect
-                if (!state.hasStarted || !state.playing || state.repeat != RepeatMode.Off) return@collect
-                if (state.queue.isEmpty() || state.index < state.queue.lastIndex) return@collect
-                val seed = state.track
-                if (!seed.id.startsWith(YTM_PREFIX) || seed.isPodcast) return@collect
-                if (lastAutoplaySeedId == seed.id) return@collect
-                lastAutoplaySeedId = seed.id
-                viewModelScope.launch {
-                    val recs = ytm?.recommendations(seed.id).orEmpty()
-                    val existing = playback.value.queue.mapTo(HashSet(), Track::id)
-                    recs.filter { it.id !in existing && it.available }.take(8).forEach(::enqueue)
-                }
+        if (realPlayback) viewModelScope.launch {
+            engine.keepAutoplayFilled(offlineOnlyMode) { trackId ->
+                ytm?.recommendations(trackId).orEmpty()
             }
         }
         viewModelScope.launch {

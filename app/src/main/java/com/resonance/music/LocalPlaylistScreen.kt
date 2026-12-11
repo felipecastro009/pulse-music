@@ -16,6 +16,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -261,6 +263,8 @@ internal fun RemotePlaylistScreen(
         UnavailableTrackDetail(back)
         return
     }
+    var releaseYear by remember(id) { mutableStateOf(initial?.items?.singleOrNull()?.releaseYear) }
+    var description by remember(id) { mutableStateOf(initial?.items?.singleOrNull()?.description) }
     var record by remember(id) { mutableStateOf(initial?.items?.singleOrNull()?.record) }
     var entries by remember(id) { mutableStateOf(initial?.items?.singleOrNull()?.entries.orEmpty()) }
     var cursor by remember(id) { mutableStateOf(initial?.next) }
@@ -273,6 +277,8 @@ internal fun RemotePlaylistScreen(
             when (val result = provider.playlist(id, cursor)) {
                 is CatalogResult.Success -> {
                     val details = result.items.single()
+                    releaseYear = details.releaseYear ?: releaseYear
+                    description = details.description ?: description
                     val incoming = details.record
                     record = when {
                         record == null -> incoming
@@ -307,7 +313,22 @@ internal fun RemotePlaylistScreen(
     EditorialDetail(title, kind, colors, back, hero = { anchor ->
         val count = if (entries.isEmpty()) "" else
             androidx.compose.ui.res.pluralStringResource(R.plurals.track_count, entries.size, entries.size)
-        EditorialHero(kind, title, colors, anchor, current?.artist.orEmpty().ifBlank { cached?.artist.orEmpty() }, count) { mod, radius ->
+        val metadata = if (album) {
+            val totalMinutes = if (cursor == null && entries.all { it.track.seconds > 0 }) {
+                entries.sumOf { it.track.seconds } / 60
+            } else 0
+            val details = listOfNotNull(
+                releaseYear,
+                count.takeIf { it.isNotBlank() && cursor == null },
+                if (totalMinutes > 0) stringResource(R.string.minutes, totalMinutes) else null
+            ).joinToString(" · ")
+            if (details.isNotEmpty()) stringResource(R.string.album_with, details) else ""
+        } else count
+        EditorialHero(
+            kind, title, colors, anchor,
+            subtitle = current?.artist.orEmpty().ifBlank { cached?.artist.orEmpty() },
+            metadata = metadata
+        ) { mod, radius ->
             PlaybackArtwork(
                 paletteRecord?.art?.takeIf { paletteRecord.artworkUrl != null },
                 mod, radius.dp, colors, paletteRecord?.artworkUrl,
@@ -397,6 +418,30 @@ internal fun RemotePlaylistScreen(
                         stringResource(R.string.no_results),
                         colors = colors
                     )
+                }
+            }
+            if (album && cursor == null && !requesting) {
+                description?.takeIf(String::isNotBlank)?.let { about ->
+                    item("album-about") {
+                        Column(
+                            Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 16.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                stringResource(R.string.about_album),
+                                Modifier.semantics { heading() },
+                                color = colors.ink,
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                about,
+                                Modifier.fillMaxWidth(),
+                                color = colors.ink,
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                        }
+                    }
                 }
             }
     }

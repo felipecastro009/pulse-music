@@ -384,4 +384,5 @@
     <string name="search_genre_indie">Ίντι</string>
     <string name="search_genre_samba">Σάμπα</string>
     <string name="spotify_import_default_name">Λίστα αναπαραγωγής Spotify</string>
+    <string name="about_album">Σχετικά με το άλμπουμ</string>
 </resources>

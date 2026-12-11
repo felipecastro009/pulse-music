@@ -384,4 +384,5 @@
     <string name="search_genre_indie">ইন্ডি</string>
     <string name="search_genre_samba">সাম্বা</string>
     <string name="spotify_import_default_name">Spotify প্লেলিস্ট</string>
+    <string name="about_album">অ্যালবাম সম্পর্কে</string>
 </resources>

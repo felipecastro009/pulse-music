@@ -378,6 +378,19 @@ internal object InnerTubeParser {
         return RemoteArtistPage(browseId, name, thumb, subscribers, description, songs, albums, related)
     }
 
+    fun hasConfirmedYouTubePremium(membershipsPage: JsonObject): Boolean {
+        if (membershipsPage.str("responseContext", "mainAppWebResponseContext", "loggedOut") == "true") return false
+        val logo = membershipsPage.obj("topbar", "desktopTopbarRenderer", "logo", "topbarLogoRenderer", "tooltipText")
+        val brand = logo.text()?.trim().orEmpty()
+        if (!Regex("""\bYouTube Premium\b""").containsMatchIn(brand)) return false
+        return membershipsPage.findAll("cardItemRenderer").any { card ->
+            val heading = card.obj("headingRenderer", "cardItemTextWithImageRenderer", "imageRenderer", "themedImageRenderer")
+            listOf("imageLight", "imageDark").any { image ->
+                heading.str(image, "accessibility", "accessibilityData", "label")?.trim() == "YouTube Premium"
+            }
+        }
+    }
+
     fun parseAccountProfile(res: JsonObject): AccountProfile? {
         val header = res.findFirst("activeAccountHeaderRenderer") as? JsonObject ?: return null
         val name = header.obj("accountName").text()?.trim().orEmpty()
@@ -414,8 +427,17 @@ internal object InnerTubeParser {
             ?: editable.findFirst("musicResponsiveHeaderRenderer")
             ?: res.findFirst("musicDetailHeaderRenderer")
         val title = header.obj("title").text().orEmpty()
+        val album = id.startsWith("MPREb_")
+        val subtitle = header.obj("subtitle")
+        val year = if (album) subtitle.text()?.split('•', '·')
+            ?.map(String::trim)?.firstOrNull { it.matches(Regex("[12][0-9]{3}")) } else null
+        val descriptionField = header.obj("description")
+        val description = if (album) {
+            (descriptionField.obj("musicDescriptionShelfRenderer").obj("description").text()
+                ?: descriptionField.text())?.trim()?.takeIf(String::isNotEmpty)
+        } else null
         val artistLine = header.obj("straplineTextOne").text()
-            ?: header.obj("subtitle").text()
+            ?: (if (album) artistRefs(subtitle.runs()).joinToString(", ") { it.first } else subtitle.text())
             ?: ""
         val thumb = header.obj("thumbnail").bestInnerTubeThumbnail()
         val record = Record(id, title, artistLine, "", ArtKey.Night, thumb)
@@ -439,7 +461,7 @@ internal object InnerTubeParser {
             )
             TrackEntry("$id:${offset + index}", track)
         }
-        return RemotePlaylist(record, entries)
+        return RemotePlaylist(record, entries, year, description)
     }
 
     fun parseHomeItem(wrapper: JsonElement?): RemoteHomeItem? {

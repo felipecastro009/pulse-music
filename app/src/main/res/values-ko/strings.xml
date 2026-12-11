@@ -378,4 +378,5 @@
     <string name="search_genre_indie">인디</string>
     <string name="search_genre_samba">삼바</string>
     <string name="spotify_import_default_name">Spotify 플레이리스트</string>
+    <string name="about_album">앨범 소개</string>
 </resources>

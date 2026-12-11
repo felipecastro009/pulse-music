@@ -11,14 +11,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.PersonAdd
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -65,7 +58,6 @@ internal fun RemoteArtistScreen(
     var failed by remember(id) { mutableStateOf(false) }
     var attempt by remember(id) { mutableIntStateOf(0) }
     var aboutExpanded by rememberSaveable(id) { mutableStateOf(false) }
-    var menu by remember { mutableStateOf(false) }
     val haptics = LocalHapticFeedback.current
     LaunchedEffect(id, attempt) {
         if (page != null && attempt == 0) {
@@ -135,57 +127,24 @@ internal fun RemoteArtistScreen(
                     haptics.performHapticFeedback(if (following) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn)
                     model.save(followKey)
                 }
-                if (hasSongs) {
-                    val shuffle = { model.play(current.songs.shuffled()) }
-                    Box(Modifier.padding(vertical = 4.dp)) {
-                        MusicActionGroup(
-                            colors = colors,
-                            saved = following,
-                            play = toggleFollow,
-                            save = null,
-                            shuffle = shuffle,
-                            primaryLabel = stringResource(if (following) R.string.following else R.string.follow),
-                            primaryIcon = if (following) StrokeIcons.Check else StrokeIcons.PersonAdd
-                        ) { compact ->
-                            if (!compact) {
-                                Glyph(StrokeIcons.Radio, stringResource(R.string.radio), colors.strokeInk) {
-                                    model.play(current.songs)
-                                }
-                            } else {
-                                Box {
-                                    Glyph(StrokeIcons.MoreVertical, stringResource(R.string.more_options), colors.strokeInk) { menu = true }
-                                    DropdownMenu(
-                                        menu,
-                                        onDismissRequest = { menu = false },
-                                        shape = RoundedCornerShape(18.dp),
-                                        containerColor = colors.elevated
-                                    ) {
-                                        DropdownMenuItem(
-                                            text = { Text(stringResource(R.string.radio), color = colors.ink) },
-                                            onClick = { menu = false; model.play(current.songs) }
-                                        )
-                                        DropdownMenuItem(
-                                            text = { Text(stringResource(R.string.play_shuffled), color = colors.ink) },
-                                            onClick = { menu = false; shuffle() }
-                                        )
-                                    }
-                                }
-                            }
+                val radio: (@Composable () -> Unit)? = if (hasSongs) {
+                    {
+                        Glyph(StrokeIcons.Radio, stringResource(R.string.radio), colors.strokeInk) {
+                            model.play(current.songs)
                         }
                     }
-                } else {
-                    Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), contentAlignment = Alignment.Center) {
-                        Button(
-                            onClick = toggleFollow,
-                            modifier = Modifier.widthIn(min = 140.dp).heightIn(min = 52.dp),
-                            shape = CircleShape,
-                            colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
-                        ) {
-                            Icon(if (following) Icons.Default.Check else Icons.Default.PersonAdd, null, Modifier.size(20.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text(stringResource(if (following) R.string.following else R.string.follow))
-                        }
-                    }
+                } else null
+                Box(Modifier.padding(vertical = 4.dp)) {
+                    MusicActionGroup(
+                        colors = colors,
+                        saved = following,
+                        play = toggleFollow,
+                        save = null,
+                        shuffle = if (hasSongs) ({ model.play(current.songs.shuffled()) }) else null,
+                        primaryLabel = stringResource(if (following) R.string.following else R.string.follow),
+                        primaryIcon = if (following) StrokeIcons.Check else StrokeIcons.PersonAdd,
+                        leading = radio
+                    )
                 }
             }
             if (hasSongs) {

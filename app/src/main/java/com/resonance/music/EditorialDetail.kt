@@ -25,7 +25,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-internal enum class DetailKind { Album, Playlist, Artist }
+internal enum class DetailKind {
+    Album, Playlist, Artist;
+
+    val heroTitleMaxLines: Int get() = if (this == Album) Int.MAX_VALUE else 2
+}
 
 internal val LocalEditorialTones = compositionLocalOf<(Tones) -> Unit> { {} }
 
@@ -85,7 +89,7 @@ internal fun EditorialDetail(
                 back = back,
                 state = header,
                 textAlign = heroTitleAlign ?: if (artist) TextAlign.Start else TextAlign.Center,
-                heroMaxLines = 2,
+                heroMaxLines = kind.heroTitleMaxLines,
                 heroTitleStyle = heroStyle
             )
         }
@@ -256,7 +260,7 @@ internal fun EditorialHero(
                         titleModifier,
                         color = colors.ink,
                         style = titleStyle,
-                        maxLines = 2,
+                        maxLines = kind.heroTitleMaxLines,
                         overflow = TextOverflow.Ellipsis,
                         textAlign = TextAlign.Center
                     )
@@ -293,6 +297,7 @@ internal fun EditorialHero(
                             textAlign = TextAlign.Center
                         )
                     }
+
                 }
             }
         }

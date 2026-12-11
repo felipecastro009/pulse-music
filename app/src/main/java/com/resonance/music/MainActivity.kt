@@ -677,18 +677,7 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                                                 sections = if (model.realPlayback) listOf(HomeSection.Tracks, HomeSection.Releases, HomeSection.Mixes, HomeSection.Artists)
                                                     else listOf(HomeSection.Recent, HomeSection.Releases, HomeSection.Mixes, HomeSection.Artists),
                                                 catalog = model.catalog, recommendations = mergedHistory.take(8),
-                                                playTrack = { track ->
-                                                    model.play(listOf(track))
-                                                    if (model.realPlayback && track.id.startsWith(YTM_PREFIX)) {
-                                                        scope.launch {
-                                                            val recs = model.youtube?.recommendations(track.id)?.take(10).orEmpty()
-                                                            val state = model.playback.value
-                                                            if (state.queue.size == 1 && state.queue.firstOrNull()?.id == track.id) {
-                                                                recs.forEach(model::enqueue)
-                                                            }
-                                                        }
-                                                    }
-                                                }, realPlayback = model.realPlayback,
+                                                playTrack = { model.play(listOf(it)) }, realPlayback = model.realPlayback,
                                                 signedIn = signedInState,
                                                 pilot = model.remote != null, trending = model.trending.collectAsStateWithLifecycle().value,
                                                 retryTrending = model::refreshTrending, marketLabel = marketLabel,
@@ -737,7 +726,8 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                                                     if (seeds.isNotEmpty()) {
                                                         scope.launch {
                                                             val curated = model.youtube?.curatedRecommendations(seeds, limit = 15).orEmpty()
-                                                            val station = (listOf(seeds.first()) + curated).distinctBy(Track::id)
+                                                            val seed = listOf(seeds.first())
+                                                            val station = seed + curated.uniqueSuggestions(existing = seed)
                                                             model.play(station)
                                                         }
                                                     }
