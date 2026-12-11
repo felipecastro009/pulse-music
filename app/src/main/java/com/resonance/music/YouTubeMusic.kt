@@ -1154,6 +1154,7 @@ internal object NativeInnerTubeBackend : YouTubeMusicBackend {
 private val SAFE_VIDEO_ID = Regex("^[A-Za-z0-9_-]{6,32}$")
 
 private val HTTP = okhttp3.OkHttpClient.Builder()
+    .dns(Ipv4FirstDns)
     .readTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
     .build()
 
