@@ -3,6 +3,7 @@ package com.resonance.music
 import android.content.Context
 import android.net.Uri
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -69,6 +70,43 @@ internal class OfflineDownloadManager(context: Context) {
     private val _downloading = MutableStateFlow<Map<String, Float>>(emptyMap())
     val downloading = _downloading.asStateFlow()
 
+    private val _progress = MutableStateFlow<Map<String, DownloadProgress>>(emptyMap())
+    /** Bytes written and expected total per track being downloaded. */
+    val progress = _progress.asStateFlow()
+
+    private val control = DownloadControl()
+    private val activeCalls = java.util.concurrent.ConcurrentHashMap<String, okhttp3.Call>()
+    @Volatile private var running = 0
+
+    private val _paused = MutableStateFlow(false)
+    /** True while downloads wait between range chunks; they resume with the next Range request, not from zero. */
+    val paused = _paused.asStateFlow()
+
+    fun isDownloading(trackId: String) = trackId in _downloading.value
+
+    /** Cancels the downloads of [trackIds], running or queued; a running one drops its `.part` file. */
+    fun cancel(trackIds: Collection<String>) {
+        if (running == 0) return
+        control.cancel(trackIds)
+        trackIds.forEach { activeCalls[it]?.cancel() }
+    }
+
+    fun setPaused(paused: Boolean) {
+        control.paused = paused
+        _paused.value = paused
+    }
+
+    /** Ends one download run; a pause never outlives the last run, so the next download starts unpaused. */
+    private fun endRun() {
+        if (--running == 0) setPaused(false)
+    }
+
+    private fun report(trackId: String, bytes: Long, total: Long) {
+        val state = DownloadProgress(bytes, total)
+        _progress.update { it + (trackId to state) }
+        _downloading.update { it + (trackId to (state.fraction ?: 0f).coerceIn(0.02f, 0.99f)) }
+    }
+
     private val _totalBytes = MutableStateFlow(_records.value.values.sumOf(OfflineTrackRecord::sizeBytes))
     val totalBytes = _totalBytes.asStateFlow()
 
@@ -123,6 +161,8 @@ internal class OfflineDownloadManager(context: Context) {
         if (isDownloaded(track.id)) return true
         if (track.id in _downloading.value) return false
         _downloading.update { it + (track.id to 0f) }
+        _progress.update { it + (track.id to DownloadProgress(0L, 0L)) }
+        running++
         return try {
             withContext(Dispatchers.IO) {
                 val url = resolveStreamUrl(track)
@@ -144,6 +184,9 @@ internal class OfflineDownloadManager(context: Context) {
                     FileOutputStream(partFile).use { output ->
                         val buf = ByteArray(16 * 1024)
                         while (offset < MAX_DOWNLOAD_BYTES) {
+                            // Pause waits here, between chunks: the next chunk continues with a Range from [offset].
+                            while (control.paused && !control.isCancelled(track.id)) delay(200L)
+                            if (control.isCancelled(track.id)) break
                             val rangeEnd = if (totalBytesExpected > 0L) {
                                 minOf(offset + chunkBytes - 1L, totalBytesExpected - 1L)
                             } else {
@@ -153,7 +196,8 @@ internal class OfflineDownloadManager(context: Context) {
                                 .url(url)
                                 .header("Range", "bytes=$offset-$rangeEnd")
                                 .build()
-                            val status = http.newCall(req).execute().use { resp ->
+                            val call = http.newCall(req).also { activeCalls[track.id] = it }
+                            val status = call.execute().use { resp ->
                                 if (!isAllowedDownloadUrl(resp.request.url.toString())) return@use -1
                                 if (!resp.isSuccessful && resp.code != 206) {
                                     if (BuildConfig.DEBUG) android.util.Log.w("PulseOffline", "HTTP ${resp.code} downloading ${track.id}")
@@ -175,10 +219,7 @@ internal class OfflineDownloadManager(context: Context) {
                                         output.write(buf, 0, read)
                                         chunkWritten += read
                                         offset += read
-                                        if (totalBytesExpected > 0L) {
-                                            val fraction = (offset.toFloat() / totalBytesExpected.toFloat()).coerceIn(0.02f, 0.99f)
-                                            _downloading.update { it + (track.id to fraction) }
-                                        }
+                                        report(track.id, offset, totalBytesExpected)
                                         read = input.read(buf)
                                     }
                                 }
@@ -193,7 +234,7 @@ internal class OfflineDownloadManager(context: Context) {
                         output.flush()
                     }
 
-                    if (!success || offset <= 0L) return@withContext false
+                    if (!success || offset <= 0L || control.isCancelled(track.id)) return@withContext false
                     if (finalFile.exists()) finalFile.delete()
                     if (!partFile.renameTo(finalFile)) return@withContext false
                     promoted = true
@@ -214,7 +255,11 @@ internal class OfflineDownloadManager(context: Context) {
             if (BuildConfig.DEBUG) android.util.Log.w("PulseOffline", "Download failed (${e.javaClass.simpleName})")
             false
         } finally {
+            activeCalls.remove(track.id)
+            control.clear(listOf(track.id))
+            endRun()
             _downloading.update { it - track.id }
+            _progress.update { it - track.id }
         }
     }
 
@@ -223,9 +268,16 @@ internal class OfflineDownloadManager(context: Context) {
      */
     suspend fun downloadAll(tracks: List<Track>, resolveStreamUrl: suspend (Track) -> String?): Int {
         var count = 0
-        for (track in tracks.distinctBy(Track::id)) {
-            if (!track.available || isDownloaded(track.id)) continue
-            if (download(track, resolveStreamUrl)) count++
+        running++
+        try {
+            for (track in tracks.distinctBy(Track::id)) {
+                if (!track.available || isDownloaded(track.id)) continue
+                if (control.consumeCancel(track.id)) continue
+                if (download(track, resolveStreamUrl)) count++
+            }
+        } finally {
+            control.clear(tracks.map(Track::id))
+            endRun()
         }
         return count
     }

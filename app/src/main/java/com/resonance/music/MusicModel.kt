@@ -937,6 +937,7 @@ class MusicModel @JvmOverloads constructor(
     )
     val downloaded = if (realPlayback) offlineDownloads.downloadedIds else _downloaded.asStateFlow()
     val downloadingProgress = offlineDownloads.downloading
+    val downloadsPaused = offlineDownloads.paused
     val offlineTracks = offlineDownloads.tracks
     val offlineBytes = offlineDownloads.totalBytes
     val recent = _recent.asStateFlow()
@@ -1024,7 +1025,9 @@ class MusicModel @JvmOverloads constructor(
             toggleSimulatedDownload(track.id)
             return
         }
-        if (offlineDownloads.isDownloaded(track.id)) {
+        if (offlineDownloads.isDownloading(track.id)) {
+            offlineDownloads.cancel(listOf(track.id))
+        } else if (offlineDownloads.isDownloaded(track.id)) {
             offlineDownloads.remove(track.id)
         } else {
             viewModelScope.launch {
@@ -1048,6 +1051,15 @@ class MusicModel @JvmOverloads constructor(
                 if (t.id.startsWith(YTM_PREFIX)) ytm?.streamUrl(t, _audioQuality.value) else null
             }
         }
+    }
+
+    /** Cancels the running or queued downloads among [trackIds]; partial files are removed. No-op for simulated downloads. */
+    fun cancelDownloads(trackIds: Collection<String>) {
+        if (realPlayback) offlineDownloads.cancel(trackIds)
+    }
+
+    fun setDownloadsPaused(paused: Boolean) {
+        if (realPlayback) offlineDownloads.setPaused(paused)
     }
 
     fun clearOfflineDownloads() {

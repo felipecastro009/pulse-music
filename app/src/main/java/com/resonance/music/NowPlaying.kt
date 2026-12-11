@@ -1799,10 +1799,15 @@ internal fun TrackActionsSheet(
                     }
                     val downloadedSet by model.downloaded.collectAsStateWithLifecycle()
                     val effectiveDownloaded = downloaded ?: (track.id in downloadedSet)
+                    val downloadingNow = track.id in model.downloadingProgress.collectAsStateWithLifecycle().value
                     HorizontalDivider(Modifier.padding(horizontal = 16.dp), thickness = Dp.Hairline, color = colors.ink.copy(alpha = .10f))
                     SheetActionRow(
                         icon = if (effectiveDownloaded) Icons.Default.DownloadDone else Icons.Default.Download,
-                        label = stringResource(if (effectiveDownloaded) R.string.remove_simulated_download else R.string.simulate_download),
+                        label = stringResource(when {
+                            downloadingNow -> R.string.offline_cancel_download
+                            effectiveDownloaded -> R.string.remove_simulated_download
+                            else -> R.string.simulate_download
+                        }),
                         colors = colors
                     ) {
                         model.toggleDownload(track)

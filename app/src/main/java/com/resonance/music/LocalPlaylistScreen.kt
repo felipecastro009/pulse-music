@@ -266,6 +266,9 @@ internal fun CollectionActions(
         ((doneCount.toFloat() + activeTrackProgress) / tracks.size.toFloat()).coerceIn(0.03f, 0.99f)
     } else null
     val shuffle = { model.playEntries(entries.shuffled()) }
+    val paused by model.downloadsPaused.collectAsStateWithLifecycle()
+    val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
+    val cancelBatch = { model.cancelDownloads(tracks.map(Track::id)) }
     Box(Modifier.padding(vertical = 4.dp)) {
         MusicActionGroup(
             colors = colors,
@@ -280,12 +283,14 @@ internal fun CollectionActions(
                         downloaded = allDownloaded,
                         progress = batchProgress,
                         colors = colors,
-                        label = stringResource(if (allDownloaded) R.string.offline_all_downloaded else R.string.offline_download_all),
+                        label = if (batchProgress != null) stringResource(R.string.offline_cancel_download_progress, percentLabel(batchProgress, locale))
+                            else stringResource(if (allDownloaded) R.string.offline_all_downloaded else R.string.offline_download_all),
                         modifier = Modifier.size(48.dp),
                         ringSize = 24.dp,
-                        idleTint = colors.strokeInk
+                        idleTint = colors.strokeInk,
+                        paused = paused
                     ) {
-                        if (!allDownloaded) model.downloadTracks(tracks)
+                        if (batchProgress != null) cancelBatch() else if (!allDownloaded) model.downloadTracks(tracks)
                     }
                 }
             } else null
@@ -302,10 +307,20 @@ internal fun CollectionActions(
                         text = { Text(stringResource(R.string.play_shuffled), color = colors.ink) },
                         onClick = { menu = false; shuffle() }
                     )
-                    if (tracks.isNotEmpty() && !allDownloaded) DropdownMenuItem(
+                    if (tracks.isNotEmpty() && !allDownloaded && batchProgress == null) DropdownMenuItem(
                         text = { Text(stringResource(R.string.offline_download_all), color = colors.ink) },
                         onClick = { menu = false; model.downloadTracks(tracks) }
                     )
+                    if (batchProgress != null) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(if (paused) R.string.offline_resume_downloads else R.string.offline_pause_downloads), color = colors.ink) },
+                            onClick = { menu = false; model.setDownloadsPaused(!paused) }
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.offline_cancel_downloads), color = colors.ink) },
+                            onClick = { menu = false; cancelBatch() }
+                        )
+                    }
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.add_to_queue), color = colors.ink) },
                         onClick = {

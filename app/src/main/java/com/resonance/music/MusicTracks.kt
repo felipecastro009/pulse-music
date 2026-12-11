@@ -36,6 +36,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
@@ -201,6 +202,7 @@ internal fun DownloadProgressGlyph(
     modifier: Modifier = Modifier.size(48.dp),
     ringSize: Dp = 24.dp,
     idleTint: Color = colors.trackSecondary,
+    paused: Boolean = false,
     onClick: () -> Unit
 ) {
     val isDownloading = progress != null
@@ -214,7 +216,7 @@ internal fun DownloadProgressGlyph(
         downloaded -> 2
         else -> 0
     }
-    IconButton(onClick = onClick, enabled = !isDownloading, modifier = modifier) {
+    IconButton(onClick = onClick, modifier = modifier) {
         AnimatedContent(
             targetState = stateKey,
             transitionSpec = {
@@ -230,14 +232,14 @@ internal fun DownloadProgressGlyph(
                         CircularProgressIndicator(
                             progress = { smoothProgress },
                             modifier = Modifier.size(ringSize),
-                            color = colors.accent,
+                            color = if (paused) colors.accent.copy(alpha = .55f) else colors.accent,
                             trackColor = colors.ink.copy(alpha = .16f),
                             strokeWidth = 2.4.dp
                         )
                     } else {
                         CircularProgressIndicator(
                             modifier = Modifier.size(ringSize),
-                            color = colors.accent,
+                            color = if (paused) colors.accent.copy(alpha = .55f) else colors.accent,
                             trackColor = colors.ink.copy(alpha = .16f),
                             strokeWidth = 2.4.dp
                         )
@@ -264,7 +266,10 @@ private fun TrackDownloadBadge(downloaded: Boolean, colors: Tones, downloadProgr
             animationSpec = tween(MotionSystem.feedback),
             label = "row-download-progress"
         )
-        Box(Modifier.padding(end = 6.dp).size(20.dp), contentAlignment = Alignment.Center) {
+        val percent = percentLabel(downloadProgress, LocalConfiguration.current.locales[0])
+        val progressDescription = stringResource(R.string.offline_download_progress, percent)
+        Box(Modifier.padding(end = 6.dp).size(20.dp).clearAndSetSemantics { contentDescription = progressDescription },
+            contentAlignment = Alignment.Center) {
             if (smooth > 0.02f) {
                 CircularProgressIndicator(
                     progress = { smooth },
