@@ -9,9 +9,9 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/felipecastro009/pulse-music/releases/download/v1.0.0-beta.3/pulse-music-v1.0.0-beta.3.apk"><strong>Download the Android APK</strong></a>
+  <a href="https://github.com/felipecastro009/pulse-music/releases/download/v1.0.0-beta.4/pulse-music-v1.0.0-beta.4.apk"><strong>Download the Android APK</strong></a>
   &nbsp;·&nbsp;
-  <a href="https://github.com/felipecastro009/pulse-music/releases/tag/v1.0.0-beta.3">Release notes</a>
+  <a href="https://github.com/felipecastro009/pulse-music/releases/tag/v1.0.0-beta.4">Release notes</a>
   &nbsp;·&nbsp;
   Android 8.0 or later
 </p>
@@ -26,7 +26,7 @@
 
 ## Install and sign in
 
-1. Download [Pulse Music v1.0.0-beta.3](https://github.com/felipecastro009/pulse-music/releases/download/v1.0.0-beta.3/pulse-music-v1.0.0-beta.3.apk) from GitHub Releases. You can verify the file with the [SHA-256 checksum](https://github.com/felipecastro009/pulse-music/releases/download/v1.0.0-beta.3/pulse-music-v1.0.0-beta.3.apk.sha256).
+1. Download [Pulse Music v1.0.0-beta.4](https://github.com/felipecastro009/pulse-music/releases/download/v1.0.0-beta.4/pulse-music-v1.0.0-beta.4.apk) from GitHub Releases. You can verify the file with the [SHA-256 checksum](https://github.com/felipecastro009/pulse-music/releases/download/v1.0.0-beta.4/pulse-music-v1.0.0-beta.4.apk.sha256).
 2. Open the APK on your Android device. If Android asks, allow installs from the app you used to open the file.
 3. To connect YouTube Music, select **Connect Google account** during setup or open **Settings → YouTube Music account → Sign in with Google**. Complete the sign-in on the Google page shown in Pulse Music. You can also use the app without an account.
 
@@ -52,7 +52,7 @@ Use JDK 17 or later and install Android SDK Platform 37 and Build Tools 37.0.0. 
 ```bash
 git clone https://github.com/felipecastro009/pulse-music.git
 cd pulse-music
-git switch --detach v1.0.0-beta.3
+git switch --detach v1.0.0-beta.4
 ./gradlew testDebugUnitTest assembleRelease
 ```
 
