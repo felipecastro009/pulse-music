@@ -231,34 +231,12 @@ internal fun Home(open: (String) -> Unit, play: (Record) -> Unit,
                         overflow = TextOverflow.Ellipsis
                     )
                     if (signedIn == true && accountProfile?.isPremium == true) {
-                        Row(
-                            modifier = Modifier
-                                .padding(top = 6.dp)
-                                .background(Neutral.container, CircleShape)
-                                .padding(horizontal = 8.dp, vertical = 4.dp),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(width = 20.dp, height = 14.dp)
-                                    .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(4.dp)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    Icons.Default.PlayArrow,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(12.dp),
-                                    tint = MaterialTheme.colorScheme.onPrimary
-                                )
-                            }
-                            Text(
-                                stringResource(R.string.ytm_premium_badge),
-                                color = Neutral.ink,
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        }
+                        Text(
+                            stringResource(R.string.ytm_premium_badge),
+                            modifier = Modifier.padding(top = 4.dp),
+                            color = Neutral.ink,
+                            style = MaterialTheme.typography.labelMedium
+                        )
                     }
                 }
                 if (signedIn != null) {

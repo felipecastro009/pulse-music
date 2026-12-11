@@ -7,7 +7,7 @@ This project adheres to [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
 - Retry automatic queue suggestions when the first response yields no playable additions.
 - Filter repeat recommendations in radio and autoplay while keeping distinct live and acoustic editions and manually queued entries.
-- Show a tonal YouTube Premium badge on Home when the subscription is confirmed.
+- Show a YouTube Premium label beneath the Home greeting when the subscription is confirmed.
 - Put full album descriptions below the track list and refine artist and collection controls.
 - Update the APK download, Google sign-in instructions, and screenshots in the README.
 
