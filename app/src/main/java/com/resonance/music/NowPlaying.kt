@@ -152,7 +152,7 @@ internal fun MiniPlayer(
     val miniArtistStyle = MaterialTheme.typography.bodySmall.capFontScale()
     val continuity = LocalSurfaceContinuity.current
     val glass = continuity.floatingGlass && miniLabelsLegible(colors, continuity.miniOpacity)
-    val opacity = (1f - progress * 4f).coerceIn(0f, 1f)
+    val opacity = (1f - progress / .45f).coerceIn(0f, 1f)
     val shape = RoundedCornerShape(FloatingTokens.miniRadius)
     Column(
         Modifier.fillMaxWidth().onGloballyPositioned { panelBounds(it.resonanceBounds()) }

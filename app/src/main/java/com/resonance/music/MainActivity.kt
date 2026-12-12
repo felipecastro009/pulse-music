@@ -1130,9 +1130,18 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                     val visibleTab = floating.tab ?: lastVisibleTab
                     val semantics = if (floating.controlsInteractive && floating.tab != null) Modifier else
                         Modifier.clearAndSetSemantics { hideFromAccessibility() }
+                    val reducedFooterMotion = MotionSystem.reducedMotion()
                     Row(
                         Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp)
-                            .graphicsLayer { alpha = floating.navigationOpacity; scaleX = 1f - p * .04f }
+                            .graphicsLayer {
+                                alpha = floating.navigationOpacity
+                                if (!reducedFooterMotion) {
+                                    val scale = 1f - p * .04f
+                                    scaleX = scale
+                                    scaleY = scale
+                                    translationY = p * 12.dp.toPx()
+                                }
+                            }
                             .then(semantics),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
