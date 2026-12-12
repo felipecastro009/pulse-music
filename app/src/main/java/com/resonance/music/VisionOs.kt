@@ -133,8 +133,10 @@ internal object YtClientIdentity {
 
     fun currentHl(): String = java.util.Locale.getDefault().language.lowercase(java.util.Locale.ROOT)
         .takeIf { it.matches(Regex("[a-z]{2,3}")) } ?: "pt"
-    fun currentGl(): String = java.util.Locale.getDefault().country.uppercase(java.util.Locale.ROOT)
-        .takeIf { it.matches(Regex("[A-Z]{2}")) } ?: "BR"
+    /** User-chosen catalog region, set by [youTubeMusicSource]; read on every call. */
+    @Volatile
+    var catalogRegion: () -> String = { "" }
+    fun currentGl(): String = YtRegion.resolveGl(catalogRegion(), java.util.Locale.getDefault().country)
 }
 
 /** The `c=` (issuing client) query parameter of a googlevideo URL, e.g. IOS_MUSIC, IOS, ANDROID_VR, VISIONOS. */
@@ -288,6 +290,24 @@ internal class VisionOsClient(private val http: OkHttpClient) {
         }
     }
 
+    /** Debug-only: logs the exception class and HTTP code (never the message, which may carry a host) of a failed stage. */
+    private fun <T> Result<T>.logFailure(stage: String): Result<T> = onFailure { e ->
+        debugLog { "player stage=$stage failed ${e.javaClass.simpleName} http=${Regex("HTTP (\\d{3})").find(e.message.orEmpty())?.groupValues?.get(1) ?: "n/a"}" }
+    }
+
+    /** Debug-only: stage outcome (skipped/failed/playability + direct streams) and the ip family of its first stream URL. */
+    private fun debugStage(stage: String, skipped: Boolean, res: JsonObject?) = debugLog {
+        when {
+            skipped -> "player stage=$stage skipped(rejected)"
+            res == null -> "player stage=$stage failed (exception or non-2xx, see request error)"
+            else -> {
+                val firstUrl = (res.arr("streamingData", "adaptiveFormats").orEmpty() + res.arr("streamingData", "formats").orEmpty())
+                    .firstNotNullOfOrNull { (it as? JsonObject)?.str("url") }
+                "player stage=$stage playability=${res.str("playabilityStatus", "status")} directStreams=${hasDirectStreams(res)} urlIp=${firstUrl?.let(::streamUrlIpFamily) ?: "none"}"
+            }
+        }
+    }
+
     private fun visitor(): String = synchronized(this) {
         visitor ?: (post("visitor_id", JsonObject(emptyMap()), null).str("responseContext", "visitorData")
             ?: throw IOException("No visitor id")).also { visitor = it }
@@ -308,23 +328,27 @@ internal class VisionOsClient(private val http: OkHttpClient) {
         val rejected = RejectedStreamClients.rejected(videoId)
 
         // Standard seek-safe anonymous visionOS path.
-        var res = if ("VISIONOS" in rejected) null else runCatching { post("player", body, v) }.getOrNull()
+        var res = if ("VISIONOS" in rejected) null else runCatching { post("player", body, v) }.logFailure("visionOS").getOrNull()
+        debugStage("visionOS", "VISIONOS" in rejected, res)
         if (res != null && hasDirectStreams(res)) return res
 
         // Refresh visitor once if bot-checked on anonymous visionOS.
         if (res?.str("playabilityStatus", "status") == "LOGIN_REQUIRED") {
             synchronized(this) { visitor = null }
             val freshV = runCatching { visitor() }.getOrNull()
-            val retry = runCatching { post("player", body, freshV) }.getOrNull()
+            val retry = runCatching { post("player", body, freshV) }.logFailure("visionOS-retry").getOrNull()
+            debugStage("visionOS-retry", false, retry)
             if (retry != null && hasDirectStreams(retry)) return retry
             if (retry != null) res = retry
         }
 
         // Native ANDROID_VR / iOS fallbacks.
-        val vr = if ("ANDROID_VR" in rejected) null else runCatching { postAndroidVr(videoId, visitor) }.getOrNull()
+        val vr = if ("ANDROID_VR" in rejected) null else runCatching { postAndroidVr(videoId, visitor) }.logFailure("ANDROID_VR").getOrNull()
+        debugStage("ANDROID_VR", "ANDROID_VR" in rejected, vr)
         if (vr != null && hasDirectStreams(vr)) return vr
 
-        val ios = if ("IOS" in rejected) null else runCatching { postIos(videoId, visitor) }.getOrNull()
+        val ios = if ("IOS" in rejected) null else runCatching { postIos(videoId, visitor) }.logFailure("iOS").getOrNull()
+        debugStage("iOS", "IOS" in rejected, ios)
         if (ios != null && hasDirectStreams(ios)) return ios
         return res ?: vr ?: ios ?: throw IOException("Unable to load player response for $videoId")
     }

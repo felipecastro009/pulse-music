@@ -275,6 +275,10 @@ internal class TransportPlaybackEngine(
         transport.onFailed = { if (!recoverStream()) failNow() }
     }
 
+    /** Debug-log only: client names already rejected for the current track. */
+    private fun rejectedClientsFor(): Set<String> =
+        queue.playback.value.track?.id?.removePrefix(YTM_PREFIX)?.let(RejectedStreamClients::rejected).orEmpty()
+
     private fun failNow() {
         fadeInPending = false
         transport.setVolume(1f)
@@ -289,6 +293,7 @@ internal class TransportPlaybackEngine(
         transport.videoStreams?.let { return recoverVideoStream(it, status) }
         val recover = recoverUri ?: return false
         val failedUri = loaded
+        debugLog { "recoverStream status=$status recoveryUsed=$recoveryUsed rejected=${rejectedClientsFor()} failedC=${failedUri?.let(::googleVideoClient)}" }
         val current = queue.playback.value
         if ((status != 403 && status != 410) || recoveryUsed) return false
         if (failedUri == null || !failedUri.startsWith("https://", ignoreCase = true)) return false
@@ -298,6 +303,7 @@ internal class TransportPlaybackEngine(
         resolving?.cancel()
         resolving = scope.launch {
             val uri = recover(current.track, failedUri)
+            debugLog { "recoverStream recoveredC=${uri?.let(::googleVideoClient) ?: "null -> failNow"} rejectedNow=${rejectedClientsFor()}" }
             if (uri == null) failNow() else {
                 loaded = uri
                 transport.load(uri, current.track)
@@ -316,12 +322,14 @@ internal class TransportPlaybackEngine(
         if (current.queue.isEmpty() || current.phase == PlaybackPhase.Failed || current.phase == PlaybackPhase.Ended) return false
         val retryFailed = recoveredVideo == failed
         val recover = recoverVideo
+        debugLog { "recoverVideoStream status=$status recoveryUsed=$retryFailed rejected=${rejectedClientsFor()} failedC=${googleVideoClient(failed.videoUrl)}/${failed.audioUrl?.let(::googleVideoClient)}" }
         if (!retryFailed && (recover == null || (status != 403 && status != 410))) return false
         val resumeMs = transport.resumePositionMs
         val playing = current.phase == PlaybackPhase.Playing
         resolving?.cancel()
         resolving = scope.launch {
             val fresh = if (retryFailed || recover == null) null else recover(current.track, failed)
+            debugLog { "recoverVideoStream recoveredC=${fresh?.let { googleVideoClient(it.videoUrl) } ?: "null -> failNow or audio fallback"} rejectedNow=${rejectedClientsFor()}" }
             if (fresh != null && transport.loadVideo(fresh, current.track, resumeMs, playing)) {
                 recoveredVideo = fresh
                 apply()

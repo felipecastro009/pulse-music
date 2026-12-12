@@ -1005,6 +1005,7 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                             }
                             composable("onboarding") {
                                 val themeMode by model.themeMode.collectAsStateWithLifecycle()
+                                val onboardingMarket by model.market.collectAsStateWithLifecycle()
                                 val session = model.ytmSession
                                 val signedInState = session?.signedIn?.collectAsStateWithLifecycle()?.value
                                 val profile by model.accountProfile.collectAsStateWithLifecycle()
@@ -1017,6 +1018,9 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                                     selectTheme = model::setThemeMode,
                                     signedIn = signedInState,
                                     accountProfile = profile,
+                                    market = onboardingMarket,
+                                    marketChosen = model.marketChosen,
+                                    selectMarket = model::setMarket,
                                     onConnectGoogle = { open("ytm-login") },
                                     onFinish = {
                                         OnboardingPrefs.markCompleted(activity)

@@ -221,13 +221,7 @@ internal object AppLanguages {
         val activeLangLabel = langOptions.firstOrNull { it.first == activeLang }?.second ?: stringResource(R.string.system_language)
         val displayLocale = activity.resources.configuration.locales[0]
         val globalLabel = stringResource(R.string.home_market_global)
-        val activeMarketLabel = remember(market, displayLocale, globalLabel) {
-            if (market.isBlank()) "${countryFlag("")} $globalLabel"
-            else {
-                val name = java.util.Locale.Builder().setRegion(market).build().getDisplayCountry(displayLocale)
-                "${countryFlag(market)} $name"
-            }
-        }
+        val activeMarketLabel = remember(market, displayLocale, globalLabel) { marketLabel(market, displayLocale, globalLabel) }
         var showLanguages by remember { mutableStateOf(false) }
         var showRegions by remember { mutableStateOf(false) }
         var cacheCleared by remember { mutableStateOf(false) }
@@ -1167,121 +1161,9 @@ internal object AppLanguages {
                 }
             }
         }
-        if (showRegions) {
-            val allRegions = remember(displayLocale, globalLabel) {
-                val sorted = YTM_REGIONS.map { code ->
-                    val name = java.util.Locale.Builder().setRegion(code).build().getDisplayCountry(displayLocale)
-                    code to name
-                }.sortedBy { it.second.lowercase(displayLocale) }
-                listOf("" to globalLabel) + sorted
-            }
-            var regionQuery by remember { mutableStateOf("") }
-            val filteredRegions = remember(allRegions, regionQuery) {
-                val q = regionQuery.trim().lowercase(displayLocale)
-                if (q.isEmpty()) allRegions
-                else allRegions.filter { (code, name) ->
-                    name.lowercase(displayLocale).contains(q) || code.lowercase(displayLocale) == q
-                }
-            }
-            ModalBottomSheet(
-                onDismissRequest = { showRegions = false },
-                shape = RoundedCornerShape(topStart = RadiusTokens.sheet, topEnd = RadiusTokens.sheet),
-                containerColor = Neutral.container,
-                contentColor = Neutral.ink
-            ) {
-                Column(
-                    Modifier.fillMaxWidth().fillMaxHeight(0.78f).navigationBarsPadding()
-                ) {
-                    Text(
-                        stringResource(R.string.home_market_setting),
-                        Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
-                        color = Neutral.ink,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-                    OutlinedTextField(
-                        value = regionQuery,
-                        onValueChange = { regionQuery = it },
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
-                        singleLine = true,
-                        leadingIcon = { Icon(Icons.Default.Search, null, tint = NeutralMuted) },
-                        trailingIcon = if (regionQuery.isNotEmpty()) {
-                            {
-                                IconButton(onClick = { regionQuery = "" }) {
-                                    Icon(Icons.Default.Close, stringResource(R.string.clear_search), tint = NeutralMuted)
-                                }
-                            }
-                        } else null,
-                        placeholder = { Text(stringResource(R.string.nav_search), color = NeutralMuted) },
-                        shape = RoundedCornerShape(RadiusTokens.pill),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedContainerColor = Neutral.surface,
-                            unfocusedContainerColor = Neutral.surface,
-                            focusedTextColor = Neutral.ink,
-                            unfocusedTextColor = Neutral.ink,
-                            focusedBorderColor = Neutral.accent,
-                            unfocusedBorderColor = Neutral.ink.copy(alpha = .12f)
-                        )
-                    )
-                    LazyColumn(
-                        Modifier.fillMaxWidth().weight(1f),
-                        contentPadding = PaddingValues(vertical = 6.dp)
-                    ) {
-                        items(filteredRegions.size, key = { idx -> "reg-${filteredRegions[idx].first}" }) { idx ->
-                            val (code, name) = filteredRegions[idx]
-                            val isSelected = code == market
-                            Row(
-                                Modifier.fillMaxWidth()
-                                    .selectable(isSelected, role = Role.RadioButton) {
-                                        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                                        selectMarket(code)
-                                        showRegions = false
-                                    }
-                                    .padding(horizontal = 20.dp, vertical = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
-                            ) {
-                                Text(countryFlag(code), style = MaterialTheme.typography.titleMedium)
-                                Text(
-                                    name,
-                                    Modifier.weight(1f),
-                                    color = if (isSelected) Neutral.accent else Neutral.ink,
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                if (isSelected) Icon(Icons.Default.Check, null, Modifier.size(20.dp), Neutral.accent)
-                            }
-                        }
-                    }
-                }
-            }
-        }
+        if (showRegions) RegionPickerSheet(market, selectMarket) { showRegions = false }
     }
 }
-
-private fun countryFlag(isoCode: String): String {
-    if (isoCode.length != 2) return "\uD83C\uDF0D"
-    val first = Character.codePointAt(isoCode.uppercase(), 0) - 0x41 + 0x1F1E6
-    val second = Character.codePointAt(isoCode.uppercase(), 1) - 0x41 + 0x1F1E6
-    return String(Character.toChars(first)) + String(Character.toChars(second))
-}
-
-// All ~100 YouTube Music supported country/region codes (ISO 3166-1 alpha-2).
-private val YTM_REGIONS = listOf(
-    "AE", "AR", "AT", "AU", "AZ", "BA", "BD", "BE", "BG", "BH",
-    "BO", "BR", "BY", "CA", "CH", "CL", "CO", "CR", "CY", "CZ",
-    "DE", "DK", "DO", "DZ", "EC", "EE", "EG", "ES", "FI", "FR",
-    "GB", "GE", "GH", "GR", "GT", "HK", "HN", "HR", "HU", "ID",
-    "IE", "IL", "IN", "IQ", "IS", "IT", "JM", "JO", "JP", "KE",
-    "KH", "KR", "KW", "KZ", "LA", "LB", "LI", "LK", "LT", "LU",
-    "LV", "LY", "MA", "ME", "MK", "MT", "MX", "MY", "NG", "NI",
-    "NL", "NO", "NP", "NZ", "OM", "PA", "PE", "PG", "PH", "PK",
-    "PL", "PR", "PT", "PY", "QA", "RO", "RS", "RU", "SA", "SE",
-    "SG", "SI", "SK", "SN", "SV", "TH", "TN", "TR", "TW", "TZ",
-    "UA", "UG", "US", "UY", "VE", "VN", "YE", "ZA", "ZW"
-)
 
 @Composable
 private fun SettingsSection(title: String, index: String? = null, content: @Composable () -> Unit) {

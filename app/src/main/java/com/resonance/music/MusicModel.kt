@@ -120,6 +120,8 @@ class MusicModel @JvmOverloads constructor(
     }
     private val _market = MutableStateFlow(homePreferences.getString("market", "BR").orEmpty())
     val market = _market.asStateFlow()
+    // False until the user (or the welcome flow) stores a region; the welcome flow then suggests one from the system country.
+    val marketChosen: Boolean get() = homePreferences.contains("market")
     private val _rhythms = MutableStateFlow(homePreferences.getStringSet("rhythms", emptySet()).orEmpty().toSet())
     val rhythms = _rhythms.asStateFlow()
     private val _themeMode = MutableStateFlow(
@@ -466,7 +468,7 @@ class MusicModel @JvmOverloads constructor(
     val ytmSession: YouTubeMusicSession? = if (!simulatedFixture && youTubeMusicLogin) YouTubeMusicSession(KeystoreSessionStore(application.noBackupFilesDir), ::clearWebSession) else null
     // YouTube Music provider (debug flag YTM_PILOT, anonymous unless signed in); null keeps the simulated catalog.
     // Screens see only the CatalogRepository contract; the concrete provider stays here for stream resolution.
-    private val ytm = if (simulatedFixture) null else youTubeMusicSource(session = { ytmSession?.cookie() })
+    private val ytm = if (simulatedFixture) null else youTubeMusicSource(session = { ytmSession?.cookie() }, region = { _market.value })
     val youtube: CatalogRepository? = ytm
     private val offlineDownloads = OfflineDownloadManager(application)
     // Real Media3 engine only when the debug flag is on; it plays downloaded local files first,

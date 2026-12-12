@@ -604,12 +604,16 @@ internal var youTubeMusicPilot = BuildConfig.YTM_PILOT
 fun youTubeMusicSource(
     enabled: Boolean = youTubeMusicPilot,
     session: () -> String? = { null },
+    region: () -> String = { "" },
     backend: () -> YouTubeMusicBackend = { NativeInnerTubeBackend }
-): YouTubeMusicProvider? = if (enabled) YouTubeMusicProvider(backend(), session) else null
+): YouTubeMusicProvider? = if (enabled) {
+    YtClientIdentity.catalogRegion = region
+    YouTubeMusicProvider(backend(), session)
+} else null
 
 // Pure native Kotlin backend: InnerTube (WEB_REMIX) for catalog/search/account + visionOS / ANDROID_VR for direct media.
 internal object NativeInnerTubeBackend : YouTubeMusicBackend {
-    private val innerTube = InnerTubeClient(AUTH_HTTP)
+    private val innerTube = InnerTubeClient(AUTH_HTTP, region = { YtClientIdentity.catalogRegion() })
 
     private inline fun <T> safeOrEmpty(block: () -> List<T>): List<T> = try {
         block()
@@ -1162,4 +1166,5 @@ private val HTTP = okhttp3.OkHttpClient.Builder()
 private val AUTH_HTTP = HTTP.newBuilder()
     .followRedirects(false)
     .followSslRedirects(false)
+    .debugConnectionListener()
     .build()

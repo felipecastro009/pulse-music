@@ -68,6 +68,7 @@ internal class Media3Transport(context: Context) : AudioTransport {
             android.util.Log.e("PulsePlayer", "PlaybackException: ${error.errorCodeName} (${error.cause?.javaClass?.simpleName})")
             failureHttpStatus = generateSequence<Throwable>(error) { it.cause }
                 .filterIsInstance<HttpDataSource.InvalidResponseCodeException>().firstOrNull()?.responseCode ?: 0
+            debugLog { "onPlayerError code=${error.errorCodeName} httpStatus=$failureHttpStatus" }
             onFailed()
         }
     }
@@ -281,6 +282,7 @@ internal class ChunkedYouTubeDataSource(
     private var chunkRemaining = 0L
     private var httpOpen = false
     private var fallbackOpen = false
+    private var openedAtMs = 0L
 
     class Factory(private val context: Context) : DataSource.Factory {
         override fun createDataSource(): DataSource = ChunkedYouTubeDataSource(context)
@@ -305,6 +307,7 @@ internal class ChunkedYouTubeDataSource(
             return fallbackSource.open(dataSpec)
         }
         chunked = true
+        openedAtMs = android.os.SystemClock.elapsedRealtime()
         baseSpec = dataSpec
         currentPos = dataSpec.position
         val unset = C.LENGTH_UNSET.toLong()
@@ -339,6 +342,7 @@ internal class ChunkedYouTubeDataSource(
             httpSource.open(chunkSpec)
         } catch (e: HttpDataSource.InvalidResponseCodeException) {
             httpOpen = false
+            debugLog { "googlevideo 403-check status=${e.responseCode} initial=$initial elapsedSinceOpenMs=${android.os.SystemClock.elapsedRealtime() - openedAtMs}" }
             if (BuildConfig.DEBUG) {
                 android.util.Log.w("PulseAudio", "googlevideo HTTP ${e.responseCode} c=${googleVideoClient(spec.uri.toString())} range=$currentPos-$endByte urlIp=${streamUrlIpFamily(spec.uri.toString())} conn=${Ipv4FirstDns.familyFor(spec.uri.host.orEmpty())}")
             }
@@ -418,7 +422,7 @@ internal class ChunkedYouTubeDataSource(
         // No factory-level User-Agent: it would override the per-request one chosen from the URL's client.
         // Same Dns as the InnerTube client so the connection family matches the `ip=` the URL was issued for.
         val YOUTUBE_HTTP_FACTORY: HttpDataSource.Factory = OkHttpDataSource.Factory(
-            okhttp3.OkHttpClient.Builder().dns(Ipv4FirstDns).followSslRedirects(false).build()
+            okhttp3.OkHttpClient.Builder().dns(Ipv4FirstDns).followSslRedirects(false).debugConnectionListener().build()
         )
     }
 }

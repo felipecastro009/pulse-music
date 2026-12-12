@@ -680,7 +680,9 @@ internal data class WatchPlaylistResult(
 
 internal class InnerTubeClient(
     private val http: OkHttpClient,
-    private val session: () -> String? = { null }
+    private val session: () -> String? = { null },
+    // User-chosen catalog region, read on every request so a change in Settings applies to the next call.
+    private val region: () -> String = { "" }
 ) {
     @Volatile
     private var clientVersion = defaultClientVersion()
@@ -692,8 +694,13 @@ internal class InnerTubeClient(
 
     private val hl: String
         get() = Locale.getDefault().language.lowercase(Locale.ROOT).takeIf { it.matches(Regex("[a-z]{2,3}")) } ?: "pt"
+    // Set after an HTTP 400 with the resolved region (base to BR): last safety net for regions YouTube Music rejects as INVALID_ARGUMENT.
+    @Volatile
+    private var glOverride: Pair<String, String>? = null
+    private val baseGl: String
+        get() = YtRegion.resolveGl(region(), Locale.getDefault().country)
     private val gl: String
-        get() = Locale.getDefault().country.uppercase(Locale.ROOT).takeIf { it.matches(Regex("[A-Z]{2}")) } ?: "BR"
+        get() = baseGl.let { base -> glOverride?.takeIf { it.first == base }?.second ?: base }
     private val acceptLanguage: String
         get() = "$hl-$gl,$hl;q=0.9"
 
@@ -763,8 +770,13 @@ internal class InnerTubeClient(
                 }
             }
             .build()
-        http.newCall(req).execute().use { resp ->
+        val resp = try { http.newCall(req).execute() } catch (e: Exception) {
+            debugLog { "innertube call failed endpoint=$endpoint type=${e.javaClass.simpleName} msg=${e.message?.take(120)}" }
+            throw e
+        }
+        resp.use {
             val text = resp.body.string()
+            debugLog { "innertube endpoint=$endpoint status=${resp.code} bytes=${text.length} hl=$hl gl=$gl cv=$clientVersion visitor=${activeVisitor.isNotBlank()}" + if (resp.code != 200) " body=" + text.take(300).replace("\n", " ") else "" }
             if (!resp.isSuccessful) throw IOException("InnerTube HTTP ${resp.code}")
             val parsed = JSON.parseToJsonElement(text).jsonObject
             parsed.str("responseContext", "visitorData")?.takeIf(String::isNotBlank)?.let { visitorData = it }
@@ -785,6 +797,15 @@ internal class InnerTubeClient(
             postOnce(endpoint, body, anonymous, urlQuery, cookieOverride, stripVisitor = false)
         } catch (e: IOException) {
             if (e.message?.contains("HTTP 400") != true) throw e
+            val base = baseGl
+            if (gl == base && base != FALLBACK_GL) {
+                glOverride = base to FALLBACK_GL
+                try {
+                    return postOnce(endpoint, body, anonymous, urlQuery, cookieOverride, stripVisitor = false)
+                } catch (retry: IOException) {
+                    glOverride = null
+                }
+            }
             if (visitorData.isNotBlank()) {
                 postOnce(endpoint, body, anonymous, urlQuery, cookieOverride, stripVisitor = true)
             } else {
@@ -964,6 +985,7 @@ internal class InnerTubeClient(
         }
         const val BASE = "https://music.youtube.com/youtubei/v1/"
         const val ORIGIN = "https://music.youtube.com"
+        const val FALLBACK_GL = YtRegion.FALLBACK
         const val USER_AGENT =
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36"
         const val FILTER_SONGS = "EgWKAQIIAWoMEA4QChADEAQQCRAF"
