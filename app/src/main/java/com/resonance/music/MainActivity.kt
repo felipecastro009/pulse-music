@@ -51,6 +51,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInRoot
@@ -367,6 +368,16 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
     // Scrolling down collapses the mini player into a bubble; reversing the direction reopens it.
     var miniCollapsed by remember { mutableStateOf(false) }
     var miniReopenInstant by remember { mutableStateOf(false) }
+    // One spring-driven progress (0 = mini player, 1 = bubble); a mid-flight reversal continues from the current value.
+    val miniProgress = remember { androidx.compose.animation.core.Animatable(0f) }
+    val miniHeightPx = remember { mutableIntStateOf(with(density) { (FloatingTokens.miniInset + FloatingTokens.miniArtworkSize + 34.dp).roundToPx() }) }
+    val navigationHeightPx = remember { mutableIntStateOf(0) }
+    val latestP by rememberUpdatedState(p)
+    LaunchedEffect(miniCollapsed) {
+        val target = if (miniCollapsed) 1f else 0f
+        if (MotionSystem.reducedMotion() || miniReopenInstant || latestP > 0f) miniProgress.snapTo(target)
+        else miniProgress.animateTo(target, MotionSystem.spatial(.002f))
+    }
     val touchExploration = rememberTouchExploration()
     val collapseEnabled = mediaLoaded && p == 0f && !imeVisible && !touchExploration
     val latestCollapseEnabled by rememberUpdatedState(collapseEnabled)
@@ -1087,7 +1098,7 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                     Column(
                         Modifier.fillMaxWidth().padding(bottom = navigationInset)
                             // Keeps the content padding steady while the mini player is collapsed, so scrolling never jumps.
-                            .onSizeChanged { if (!miniCollapsed) footerHeight = it.height }
+                            .onSizeChanged { if (!miniCollapsed && miniProgress.value == 0f) footerHeight = it.height }
                     ) {
                     val bubbleBeside = miniBubblePlacement(layoutWidth, density.fontScale) == MiniBubblePlacement.BesideNavigation
                     val openFromBubble = {
@@ -1096,37 +1107,14 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                         miniCollapsed = false
                         moveTo(true)
                     }
-                    if (floating.miniPlayer) {
-                        AnimatedVisibility(
-                            visible = !miniCollapsed,
-                            enter = if (MotionSystem.reducedMotion() || miniReopenInstant) EnterTransition.None
-                                else expandVertically(MotionSystem.spatial()) + fadeIn(tween(160)),
-                            exit = if (MotionSystem.reducedMotion()) ExitTransition.None
-                                else shrinkVertically(MotionSystem.spatial()) + fadeOut(tween(120))
-                        ) {
-                            Box(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
-                                contentAlignment = Alignment.Center) {
-                                Box(Modifier.widthIn(max = 440.dp)) {
-                                    MiniPlayer(model, playback, playerTones,
-                                        { moveTo(true) }, gesture, p, artworkShared,
-                                        { miniBounds = it }, { miniCover = it }, { miniTitle = it },
-                                        { miniPrimary = it }, sharedControl)
-                                }
-                            }
-                        }
-                        AnimatedVisibility(
-                            visible = miniCollapsed && !bubbleBeside,
-                            enter = if (MotionSystem.reducedMotion()) EnterTransition.None
-                                else scaleIn(MotionSystem.tactile(), initialScale = .5f) + fadeIn(tween(120)),
-                            exit = if (MotionSystem.reducedMotion()) ExitTransition.None
-                                else scaleOut(targetScale = .5f) + fadeOut(tween(100))
-                        ) {
-                            Box(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
-                                contentAlignment = Alignment.CenterEnd) {
-                                MiniPlayerBubble(playback, playerTones, openFromBubble)
-                            }
-                        }
-                    }
+                    Box(Modifier.fillMaxWidth()) {
+                    Column(Modifier.fillMaxWidth()) {
+                    if (floating.miniPlayer) Spacer(Modifier.fillMaxWidth().layout { measurable, constraints ->
+                        val placeable = measurable.measure(Constraints.fixed(constraints.maxWidth, 0))
+                        val height = miniSlotHeight(miniProgress.value, miniHeightPx.intValue.toFloat(),
+                            8.dp.toPx(), MiniBubbleSize.toPx(), bubbleBeside).roundToInt()
+                        layout(placeable.width, height) {}
+                    })
                     val visibleTab = floating.tab ?: lastVisibleTab
                     val semantics = if (floating.controlsInteractive && floating.tab != null) Modifier else
                         Modifier.clearAndSetSemantics { hideFromAccessibility() }
@@ -1142,7 +1130,8 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                                     translationY = p * 12.dp.toPx()
                                 }
                             }
-                            .then(semantics),
+                            .then(semantics)
+                            .onSizeChanged { navigationHeightPx.intValue = it.height },
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
@@ -1158,15 +1147,24 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                             }
                         }
                         }
-                        if (floating.miniPlayer) AnimatedVisibility(
-                            visible = miniCollapsed && bubbleBeside,
-                            enter = if (MotionSystem.reducedMotion()) EnterTransition.None
-                                else scaleIn(MotionSystem.tactile(), initialScale = .5f) + fadeIn(tween(120)) + expandHorizontally(MotionSystem.spatial()),
-                            exit = if (MotionSystem.reducedMotion()) ExitTransition.None
-                                else scaleOut(targetScale = .5f) + fadeOut(tween(100)) + shrinkHorizontally()
-                        ) {
-                            MiniPlayerBubble(playback, playerTones, openFromBubble, Modifier.padding(start = MiniBubbleGap))
+                        if (floating.miniPlayer && bubbleBeside) Spacer(Modifier.layout { measurable, constraints ->
+                            val placeable = measurable.measure(Constraints.fixed(0, 0))
+                            val width = (miniProgress.value.coerceIn(0f, 1f) * (MiniBubbleSize + MiniBubbleGap).toPx()).roundToInt()
+                            layout(width, placeable.height) {}
+                        })
+                    }
+                    if (floating.miniPlayer) MiniPlayerMorph(
+                        progress = miniProgress.asState(), collapsed = miniCollapsed, beside = bubbleBeside,
+                        navigationHeight = navigationHeightPx.asIntState(), miniHeight = miniHeightPx,
+                        bubble = { interactive -> MiniPlayerBubble(playback, playerTones, openFromBubble, interactive = interactive) },
+                        mini = {
+                            MiniPlayer(model, playback, playerTones,
+                                { moveTo(true) }, gesture, p, artworkShared,
+                                { miniBounds = it }, { miniCover = it }, { miniTitle = it },
+                                { miniPrimary = it }, sharedControl)
                         }
+                    )
+                    }
                     }
                     }
                     }

@@ -51,3 +51,40 @@ class MiniCollapseTest {
         assertEquals(MiniBubblePlacement.AboveNavigation, miniBubblePlacement(411.dp, 1.5f))
     }
 }
+
+class MiniMorphTest {
+    private fun frame(c: Float, beside: Boolean = true) =
+        miniMorphFrame(c, 360f, 360f, 200f, 112f, 16f, 16f, beside, 120f, 40f)
+
+    @Test fun startIsTheFullMiniPlayer() {
+        val f = frame(0f)
+        assertEquals(360f, f.width, 0f); assertEquals(200f, f.height, 0f); assertEquals(0f, f.x, 0f)
+        assertEquals(1f, f.miniAlpha, 0f); assertEquals(0f, f.bubbleAlpha, 0f)
+        assertEquals(216f, f.slotHeight, 0f); assertEquals(0f, f.navigationSpacer, 0f)
+    }
+
+    @Test fun endIsTheBubbleAtTheEdge() {
+        val f = frame(1f)
+        assertEquals(112f, f.width, 0f); assertEquals(112f, f.height, 0f); assertEquals(248f, f.x, 0f)
+        assertEquals(56f, f.radius, 0f); assertEquals(0f, f.miniAlpha, 0f); assertEquals(1f, f.bubbleAlpha, 0f)
+        assertEquals(0f, f.slotHeight, 0f); assertEquals(128f, f.navigationSpacer, 0f); assertEquals(4f, f.y, 0f)
+    }
+
+    @Test fun aboveNavigationKeepsARowForTheBubble() {
+        val f = frame(1f, beside = false)
+        assertEquals(128f, f.slotHeight, 0f); assertEquals(0f, f.y, 0f); assertEquals(0f, f.navigationSpacer, 0f)
+    }
+
+    @Test fun overshootIsClamped() {
+        assertEquals(frame(1f), frame(1.08f)); assertEquals(frame(0f), frame(-0.05f))
+    }
+
+    @Test fun containerNeverGoesTransparentAndWidthShrinksMonotonically() {
+        var previous = Float.MAX_VALUE
+        for (i in 0..20) {
+            val f = frame(i / 20f)
+            assertTrue(f.width <= previous); previous = f.width
+            assertTrue(1f - (1f - f.miniAlpha) * (1f - f.bubbleAlpha) >= .9f)
+        }
+    }
+}
