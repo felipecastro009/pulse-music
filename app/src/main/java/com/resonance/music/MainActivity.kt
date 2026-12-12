@@ -40,6 +40,9 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.CornerRadius
@@ -361,6 +364,34 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
     var footerHeight by remember { mutableIntStateOf(0) }
     val lowerTint = contextualEdge(frame.surface, playerTones.container, mediaLoaded && !hasDetailContext)
     val request = FloatingVisibilityRequest(selected, mediaLoaded, imeVisible, p)
+    // Scrolling down collapses the mini player into a bubble; reversing the direction reopens it.
+    var miniCollapsed by remember { mutableStateOf(false) }
+    var miniReopenInstant by remember { mutableStateOf(false) }
+    val touchExploration = rememberTouchExploration()
+    val collapseEnabled = mediaLoaded && p == 0f && !imeVisible && !touchExploration
+    val latestCollapseEnabled by rememberUpdatedState(collapseEnabled)
+    val miniScrollTracker = remember { object { var state = MiniScrollState() } }
+    val miniCollapseAfterPx = with(density) { 24.dp.toPx() }
+    val miniExpandAfterPx = with(density) { 12.dp.toPx() }
+    val miniScrollConnection = remember(miniCollapseAfterPx, miniExpandAfterPx) {
+        object : NestedScrollConnection {
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                if (latestCollapseEnabled && consumed.y != 0f) {
+                    val next = miniScrollStep(miniScrollTracker.state, -consumed.y, miniCollapseAfterPx, miniExpandAfterPx)
+                    miniScrollTracker.state = next
+                    if (next.collapsed != miniCollapsed) {
+                        miniReopenInstant = false
+                        miniCollapsed = next.collapsed
+                    }
+                }
+                return Offset.Zero
+            }
+        }
+    }
+    LaunchedEffect(route, selected, collapseEnabled) {
+        miniScrollTracker.state = MiniScrollState()
+        miniCollapsed = false
+    }
     AppScaffold(window, topColor, lerp(lowerTint, playerTones.surface, p), liftVertical = lifted, request = request) { floating ->
         val footerExpected = floating.hasFooter
         val footerPadding = if (footerExpected) with(density) { footerHeight.toDp() } else 0.dp
@@ -377,8 +408,9 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
             LocalSurfaceContinuity provides continuity,
             LocalDecorativeMotionAllowed provides (p < .96f || route == "queue" || route == "lyrics")
         ) {
-        BoxWithConstraints(Modifier.fillMaxSize().clipToBounds()) {
+        BoxWithConstraints(Modifier.fillMaxSize().clipToBounds().nestedScroll(miniScrollConnection)) {
             val viewport = with(density) { Size(maxWidth.toPx(), maxHeight.toPx()) }
+            val layoutWidth = maxWidth
             val travel = (viewport.height * .78f).coerceAtLeast(1f)
             var rootOffset by remember { mutableStateOf(Offset.Zero) }
             var miniPrimary by remember { mutableStateOf<Rect?>(null) }
@@ -1060,28 +1092,57 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                     ) {
                     Column(
                         Modifier.fillMaxWidth().padding(bottom = navigationInset)
-                            .onSizeChanged { footerHeight = it.height }
+                            // Keeps the content padding steady while the mini player is collapsed, so scrolling never jumps.
+                            .onSizeChanged { if (!miniCollapsed) footerHeight = it.height }
                     ) {
+                    val bubbleBeside = miniBubblePlacement(layoutWidth, density.fontScale) == MiniBubblePlacement.BesideNavigation
+                    val openFromBubble = {
+                        miniReopenInstant = true
+                        miniScrollTracker.state = MiniScrollState()
+                        miniCollapsed = false
+                        moveTo(true)
+                    }
                     if (floating.miniPlayer) {
-                        Box(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
-                            contentAlignment = Alignment.Center) {
-                            Box(Modifier.widthIn(max = 440.dp)) {
-                                MiniPlayer(model, playback, playerTones,
-                                    { moveTo(true) }, gesture, p, artworkShared,
-                                    { miniBounds = it }, { miniCover = it }, { miniTitle = it },
-                                    { miniPrimary = it }, sharedControl)
+                        AnimatedVisibility(
+                            visible = !miniCollapsed,
+                            enter = if (MotionSystem.reducedMotion() || miniReopenInstant) EnterTransition.None
+                                else expandVertically(MotionSystem.spatial()) + fadeIn(tween(160)),
+                            exit = if (MotionSystem.reducedMotion()) ExitTransition.None
+                                else shrinkVertically(MotionSystem.spatial()) + fadeOut(tween(120))
+                        ) {
+                            Box(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
+                                contentAlignment = Alignment.Center) {
+                                Box(Modifier.widthIn(max = 440.dp)) {
+                                    MiniPlayer(model, playback, playerTones,
+                                        { moveTo(true) }, gesture, p, artworkShared,
+                                        { miniBounds = it }, { miniCover = it }, { miniTitle = it },
+                                        { miniPrimary = it }, sharedControl)
+                                }
+                            }
+                        }
+                        AnimatedVisibility(
+                            visible = miniCollapsed && !bubbleBeside,
+                            enter = if (MotionSystem.reducedMotion()) EnterTransition.None
+                                else scaleIn(MotionSystem.tactile(), initialScale = .5f) + fadeIn(tween(120)),
+                            exit = if (MotionSystem.reducedMotion()) ExitTransition.None
+                                else scaleOut(targetScale = .5f) + fadeOut(tween(100))
+                        ) {
+                            Box(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
+                                contentAlignment = Alignment.CenterEnd) {
+                                MiniPlayerBubble(playback, playerTones, openFromBubble)
                             }
                         }
                     }
                     val visibleTab = floating.tab ?: lastVisibleTab
                     val semantics = if (floating.controlsInteractive && floating.tab != null) Modifier else
                         Modifier.clearAndSetSemantics { hideFromAccessibility() }
-                    Box(
+                    Row(
                         Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp)
                             .graphicsLayer { alpha = floating.navigationOpacity; scaleX = 1f - p * .04f }
                             .then(semantics),
-                        contentAlignment = Alignment.Center
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
+                        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                         FloatingNavigation(
                             visibleTab, frame,
                             if (hasDetailContext) frame else playerTones,
@@ -1092,6 +1153,16 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                                 if (tab != visibleTab) selectTab(tab)
                                 else nav.popBackStack("tab/$tab", inclusive = false)
                             }
+                        }
+                        }
+                        if (floating.miniPlayer) AnimatedVisibility(
+                            visible = miniCollapsed && bubbleBeside,
+                            enter = if (MotionSystem.reducedMotion()) EnterTransition.None
+                                else scaleIn(MotionSystem.tactile(), initialScale = .5f) + fadeIn(tween(120)) + expandHorizontally(MotionSystem.spatial()),
+                            exit = if (MotionSystem.reducedMotion()) ExitTransition.None
+                                else scaleOut(targetScale = .5f) + fadeOut(tween(100)) + shrinkHorizontally()
+                        ) {
+                            MiniPlayerBubble(playback, playerTones, openFromBubble, Modifier.padding(start = MiniBubbleGap))
                         }
                     }
                     }
