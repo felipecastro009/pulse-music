@@ -329,6 +329,7 @@ internal fun Player(
     val track = playback.track
     var menu by remember { mutableStateOf(false) }
     var showQueue by remember { mutableStateOf(false) }
+    var scrubbing by remember { mutableStateOf(false) }
     var fullscreenVideo by remember(track.id) { mutableStateOf(false) }
     val videoMode by model.videoMode.collectAsStateWithLifecycle()
     val videoLoading by model.videoLoading.collectAsStateWithLifecycle()
@@ -823,7 +824,7 @@ internal fun Player(
                             },
                             label = "player-track-meta"
                         ) { (_, _, meta) ->
-                            val animateTitle = MotionSystem.decorative(progress >= .95f && !showQueue && !fullscreenVideo)
+                            val animateTitle = MotionSystem.decorative(progress >= .95f && !showQueue && !fullscreenVideo && !scrubbing)
                             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Text(
                                     meta.first,
@@ -948,7 +949,8 @@ internal fun Player(
                 }
                 Column(Modifier.fillMaxWidth().then(chromeLayer)) {
                     Spacer(Modifier.height(8.dp))
-                    ExpressiveProgress(model, playback, colors, motionVisible = progress > .28f && !showQueue && !fullscreenVideo)
+                    ExpressiveProgress(model, playback, colors, motionVisible = progress > .28f && !showQueue && !fullscreenVideo,
+                        onScrubbing = { scrubbing = it })
                     Spacer(Modifier.height(8.dp))
                     PlayerControls(model, playback.playing, colors, primaryBounds, sharedPrimary, progress, isPodcast = track.isPodcast)
                 }
@@ -1184,7 +1186,7 @@ internal fun playerGaps(viewport: Dp, content: Dp): PlayerGaps {
 @Composable
 internal fun ExpressiveProgress(
     model: MusicModel, playback: Playback, colors: Tones, compact: Boolean = false, motionVisible: Boolean = true,
-    queue: Boolean = false
+    queue: Boolean = false, onScrubbing: (Boolean) -> Unit = {}
 ) {
     val fraction = model.progress.collectAsStateWithLifecycle()
     val realSeconds by model.realDurationSeconds.collectAsStateWithLifecycle()
@@ -1235,6 +1237,7 @@ internal fun ExpressiveProgress(
             state = slider,
             onValueChange = {
                 val now = android.os.SystemClock.uptimeMillis()
+                if (!dragging) onScrubbing(true)
                 if (!dragging) seekHaptics.begin(hapticView, it, effectiveSeconds.toFloat(), now)
                 else seekHaptics.move(hapticView, it, effectiveSeconds.toFloat(), now)
                 dragging = true
@@ -1242,6 +1245,7 @@ internal fun ExpressiveProgress(
             },
             onValueChangeFinished = {
                 dragging = false
+                onScrubbing(false)
                 seekHaptics.end(hapticView)
                 model.seek(slider.value)
             },
