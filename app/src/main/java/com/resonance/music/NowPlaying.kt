@@ -52,6 +52,8 @@ import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -322,6 +324,23 @@ internal fun Player(
     }
     val chrome = FastOutSlowInEasing.transform(((progress - .35f) / .65f).coerceIn(0f, 1f))
     val chromeLayer = Modifier.graphicsLayer { alpha = chrome }
+    val swipeOffset = remember { Animatable(0f) }
+    val swipeTravelPx = with(LocalDensity.current) { androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp.dp.toPx() }
+    var swipeCommit by remember { mutableStateOf<SwipeCommit?>(null) }
+    var swipePreviousAllowed by remember { mutableStateOf(true) }
+    val nextNeighbor = swipeNeighborIndex(playback.index, playback.queue.size, true)?.let(playback.queue::get)
+    val previousNeighbor = if (swipePreviousAllowed) swipeNeighborIndex(playback.index, playback.queue.size, false)?.let(playback.queue::get) else null
+    val latestPlayback by rememberUpdatedState(playback)
+    val latestNextNeighbor by rememberUpdatedState(nextNeighbor)
+    val latestPreviousNeighbor by rememberUpdatedState(previousNeighbor)
+    val swipeCrossfadeRange = with(LocalDensity.current) { 144.dp.toPx() }
+    // Derived so composition only restarts when the drag direction flips, not on every drag frame.
+    val dragTowardNext by remember { derivedStateOf { swipeOffset.value < 0f } }
+    val swipeFrame = {
+        val towardNext = swipeCommit?.towardNext ?: dragTowardNext
+        trackSwipeFrame(swipeOffset.value, swipeTravelPx, swipeCrossfadeRange, towardNext,
+            swipeCommit != null || (if (towardNext) nextNeighbor else previousNeighbor) != null)
+    }
     val queueDepthScale by animateFloatAsState(
         targetValue = if (showQueue && !MotionSystem.reducedMotion()) 0.94f else 1f,
         animationSpec = MotionSystem.spatialSpec(),
@@ -523,10 +542,9 @@ internal fun Player(
                     val artView = LocalView.current
                     val artScope = rememberCoroutineScope()
                     val latestProgress by rememberUpdatedState(progress)
-                    val swipeOffset = remember { Animatable(0f) }
                     val swipeThresholdPx = with(LocalDensity.current) { 72.dp.toPx() }
-                    val swipeClampPx = with(LocalDensity.current) { 180.dp.toPx() }
-                    val swipeExitPx = with(LocalDensity.current) { 360.dp.toPx() }
+                    val swipeResistedMaxPx = with(LocalDensity.current) { 96.dp.toPx() }
+                    val swipeExitPx = swipeTravelPx
                     val reducedMotion = MotionSystem.reducedMotion()
                     val artScale by animateFloatAsState(
                         if (reducedMotion || playback.playing || progress < 1f) 1f else .94f,
@@ -550,6 +568,22 @@ internal fun Player(
                     )
                     // Fixed-height outer stage keeps title, action pill, progress bar, and transport rock-solid on 1:1 <-> 16:9 morph.
                     Box(Modifier.fillMaxWidth().height(artworkSize), contentAlignment = Alignment.Center) {
+                    val peekNeighbor = if (videoMode || immersiveCover) null
+                        else swipeCommit?.neighbor ?: if (dragTowardNext) nextNeighbor else previousNeighbor
+                    if (peekNeighbor != null) Box(Modifier.size(artworkSize)
+                        .then(chromeLayer)
+                        .graphicsLayer {
+                            val frame = swipeFrame()
+                            translationX = frame.neighborOffset
+                            alpha = if (frame.neighborVisible) 1f else 0f
+                        }
+                        .clearAndSetSemantics { }
+                        .clip(RoundedCornerShape(28.dp))
+                        .background(Brush.verticalGradient(listOf(lerp(colors.surface, colors.container, .28f), colors.highlight)))
+                        .padding(artworkSize * .035f)
+                    ) {
+                        PlaybackArtwork(peekNeighbor.artwork, Modifier.fillMaxSize(), 21.dp, colors, peekNeighbor.record.artworkUrl)
+                    }
                     Box(Modifier.width(stageWidth).height(stageHeight)
                         .then(chromeLayer)
                         .graphicsLayer {
@@ -563,7 +597,7 @@ internal fun Player(
                             rotationZ = if (reducedMotion || videoMode) 0f else swipeFraction * 7f
                             alpha = swipeAlpha
                         }
-                        .pointerInput(videoMode) {
+                        .pointerInput(videoMode, immersiveCover) {
                             if (videoMode) return@pointerInput
                             var artSettleJob: kotlinx.coroutines.Job? = null
                             var artArmed = false
@@ -572,6 +606,9 @@ internal fun Player(
                                 onDragStart = {
                                     artArmed = false
                                     artSettleJob?.cancel()
+                                    swipeCommit = null
+                                    swipePreviousAllowed = previousChangesTrack(
+                                        elapsedMsFromFraction(model.progress.value, latestPlayback.track.seconds))
                                     artVelocity.resetTracking()
                                 },
                                 onDragEnd = {
@@ -582,7 +619,20 @@ internal fun Player(
                                     if (latestProgress >= .95f && (abs(delta) > swipeThresholdPx || fastFlick)) {
                                         val goNext = if (fastFlick) vx < 0f else delta < 0f
                                         artHaptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        val target = if (goNext) latestNextNeighbor else latestPreviousNeighbor
+                                        val before = latestPlayback.track.id
                                         artSettleJob = artScope.launch {
+                                            if (target != null && !MotionSystem.reducedMotion() && !immersiveCover) {
+                                                // The neighbor cover is already on its way in: finish the slide, switch, then
+                                                // reset without animating because the new current cover is identical.
+                                                swipeCommit = SwipeCommit(target, goNext)
+                                                swipeOffset.animateTo(if (goNext) -swipeExitPx else swipeExitPx, MotionSystem.tweenSpec(140))
+                                                if (goNext) model.next() else model.previous()
+                                                withTimeoutOrNull(600) { snapshotFlow { latestPlayback.track.id }.first { it != before } }
+                                                swipeOffset.snapTo(0f)
+                                                swipeCommit = null
+                                                return@launch
+                                            }
                                             if (!MotionSystem.reducedMotion()) {
                                                 swipeOffset.animateTo(
                                                     if (goNext) -swipeExitPx else swipeExitPx,
@@ -609,7 +659,8 @@ internal fun Player(
                                     if (latestProgress < .95f) return@detectHorizontalDragGestures
                                     change.consume()
                                     artVelocity.addPosition(change.uptimeMillis, change.position)
-                                    val next = (swipeOffset.value + dragAmount).coerceIn(-swipeClampPx, swipeClampPx)
+                                    val next = resistedSwipeOffset(swipeOffset.value, dragAmount, latestNextNeighbor != null,
+                                        latestPreviousNeighbor != null, swipeTravelPx, swipeResistedMaxPx)
                                     val step = swipeThresholdStep(artArmed, next, swipeThresholdPx)
                                     artArmed = step.armed
                                     when (step.event) {
@@ -733,10 +784,12 @@ internal fun Player(
                                 else FastOutSlowInEasing.transform(((progress - .03f) * 3.4f).coerceIn(0f, 1f))
                         }
                     ) {
+                        Box {
                         AnimatedContent(
+                            modifier = Modifier.graphicsLayer { alpha = swipeFrame().currentTitleAlpha },
                             targetState = Triple(playback.index, track.id, track.title to listOf(displayArtist(track), track.record.name).filter(String::isNotBlank).joinToString(" · ")),
                             transitionSpec = {
-                                if (MotionSystem.reducedMotion()) fadeIn(snap()) togetherWith fadeOut(snap())
+                                if (MotionSystem.reducedMotion() || swipeCommit != null) fadeIn(snap()) togetherWith fadeOut(snap())
                                 else fadeIn(tween(MotionSystem.state)) togetherWith fadeOut(tween(MotionSystem.feedback))
                             },
                             label = "player-track-meta"
@@ -773,6 +826,20 @@ internal fun Player(
                                         .padding(vertical = 4.dp)
                                 )
                             }
+                        }
+                        val titleNeighbor = swipeCommit?.neighbor ?: if (dragTowardNext) nextNeighbor else previousNeighbor
+                        if (titleNeighbor != null) Column(
+                            Modifier.graphicsLayer { alpha = swipeFrame().neighborTitleAlpha }.clearAndSetSemantics { },
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(titleNeighbor.title, color = colors.ink, style = MaterialTheme.typography.headlineSmall,
+                                fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false,
+                                overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth())
+                            Text(listOf(displayArtist(titleNeighbor), titleNeighbor.record.name).filter(String::isNotBlank).joinToString(" · "),
+                                color = colors.ink.copy(alpha = .78f), style = MaterialTheme.typography.bodyMedium,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
+                        }
                         }
                     }
                     val haptics = LocalHapticFeedback.current
