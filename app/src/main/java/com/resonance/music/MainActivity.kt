@@ -1166,7 +1166,7 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                                 MiniPlayerShell(miniProgress.asState(), playback, playerTones, ringFraction, openFromBubble, interactive)
                             },
                             cover = { MiniMorphCover(playback, playerTones) },
-                            ring = { MiniProgressRing(playerTones, ringFraction) },
+                            ring = { MiniProgressRing(playerTones, ringFraction, playback.playing) },
                             mini = { coverHidden ->
                                 MiniPlayer(model, playback, playerTones,
                                     { moveTo(true) }, gesture, p, artworkShared || coverHidden,
