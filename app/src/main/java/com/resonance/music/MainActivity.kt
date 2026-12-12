@@ -433,13 +433,7 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
             })
             val releaseDrag by rememberUpdatedState<(Float, Boolean) -> Unit>({ velocity, cancelled ->
                 val fractionVelocity = -velocity / travel
-                val target = when {
-                    cancelled -> dragOrigin
-                    fractionVelocity > .7f -> true
-                    fractionVelocity < -.7f -> false
-                    dragOrigin -> progress > .76f
-                    else -> progress > .24f
-                }
+                val target = playerSettleTarget(progress, fractionVelocity, dragOrigin, cancelled)
                 moveTo(target, if (cancelled) 0f else fractionVelocity)
             })
             val gesture = Modifier.pointerInput(Unit) {
