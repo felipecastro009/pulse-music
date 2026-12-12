@@ -236,8 +236,10 @@ internal fun MiniPlayer(
                 verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(FloatingTokens.miniArtworkSize)
                     .onGloballyPositioned { coverBounds(it.resonanceBounds()) }.testTag("orbital-artwork")) {
-                    if (!sharedArtwork) Crossfade(
+                    // Stays composed (transparent when the cover travels elsewhere) so its image is never reloaded.
+                    Crossfade(
                         track.artwork to track.record.artworkUrl,
+                        Modifier.graphicsLayer { alpha = if (sharedArtwork) 0f else 1f },
                         animationSpec = MotionSystem.tweenSpec(MotionSystem.color),
                         label = "mini-art"
                     ) { (art, url) ->

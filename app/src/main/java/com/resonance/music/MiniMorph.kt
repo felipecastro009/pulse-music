@@ -21,10 +21,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableIntState
 import androidx.compose.runtime.State
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
-import kotlinx.coroutines.delay
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -187,23 +183,19 @@ internal fun MiniPlayerMorph(
     shell: @Composable (interactive: Boolean) -> Unit, cover: @Composable () -> Unit,
     ring: @Composable () -> Unit, mini: @Composable (coverHidden: Boolean) -> Unit
 ) {
-    val miniShown by remember { derivedStateOf { progress.value < .25f } }
+    val miniHidden by remember { derivedStateOf { progress.value >= MiniContentEnd } }
     val shellShown by remember { derivedStateOf { progress.value > .001f } }
-    val ringShown by remember { derivedStateOf { progress.value > .75f } }
-    val interactive by remember { derivedStateOf { progress.value >= .25f } }
-    // The overlay cover also stays up briefly after the reopening, until the mini's own cover has been drawn.
-    var holdCover by remember { mutableStateOf(false) }
-    val settled by remember { derivedStateOf { progress.value <= .001f } }
-    LaunchedEffect(settled) {
-        if (settled) { delay(300); holdCover = false } else holdCover = true
-    }
+    val ringShown by remember { derivedStateOf { progress.value > .8f } }
+    val interactive by remember { derivedStateOf { progress.value >= MiniContentEnd } }
     Layout(
         content = {
             if (shellShown) Box(Modifier.layoutId("shell")) { shell(collapsed || interactive) }
-            if (miniShown) Box(Modifier.layoutId("mini").onSizeChanged { miniHeight.intValue = it.height }) {
-                mini(shellShown || holdCover)
+            // The mini and the traveling cover stay composed for good, so their images are never discarded and
+            // reloaded (no placeholder flash). Beyond the content fade the mini is simply not placed.
+            Box(Modifier.layoutId("mini").onSizeChanged { miniHeight.intValue = it.height }
+                .then(if (miniHidden) Modifier.clearAndSetSemantics { } else Modifier)) {
+                mini(shellShown)
             }
-            // Composed from the start so its image is loaded long before the morph begins (no placeholder flash).
             Box(Modifier.layoutId("cover")) { cover() }
             if (ringShown) Box(Modifier.layoutId("ring")) { ring() }
         },
@@ -238,13 +230,13 @@ internal fun MiniPlayerMorph(
                 shape = miniBubbleShape(frame.radius, frame.cookie)
                 clip = true
             }
-            miniPlaceable?.placeWithLayer(x, y) {
+            if (frame.miniAlpha > 0f) miniPlaceable?.placeWithLayer(x, y) {
                 alpha = frame.miniAlpha
                 shape = MorphClip(frame.width, frame.height, frame.radius)
                 clip = true
             }
             coverPlaceable?.placeWithLayer((frame.x + frame.coverX).roundToInt(), (frame.y + frame.coverY).roundToInt()) {
-                alpha = if (!settled || holdCover) 1f else 0f
+                alpha = if (progress.value > .001f) 1f else 0f
                 transformOrigin = TransformOrigin(0f, 0f)
                 scaleX = frame.coverScale
                 scaleY = frame.coverScale

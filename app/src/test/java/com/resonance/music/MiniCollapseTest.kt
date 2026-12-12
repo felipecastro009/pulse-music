@@ -53,126 +53,130 @@ class MiniCollapseTest {
 }
 
 class MiniMorphTest {
-    // Units are arbitrary pixels: pill 360 x 200, bubble 112, gap 16, navigation row 120 tall.
+    // Pill 328 x 92, bubble 56, gap 8, navigation row 48 tall (dp-like units).
+    private val full = 328f
     private fun frame(p: Float, beside: Boolean = true) =
-        miniMorphFrame(p, 360f, 360f, 200f, 112f, 16f, 16f, beside, 120f, 40f)
+        miniMorphFrame(p, full, full, 92f, 56f, 8f, 8f, beside, 48f, 20f)
+
+    /** Collapse clock: p for [ms] after the collapse started (linear tween of 360 ms). */
+    private fun collapse(ms: Float) = frame(ms / MiniMorphDurationMs)
+
+    /** Reopening clock: p for [ms] after the reopening started from the bubble. */
+    private fun reopen(ms: Float) = frame(miniReopenProgress(ms))
+
+    private fun widthFraction(f: MiniMorphFrame) = f.width / full
+    private fun descent(f: MiniMorphFrame) = (f.y + f.height / 2f - 46f) / (92f + 8f + 24f - 46f)
 
     @Test fun startIsTheFullPillAboveTheBar() {
         val f = frame(0f)
-        assertEquals(360f, f.width, 0f); assertEquals(200f, f.height, 0f)
-        assertEquals(0f, f.x, 0f); assertEquals(0f, f.y, 0f); assertEquals(216f, f.slotHeight, 0f)
+        assertEquals(328f, f.width, 0f); assertEquals(92f, f.height, 0f)
+        assertEquals(0f, f.x, 0f); assertEquals(0f, f.y, 0f); assertEquals(100f, f.slotHeight, 0f)
         assertEquals(1f, f.miniAlpha, 0f); assertEquals(0f, f.bubbleAlpha, 0f); assertEquals(0f, f.ringAlpha, 0f)
         assertEquals(0f, f.cookie, 0f); assertEquals(0f, f.labelHidden, 0f); assertEquals(0f, f.navigationSpacer, 0f)
         assertEquals(10f, f.coverX, 0f); assertEquals(10f, f.coverY, 0f); assertEquals(1f, f.coverScale, 0f)
     }
 
-    @Test fun endIsTheBubbleBesideTheBarCenteredOnIt() {
+    @Test fun endIsTheCookieBubbleCenteredOnTheBar() {
         val f = frame(1f)
-        assertEquals(112f, f.width, 0f); assertEquals(112f, f.height, 0f)
-        assertEquals(248f, f.x, 0f)
-        // Bar center: slot 216 plus half of 120.
-        assertEquals(276f, f.y + f.height / 2f, 0f)
-        assertEquals(216f, f.slotHeight, 0f); assertEquals(128f, f.navigationSpacer, 0f)
-        assertEquals(5f, f.coverX, 0f); assertEquals(5f, f.coverY, 0f)
-        assertEquals(102f / 48f, f.coverScale, 1e-6f)
+        assertEquals(56f, f.width, 0f); assertEquals(56f, f.height, 0f); assertEquals(272f, f.x, 0f)
+        assertEquals(46f + (92f + 8f + 24f - 46f), f.y + f.height / 2f, 1e-3f)
+        assertEquals(0f, f.coverX, 0f); assertEquals(0f, f.coverY, 0f)
+        assertEquals(56f / 48f, f.coverScale, 1e-6f)
         assertEquals(0f, f.miniAlpha, 0f); assertEquals(1f, f.bubbleAlpha, 0f)
         assertEquals(1f, f.ringAlpha, 0f); assertEquals(1f, f.cookie, 0f); assertEquals(1f, f.labelHidden, 0f)
-        assertEquals(56f, f.radius, 0f)
+        assertEquals(64f, f.navigationSpacer, 0f)
     }
 
-    @Test fun theRightEdgeStaysOnTheEndMargin() {
-        for (i in 0..40) { val f = frame(i / 40f); assertEquals(360f, f.x + f.width, 1e-3f) }
+    // Cider collapse: pill width as a fraction of the full width at 0, 40, 80, 120 ms; circle at 160 ms.
+    @Test fun pillWidthFollowsTheMeasuredKeyframes() {
+        assertEquals(1.00f, widthFraction(collapse(0f)), .03f)
+        assertEquals(.55f, widthFraction(collapse(40f)), .03f)
+        assertEquals(.40f, widthFraction(collapse(80f)), .03f)
+        assertEquals(.28f, widthFraction(collapse(120f)), .03f)
+        assertEquals(56f, collapse(160f).width, 1e-3f)
+        assertEquals(56f, collapse(160f).height, 1e-3f)
     }
 
-    @Test fun theLabelIsGoneBeforeTheBarHasNarrowedMuch() {
-        assertEquals(1f, frame(.12f).labelHidden, 0f)
-        assertTrue(frame(.06f).labelHidden in .1f..0.9f)
-        assertTrue(frame(.12f).navigationSpacer < .6f * 128f)
-    }
-
-    @Test fun contentFadesBetween5And25PercentAndIsOnlyClippedInBetween() {
-        assertEquals(1f, frame(.05f).miniAlpha, 0f)
-        assertEquals(0f, frame(.25f).miniAlpha, 0f)
-        assertEquals(.5f, frame(.15f).miniAlpha, 1e-6f)
-    }
-
-    @Test fun pillShrinksFastAtFirstAndIsACircleAt45Percent() {
-        assertTrue(frame(.2f).width < 360f - .7f * (360f - 112f))
-        assertEquals(112f, frame(.45f).width, 1e-3f)
-        assertEquals(112f, frame(.45f).height, 1e-3f)
-        assertEquals(56f, frame(.45f).radius, 1e-3f)
+    @Test fun theRightEdgeStaysOnTheEndMarginAndWidthNeverGrowsWhileCollapsing() {
         var previous = Float.MAX_VALUE
-        for (i in 0..40) { val w = frame(i / 40f).width; assertTrue(w <= previous); previous = w }
-    }
-
-    @Test fun theCenterHeightHoldsDuringTheShrinkThenDescendsWithoutGoingBack() {
-        for (i in 0..16) { val f = frame(i / 40f); assertEquals(100f, f.y + f.height / 2f, 1e-3f) }
-        var previous = 0f
-        for (i in 16..40) {
-            val center = frame(i / 40f).let { it.y + it.height / 2f }
-            assertTrue(center >= previous); previous = center
+        for (ms in 0..360 step 10) {
+            val f = collapse(ms.toFloat())
+            assertEquals(328f, f.x + f.width, 1e-3f)
+            assertTrue(f.width <= previous + 1e-3f); previous = f.width
         }
-        assertEquals(276f, previous, 1e-3f)
     }
 
-    @Test fun theCoverSlidesToTheOtherEndOfTheTrackOnlyBetween15And45Percent() {
-        assertEquals(10f, frame(.15f).coverX, 1e-4f)
-        assertEquals(5f, frame(.45f).coverX, 1e-4f)
-        val mid = frame(.3f)
-        // Still travelling: the cover sits well inside the shrinking pill, not at an edge.
-        assertTrue(mid.coverX > 10f)
-        assertTrue(mid.coverX + 48f * mid.coverScale < mid.width)
+    // Cider collapse: the line of the mini holds until 160 ms, then the circle descends 16, 45, 75, 94 and 100%.
+    @Test fun descentFollowsTheMeasuredKeyframes() {
+        for (ms in listOf(0f, 80f, 160f)) assertEquals(0f, descent(collapse(ms)), .005f)
+        assertEquals(.16f, descent(collapse(200f)), .03f)
+        assertEquals(.45f, descent(collapse(240f)), .03f)
+        assertEquals(.75f, descent(collapse(280f)), .03f)
+        assertEquals(.94f, descent(collapse(320f)), .03f)
+        assertEquals(1f, descent(collapse(360f)), .03f)
+        var previous = 0f
+        for (ms in 160..360 step 10) { val d = descent(collapse(ms.toFloat())); assertTrue(d >= previous - 1e-4f); previous = d }
     }
 
-    @Test fun theRingAppearsLateAndTheCookieLast() {
-        assertEquals(0f, frame(.8f).ringAlpha, 0f); assertEquals(1f, frame(1f).ringAlpha, 0f)
-        assertEquals(0f, frame(.7f).ringAlpha, 0f)
-        assertEquals(0f, frame(.8f).cookie, 0f); assertEquals(1f, frame(1f).cookie, 0f)
-        assertEquals(0f, frame(.7f).cookie, 0f)
+    @Test fun contentAndLabelAreGoneEarlyAndTheCoverSlidesBetween80And120() {
+        assertEquals(1f, collapse(40f).labelHidden, 0f)
+        assertEquals(0f, collapse(80f).miniAlpha, 0f)
+        assertEquals(.5f, collapse(40f).miniAlpha, 1e-6f)
+        assertEquals(10f, collapse(80f).coverX, 1e-3f)
+        // At 120 ms the cover sits at the right end of the shrinking track.
+        val at120 = collapse(120f)
+        assertEquals(at120.width, at120.coverX + 48f * at120.coverScale, 1e-3f)
+        assertTrue(collapse(100f).coverX in 10f..at120.coverX)
+    }
+
+    @Test fun theCookieAndItsOutlineProgressAppearOnlyBetween300And360() {
+        assertEquals(0f, collapse(300f).cookie, 0f); assertEquals(0f, collapse(300f).ringAlpha, 0f)
+        assertEquals(1f, collapse(360f).cookie, 0f); assertEquals(1f, collapse(360f).ringAlpha, 0f)
+        assertEquals(0f, collapse(200f).cookie, 0f)
+    }
+
+    // Cider reopening: the bubble rises from the bar in 150 ms, then the pill grows from the right
+    // (about 60% wide with truncated text at 250 ms, full at 350 ms).
+    @Test fun reopeningRisesFirstThenGrowsFromTheRight() {
+        assertEquals(1f, miniReopenProgress(0f) * 360f / 360f, 1e-6f)
+        assertEquals(0f, descent(reopen(150f)), .03f)
+        assertEquals(56f, reopen(150f).width, 8f)
+        assertEquals(.60f, widthFraction(reopen(250f)), .03f)
+        assertEquals(1f, widthFraction(reopen(350f)), .03f)
+        for (ms in 0..350 step 10) assertEquals(328f, reopen(ms.toFloat()).x + reopen(ms.toFloat()).width, 1e-3f)
+    }
+
+    @Test fun reopeningNeverMovesBackwardsAndEndsSettled() {
+        var previous = 2f
+        for (ms in 0..350 step 5) {
+            val p = miniReopenProgress(ms.toFloat()); assertTrue(p <= previous + 1e-6f); previous = p
+        }
+        assertEquals(0f, miniReopenProgress(350f), 1e-6f)
+        assertEquals(0f, MiniReopenEasing.transform(0f), 1e-6f)
+        assertEquals(1f, MiniReopenEasing.transform(1f), 1e-6f)
+        assertEquals(frame(0f), reopen(350f))
+    }
+
+    @Test fun totalDurationsAreTheMeasuredOnes() {
+        assertEquals(360, MiniMorphDurationMs)
+        assertEquals(350, MiniReopenDurationMs)
     }
 
     @Test fun overshootIsClamped() {
         assertEquals(frame(1f), frame(1.08f)); assertEquals(frame(0f), frame(-0.05f))
     }
 
-    @Test fun theShellCoversTheContainerBeforeTheContentFades() {
-        assertEquals(1f, frame(.05f).bubbleAlpha, 0f)
-        for (i in 0..20) { val f = frame(i / 20f); assertTrue(maxOf(f.miniAlpha, f.bubbleAlpha) >= .5f) }
-    }
-
     @Test fun theLineAboveKeepsTheBubbleInsideItsSlot() {
         val end = frame(1f, beside = false)
-        assertEquals(0f, end.y, 0f); assertEquals(128f, end.slotHeight, 0f); assertEquals(0f, end.navigationSpacer, 0f)
+        assertEquals(0f, end.y, 0f); assertEquals(64f, end.slotHeight, 0f); assertEquals(0f, end.navigationSpacer, 0f)
         for (i in 0..20) { val f = frame(i / 20f, beside = false); assertTrue(f.y + f.height <= f.slotHeight) }
     }
 
     @Test fun expandedPillSitsExactlyAboveTheBar() {
         for (beside in listOf(true, false)) {
             val f = frame(0f, beside)
-            assertEquals(f.slotHeight, f.y + f.height + 16f, 0f)
+            assertEquals(f.slotHeight, f.y + f.height + 8f, 0f)
         }
-    }
-
-    // Time to progress: the app animates p with a 360 ms FastOutSlowIn tween.
-    private fun at(ms: Int): Float = MiniMorphEasing.transform(ms / MiniMorphDurationMs.toFloat())
-
-    @Test fun theTweenReproducesTheCaptureTiming() {
-        // Cider: label and pill start at 1.40 s, pill is a circle by ~1.56 s, circle lands by 1.72 s, settled at ~1.76 s.
-        assertEquals(360, MiniMorphDurationMs)
-        assertEquals(0f, at(0), 0f)
-        assertTrue(at(120) in .35f..0.47f)
-        assertTrue(at(360) >= .97f)
-        assertTrue(at(120) >= .4f * .9f)
-        var previous = 0f
-        for (ms in 0..360 step 10) { assertTrue(at(ms) >= previous); assertTrue(at(ms) <= 1f); previous = at(ms) }
-    }
-
-    @Test fun theShrinkIsDoneAroundAThirdOfTheDurationAndTheDescentLastsUntilTheEnd() {
-        // Shrink finishes at p = 0.45, which the easing reaches before 160 ms; the descent starts at 0.40.
-        assertTrue(at(160) >= .45f)
-        assertTrue(at(110) < .40f)
-        assertEquals(0f, frame(at(110)).y + frame(at(110)).height / 2f - 100f, 1e-3f)
-        assertTrue(frame(at(250)).y + frame(at(250)).height / 2f > 100f)
     }
 
     @Test fun theOutlineProgressStartsAtTheTopmostSampleNearTheCenter() {

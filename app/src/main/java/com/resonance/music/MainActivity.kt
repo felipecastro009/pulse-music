@@ -378,7 +378,8 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
     LaunchedEffect(miniCollapsed) {
         val target = if (miniCollapsed) 1f else 0f
         if (MotionSystem.reducedMotion() || miniReopenInstant || latestP > 0f) miniProgress.snapTo(target)
-        else miniProgress.animateTo(target, tween(MiniMorphDurationMs, easing = MiniMorphEasing))
+        else if (miniCollapsed) miniProgress.animateTo(1f, tween((MiniMorphDurationMs * (1f - miniProgress.value)).toInt().coerceAtLeast(1), easing = LinearEasing))
+        else miniProgress.animateTo(0f, tween((MiniReopenDurationMs * miniProgress.value).toInt().coerceAtLeast(1), easing = MiniReopenEasing))
     }
     val touchExploration = rememberTouchExploration()
     val collapseEnabled = mediaLoaded && p == 0f && !imeVisible && !touchExploration

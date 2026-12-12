@@ -68,26 +68,65 @@ private fun mix(a: Float, b: Float, t: Float) = a + (b - a) * t
 
 private fun linearRange(t: Float, from: Float, to: Float) = ((t - from) / (to - from)).coerceIn(0f, 1f)
 
-/** Total duration of the collapse and of the reopening, as measured on the Cider capture. */
+/** Total duration of the collapse (linear in p) and of the reopening, as measured on the Cider capture. */
 internal const val MiniMorphDurationMs = 360
-internal val MiniMorphEasing = androidx.compose.animation.core.FastOutSlowInEasing
-
-private val DescentEasing = androidx.compose.animation.core.CubicBezierEasing(.4f, 0f, .2f, 1f)
+internal const val MiniReopenDurationMs = 350
 
 /**
- * Phases of the single morph progress, matching the frame by frame capture of Cider. The progress runs as a
- * [MiniMorphDurationMs] tween with [MiniMorphEasing] (about 120 ms to reach 0.4): the active label hides in
- * 0 to 0.12; the pill shrinks with its right edge fixed in 0.05 to 0.45 (fast at first); the circle then
- * descends into the navigation row in 0.40 to 1; content fades in 0.05 to 0.25; the cover slides to the other
- * end of the shrinking track in 0.15 to 0.45; the cookie outline progress and the circle to cookie morph both run in 0.80 to 1.
+ * Monotone cubic (Fritsch-Carlson) interpolation through measured keyframes, so each parameter hits the measured
+ * values exactly and never overshoots between them. Outside the keyframes the end values are held.
  */
-internal fun miniLabelHidden(progress: Float): Float = linearRange(progress, 0f, .12f).let { it * it * (3f - 2f * it) }
-internal fun miniContentFade(progress: Float) = linearRange(progress, .05f, .25f)
-internal fun miniShrinkProgress(progress: Float): Float = 1f - (1f - linearRange(progress, .05f, .45f)).let { it * it * it }
-internal fun miniDescentProgress(progress: Float): Float = DescentEasing.transform(linearRange(progress, .40f, 1f))
-internal fun miniCoverSlide(progress: Float) = linearRange(progress, .15f, .45f)
-internal fun miniRingAlpha(progress: Float) = linearRange(progress, .80f, 1f)
-internal fun miniCookieProgress(progress: Float) = linearRange(progress, .80f, 1f)
+internal fun keyframeValue(x: Float, xs: FloatArray, ys: FloatArray): Float {
+    val last = xs.lastIndex
+    if (x <= xs[0]) return ys[0]
+    if (x >= xs[last]) return ys[last]
+    val h = FloatArray(last) { xs[it + 1] - xs[it] }
+    val d = FloatArray(last) { (ys[it + 1] - ys[it]) / h[it] }
+    val m = FloatArray(last + 1)
+    m[0] = d[0]; m[last] = d[last - 1]
+    for (k in 1 until last) {
+        m[k] = if (d[k - 1] * d[k] <= 0f) 0f
+        else 3f * (h[k - 1] + h[k]) / ((2f * h[k] + h[k - 1]) / d[k - 1] + (h[k] + 2f * h[k - 1]) / d[k])
+    }
+    var i = 0
+    while (x > xs[i + 1]) i++
+    val t = (x - xs[i]) / h[i]
+    val t2 = t * t; val t3 = t2 * t
+    return (2f * t3 - 3f * t2 + 1f) * ys[i] + (t3 - 2f * t2 + t) * h[i] * m[i] +
+        (-2f * t3 + 3f * t2) * ys[i + 1] + (t3 - t2) * h[i] * m[i + 1]
+}
+
+// Collapse keyframes in milliseconds since the start (p = t / 360), measured frame by frame on Cider.
+// Shrink: width 1.00, .55, .40, .28 of the full pill at 0, 40, 80, 120 ms and a circle at 160 ms. The values are
+// the normalized progress to the circle for a typical pill (about six times the bubble width).
+private val ShrinkMs = floatArrayOf(0f, 40f, 80f, 120f, 160f)
+private val ShrinkValue = floatArrayOf(0f, .54f, .72f, .87f, 1f)
+// Descent from the mini line to the bar center: 0% until 160 ms, then 16, 45, 75, 94 and 100% at 360 ms.
+private val DescentMs = floatArrayOf(160f, 200f, 240f, 280f, 320f, 360f)
+private val DescentValue = floatArrayOf(0f, .16f, .45f, .75f, .94f, 1f)
+// Reopening: milliseconds on the collapse clock at 0, 150, 250 and 350 ms of the reopening. The bubble rises first
+// (150 ms), then the pill grows from the right (about 60% wide at 250 ms, full at 350 ms).
+private val ReopenMs = floatArrayOf(0f, 150f, 250f, 350f)
+private val ReopenClock = floatArrayOf(360f, 160f, 35f, 0f)
+
+/** Progress p (collapse clock) reached [ms] after a reopening started from the bubble. */
+internal fun miniReopenProgress(ms: Float): Float = keyframeValue(ms, ReopenMs, ReopenClock) / MiniMorphDurationMs
+
+/** Reopening easing for a tween of [MiniReopenDurationMs] from 1 to 0, so p follows [miniReopenProgress]. */
+internal val MiniReopenEasing = androidx.compose.animation.core.Easing { x ->
+    1f - miniReopenProgress(x * MiniReopenDurationMs)
+}
+
+/** End of the content fade; the mini content is not placed beyond it. */
+internal const val MiniContentEnd = 80f / MiniMorphDurationMs
+
+internal fun miniLabelHidden(progress: Float): Float = linearRange(progress * MiniMorphDurationMs, 0f, 40f)
+internal fun miniContentFade(progress: Float) = linearRange(progress * MiniMorphDurationMs, 0f, 80f)
+internal fun miniShrinkProgress(progress: Float): Float = keyframeValue(progress * MiniMorphDurationMs, ShrinkMs, ShrinkValue)
+internal fun miniDescentProgress(progress: Float): Float = keyframeValue(progress * MiniMorphDurationMs, DescentMs, DescentValue)
+internal fun miniCoverSlide(progress: Float) = linearRange(progress * MiniMorphDurationMs, 80f, 120f)
+internal fun miniRingAlpha(progress: Float) = linearRange(progress * MiniMorphDurationMs, 300f, 360f)
+internal fun miniCookieProgress(progress: Float) = linearRange(progress * MiniMorphDurationMs, 300f, 360f)
 
 /** Corner radius from rounded rectangle to circle; never above half of the smaller side. */
 internal fun miniMorphRadius(progress: Float, width: Float, height: Float, miniRadius: Float, bubble: Float): Float =
@@ -113,7 +152,7 @@ internal fun miniSlotHeight(progress: Float, miniHeight: Float, gap: Float, bubb
 internal fun miniMorphFrame(
     progress: Float, availableWidth: Float, miniWidth: Float, miniHeight: Float, bubble: Float,
     gap: Float, bubbleGap: Float, beside: Boolean, navigationHeight: Float, miniRadius: Float,
-    miniCover: Float = 48f, miniCoverInset: Float = 10f, bubbleCoverInset: Float = 5f, miniCoverRadius: Float = 12f
+    miniCover: Float = 48f, miniCoverInset: Float = 10f, bubbleCoverInset: Float = 0f, miniCoverRadius: Float = 12f
 ): MiniMorphFrame {
     val c = progress.coerceIn(0f, 1f)
     val shrink = miniShrinkProgress(c)
