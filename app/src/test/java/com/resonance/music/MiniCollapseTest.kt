@@ -87,4 +87,40 @@ class MiniMorphTest {
             assertTrue(1f - (1f - f.miniAlpha) * (1f - f.bubbleAlpha) >= .9f)
         }
     }
+
+    // Geometry in dp-like units: mini 92 tall, 8 gap, bubble 56, navigation row 64.
+    private fun geometry(c: Float, beside: Boolean) =
+        miniMorphFrame(c, 360f, 360f, 92f, 56f, 8f, 8f, beside, 64f, 28f)
+
+    @Test fun expandedMiniSitsInTheSlotAboveTheNavigationRow() {
+        for (beside in listOf(true, false)) {
+            val f = geometry(0f, beside)
+            assertEquals(0f, f.y, 0f)
+            assertEquals(100f, f.slotHeight, 0f)
+            // The navigation row starts at slotHeight, so the mini (and its gap) ends exactly where the row begins.
+            assertEquals(f.slotHeight, f.y + f.height + 8f, 0f)
+        }
+    }
+
+    @Test fun bubbleBesideNavigationEndsInsideTheNavigationRow() {
+        val f = geometry(1f, beside = true)
+        assertEquals(0f, f.slotHeight, 0f)
+        assertEquals(4f, f.y, 0f)
+        assertTrue(f.y >= 0f && f.y + f.height <= 64f)
+        assertEquals(304f, f.x, 0f)
+    }
+
+    @Test fun bubbleInTheRowAboveStaysInsideItsSlot() {
+        val f = geometry(1f, beside = false)
+        assertEquals(0f, f.y, 0f)
+        assertEquals(64f, f.slotHeight, 0f)
+        assertTrue(f.y + f.height + 8f <= f.slotHeight)
+    }
+
+    @Test fun nothingOverlapsTheNavigationRowWhileAnimatingAbove() {
+        for (i in 0..20) {
+            val f = geometry(i / 20f, beside = false)
+            assertTrue(f.y + f.height <= f.slotHeight)
+        }
+    }
 }

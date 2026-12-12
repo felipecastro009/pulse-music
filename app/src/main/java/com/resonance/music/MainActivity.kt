@@ -1153,6 +1153,7 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                             layout(width, placeable.height) {}
                         })
                     }
+                    }
                     if (floating.miniPlayer) MiniPlayerMorph(
                         progress = miniProgress.asState(), collapsed = miniCollapsed, beside = bubbleBeside,
                         navigationHeight = navigationHeightPx.asIntState(), miniHeight = miniHeightPx,
@@ -1164,7 +1165,6 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                                 { miniPrimary = it }, sharedControl)
                         }
                     )
-                    }
                     }
                     }
                     }
