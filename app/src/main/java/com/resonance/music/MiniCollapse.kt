@@ -79,15 +79,14 @@ private val DescentEasing = androidx.compose.animation.core.CubicBezierEasing(.4
  * [MiniMorphDurationMs] tween with [MiniMorphEasing] (about 120 ms to reach 0.4): the active label hides in
  * 0 to 0.12; the pill shrinks with its right edge fixed in 0.05 to 0.45 (fast at first); the circle then
  * descends into the navigation row in 0.40 to 1; content fades in 0.05 to 0.25; the cover slides to the other
- * end of the shrinking track in 0.15 to 0.45; the ring appears in 0.60 to 0.85 and the circle becomes a cookie
- * in 0.80 to 1.
+ * end of the shrinking track in 0.15 to 0.45; the cookie outline progress and the circle to cookie morph both run in 0.80 to 1.
  */
 internal fun miniLabelHidden(progress: Float): Float = linearRange(progress, 0f, .12f).let { it * it * (3f - 2f * it) }
 internal fun miniContentFade(progress: Float) = linearRange(progress, .05f, .25f)
 internal fun miniShrinkProgress(progress: Float): Float = 1f - (1f - linearRange(progress, .05f, .45f)).let { it * it * it }
 internal fun miniDescentProgress(progress: Float): Float = DescentEasing.transform(linearRange(progress, .40f, 1f))
 internal fun miniCoverSlide(progress: Float) = linearRange(progress, .15f, .45f)
-internal fun miniRingAlpha(progress: Float) = linearRange(progress, .60f, .85f)
+internal fun miniRingAlpha(progress: Float) = linearRange(progress, .80f, 1f)
 internal fun miniCookieProgress(progress: Float) = linearRange(progress, .80f, 1f)
 
 /** Corner radius from rounded rectangle to circle; never above half of the smaller side. */
@@ -151,4 +150,32 @@ internal fun rememberTouchExploration(): Boolean {
         onDispose { manager?.removeTouchExplorationStateChangeListener(listener) }
     }
     return enabled
+}
+
+/** Index of the sample at the top of the outline (smallest y; among ties the one closest to the center column). */
+internal fun cookieTopIndex(xs: FloatArray, ys: FloatArray, centerX: Float): Int {
+    var best = 0
+    for (i in ys.indices) {
+        val better = ys[i] < ys[best] - 1e-3f ||
+            (kotlin.math.abs(ys[i] - ys[best]) <= 1e-3f && kotlin.math.abs(xs[i] - centerX) < kotlin.math.abs(xs[best] - centerX))
+        if (better) best = i
+    }
+    return best
+}
+
+/**
+ * Distance ranges along the closed outline that make up the played part: it starts at [top] and covers
+ * [fraction] of [length], clockwise or counterclockwise depending on how the path is wound, wrapping past the
+ * path end into a second range.
+ */
+internal fun cookieProgressRanges(length: Float, top: Float, fraction: Float, clockwise: Boolean): List<Pair<Float, Float>> {
+    val covered = length * fraction.coerceIn(0f, 1f)
+    if (covered <= 0f) return emptyList()
+    return if (clockwise) {
+        val end = top + covered
+        if (end <= length) listOf(top to end) else listOf(top to length, 0f to end - length)
+    } else {
+        val start = top - covered
+        if (start >= 0f) listOf(start to top) else listOf(0f to top, length + start to length)
+    }
 }

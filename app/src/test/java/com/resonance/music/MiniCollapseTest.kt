@@ -125,7 +125,8 @@ class MiniMorphTest {
     }
 
     @Test fun theRingAppearsLateAndTheCookieLast() {
-        assertEquals(0f, frame(.6f).ringAlpha, 0f); assertEquals(1f, frame(.85f).ringAlpha, 0f)
+        assertEquals(0f, frame(.8f).ringAlpha, 0f); assertEquals(1f, frame(1f).ringAlpha, 0f)
+        assertEquals(0f, frame(.7f).ringAlpha, 0f)
         assertEquals(0f, frame(.8f).cookie, 0f); assertEquals(1f, frame(1f).cookie, 0f)
         assertEquals(0f, frame(.7f).cookie, 0f)
     }
@@ -172,5 +173,26 @@ class MiniMorphTest {
         assertTrue(at(110) < .40f)
         assertEquals(0f, frame(at(110)).y + frame(at(110)).height / 2f - 100f, 1e-3f)
         assertTrue(frame(at(250)).y + frame(at(250)).height / 2f > 100f)
+    }
+
+    @Test fun theOutlineProgressStartsAtTheTopmostSampleNearTheCenter() {
+        val xs = floatArrayOf(10f, 20f, 30f, 40f, 50f)
+        val ys = floatArrayOf(5f, 0f, 0f, 3f, 8f)
+        assertEquals(2, cookieTopIndex(xs, ys, 28f))
+        assertEquals(1, cookieTopIndex(xs, ys, 21f))
+    }
+
+    @Test fun clockwiseProgressStartsAtTheTopAndWrapsPastTheEnd() {
+        assertTrue(cookieProgressRanges(100f, 30f, 0f, true).isEmpty())
+        assertEquals(listOf(30f to 55f), cookieProgressRanges(100f, 30f, .25f, true))
+        assertEquals(listOf(30f to 100f, 0f to 30f), cookieProgressRanges(100f, 30f, 1f, true))
+        assertEquals(listOf(30f to 100f, 0f to 5f), cookieProgressRanges(100f, 30f, .75f, true))
+    }
+
+    @Test fun counterclockwiseWindingStillCoversTheSameFractionFromTheTop() {
+        assertEquals(listOf(5f to 30f), cookieProgressRanges(100f, 30f, .25f, false))
+        assertEquals(listOf(0f to 30f, 70f to 100f), cookieProgressRanges(100f, 30f, .6f, false))
+        val total = cookieProgressRanges(100f, 30f, .6f, false).sumOf { (a, b) -> (b - a).toDouble() }
+        assertEquals(60.0, total, 1e-6)
     }
 }

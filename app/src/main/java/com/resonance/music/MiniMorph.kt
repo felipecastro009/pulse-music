@@ -2,20 +2,12 @@ package com.resonance.music
 
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.Canvas
-import kotlin.math.PI
-import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.Path
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.LinearEasing
+import androidx.compose.ui.graphics.PathMeasure
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.ui.graphics.asComposePath
-import androidx.compose.ui.graphics.drawOutline
 import androidx.graphics.shapes.Morph
 import androidx.graphics.shapes.toPath
 import androidx.compose.foundation.border
@@ -89,10 +81,7 @@ internal val MiniPlayerMaxWidth = 440.dp
 internal val MiniSlotGap = 8.dp
 private val MiniMinContentWidth = 164.dp
 private val MiniCoverInset = FloatingTokens.miniInset
-private val BubbleCoverInset = 6.dp
 private val RingThickness = 2.5.dp
-private val RingAmplitude = 1.25.dp
-private val RingInset = .5.dp
 
 /**
  * Surface of the morphing container: the translucent mini player background that grows into the bubble. The
@@ -117,10 +106,8 @@ internal fun MiniPlayerShell(
                 drawContent()
                 val cookie = miniCookieProgress(progress.value)
                 val half = .5.dp.toPx()
-                if (cookie > 0f) {
-                    val outline = miniBubbleShape(0f, cookie).createOutline(size, layoutDirection, this)
-                    drawOutline(outline, colors.ink.copy(alpha = .11f), style = Stroke(1.dp.toPx()))
-                } else {
+                // The cookie border is the progress track, so no outline is drawn once the shape is a cookie.
+                if (cookie <= 0f) {
                     val radius = miniMorphRadius(progress.value, size.width, size.height,
                         FloatingTokens.miniRadius.toPx(), MiniBubbleSize.toPx())
                     drawRoundRect(colors.ink.copy(alpha = .11f), Offset(half, half),
@@ -137,59 +124,44 @@ internal fun MiniPlayerShell(
 }
 
 /**
- * Track progress around the bubble cover, in the mini player's wave language: the played arc is a wave that grows
- * over the first wavelength and flattens while paused or with reduced motion, the rest is a dotted track. Starts
- * at the top and runs clockwise. Colors, dash pattern, amplitude animation and phase speed match
- * ExpressiveProgress; the radius leaves room for the amplitude between the cover and the bubble edge.
+ * Progress drawn on the bubble's own cookie outline, like Cider: the whole outline is an opaque tonal track and
+ * the played part is drawn over it in the play button tone, from the topmost point of the outline and clockwise.
+ * The stroke is twice the visible strip and the layer is clipped to the cookie, so only the inner half remains.
  */
 @Composable
-internal fun MiniProgressRing(colors: Tones, fraction: State<Float>, playing: Boolean) {
-    val wave = MotionSystem.decorative(playing)
-    val amplitude by animateFloatAsState(
-        if (wave) 1f else 0f, if (MotionSystem.reducedMotion()) snap() else tween(MotionSystem.state), label = "ring-amplitude"
-    )
-    val previousPhase = remember { FloatArray(1) }
-    val phase = if (wave) rememberInfiniteTransition(label = "ring-wave").animateFloat(
-        0f, 6.2831855f, infiniteRepeatable(tween(1050, easing = LinearEasing)), label = "ring-phase"
-    ) else null
-    val density = LocalDensity.current
-    val dots = remember(density) {
-        with(density) { PathEffect.dashPathEffect(floatArrayOf(1.dp.toPx(), 3.dp.toPx())) }
-    }
-    val path = remember { Path() }
+internal fun MiniProgressRing(colors: Tones, fraction: State<Float>) {
+    val trackColor = lerp(miniPlayerBase(colors), colors.ink, .35f)
+    val playedColor = FloatingTokens.primaryControl(colors)
+    val outline = remember { Path() }
+    val segment = remember { Path() }
+    val measure = remember { PathMeasure() }
+    val geometry = remember { arrayOfNulls<CookieGeometry>(1) }
     Canvas(Modifier.fillMaxSize()) {
-        val stroke = RingThickness.toPx()
-        val radius = size.minDimension / 2f - RingInset.toPx() - stroke / 2f
-        val center = Offset(size.width / 2f, size.height / 2f)
-        val circumference = 2f * PI.toFloat() * radius
-        val wavelength = 28.dp.toPx()
-        val waves = ringWaveCount(radius, wavelength)
-        val played = fraction.value.coerceIn(0f, 1f)
-        val arcLength = played * circumference
-        val currentPhase = phase?.value?.also { previousPhase[0] = it } ?: previousPhase[0]
-        // Dotted remaining track, after a 4 dp gap like the mini player.
-        val gapFraction = (4.dp.toPx() / circumference).coerceAtMost(1f - played)
-        val remainingStart = played + gapFraction
-        if (remainingStart < 1f) drawArc(
-            colors.ink.copy(alpha = .42f), -90f + 360f * remainingStart, 360f * (1f - remainingStart), false,
-            Offset(center.x - radius, center.y - radius), Size(radius * 2f, radius * 2f),
-            style = Stroke(1.2.dp.toPx(), cap = StrokeCap.Round, pathEffect = dots)
-        )
-        if (arcLength > 0f) {
-            val maxAmplitude = RingAmplitude.toPx() * amplitude
-            val peak = ringAmplitude(arcLength, wavelength, maxAmplitude)
-            val taper = minOf(9.dp.toPx(), arcLength * .36f)
-            val steps = (arcLength / 3.dp.toPx()).toInt().coerceAtLeast(2)
-            path.rewind()
-            for (step in 0..steps) {
-                val f = played * step / steps
-                val point = ringWavePoint(center.x, center.y, radius, peak, waves, f, played, currentPhase, taper)
-                if (step == 0) path.moveTo(point.x, point.y) else path.lineTo(point.x, point.y)
+        val stroke = RingThickness.toPx() * 2f
+        val current = geometry[0]?.takeIf { it.width == size.width && it.height == size.height } ?: run {
+            val shape = miniBubbleShape(0f, 1f).createOutline(size, layoutDirection, this) as Outline.Generic
+            outline.rewind(); outline.addPath(shape.path)
+            measure.setPath(outline, false)
+            val length = measure.length
+            val samples = 180
+            val xs = FloatArray(samples) { measure.getPosition(length * it / samples).x }
+            val ys = FloatArray(samples) { measure.getPosition(length * it / samples).y }
+            val top = length * cookieTopIndex(xs, ys, size.width / 2f) / samples
+            val clockwise = measure.getPosition((top + 1f) % length).x >= measure.getPosition(top).x
+            CookieGeometry(size.width, size.height, length, top, clockwise).also { geometry[0] = it }
+        }
+        measure.setPath(outline, false)
+        drawPath(outline, trackColor, style = Stroke(stroke))
+        for ((from, to) in cookieProgressRanges(current.length, current.top, fraction.value, current.clockwise)) {
+            segment.rewind()
+            if (measure.getSegment(from, to, segment, true)) {
+                drawPath(segment, playedColor, style = Stroke(stroke, cap = StrokeCap.Round))
             }
-            drawPath(path, colors.accent, style = Stroke(stroke, cap = StrokeCap.Round))
         }
     }
 }
+
+private class CookieGeometry(val width: Float, val height: Float, val length: Float, val top: Float, val clockwise: Boolean)
 
 /** The one cover shown while the morph runs; it travels and scales instead of being swapped for a second image. */
 @Composable
@@ -217,7 +189,7 @@ internal fun MiniPlayerMorph(
 ) {
     val miniShown by remember { derivedStateOf { progress.value < .25f } }
     val shellShown by remember { derivedStateOf { progress.value > .001f } }
-    val ringShown by remember { derivedStateOf { progress.value > .55f } }
+    val ringShown by remember { derivedStateOf { progress.value > .75f } }
     val interactive by remember { derivedStateOf { progress.value >= .25f } }
     // The overlay cover also stays up briefly after the reopening, until the mini's own cover has been drawn.
     var holdCover by remember { mutableStateOf(false) }
@@ -247,7 +219,7 @@ internal fun MiniPlayerMorph(
             bubbleSize.toFloat(), MiniSlotGap.toPx(), MiniBubbleGap.toPx(),
             beside, navigationHeight.value.toFloat(), FloatingTokens.miniRadius.toPx(),
             miniCover = coverSize.toFloat(), miniCoverInset = MiniCoverInset.toPx(),
-            bubbleCoverInset = BubbleCoverInset.toPx(), miniCoverRadius = FloatingTokens.miniArtworkRadius.toPx()
+            bubbleCoverInset = 0f, miniCoverRadius = FloatingTokens.miniArtworkRadius.toPx()
         )
         val width = frame.width.roundToInt().coerceAtLeast(1)
         val height = frame.height.roundToInt().coerceAtLeast(1)
