@@ -1218,6 +1218,7 @@ internal fun ExpressiveProgress(
     val progressLabel = stringResource(R.string.track_progress)
     val progressStateFormat = stringResource(R.string.player_progress_state)
     val hapticView = LocalView.current
+    val seekHaptics = remember { SeekHapticTracker() }
     val isPodcast = playback.track.isPodcast
     val seekStep = accessibilitySeekStep(isPodcast)
     val seekBackLabel = stringResource(if (isPodcast) R.string.skip_back_30 else R.string.skip_back_10)
@@ -1233,12 +1234,15 @@ internal fun ExpressiveProgress(
         Slider(
             state = slider,
             onValueChange = {
-                if (!dragging) hapticView.playerSegmentTick()
+                val now = android.os.SystemClock.uptimeMillis()
+                if (!dragging) seekHaptics.begin(hapticView, it, effectiveSeconds.toFloat(), now)
+                else seekHaptics.move(hapticView, it, effectiveSeconds.toFloat(), now)
                 dragging = true
                 slider.value = it
             },
             onValueChangeFinished = {
                 dragging = false
+                seekHaptics.end(hapticView)
                 model.seek(slider.value)
             },
             // 48dp touch target in both sizes. The M3 Slider sizes itself to max(track, thumb) and ignores the
