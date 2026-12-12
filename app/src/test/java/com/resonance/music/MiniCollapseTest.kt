@@ -87,38 +87,38 @@ class MiniMorphTest {
     @Test fun theLabelIsGoneBeforeTheBarHasNarrowedMuch() {
         assertEquals(1f, frame(.12f).labelHidden, 0f)
         assertTrue(frame(.06f).labelHidden in .1f..0.9f)
-        assertTrue(frame(.12f).navigationSpacer < .35f * 128f)
+        assertTrue(frame(.12f).navigationSpacer < .6f * 128f)
     }
 
-    @Test fun contentFadesBetween10And30PercentAndIsOnlyClippedInBetween() {
-        assertEquals(1f, frame(.1f).miniAlpha, 0f)
-        assertEquals(0f, frame(.3f).miniAlpha, 0f)
-        assertEquals(.5f, frame(.2f).miniAlpha, 1e-6f)
+    @Test fun contentFadesBetween5And25PercentAndIsOnlyClippedInBetween() {
+        assertEquals(1f, frame(.05f).miniAlpha, 0f)
+        assertEquals(0f, frame(.25f).miniAlpha, 0f)
+        assertEquals(.5f, frame(.15f).miniAlpha, 1e-6f)
     }
 
-    @Test fun pillShrinksFastAtFirstAndIsACircleAt55Percent() {
-        assertTrue(frame(.2f).width < 360f - .5f * (360f - 112f))
-        assertEquals(112f, frame(.55f).width, 1e-3f)
-        assertEquals(112f, frame(.55f).height, 1e-3f)
-        assertEquals(56f, frame(.55f).radius, 1e-3f)
+    @Test fun pillShrinksFastAtFirstAndIsACircleAt45Percent() {
+        assertTrue(frame(.2f).width < 360f - .7f * (360f - 112f))
+        assertEquals(112f, frame(.45f).width, 1e-3f)
+        assertEquals(112f, frame(.45f).height, 1e-3f)
+        assertEquals(56f, frame(.45f).radius, 1e-3f)
         var previous = Float.MAX_VALUE
         for (i in 0..40) { val w = frame(i / 40f).width; assertTrue(w <= previous); previous = w }
     }
 
     @Test fun theCenterHeightHoldsDuringTheShrinkThenDescendsWithoutGoingBack() {
-        for (i in 0..20) { val f = frame(i / 40f); assertEquals(100f, f.y + f.height / 2f, 1e-3f) }
+        for (i in 0..16) { val f = frame(i / 40f); assertEquals(100f, f.y + f.height / 2f, 1e-3f) }
         var previous = 0f
-        for (i in 20..40) {
+        for (i in 16..40) {
             val center = frame(i / 40f).let { it.y + it.height / 2f }
             assertTrue(center >= previous); previous = center
         }
         assertEquals(276f, previous, 1e-3f)
     }
 
-    @Test fun theCoverSlidesToTheOtherEndOfTheTrackOnlyBetween25And55Percent() {
-        assertEquals(10f, frame(.25f).coverX, 1e-4f)
-        assertEquals(5f, frame(.55f).coverX, 1e-4f)
-        val mid = frame(.4f)
+    @Test fun theCoverSlidesToTheOtherEndOfTheTrackOnlyBetween15And45Percent() {
+        assertEquals(10f, frame(.15f).coverX, 1e-4f)
+        assertEquals(5f, frame(.45f).coverX, 1e-4f)
+        val mid = frame(.3f)
         // Still travelling: the cover sits well inside the shrinking pill, not at an edge.
         assertTrue(mid.coverX > 10f)
         assertTrue(mid.coverX + 48f * mid.coverScale < mid.width)
@@ -135,7 +135,7 @@ class MiniMorphTest {
     }
 
     @Test fun theShellCoversTheContainerBeforeTheContentFades() {
-        assertEquals(1f, frame(.1f).bubbleAlpha, 0f)
+        assertEquals(1f, frame(.05f).bubbleAlpha, 0f)
         for (i in 0..20) { val f = frame(i / 20f); assertTrue(maxOf(f.miniAlpha, f.bubbleAlpha) >= .5f) }
     }
 
@@ -152,21 +152,25 @@ class MiniMorphTest {
         }
     }
 
-    // Underdamped spring step response (mass 1), used by the app with stiffness 200 and damping ratio 0.9.
-    private fun spring(t: Float): Float {
-        val k = 200f; val z = .9f
-        val w = kotlin.math.sqrt(k); val d = w * kotlin.math.sqrt(1f - z * z); val a = z * w
-        return (1f - kotlin.math.exp(-a * t) * (kotlin.math.cos(d * t) + a / d * kotlin.math.sin(d * t)))
+    // Time to progress: the app animates p with a 360 ms FastOutSlowIn tween.
+    private fun at(ms: Int): Float = MiniMorphEasing.transform(ms / MiniMorphDurationMs.toFloat())
+
+    @Test fun theTweenReproducesTheCaptureTiming() {
+        // Cider: label and pill start at 1.40 s, pill is a circle by ~1.56 s, circle lands by 1.72 s, settled at ~1.76 s.
+        assertEquals(360, MiniMorphDurationMs)
+        assertEquals(0f, at(0), 0f)
+        assertTrue(at(120) in .35f..0.47f)
+        assertTrue(at(360) >= .97f)
+        assertTrue(at(120) >= .4f * .9f)
+        var previous = 0f
+        for (ms in 0..360 step 10) { assertTrue(at(ms) >= previous); assertTrue(at(ms) <= 1f); previous = at(ms) }
     }
 
-    @Test fun theSpringReproducesTheCaptureTimingWithoutOvershoot() {
-        // Cider: label starts at 1.40 s, pill is a circle by 1.56 s, circle lands by 1.72 s, all settled by 1.76 s.
-        assertTrue(spring(.04f) in .08f..0.16f)
-        assertTrue(spring(.12f) in .4f..1f)
-        assertTrue(spring(.32f) >= .95f)
-        assertTrue(spring(.36f) >= .97f)
-        var peak = 0f
-        for (i in 0..100) peak = maxOf(peak, spring(i * .01f))
-        assertTrue(peak <= 1.005f)
+    @Test fun theShrinkIsDoneAroundAThirdOfTheDurationAndTheDescentLastsUntilTheEnd() {
+        // Shrink finishes at p = 0.45, which the easing reaches before 160 ms; the descent starts at 0.40.
+        assertTrue(at(160) >= .45f)
+        assertTrue(at(110) < .40f)
+        assertEquals(0f, frame(at(110)).y + frame(at(110)).height / 2f - 100f, 1e-3f)
+        assertTrue(frame(at(250)).y + frame(at(250)).height / 2f > 100f)
     }
 }

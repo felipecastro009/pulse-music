@@ -68,20 +68,25 @@ private fun mix(a: Float, b: Float, t: Float) = a + (b - a) * t
 
 private fun linearRange(t: Float, from: Float, to: Float) = ((t - from) / (to - from)).coerceIn(0f, 1f)
 
+/** Total duration of the collapse and of the reopening, as measured on the Cider capture. */
+internal const val MiniMorphDurationMs = 360
+internal val MiniMorphEasing = androidx.compose.animation.core.FastOutSlowInEasing
+
 private val DescentEasing = androidx.compose.animation.core.CubicBezierEasing(.4f, 0f, .2f, 1f)
 
 /**
- * Phases of the single morph progress, matching the frame by frame capture of Cider (about 360 ms in total):
- * the active label hides in 0 to 0.12; the pill shrinks with its right edge fixed in 0.10 to 0.55 (fast at
- * first, like the capture); the circle then descends into the navigation row in 0.50 to 1 with a decelerating
- * ease; content fades in 0.10 to 0.30; the cover slides to the other end of the shrinking track in 0.25 to 0.55;
- * the ring appears in 0.60 to 0.85 and the circle becomes a cookie in 0.80 to 1.
+ * Phases of the single morph progress, matching the frame by frame capture of Cider. The progress runs as a
+ * [MiniMorphDurationMs] tween with [MiniMorphEasing] (about 120 ms to reach 0.4): the active label hides in
+ * 0 to 0.12; the pill shrinks with its right edge fixed in 0.05 to 0.45 (fast at first); the circle then
+ * descends into the navigation row in 0.40 to 1; content fades in 0.05 to 0.25; the cover slides to the other
+ * end of the shrinking track in 0.15 to 0.45; the ring appears in 0.60 to 0.85 and the circle becomes a cookie
+ * in 0.80 to 1.
  */
 internal fun miniLabelHidden(progress: Float): Float = linearRange(progress, 0f, .12f).let { it * it * (3f - 2f * it) }
-internal fun miniContentFade(progress: Float) = linearRange(progress, .10f, .30f)
-internal fun miniShrinkProgress(progress: Float): Float = 1f - (1f - linearRange(progress, .10f, .55f)).let { it * it * it }
-internal fun miniDescentProgress(progress: Float): Float = DescentEasing.transform(linearRange(progress, .50f, 1f))
-internal fun miniCoverSlide(progress: Float) = linearRange(progress, .25f, .55f)
+internal fun miniContentFade(progress: Float) = linearRange(progress, .05f, .25f)
+internal fun miniShrinkProgress(progress: Float): Float = 1f - (1f - linearRange(progress, .05f, .45f)).let { it * it * it }
+internal fun miniDescentProgress(progress: Float): Float = DescentEasing.transform(linearRange(progress, .40f, 1f))
+internal fun miniCoverSlide(progress: Float) = linearRange(progress, .15f, .45f)
 internal fun miniRingAlpha(progress: Float) = linearRange(progress, .60f, .85f)
 internal fun miniCookieProgress(progress: Float) = linearRange(progress, .80f, 1f)
 
@@ -123,13 +128,13 @@ internal fun miniMorphFrame(
         x = rightEdge - width, y = centerY - height / 2f, width = width, height = height,
         radius = miniMorphRadius(c, width, height, miniRadius, bubble),
         miniAlpha = 1f - miniContentFade(c),
-        bubbleAlpha = linearRange(c, 0f, .1f),
+        bubbleAlpha = linearRange(c, 0f, .05f),
         slotHeight = miniSlotHeight(c, miniHeight, gap, bubble, beside),
         navigationSpacer = if (beside) shrink * (bubble + bubbleGap) else 0f,
         coverX = mix(miniCoverInset, width - bubbleCoverInset - coverSize, miniCoverSlide(c)),
         coverY = mix(miniCoverInset, (height - coverSize) / 2f, shrink),
         coverScale = coverSize / miniCover,
-        coverRadius = mix(miniCoverRadius, miniCover / 2f, linearRange(c, 0f, .25f)),
+        coverRadius = mix(miniCoverRadius, miniCover / 2f, linearRange(c, 0f, .2f)),
         ringAlpha = miniRingAlpha(c), cookie = miniCookieProgress(c), labelHidden = miniLabelHidden(c)
     )
 }
