@@ -378,7 +378,7 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
     LaunchedEffect(miniCollapsed) {
         val target = if (miniCollapsed) 1f else 0f
         if (MotionSystem.reducedMotion() || miniReopenInstant || latestP > 0f) miniProgress.snapTo(target)
-        else miniProgress.animateTo(target, spring(dampingRatio = .85f, stiffness = Spring.StiffnessMedium, visibilityThreshold = .002f))
+        else miniProgress.animateTo(target, spring(dampingRatio = .9f, stiffness = Spring.StiffnessLow, visibilityThreshold = .002f))
     }
     val touchExploration = rememberTouchExploration()
     val collapseEnabled = mediaLoaded && p == 0f && !imeVisible && !touchExploration
@@ -1141,7 +1141,8 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                             visibleTab, frame,
                             if (hasDetailContext) frame else playerTones,
                             mediaLoaded || hasDetailContext,
-                            enabled = floating.controlsInteractive && floating.tab != null
+                            enabled = floating.controlsInteractive && floating.tab != null,
+                            activeLabelCollapse = { if (floating.miniPlayer && bubbleBeside) miniLabelHidden(miniProgress.value) else 0f }
                         ) { tab ->
                             if (floating.controlsInteractive && floating.tab != null) {
                                 if (tab != visibleTab) selectTab(tab)
@@ -1300,6 +1301,7 @@ internal fun FloatingNavigation(
     music: Tones? = null,
     loaded: Boolean = music != null,
     enabled: Boolean = true,
+    activeLabelCollapse: () -> Float = { 0f },
     onSelect: (Int) -> Unit
 ) {
     val haptics = LocalHapticFeedback.current
@@ -1408,6 +1410,14 @@ internal fun FloatingNavigation(
                         verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically)) {
                         Icon(if (isSelected) tabIconsSelected[index] else tabIconsOutlined[index], null, Modifier.size(20.dp), tint)
                         Text(label, color = tint,
+                            modifier = if (!isSelected) Modifier else Modifier
+                                .graphicsLayer { alpha = 1f - activeLabelCollapse() }
+                                .layout { measurable, constraints ->
+                                    val placeable = measurable.measure(constraints)
+                                    layout(placeable.width, (placeable.height * (1f - activeLabelCollapse())).roundToInt()) {
+                                        placeable.place(0, 0)
+                                    }
+                                },
                             style = labelStyle,
                             fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
                             maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)

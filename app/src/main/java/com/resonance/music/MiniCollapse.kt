@@ -53,41 +53,56 @@ internal fun miniBubblePlacement(
  * Geometry and alphas of the mini player <-> bubble morph at one progress value, all in pixels.
  * [x], [y], [width], [height] and [radius] describe the container; [coverX], [coverY], [coverScale] and
  * [coverRadius] place the traveling cover relative to the container's top-left corner (scale is relative to
- * the mini cover size, radius is in container pixels). [miniAlpha] fades the mini content, [bubbleAlpha] the
- * bubble shell under it and [ringAlpha] the playback progress ring.
+ * the mini cover size, radius is in unscaled cover pixels). [miniAlpha] fades the mini content, [bubbleAlpha]
+ * the bubble shell under it, [ringAlpha] the playback progress ring, [cookie] morphs the circle into the
+ * scalloped final shape (0 = circle) and [labelHidden] collapses the active navigation label.
  */
 internal data class MiniMorphFrame(
     val x: Float, val y: Float, val width: Float, val height: Float, val radius: Float,
     val miniAlpha: Float, val bubbleAlpha: Float, val slotHeight: Float, val navigationSpacer: Float,
-    val coverX: Float = 0f, val coverY: Float = 0f, val coverScale: Float = 1f, val coverRadius: Float = 0f,
-    val ringAlpha: Float = 0f
+    val coverX: Float, val coverY: Float, val coverScale: Float, val coverRadius: Float,
+    val ringAlpha: Float, val cookie: Float, val labelHidden: Float
 )
 
 private fun mix(a: Float, b: Float, t: Float) = a + (b - a) * t
 
-private fun smoothRange(t: Float, from: Float, to: Float): Float {
-    val x = ((t - from) / (to - from)).coerceIn(0f, 1f)
-    return x * x * (3f - 2f * x)
-}
+private fun linearRange(t: Float, from: Float, to: Float) = ((t - from) / (to - from)).coerceIn(0f, 1f)
 
-/** Staged phases of the single morph progress: content fades first, the container shrinks, everything travels. */
-internal fun miniContentFade(progress: Float) = smoothRange(progress, 0f, .3f)
-internal fun miniShrinkProgress(progress: Float) = smoothRange(progress, .15f, 1f)
-internal fun miniTravelProgress(progress: Float) = smoothRange(progress, .1f, 1f)
+private val DescentEasing = androidx.compose.animation.core.CubicBezierEasing(.4f, 0f, .2f, 1f)
+
+/**
+ * Phases of the single morph progress, matching the frame by frame capture of Cider (about 360 ms in total):
+ * the active label hides in 0 to 0.12; the pill shrinks with its right edge fixed in 0.10 to 0.55 (fast at
+ * first, like the capture); the circle then descends into the navigation row in 0.50 to 1 with a decelerating
+ * ease; content fades in 0.10 to 0.30; the cover slides to the other end of the shrinking track in 0.25 to 0.55;
+ * the ring appears in 0.60 to 0.85 and the circle becomes a cookie in 0.80 to 1.
+ */
+internal fun miniLabelHidden(progress: Float): Float = linearRange(progress, 0f, .12f).let { it * it * (3f - 2f * it) }
+internal fun miniContentFade(progress: Float) = linearRange(progress, .10f, .30f)
+internal fun miniShrinkProgress(progress: Float): Float = 1f - (1f - linearRange(progress, .10f, .55f)).let { it * it * it }
+internal fun miniDescentProgress(progress: Float): Float = DescentEasing.transform(linearRange(progress, .50f, 1f))
+internal fun miniCoverSlide(progress: Float) = linearRange(progress, .25f, .55f)
+internal fun miniRingAlpha(progress: Float) = linearRange(progress, .60f, .85f)
+internal fun miniCookieProgress(progress: Float) = linearRange(progress, .80f, 1f)
 
 /** Corner radius from rounded rectangle to circle; never above half of the smaller side. */
 internal fun miniMorphRadius(progress: Float, width: Float, height: Float, miniRadius: Float, bubble: Float): Float =
     minOf(mix(miniRadius, bubble / 2f, miniShrinkProgress(progress.coerceIn(0f, 1f))), width / 2f, height / 2f)
 
-/** Vertical room the mini player area takes in the footer: full mini plus gap, down to the bubble row or nothing. */
+/**
+ * Vertical room the mini player area takes in the footer. Beside the navigation bar it stays constant, so the
+ * circle can glide down into the bar row without the footer moving under it; above the bar it shrinks to the
+ * bubble row.
+ */
 internal fun miniSlotHeight(progress: Float, miniHeight: Float, gap: Float, bubble: Float, beside: Boolean): Float =
-    mix(miniHeight + gap, if (beside) 0f else bubble + gap, miniShrinkProgress(progress.coerceIn(0f, 1f)))
+    if (beside) miniHeight + gap
+    else mix(miniHeight + gap, bubble + gap, miniShrinkProgress(progress.coerceIn(0f, 1f)))
 
 /**
- * Interpolates the whole morph from one progress value (0 = full mini player, 1 = bubble), in the order seen in
- * Cider: texts and buttons fade out in 0 to 0.3, the pill shrinks to a circle over 0.15 to 1, and the container
- * with its cover glides to the end edge (down into the bar row when beside it) over 0.1 to 1. The reverse
- * direction replays the same curves backwards, so the content only returns at the end of the reopening. The
+ * Interpolates the whole morph from one progress value (0 = full mini player, 1 = bubble). The container's
+ * right edge slides to the end margin while its left edge follows the shrink, so the pill closes from the
+ * left. The vertical center stays put until the descent, then the circle lands centered on the navigation row
+ * (below the slot, at [navigationHeight] / 2). The reverse direction replays the same curves backwards. The
  * cover is one continuous element (translation plus scale), never cropped or swapped. Progress is clamped, so
  * spring overshoot never yields negative sizes.
  */
@@ -98,25 +113,24 @@ internal fun miniMorphFrame(
 ): MiniMorphFrame {
     val c = progress.coerceIn(0f, 1f)
     val shrink = miniShrinkProgress(c)
-    val travel = miniTravelProgress(c)
     val width = mix(miniWidth, bubble, shrink)
     val height = mix(miniHeight, bubble, shrink)
-    val bubbleCover = bubble - bubbleCoverInset * 2f
-    val coverSize = mix(miniCover, bubbleCover, shrink)
+    val rightEdge = mix((availableWidth + miniWidth) / 2f, availableWidth, shrink)
+    val coverSize = mix(miniCover, bubble - bubbleCoverInset * 2f, shrink)
+    val centerY = if (beside) mix(miniHeight / 2f, miniHeight + gap + navigationHeight / 2f, miniDescentProgress(c))
+        else height / 2f
     return MiniMorphFrame(
-        x = mix((availableWidth - miniWidth) / 2f, availableWidth - bubble, travel),
-        y = if (beside) mix(0f, ((navigationHeight - bubble) / 2f).coerceAtLeast(0f), travel) else 0f,
-        width = width, height = height,
+        x = rightEdge - width, y = centerY - height / 2f, width = width, height = height,
         radius = miniMorphRadius(c, width, height, miniRadius, bubble),
         miniAlpha = 1f - miniContentFade(c),
-        bubbleAlpha = smoothRange(c, 0f, .15f),
+        bubbleAlpha = linearRange(c, 0f, .1f),
         slotHeight = miniSlotHeight(c, miniHeight, gap, bubble, beside),
         navigationSpacer = if (beside) shrink * (bubble + bubbleGap) else 0f,
-        coverX = mix(miniCoverInset, bubbleCoverInset, travel),
-        coverY = mix(miniCoverInset, bubbleCoverInset, travel),
+        coverX = mix(miniCoverInset, width - bubbleCoverInset - coverSize, miniCoverSlide(c)),
+        coverY = mix(miniCoverInset, (height - coverSize) / 2f, shrink),
         coverScale = coverSize / miniCover,
-        coverRadius = mix(miniCoverRadius, bubbleCover / 2f, shrink),
-        ringAlpha = smoothRange(c, .6f, .9f)
+        coverRadius = mix(miniCoverRadius, miniCover / 2f, linearRange(c, 0f, .25f)),
+        ringAlpha = miniRingAlpha(c), cookie = miniCookieProgress(c), labelHidden = miniLabelHidden(c)
     )
 }
 

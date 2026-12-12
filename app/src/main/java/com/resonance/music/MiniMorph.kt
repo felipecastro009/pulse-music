@@ -2,6 +2,12 @@ package com.resonance.music
 
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.Canvas
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.MaterialShapes
+import androidx.compose.ui.graphics.asComposePath
+import androidx.compose.ui.graphics.drawOutline
+import androidx.graphics.shapes.Morph
+import androidx.graphics.shapes.toPath
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -44,6 +50,22 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+private val cookieMorph by lazy { Morph(MaterialShapes.Circle, MaterialShapes.Cookie9Sided) }
+
+/** The normalized Material shape morph scaled to the layer size. */
+private class MorphShape(val morph: Morph, val progress: Float) : Shape {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
+        val path = morph.toPath(progress)
+        path.transform(android.graphics.Matrix().apply { setScale(size.width, size.height) })
+        return Outline.Generic(path.asComposePath())
+    }
+}
+
+/** Rounded rectangle until the circle is complete, then the circle morphs into the Material cookie shape. */
+internal fun miniBubbleShape(radius: Float, cookie: Float): Shape =
+    if (cookie > 0f) MorphShape(cookieMorph, cookie) else RoundedCornerShape(radius)
+
 private class MorphClip(val width: Float, val height: Float, val radius: Float) : Shape {
     override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density) =
         Outline.Rounded(RoundRect(Rect(0f, 0f, width, height), CornerRadius(radius)))
@@ -51,6 +73,7 @@ private class MorphClip(val width: Float, val height: Float, val radius: Float) 
 
 internal val MiniPlayerMaxWidth = 440.dp
 internal val MiniSlotGap = 8.dp
+private val MiniMinContentWidth = 164.dp
 private val MiniCoverInset = FloatingTokens.miniInset
 private val BubbleCoverInset = 5.dp
 private val RingThickness = 3.dp
@@ -76,12 +99,18 @@ internal fun MiniPlayerShell(
                 if (glass) continuity.miniOpacity else if (continuity.enabled) MiniTranslucency else 1f, tonalVeil = !glass, pill = true)
             .drawWithContent {
                 drawContent()
-                val radius = miniMorphRadius(progress.value, size.width, size.height,
-                    FloatingTokens.miniRadius.toPx(), MiniBubbleSize.toPx())
+                val cookie = miniCookieProgress(progress.value)
                 val half = .5.dp.toPx()
-                drawRoundRect(colors.ink.copy(alpha = .11f), Offset(half, half),
-                    Size(size.width - half * 2, size.height - half * 2), CornerRadius(radius),
-                    style = Stroke(1.dp.toPx()))
+                if (cookie > 0f) {
+                    val outline = miniBubbleShape(0f, cookie).createOutline(size, layoutDirection, this)
+                    drawOutline(outline, colors.ink.copy(alpha = .11f), style = Stroke(1.dp.toPx()))
+                } else {
+                    val radius = miniMorphRadius(progress.value, size.width, size.height,
+                        FloatingTokens.miniRadius.toPx(), MiniBubbleSize.toPx())
+                    drawRoundRect(colors.ink.copy(alpha = .11f), Offset(half, half),
+                        Size(size.width - half * 2, size.height - half * 2), CornerRadius(radius),
+                        style = Stroke(1.dp.toPx()))
+                }
             }
             .clickable(interactionSource = interaction, indication = null, role = Role.Button, enabled = interactive,
                 onClickLabel = openLabel, onClick = onOpen)
@@ -161,7 +190,9 @@ internal fun MiniPlayerMorph(
         val width = frame.width.roundToInt().coerceAtLeast(1)
         val height = frame.height.roundToInt().coerceAtLeast(1)
         val shellPlaceable = find("shell")?.measure(Constraints.fixed(width, height))
-        val miniPlaceable = find("mini")?.measure(Constraints(minWidth = miniWidth, maxWidth = miniWidth))
+        // The mini content is laid out at the current width (text truncates, like Cider) and clipped by the shell.
+        val miniLayoutWidth = width.coerceAtLeast(MiniMinContentWidth.roundToPx())
+        val miniPlaceable = find("mini")?.measure(Constraints.fixed(miniLayoutWidth, miniHeight.intValue.coerceAtLeast(0)).copy(minHeight = 0, maxHeight = Constraints.Infinity))
         val coverPlaceable = find("cover")?.measure(Constraints.fixed(coverSize, coverSize))
         val ringPlaceable = find("ring")?.measure(Constraints.fixed(bubbleSize, bubbleSize))
         val bottom = maxOf(frame.slotHeight, frame.y + frame.height).roundToInt()
@@ -170,7 +201,7 @@ internal fun MiniPlayerMorph(
             val y = frame.y.roundToInt()
             shellPlaceable?.placeWithLayer(x, y) {
                 alpha = frame.bubbleAlpha
-                shape = RoundedCornerShape(frame.radius)
+                shape = miniBubbleShape(frame.radius, frame.cookie)
                 clip = true
             }
             miniPlaceable?.placeWithLayer(x, y) {
@@ -182,7 +213,7 @@ internal fun MiniPlayerMorph(
                 transformOrigin = TransformOrigin(0f, 0f)
                 scaleX = frame.coverScale
                 scaleY = frame.coverScale
-                shape = RoundedCornerShape(frame.coverRadius / frame.coverScale)
+                shape = miniBubbleShape(frame.coverRadius, frame.cookie)
                 clip = true
             }
             ringPlaceable?.placeWithLayer(x, y) { alpha = frame.ringAlpha }
