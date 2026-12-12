@@ -163,6 +163,7 @@ internal fun MiniPlayer(
         Row(Modifier.fillMaxWidth().padding(start = FloatingTokens.miniInset, end = FloatingTokens.miniInset,
             top = FloatingTokens.miniInset), verticalAlignment = Alignment.CenterVertically) {
             val miniHaptics = LocalHapticFeedback.current
+            val miniView = LocalView.current
             val miniScope = rememberCoroutineScope()
             val miniSwipe = remember { Animatable(0f) }
             val reducedMotion = MotionSystem.reducedMotion()
@@ -174,12 +175,15 @@ internal fun MiniPlayer(
             Row(Modifier.weight(1f).heightIn(min = 48.dp)
                 .clipToBounds()
                 .pointerInput(Unit) {
+                    var miniArmed = false
                     detectHorizontalDragGestures(
                         onDragStart = {
+                            miniArmed = false
                             miniSettleJob?.cancel()
                             miniVelocity.resetTracking()
                         },
                         onDragEnd = {
+                            miniArmed = false
                             val delta = miniSwipe.value
                             val vx = miniVelocity.calculateVelocity().x
                             val fastFlick = abs(vx) > 650f
@@ -203,13 +207,22 @@ internal fun MiniPlayer(
                                 miniSettleJob = miniScope.launch { miniSwipe.animateTo(0f, MotionSystem.spatialSpec()) }
                             }
                         },
-                        onDragCancel = { miniSettleJob = miniScope.launch { miniSwipe.animateTo(0f, MotionSystem.spatialSpec()) } },
+                        onDragCancel = {
+                            miniArmed = false
+                            miniSettleJob = miniScope.launch { miniSwipe.animateTo(0f, MotionSystem.spatialSpec()) }
+                        },
                         onHorizontalDrag = { change, dragAmount ->
                             change.consume()
                             miniVelocity.addPosition(change.uptimeMillis, change.position)
-                            miniScope.launch {
-                                miniSwipe.snapTo((miniSwipe.value + dragAmount).coerceIn(-miniClampPx, miniClampPx))
+                            val next = (miniSwipe.value + dragAmount).coerceIn(-miniClampPx, miniClampPx)
+                            val step = swipeThresholdStep(miniArmed, next, miniThresholdPx)
+                            miniArmed = step.armed
+                            when (step.event) {
+                                SwipeThresholdEvent.Crossed -> miniHaptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
+                                SwipeThresholdEvent.Reverted -> performSwipeDeactivateHaptic(miniView, miniHaptics)
+                                SwipeThresholdEvent.None -> Unit
                             }
+                            miniScope.launch { miniSwipe.snapTo(next) }
                         }
                     )
                 }
@@ -507,6 +520,7 @@ internal fun Player(
                 BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                     val artworkSize = minOf(maxWidth * .94f, 356.dp, (viewport - 340.dp).coerceAtLeast(148.dp))
                     val artHaptics = LocalHapticFeedback.current
+                    val artView = LocalView.current
                     val artScope = rememberCoroutineScope()
                     val latestProgress by rememberUpdatedState(progress)
                     val swipeOffset = remember { Animatable(0f) }
@@ -552,13 +566,16 @@ internal fun Player(
                         .pointerInput(videoMode) {
                             if (videoMode) return@pointerInput
                             var artSettleJob: kotlinx.coroutines.Job? = null
+                            var artArmed = false
                             val artVelocity = androidx.compose.ui.input.pointer.util.VelocityTracker()
                             detectHorizontalDragGestures(
                                 onDragStart = {
+                                    artArmed = false
                                     artSettleJob?.cancel()
                                     artVelocity.resetTracking()
                                 },
                                 onDragEnd = {
+                                    artArmed = false
                                     val delta = swipeOffset.value
                                     val vx = artVelocity.calculateVelocity().x
                                     val fastFlick = abs(vx) > 650f
@@ -585,15 +602,22 @@ internal fun Player(
                                     }
                                 },
                                 onDragCancel = {
+                                    artArmed = false
                                     artSettleJob = artScope.launch { swipeOffset.animateTo(0f, MotionSystem.spatialSpec()) }
                                 },
                                 onHorizontalDrag = { change, dragAmount ->
                                     if (latestProgress < .95f) return@detectHorizontalDragGestures
                                     change.consume()
                                     artVelocity.addPosition(change.uptimeMillis, change.position)
-                                    artScope.launch {
-                                        swipeOffset.snapTo((swipeOffset.value + dragAmount).coerceIn(-swipeClampPx, swipeClampPx))
+                                    val next = (swipeOffset.value + dragAmount).coerceIn(-swipeClampPx, swipeClampPx)
+                                    val step = swipeThresholdStep(artArmed, next, swipeThresholdPx)
+                                    artArmed = step.armed
+                                    when (step.event) {
+                                        SwipeThresholdEvent.Crossed -> artHaptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
+                                        SwipeThresholdEvent.Reverted -> performSwipeDeactivateHaptic(artView, artHaptics)
+                                        SwipeThresholdEvent.None -> Unit
                                     }
+                                    artScope.launch { swipeOffset.snapTo(next) }
                                 }
                             )
                         }
