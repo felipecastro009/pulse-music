@@ -287,35 +287,6 @@ internal fun MiniPlayer(
     }
 }
 
-/** Collapsed mini player: a round cover that reopens the player on tap. */
-@Composable
-internal fun MiniPlayerBubble(playback: Playback, colors: Tones, onOpen: () -> Unit, modifier: Modifier = Modifier, interactive: Boolean = true) {
-    val track = playback.track
-    val continuity = LocalSurfaceContinuity.current
-    val glass = continuity.floatingGlass && miniLabelsLegible(colors, continuity.miniOpacity)
-    val interaction = remember { MutableInteractionSource() }
-    val label = stringResource(R.string.open_player) + ", " + track.title
-    Box(
-        modifier.size(MiniBubbleSize).testTag("mini-bubble")
-            .tactilePress(interaction, .92f)
-            .clip(CircleShape)
-            .tonalTranslucency(FloatingTokens.miniTop(colors), miniPlayerBase(colors),
-                if (glass) continuity.miniOpacity else if (continuity.enabled) MiniTranslucency else 1f, tonalVeil = !glass, pill = true)
-            .border(1.dp, colors.ink.copy(alpha = .11f), CircleShape)
-            .clickable(interactionSource = interaction, indication = null, role = Role.Button, enabled = interactive,
-                onClickLabel = stringResource(R.string.open_player), onClick = onOpen)
-            .then(if (interactive) Modifier.semantics { contentDescription = label } else Modifier.clearAndSetSemantics { hideFromAccessibility() })
-    ) {
-        Crossfade(
-            track.artwork to track.record.artworkUrl,
-            animationSpec = MotionSystem.tweenSpec(MotionSystem.color),
-            label = "mini-bubble-art"
-        ) { (art, url) ->
-            PlaybackArtwork(art, Modifier.fillMaxSize().padding(3.dp), MiniBubbleSize / 2, colors, url)
-        }
-    }
-}
-
 @Composable
 internal fun Player(
     model: MusicModel, playback: Playback, saved: Set<String>,

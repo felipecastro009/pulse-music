@@ -18,6 +18,8 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -376,7 +378,7 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
     LaunchedEffect(miniCollapsed) {
         val target = if (miniCollapsed) 1f else 0f
         if (MotionSystem.reducedMotion() || miniReopenInstant || latestP > 0f) miniProgress.snapTo(target)
-        else miniProgress.animateTo(target, MotionSystem.spatial(.002f))
+        else miniProgress.animateTo(target, spring(dampingRatio = .85f, stiffness = Spring.StiffnessMedium, visibilityThreshold = .002f))
     }
     val touchExploration = rememberTouchExploration()
     val collapseEnabled = mediaLoaded && p == 0f && !imeVisible && !touchExploration
@@ -1149,22 +1151,29 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                         }
                         if (floating.miniPlayer && bubbleBeside) Spacer(Modifier.layout { measurable, constraints ->
                             val placeable = measurable.measure(Constraints.fixed(0, 0))
-                            val width = (miniProgress.value.coerceIn(0f, 1f) * (MiniBubbleSize + MiniBubbleGap).toPx()).roundToInt()
+                            val width = (miniShrinkProgress(miniProgress.value) * (MiniBubbleSize + MiniBubbleGap).toPx()).roundToInt()
                             layout(width, placeable.height) {}
                         })
                     }
                     }
-                    if (floating.miniPlayer) MiniPlayerMorph(
-                        progress = miniProgress.asState(), collapsed = miniCollapsed, beside = bubbleBeside,
-                        navigationHeight = navigationHeightPx.asIntState(), miniHeight = miniHeightPx,
-                        bubble = { interactive -> MiniPlayerBubble(playback, playerTones, openFromBubble, interactive = interactive) },
-                        mini = {
-                            MiniPlayer(model, playback, playerTones,
-                                { moveTo(true) }, gesture, p, artworkShared,
-                                { miniBounds = it }, { miniCover = it }, { miniTitle = it },
-                                { miniPrimary = it }, sharedControl)
-                        }
-                    )
+                    if (floating.miniPlayer) {
+                        val ringFraction = model.progress.collectAsStateWithLifecycle()
+                        MiniPlayerMorph(
+                            progress = miniProgress.asState(), collapsed = miniCollapsed, beside = bubbleBeside,
+                            navigationHeight = navigationHeightPx.asIntState(), miniHeight = miniHeightPx,
+                            shell = { interactive ->
+                                MiniPlayerShell(miniProgress.asState(), playback, playerTones, ringFraction, openFromBubble, interactive)
+                            },
+                            cover = { MiniMorphCover(playback, playerTones) },
+                            ring = { MiniProgressRing(playerTones, ringFraction) },
+                            mini = { coverHidden ->
+                                MiniPlayer(model, playback, playerTones,
+                                    { moveTo(true) }, gesture, p, artworkShared || coverHidden,
+                                    { miniBounds = it }, { miniCover = it }, { miniTitle = it },
+                                    { miniPrimary = it }, sharedControl)
+                            }
+                        )
+                    }
                     }
                     }
                     }

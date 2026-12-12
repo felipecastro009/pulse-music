@@ -123,4 +123,53 @@ class MiniMorphTest {
             assertTrue(f.y + f.height <= f.slotHeight)
         }
     }
+
+    @Test fun contentFadesFirstAndReturnsOnlyAtTheEndOfTheReopening() {
+        assertEquals(1f, frame(0f).miniAlpha, 0f)
+        assertEquals(0f, frame(.3f).miniAlpha, 0f)
+        assertTrue(frame(.1f).miniAlpha < 1f && frame(.1f).miniAlpha > 0f)
+        // Reopening replays the curve backwards: at 0.7 of the way back the content is still invisible.
+        assertEquals(0f, frame(.3f).miniAlpha, 0f)
+        assertEquals(1f, frame(0f).miniAlpha, 0f)
+    }
+
+    @Test fun containerKeepsItsSizeWhileTheContentFades() {
+        val early = frame(.1f)
+        assertEquals(360f, early.width, 0f)
+        assertEquals(200f, early.height, 0f)
+        assertTrue(frame(.6f).width < 360f)
+    }
+
+    @Test fun coverTravelsContinuouslyFromMiniPositionToBubblePosition() {
+        val start = geometry(0f, beside = true)
+        val end = geometry(1f, beside = true)
+        assertEquals(10f, start.coverX, 0f); assertEquals(1f, start.coverScale, 0f); assertEquals(12f, start.coverRadius, 0f)
+        assertEquals(5f, end.coverX, 0f); assertEquals(5f, end.coverY, 0f)
+        assertEquals(46f / 48f, end.coverScale, 1e-6f); assertEquals(23f, end.coverRadius, 0f)
+        var previousX = Float.MAX_VALUE
+        var previousScale = Float.MAX_VALUE
+        for (i in 0..40) {
+            val f = geometry(i / 40f, beside = true)
+            assertTrue(f.coverX <= previousX && f.coverScale <= previousScale)
+            previousX = f.coverX; previousScale = f.coverScale
+        }
+    }
+
+    @Test fun ringAppearsOnlyNearTheEnd() {
+        assertEquals(0f, frame(0f).ringAlpha, 0f)
+        assertEquals(0f, frame(.6f).ringAlpha, 0f)
+        assertEquals(1f, frame(.9f).ringAlpha, 0f)
+        assertEquals(1f, frame(1f).ringAlpha, 0f)
+    }
+
+    @Test fun radiusGoesFromRoundedRectangleToCircle() {
+        assertEquals(40f, miniMorphRadius(0f, 360f, 200f, 40f, 112f), 0f)
+        assertEquals(56f, miniMorphRadius(1f, 112f, 112f, 40f, 112f), 0f)
+    }
+
+    @Test fun navigationOpensRoomAtTheSameTimeAsTheShrink() {
+        assertEquals(0f, frame(.1f).navigationSpacer, 0f)
+        assertEquals(128f, frame(1f).navigationSpacer, 0f)
+        assertEquals(0f, frame(.5f, beside = false).navigationSpacer, 0f)
+    }
 }

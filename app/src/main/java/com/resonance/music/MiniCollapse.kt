@@ -49,10 +49,18 @@ internal fun miniBubblePlacement(
     else MiniBubblePlacement.AboveNavigation
 }
 
-/** Geometry and alphas of the mini player <-> bubble morph at one progress value, all in pixels. */
+/**
+ * Geometry and alphas of the mini player <-> bubble morph at one progress value, all in pixels.
+ * [x], [y], [width], [height] and [radius] describe the container; [coverX], [coverY], [coverScale] and
+ * [coverRadius] place the traveling cover relative to the container's top-left corner (scale is relative to
+ * the mini cover size, radius is in container pixels). [miniAlpha] fades the mini content, [bubbleAlpha] the
+ * bubble shell under it and [ringAlpha] the playback progress ring.
+ */
 internal data class MiniMorphFrame(
     val x: Float, val y: Float, val width: Float, val height: Float, val radius: Float,
-    val miniAlpha: Float, val bubbleAlpha: Float, val slotHeight: Float, val navigationSpacer: Float
+    val miniAlpha: Float, val bubbleAlpha: Float, val slotHeight: Float, val navigationSpacer: Float,
+    val coverX: Float = 0f, val coverY: Float = 0f, val coverScale: Float = 1f, val coverRadius: Float = 0f,
+    val ringAlpha: Float = 0f
 )
 
 private fun mix(a: Float, b: Float, t: Float) = a + (b - a) * t
@@ -62,32 +70,53 @@ private fun smoothRange(t: Float, from: Float, to: Float): Float {
     return x * x * (3f - 2f * x)
 }
 
+/** Staged phases of the single morph progress: content fades first, the container shrinks, everything travels. */
+internal fun miniContentFade(progress: Float) = smoothRange(progress, 0f, .3f)
+internal fun miniShrinkProgress(progress: Float) = smoothRange(progress, .15f, 1f)
+internal fun miniTravelProgress(progress: Float) = smoothRange(progress, .1f, 1f)
+
+/** Corner radius from rounded rectangle to circle; never above half of the smaller side. */
+internal fun miniMorphRadius(progress: Float, width: Float, height: Float, miniRadius: Float, bubble: Float): Float =
+    minOf(mix(miniRadius, bubble / 2f, miniShrinkProgress(progress.coerceIn(0f, 1f))), width / 2f, height / 2f)
+
 /** Vertical room the mini player area takes in the footer: full mini plus gap, down to the bubble row or nothing. */
 internal fun miniSlotHeight(progress: Float, miniHeight: Float, gap: Float, bubble: Float, beside: Boolean): Float =
-    mix(miniHeight + gap, if (beside) 0f else bubble + gap, progress.coerceIn(0f, 1f))
+    mix(miniHeight + gap, if (beside) 0f else bubble + gap, miniShrinkProgress(progress.coerceIn(0f, 1f)))
 
 /**
- * Interpolates the whole morph from one progress value (0 = full mini player, 1 = bubble). The container goes
- * from a centered pill of [miniWidth] to a [bubble] circle at the end edge; beside the navigation bar it also
- * drops into the bar row. The mini content fades out between 10% and 50% and the bubble fades in over the first 30%, so
- * the container never goes transparent. Progress is clamped, so spring overshoot never yields negative sizes.
+ * Interpolates the whole morph from one progress value (0 = full mini player, 1 = bubble), in the order seen in
+ * Cider: texts and buttons fade out in 0 to 0.3, the pill shrinks to a circle over 0.15 to 1, and the container
+ * with its cover glides to the end edge (down into the bar row when beside it) over 0.1 to 1. The reverse
+ * direction replays the same curves backwards, so the content only returns at the end of the reopening. The
+ * cover is one continuous element (translation plus scale), never cropped or swapped. Progress is clamped, so
+ * spring overshoot never yields negative sizes.
  */
 internal fun miniMorphFrame(
     progress: Float, availableWidth: Float, miniWidth: Float, miniHeight: Float, bubble: Float,
-    gap: Float, bubbleGap: Float, beside: Boolean, navigationHeight: Float, miniRadius: Float
+    gap: Float, bubbleGap: Float, beside: Boolean, navigationHeight: Float, miniRadius: Float,
+    miniCover: Float = 48f, miniCoverInset: Float = 10f, bubbleCoverInset: Float = 5f, miniCoverRadius: Float = 12f
 ): MiniMorphFrame {
     val c = progress.coerceIn(0f, 1f)
-    val width = mix(miniWidth, bubble, c)
-    val height = mix(miniHeight, bubble, c)
+    val shrink = miniShrinkProgress(c)
+    val travel = miniTravelProgress(c)
+    val width = mix(miniWidth, bubble, shrink)
+    val height = mix(miniHeight, bubble, shrink)
+    val bubbleCover = bubble - bubbleCoverInset * 2f
+    val coverSize = mix(miniCover, bubbleCover, shrink)
     return MiniMorphFrame(
-        x = mix((availableWidth - miniWidth) / 2f, availableWidth - bubble, c),
-        y = if (beside) mix(0f, ((navigationHeight - bubble) / 2f).coerceAtLeast(0f), c) else 0f,
+        x = mix((availableWidth - miniWidth) / 2f, availableWidth - bubble, travel),
+        y = if (beside) mix(0f, ((navigationHeight - bubble) / 2f).coerceAtLeast(0f), travel) else 0f,
         width = width, height = height,
-        radius = minOf(mix(miniRadius, bubble / 2f, c), width / 2f, height / 2f),
-        miniAlpha = 1f - smoothRange(c, .1f, .5f),
-        bubbleAlpha = smoothRange(c, 0f, .3f),
+        radius = miniMorphRadius(c, width, height, miniRadius, bubble),
+        miniAlpha = 1f - miniContentFade(c),
+        bubbleAlpha = smoothRange(c, 0f, .15f),
         slotHeight = miniSlotHeight(c, miniHeight, gap, bubble, beside),
-        navigationSpacer = if (beside) c * (bubble + bubbleGap) else 0f
+        navigationSpacer = if (beside) shrink * (bubble + bubbleGap) else 0f,
+        coverX = mix(miniCoverInset, bubbleCoverInset, travel),
+        coverY = mix(miniCoverInset, bubbleCoverInset, travel),
+        coverScale = coverSize / miniCover,
+        coverRadius = mix(miniCoverRadius, bubbleCover / 2f, shrink),
+        ringAlpha = smoothRange(c, .6f, .9f)
     )
 }
 
