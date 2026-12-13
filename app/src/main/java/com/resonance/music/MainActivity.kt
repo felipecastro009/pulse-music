@@ -736,6 +736,7 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                                             }
                                             val marketLabel = market.takeIf(String::isNotEmpty)
                                                 ?.let { java.util.Locale.Builder().setRegion(it).build().getDisplayCountry(locale) }
+                                            val radioSource = PlayingFrom(stringResource(R.string.radio))
                                             Home(open, { model.play(model.catalog.tracksFor(it)) },
                                                 sections = if (model.realPlayback) listOf(HomeSection.Tracks, HomeSection.Releases, HomeSection.Mixes, HomeSection.Artists)
                                                     else listOf(HomeSection.Recent, HomeSection.Releases, HomeSection.Mixes, HomeSection.Artists),
@@ -764,7 +765,7 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                                                     scope.launch {
                                                         val res = model.youtube?.playlist(record.id) as? CatalogResult.Success
                                                         val tracks = res?.items?.singleOrNull()?.entries?.map(TrackEntry::track).orEmpty()
-                                                        if (tracks.isNotEmpty()) model.play(tracks)
+                                                        if (tracks.isNotEmpty()) model.playFrom(PlayingFrom.of(record.name, "ytm-playlist/${record.id}"), tracks)
                                                         else {
                                                             model.remoteRecords[record.id] = record
                                                             open("ytm-playlist/${record.id}")
@@ -791,7 +792,7 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                                                             val curated = model.youtube?.curatedRecommendations(seeds, limit = 15).orEmpty()
                                                             val seed = listOf(seeds.first())
                                                             val station = seed + curated.uniqueSuggestions(existing = seed)
-                                                            model.play(station)
+                                                            model.playFrom(radioSource, station)
                                                         }
                                                     }
                                                 },

@@ -2000,6 +2000,7 @@ internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, o
     val scope = rememberCoroutineScope()
     // Debug pilot: YouTube Music InnerTube answers songs, albums, artists, and playlists with official artwork.
     val initialSearchCache = remember(query) { model.searchCache[query] }
+    val searchSource = PlayingFrom.of(query)?.let { PlayingFrom(stringResource(R.string.playing_from_search, it.label)) }
     var ytmTracks by remember(query) { mutableStateOf(initialSearchCache?.tracks.orEmpty()) }
     var ytmAlbums by remember(query) { mutableStateOf(initialSearchCache?.albums.orEmpty()) }
     var ytmArtists by remember(query) { mutableStateOf(initialSearchCache?.artists.orEmpty()) }
@@ -2215,7 +2216,7 @@ internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, o
                                 val rowTones = if (active) activeTrackTones(Neutral, tones(track.record)) else Neutral
                                 SearchTrackItem(track, active, playback.playing, isDownloaded, rowTones, onClick = {
                                     model.rememberSearch(query)
-                                    if (active) model.toggle() else model.play(aiSearchTracks, track)
+                                    if (active) model.toggle() else model.playFrom(searchSource, aiSearchTracks, track)
                                 }) {
                                     TrackMenu(track, model, saved, Neutral, onOpen, isDownloaded)
                                 }
@@ -2306,7 +2307,7 @@ internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, o
                                     .border(0.75.dp, Neutral.ink.copy(alpha = .08f), RoundedCornerShape(20.dp))
                                     .clickable(interactionSource = interaction, indication = ripple()) {
                                         model.rememberSearch(query)
-                                        model.play(ytmTracks, topSong)
+                                        model.playFrom(searchSource, ytmTracks, topSong)
                                         focusManager.clearFocus()
                                     }
                                     .padding(14.dp),
@@ -2322,7 +2323,7 @@ internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, o
                                 }
                                 TonalPlayButton(topTones, {
                                     model.rememberSearch(query)
-                                    model.play(ytmTracks, topSong)
+                                    model.playFrom(searchSource, ytmTracks, topSong)
                                     focusManager.clearFocus()
                                 }, stringResource(R.string.play_item, topSong.title))
                             }
@@ -2340,7 +2341,7 @@ internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, o
                                 model.rememberSearch(query)
                                 if (active) model.toggle()
                                 else if (track.isPodcast) model.playPodcastEpisode(listedTracks.filter { it.isPodcast }, track)
-                                else model.play(if (track.id.startsWith(YTM_PREFIX)) ytmTracks else model.catalog.tracksFor(track.record), track)
+                                else model.playFrom(searchSource, if (track.id.startsWith(YTM_PREFIX)) ytmTracks else model.catalog.tracksFor(track.record), track)
                                 focusManager.clearFocus()
                             }) { TrackMenu(track, model, saved, Neutral, open, isDownloaded) }
                         }

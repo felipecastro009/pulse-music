@@ -864,7 +864,13 @@ internal fun Player(
                             stringResource(if (favorite) R.string.remove_favorite else R.string.add_favorite))
                     }
                 }
-                Spacer(Modifier.height(14.dp))
+                val playingFrom by model.playingFrom.collectAsStateWithLifecycle()
+                val source = playingFrom.takeUnless { track.isPodcast }
+                Spacer(Modifier.height(if (source == null) 14.dp else 2.dp))
+                if (source != null) {
+                    PlayingFromLine(source, colors, open, Modifier.then(chromeLayer))
+                    Spacer(Modifier.height(2.dp))
+                }
                 val playbackSpeed by model.playbackSpeed.collectAsStateWithLifecycle()
                 val actionBarShape = RoundedCornerShape(22.dp)
                 val actionBarBg = colors.ink.copy(
@@ -948,6 +954,27 @@ internal fun Player(
             QueueScreen(model, playback) { showQueue = false }
         }
     }
+    }
+}
+
+/** "Tocando de" plus the playback source on one line; tappable only when the source has a route. */
+@Composable
+private fun PlayingFromLine(source: PlayingFrom, colors: Tones, open: (String) -> Unit, modifier: Modifier = Modifier) {
+    val route = source.route
+    Row(
+        modifier.fillMaxWidth().heightIn(min = if (route != null) 48.dp else 32.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .then(if (route != null) Modifier.clickable(role = Role.Button) { open(route) } else Modifier)
+            .padding(horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Text(stringResource(R.string.playing_from), color = colors.ink.copy(alpha = .64f),
+            style = MaterialTheme.typography.labelSmall, maxLines = 1)
+        Text(source.label, Modifier.weight(1f, fill = false), color = colors.ink,
+            style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold,
+            maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (route != null) Icon(Icons.Default.ChevronRight, null, Modifier.size(18.dp), colors.ink.copy(alpha = .64f))
     }
 }
 

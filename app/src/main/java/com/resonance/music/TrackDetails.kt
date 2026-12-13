@@ -76,6 +76,7 @@ internal fun RemoteArtistScreen(
     val title = page?.name?.ifBlank { null }
         ?: cached?.artist?.ifBlank { null }
         ?: stringResource(R.string.unknown_artist)
+    val source = PlayingFrom.of(title, "ytm-artist/$id")
     val heroUrl = page?.artworkUrl ?: cached?.artworkUrl
     val paletteRecord = heroUrl?.let { Record(id, "", title, "", ArtKey.Night, it) }
         ?: page?.albums?.firstOrNull { it.artworkUrl != null }
@@ -130,7 +131,7 @@ internal fun RemoteArtistScreen(
                 val radio: (@Composable () -> Unit)? = if (hasSongs) {
                     {
                         Glyph(StrokeIcons.Radio, stringResource(R.string.radio), colors.strokeInk) {
-                            model.play(current.songs)
+                            model.playFrom(source, current.songs)
                         }
                     }
                 } else null
@@ -140,7 +141,7 @@ internal fun RemoteArtistScreen(
                         saved = following,
                         play = toggleFollow,
                         save = null,
-                        shuffle = if (hasSongs) ({ model.play(current.songs.shuffled()) }) else null,
+                        shuffle = if (hasSongs) ({ model.playFrom(source, current.songs.shuffled()) }) else null,
                         primaryLabel = stringResource(if (following) R.string.following else R.string.follow),
                         primaryIcon = if (following) StrokeIcons.Check else StrokeIcons.PersonAdd,
                         leading = radio
@@ -154,7 +155,7 @@ internal fun RemoteArtistScreen(
                     val trackKey = libraryKey(LibraryKind.Track, song.id)
                     ArtistPopularTrackItem(
                         song, index + 1, active, playback.playing, trackKey in saved, colors,
-                        onClick = { if (active) model.toggle() else model.play(current.songs, song) },
+                        onClick = { if (active) model.toggle() else model.playFrom(source, current.songs, song) },
                         onFavorite = { model.save(trackKey, song) }
                     ) {
                         TrackMenu(song, model, saved, colors, open, song.id in downloaded)

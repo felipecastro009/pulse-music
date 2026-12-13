@@ -147,6 +147,7 @@ internal fun LocalPlaylistScreen(
     }
     val hapticView = LocalView.current
     val title = playlists.firstOrNull { it.id == id }?.name ?: stringResource(R.string.playlists)
+    val source = PlayingFrom.of(title, "local-playlist/$id")
     val artwork = entries.firstOrNull { it.track.record.artworkUrl != null }?.track
     val currentId = activeEntryId(entries, playback)
     val colors = tones(artwork?.record, FloatingTokens.missingArtwork)
@@ -161,7 +162,7 @@ internal fun LocalPlaylistScreen(
                 PlaybackArtwork(artwork?.artwork, mod, radius.dp, colors, artwork?.record?.artworkUrl, sharedKey = "local-playlist-$id")
             }
         }) {
-            if (entries.isNotEmpty()) item { CollectionActions(model, entries, colors, playback) }
+            if (entries.isNotEmpty()) item { CollectionActions(model, entries, colors, playback, source = source) }
             else item { ContentNotice(stringResource(R.string.playlist_empty_title), stringResource(R.string.playlist_empty_hint), colors = colors) }
             itemsIndexed(entries, key = { _, entry -> entry.id }) { index, entry ->
                 val active = entry.id == currentId
@@ -186,7 +187,7 @@ internal fun LocalPlaylistScreen(
                     .fillMaxWidth().onSizeChanged { rowHeight = it.height }
                     .background(if (raised) colors.selected else Color.Transparent)) {
                 PlaylistTrackItem(entry.track, index + 1, active, playback.playing, entry.track.id in downloaded, null, colors,
-                    { if (active) model.toggle() else model.playEntries(entries, entry.id) },
+                    { if (active) model.toggle() else model.playEntriesFrom(source, entries, entry.id) },
                     downloadProgress = downloading[entry.track.id],
                     handle = if (entries.size < 2) null else {
                         {
@@ -250,7 +251,8 @@ internal fun CollectionActions(
     colors: Tones,
     playback: Playback? = null,
     isSaved: Boolean = false,
-    onSave: (() -> Unit)? = null
+    onSave: (() -> Unit)? = null,
+    source: PlayingFrom? = null
 ) {
     var menu by remember { mutableStateOf(false) }
     val downloaded by model.downloaded.collectAsStateWithLifecycle()
@@ -265,7 +267,7 @@ internal fun CollectionActions(
     val batchProgress: Float? = if (activeTrackProgress != null && tracks.isNotEmpty()) {
         ((doneCount.toFloat() + activeTrackProgress) / tracks.size.toFloat()).coerceIn(0.03f, 0.99f)
     } else null
-    val shuffle = { model.playEntries(entries.shuffled()) }
+    val shuffle = { model.playEntriesFrom(source, entries.shuffled()) }
     val paused by model.downloadsPaused.collectAsStateWithLifecycle()
     val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
     val cancelBatch = { model.cancelDownloads(tracks.map(Track::id)) }
@@ -273,7 +275,7 @@ internal fun CollectionActions(
         MusicActionGroup(
             colors = colors,
             saved = isSaved,
-            play = { if (isThisCollectionActive) model.toggle() else model.playEntries(entries) },
+            play = { if (isThisCollectionActive) model.toggle() else model.playEntriesFrom(source, entries) },
             save = onSave,
             shuffle = shuffle,
             primaryIcon = if (isPlayingHere) StrokeIcons.Pause else StrokeIcons.Play,
@@ -392,6 +394,7 @@ internal fun RemotePlaylistScreen(
     val title = current?.name?.ifBlank { null }
         ?: cached?.name?.ifBlank { null }
         ?: stringResource(if (album) R.string.albums else R.string.playlists)
+    val source = PlayingFrom.of(current?.name ?: cached?.name, "${if (album) "ytm-album" else "ytm-playlist"}/$id")
     val paletteRecord = current?.takeIf { it.artworkUrl != null } ?: cached?.takeIf { it.artworkUrl != null }
     val colors = tones(paletteRecord, fallback)
     EditorialDetail(title, kind, colors, back, hero = { anchor ->
@@ -428,7 +431,8 @@ internal fun RemotePlaylistScreen(
                     colors = colors,
                     playback = playback,
                     isSaved = saveKey in saved,
-                    onSave = { model.save(saveKey) }
+                    onSave = { model.save(saveKey) },
+                    source = source
                 )
             }
             itemsIndexed(entries, key = { _, entry -> entry.id }) { index, entry ->
@@ -436,7 +440,7 @@ internal fun RemotePlaylistScreen(
                 val trackKey = libraryKey(LibraryKind.Track, entry.track.id)
                 val onTap: () -> Unit = {
                     if (model.realPlayback) {
-                        if (active) model.toggle() else model.playEntries(entries, entry.id)
+                        if (active) model.toggle() else model.playEntriesFrom(source, entries, entry.id)
                     }
                 }
                 if (album) AlbumTrackItem(

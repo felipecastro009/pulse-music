@@ -555,6 +555,7 @@ internal fun StationDetailScreen(
         )
     }
     val title = stringResource(R.string.station_of, spec.artistName)
+    val source = PlayingFrom.of(title, "station/${spec.id}")
     var tracks by remember(spec.id) { androidx.compose.runtime.mutableStateOf(listOf(spec.seedTrack)) }
     var loading by remember(spec.id) { androidx.compose.runtime.mutableStateOf(true) }
 
@@ -597,7 +598,7 @@ internal fun StationDetailScreen(
         }
     ) {
         item("station-actions") {
-            if (entries.isNotEmpty()) CollectionActions(model, entries, colors, playback)
+            if (entries.isNotEmpty()) CollectionActions(model, entries, colors, playback, source = source)
         }
         itemsIndexed(entries, key = { _, entry -> entry.id }) { index, entry ->
             val track = entry.track
@@ -612,7 +613,7 @@ internal fun StationDetailScreen(
                 downloaded = track.id in downloaded,
                 selection = null,
                 colors = colors,
-                onClick = { if (active) model.toggle() else model.playEntries(entries, entry.id) },
+                onClick = { if (active) model.toggle() else model.playEntriesFrom(source, entries, entry.id) },
                 downloadProgress = downloading[track.id],
                 menu = { TrackMenu(track, model, saved, colors, open) }
             )
@@ -651,6 +652,7 @@ internal fun GenreDetailScreen(
     open: (String) -> Unit
 ) {
     val seedColor = Color(spec.colorArgb)
+    val source = PlayingFrom.of(spec.title, "genre/${spec.id}")
     val colors = if (isAppLightTheme) contextualLight(seedColor) else contextual(seedColor, light = false)
     var tracks by remember(spec.id) { androidx.compose.runtime.mutableStateOf<List<Track>>(emptyList()) }
     var loading by remember(spec.id) { androidx.compose.runtime.mutableStateOf(true) }
@@ -696,7 +698,7 @@ internal fun GenreDetailScreen(
     ) {
         if (entries.isNotEmpty()) {
             item("genre-actions") {
-                CollectionActions(model, entries, colors, playback)
+                CollectionActions(model, entries, colors, playback, source = source)
             }
             itemsIndexed(entries, key = { _, entry -> entry.id }) { index, entry ->
                 val track = entry.track
@@ -711,7 +713,7 @@ internal fun GenreDetailScreen(
                     downloaded = track.id in downloaded,
                     selection = null,
                     colors = colors,
-                    onClick = { if (active) model.toggle() else model.playEntries(entries, entry.id) },
+                    onClick = { if (active) model.toggle() else model.playEntriesFrom(source, entries, entry.id) },
                     downloadProgress = downloading[track.id],
                     menu = { TrackMenu(track, model, saved, colors, open) }
                 )

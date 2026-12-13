@@ -841,8 +841,25 @@ class MusicModel @JvmOverloads constructor(
             if (_trending.value == null) refreshTrending()
         }
     }
-    override fun play(tracks: List<Track>, track: Track?) = engine.play(tracks, track)
-    override fun playEntries(entries: List<TrackEntry>, entryId: String?) = engine.playEntries(entries, entryId)
+    // Source of the current playback; calls that do not name one (play, playEntries) leave it unknown.
+    private val _playingFrom = MutableStateFlow<PlayingFrom?>(null)
+    internal val playingFrom = _playingFrom.asStateFlow()
+    internal fun playFrom(source: PlayingFrom?, tracks: List<Track>, track: Track? = null) {
+        play(tracks, track)
+        _playingFrom.value = source
+    }
+    internal fun playEntriesFrom(source: PlayingFrom?, entries: List<TrackEntry>, entryId: String? = null) {
+        playEntries(entries, entryId)
+        _playingFrom.value = source
+    }
+    override fun play(tracks: List<Track>, track: Track?) {
+        _playingFrom.value = null
+        engine.play(tracks, track)
+    }
+    override fun playEntries(entries: List<TrackEntry>, entryId: String?) {
+        _playingFrom.value = null
+        engine.playEntries(entries, entryId)
+    }
     override fun playQueued(entryId: String) = engine.playQueued(entryId)
     override fun toggle() = engine.toggle()
     override fun next() = engine.next()
