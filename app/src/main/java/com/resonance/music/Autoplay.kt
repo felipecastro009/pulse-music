@@ -7,9 +7,16 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.withTimeoutOrNull
 
+/** Tracks added per autoplay refill or "play similar" request. */
+internal const val SIMILAR_BATCH = 8
+
+/** Whether YouTube Music recommendations can extend the queue after this track: online playback of a YTM song, not a podcast. */
+internal fun Track.canSeedSimilar(realPlayback: Boolean, offlineOnly: Boolean): Boolean =
+    realPlayback && !offlineOnly && !isPodcast && id.startsWith(YTM_PREFIX)
+
 private fun Playback.autoplaySeed(offlineOnly: Boolean): Pair<String, String>? {
-    if (offlineOnly || !hasStarted || !playing || repeat != RepeatMode.Off || index != queue.lastIndex) return null
-    if (track.isPodcast || !track.id.startsWith(YTM_PREFIX)) return null
+    if (!hasStarted || !playing || repeat != RepeatMode.Off || index != queue.lastIndex) return null
+    if (!track.canSeedSimilar(realPlayback = true, offlineOnly = offlineOnly)) return null
     return entryId to track.id
 }
 
@@ -26,7 +33,7 @@ internal suspend fun PlaybackController.keepAutoplayFilled(
                 val recommendationsForSeed = withTimeoutOrNull(8_000) { recommendations(seed.second) }.orEmpty()
                 val current = playback.value
                 if (current.autoplaySeed(offlineOnly.value) != seed) return@collectLatest
-                val additions = recommendationsForSeed.uniqueSuggestions(existing = current.queue, limit = 8)
+                val additions = recommendationsForSeed.uniqueSuggestions(existing = current.queue, limit = SIMILAR_BATCH)
                 if (additions.isNotEmpty()) {
                     additions.forEach(::enqueue)
                     return@collectLatest

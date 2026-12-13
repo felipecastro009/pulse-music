@@ -1391,6 +1391,10 @@ internal fun QueueScreen(model: MusicModel, playback: Playback, back: () -> Unit
         playback.entryIds.mapIndexed { index, id -> id to index }.drop(playback.index + 1)
     }
     val queueColors = FloatingTokens.queue(currentColors)
+    val offlineOnly by model.offlineOnlyMode.collectAsStateWithLifecycle()
+    var similarLoading by remember(playback.track.id) { mutableStateOf(false) }
+    val similarScope = rememberCoroutineScope()
+    val latestPlayback by rememberUpdatedState(playback)
     var confirmClear by rememberSaveable { mutableStateOf(false) }
     if (confirmClear) ModalBottomSheet(
         onDismissRequest = { confirmClear = false },
@@ -1477,7 +1481,29 @@ internal fun QueueScreen(model: MusicModel, playback: Playback, back: () -> Unit
                     }
                 }
                 if (upcoming.isEmpty()) item {
-                    Text(stringResource(R.string.autoplay_desc), Modifier.padding(horizontal = 16.dp, vertical = 12.dp), color = NeutralMuted, style = MaterialTheme.typography.bodySmall)
+                    Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text(stringResource(R.string.autoplay_desc), color = NeutralMuted, style = MaterialTheme.typography.bodySmall)
+                        if (playback.track.canSeedSimilar(model.realPlayback, offlineOnly)) FilledTonalButton(
+                            onClick = {
+                                haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                                similarLoading = true
+                                similarScope.launch {
+                                    val seed = latestPlayback.track.id
+                                    val recommendations = withTimeoutOrNull(8_000) { model.youtube?.recommendations(seed) }.orEmpty()
+                                    recommendations.uniqueSuggestions(existing = latestPlayback.queue, limit = SIMILAR_BATCH).forEach(model::enqueue)
+                                    similarLoading = false
+                                }
+                            },
+                            enabled = !similarLoading,
+                            modifier = Modifier.heightIn(min = 48.dp),
+                            colors = ButtonDefaults.filledTonalButtonColors(containerColor = queueColors.selected, contentColor = Neutral.ink)
+                        ) {
+                            if (similarLoading) CircularProgressIndicator(Modifier.size(18.dp), color = Neutral.ink, strokeWidth = 2.dp)
+                            else Icon(Icons.Default.AutoAwesome, null, Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text(stringResource(R.string.queue_play_similar))
+                        }
+                    }
                 }
                 items(upcoming, key = { it.first }) { (entryId, index) ->
                     val track = playback.queue[index]
