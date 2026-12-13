@@ -20,11 +20,8 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.foundation.*
-import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
-import androidx.compose.foundation.gestures.draggable
-import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
@@ -355,13 +352,16 @@ internal fun Player(
         trackSwipeFrame(swipeOffset.value, swipeTravelPx, swipeCrossfadeRange, towardNext,
             swipeCommit != null || (if (towardNext) nextNeighbor else previousNeighbor) != null)
     }
-    // 1 = queue sheet closed, 0 = open; drives the sheet position and the player/header crossfade, also while dragging.
-    val queueSheet = remember { Animatable(1f).apply { updateBounds(0f, 1f) } }
-    val queueVisible by remember { derivedStateOf { showQueue || queueSheet.value < 1f } }
-    LaunchedEffect(showQueue) {
-        val target = if (showQueue) 0f else 1f
-        if (MotionSystem.reducedMotion()) queueSheet.snapTo(target) else queueSheet.animateTo(target, MotionSystem.spatial())
-    }
+    val queueDepthScale by animateFloatAsState(
+        targetValue = if (showQueue && !MotionSystem.reducedMotion()) 0.94f else 1f,
+        animationSpec = MotionSystem.spatialSpec(),
+        label = "player-queue-depth-scale"
+    )
+    val queueDepthAlpha by animateFloatAsState(
+        targetValue = if (showQueue) 0.56f else 1f,
+        animationSpec = if (MotionSystem.reducedMotion()) snap() else tween(MotionSystem.state),
+        label = "player-queue-depth-alpha"
+    )
     val coverStyle by model.playerCoverStyle.collectAsStateWithLifecycle()
     val immersiveCover = coverStyle == PlayerCoverStyle.Immersive && !videoMode
     Box(Modifier.fillMaxSize()) {
@@ -372,7 +372,9 @@ internal fun Player(
                     .fillMaxHeight(0.58f)
                     .align(Alignment.TopCenter)
                     .graphicsLayer {
-                        alpha = chrome * (1f - .44f * (1f - queueSheet.value)) * (1f - lyricsFraction)
+                        scaleX = queueDepthScale
+                        scaleY = queueDepthScale
+                        alpha = chrome * queueDepthAlpha * (1f - lyricsFraction)
                     }
                     .then(panelClip)
             ) {
@@ -426,11 +428,15 @@ internal fun Player(
             )
         }
     Column(Modifier.fillMaxSize()
-        .graphicsLayer { alpha = queuePlayerAlpha(1f - queueSheet.value) }
+        .graphicsLayer {
+            scaleX = queueDepthScale
+            scaleY = queueDepthScale
+            alpha = queueDepthAlpha
+        }
         .then(panelClip).then(
         if (drawBehindTop) Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical)) else Modifier
     ).then(
-        if (progress < .90f || queueVisible) Modifier.clearAndSetSemantics { hideFromAccessibility() } else Modifier
+        if (progress < .90f) Modifier.clearAndSetSemantics { hideFromAccessibility() } else Modifier
     )) {
         Row(Modifier.fillMaxWidth().height(58.dp).then(modifier).then(chromeLayer).padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
@@ -944,43 +950,19 @@ internal fun Player(
     }
     androidx.activity.compose.BackHandler(enabled = lyricsMode) { lyricsMode = false }
     androidx.activity.compose.BackHandler(enabled = showQueue) { showQueue = false }
-    if (queueVisible) {
-        // Keeps touches off the hidden player while the compact header and the sheet are shown.
-        Box(Modifier.fillMaxSize().pointerInput(Unit) { })
-        Column(
-            Modifier.fillMaxWidth()
-                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
-                .padding(horizontal = 20.dp)
-                .graphicsLayer { alpha = queueHeaderAlpha(1f - queueSheet.value) }
+    val queueReducedMotion = MotionSystem.reducedMotion()
+    androidx.compose.animation.AnimatedVisibility(
+        visible = showQueue,
+        enter = if (queueReducedMotion) androidx.compose.animation.EnterTransition.None else androidx.compose.animation.slideInVertically(MotionSystem.spatialSpec()) { it } + fadeIn(tween(180)),
+        exit = if (queueReducedMotion) androidx.compose.animation.ExitTransition.None else androidx.compose.animation.slideOutVertically(MotionSystem.spatialSpec()) { it } + fadeOut(tween(160)),
+        modifier = Modifier.fillMaxSize()
+    ) {
+        Box(
+            Modifier.fillMaxSize()
+                .background(Neutral.surface)
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical))
         ) {
-            CompactTrackRow(track, colors, 48.dp, Modifier.padding(top = 8.dp))
-            ExpressiveProgress(model, playback, colors)
-            PlayerControls(model, playback.playing, colors, isPodcast = track.isPodcast)
-        }
-        BoxWithConstraints(Modifier.fillMaxSize()) {
-            val sheetHeight = queueSheetHeight(maxHeight, QueueHeaderReserve)
-            val sheetPx = with(LocalDensity.current) { sheetHeight.toPx() }
-            val sheetScope = rememberCoroutineScope()
-            val drag = rememberDraggableState { delta ->
-                sheetScope.launch { queueSheet.snapTo(queueSheet.value + delta / sheetPx) }
-            }
-            val dragSheet = Modifier.draggable(drag, Orientation.Vertical, onDragStopped = { velocity ->
-                if (queueSheetCloses(queueSheet.value, velocity / sheetPx)) showQueue = false
-                else queueSheet.animateTo(0f, MotionSystem.spatialSpec())
-            })
-            Column(
-                Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(sheetHeight)
-                    .graphicsLayer { translationY = queueSheet.value * sheetPx }
-                    .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
-                    .background(Neutral.surface)
-            ) {
-                Box(Modifier.fillMaxWidth().height(28.dp).then(dragSheet), contentAlignment = Alignment.Center) {
-                    Box(Modifier.size(width = 40.dp, height = 4.dp).clip(CircleShape).background(NeutralMuted.copy(alpha = .5f)))
-                }
-                Box(Modifier.weight(1f).navigationBarsPadding()) {
-                    QueueScreen(model, playback, { showQueue = false }, dragSheet)
-                }
-            }
+            QueueScreen(model, playback) { showQueue = false }
         }
     }
     }
@@ -1468,7 +1450,7 @@ private fun PlaybackTimeLabels(
 }
 
 @Composable
-internal fun QueueScreen(model: MusicModel, playback: Playback, back: () -> Unit, headerModifier: Modifier = Modifier) {
+internal fun QueueScreen(model: MusicModel, playback: Playback, back: () -> Unit) {
     var tab by rememberSaveable { mutableStateOf("Fila atual") }
     val haptics = LocalHapticFeedback.current
     val history by model.listeningHistory.collectAsStateWithLifecycle()
@@ -1535,11 +1517,9 @@ internal fun QueueScreen(model: MusicModel, playback: Playback, back: () -> Unit
         }
     }
     Column(Modifier.fillMaxSize().background(Neutral.surface)) {
-        Box(headerModifier) {
-            ContentTopBar(stringResource(R.string.queue), Neutral, back, titleStyle = MaterialTheme.typography.headlineSmall) {
-                if (upcoming.isNotEmpty()) Glyph(Icons.Default.PlaylistRemove, stringResource(R.string.clear_queue), Neutral.ink) {
-                    confirmClear = true
-                }
+        ContentTopBar(stringResource(R.string.queue), Neutral, back, titleStyle = MaterialTheme.typography.headlineSmall) {
+            if (upcoming.isNotEmpty()) Glyph(Icons.Default.PlaylistRemove, stringResource(R.string.clear_queue), Neutral.ink) {
+                confirmClear = true
             }
         }
         QueueDestinations(destinationLabels, destinationLabels[destinations.indexOf(tab).coerceAtLeast(0)], queueColors) {
@@ -1566,6 +1546,9 @@ internal fun QueueScreen(model: MusicModel, playback: Playback, back: () -> Unit
         LazyColumn(Modifier.fillMaxSize().scrollAwareContinuity(queueScroll, lowerControls = 8.dp),
             state = queueScroll, contentPadding = PaddingValues(bottom = 12.dp)) {
             if (activeTab == "Fila atual") {
+                item {
+                    QueueNowPlaying(model, playback, currentColors)
+                }
                 item {
                     val upcomingSeconds = remember(upcoming, playback.queue) { upcoming.sumOf { playback.queue[it.second].seconds } }
                     val progressState = model.progress.collectAsStateWithLifecycle()
@@ -1756,6 +1739,50 @@ private fun QueueDestinations(labels: List<String>, tab: String, colors: Tones, 
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun QueueNowPlaying(model: MusicModel, playback: Playback, colors: Tones) {
+    val track = playback.track
+    val glowSpec: androidx.compose.animation.core.AnimationSpec<Color> =
+        if (MotionSystem.reducedMotion()) snap() else tween(MotionSystem.color)
+    val glow by animateColorAsState(lerp(colors.container, colors.accent, .22f),
+        glowSpec, label = "tom da faixa na fila")
+    val shape = RoundedCornerShape(24.dp)
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp).clip(shape)
+        .background(Brush.verticalGradient(0f to glow, .58f to colors.container,
+            1f to lerp(colors.container, colors.surface, .25f)))
+        .border(1.dp, colors.ink.copy(alpha = .08f), shape).padding(start = 14.dp, end = 14.dp, top = 14.dp, bottom = 2.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(7.dp).background(colors.accent, CircleShape))
+            Text(stringResource(R.string.now_playing).uppercase(), Modifier.weight(1f).padding(start = 7.dp),
+                color = colors.ink, style = MaterialTheme.typography.labelMedium.copy(
+                    fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                    letterSpacing = 1.2.sp
+                ))
+            Text(track.durationLabel, color = colors.ink.copy(alpha = .74f), style = MaterialTheme.typography.labelMedium.copy(
+                fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                fontFeatureSettings = "tnum"
+            ))
+        }
+        Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            TrackArtwork(track, colors, 64.dp)
+            Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                Text(track.title, color = colors.ink, style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(listOf(displayArtist(track), track.record.name).filter(String::isNotBlank).joinToString(" · "), color = colors.ink.copy(alpha = .74f),
+                    style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+            FilledIconButton(onClick = model::toggle, modifier = Modifier.size(48.dp), shape = CircleShape,
+                colors = IconButtonDefaults.filledIconButtonColors(
+                    containerColor = colors.accent, contentColor = colors.onAccent
+                )) {
+                Icon(if (playback.playing) StrokeIcons.Pause else StrokeIcons.Play,
+                    stringResource(if (playback.playing) R.string.pause else R.string.play), Modifier.size(22.dp))
+            }
+        }
+        ExpressiveProgress(model, playback, colors, queue = true)
     }
 }
 
