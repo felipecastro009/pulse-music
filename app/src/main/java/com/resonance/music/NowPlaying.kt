@@ -302,6 +302,7 @@ internal fun Player(
     val track = playback.track
     var menu by remember { mutableStateOf(false) }
     var showQueue by remember { mutableStateOf(false) }
+    var lyricsMode by remember { mutableStateOf(false) }
     var scrubbing by remember { mutableStateOf(false) }
     var fullscreenVideo by remember(track.id) { mutableStateOf(false) }
     val videoMode by model.videoMode.collectAsStateWithLifecycle()
@@ -319,12 +320,19 @@ internal fun Player(
     LaunchedEffect(collapsed) {
         if (collapsed) {
             if (showQueue) showQueue = false
+            if (lyricsMode) lyricsMode = false
             if (videoMode || fullscreenVideo) {
                 fullscreenVideo = false
                 model.setVideoMode(false)
             }
         }
     }
+    LaunchedEffect(videoMode, track.isPodcast) { if (videoMode || track.isPodcast) lyricsMode = false }
+    val lyricsFraction by animateFloatAsState(
+        targetValue = if (lyricsMode) 1f else 0f,
+        animationSpec = if (MotionSystem.reducedMotion()) snap() else tween(MotionSystem.color),
+        label = "player-lyrics-mode"
+    )
     val chrome = FastOutSlowInEasing.transform(((progress - .35f) / .65f).coerceIn(0f, 1f))
     val chromeLayer = Modifier.graphicsLayer { alpha = chrome }
     val swipeOffset = remember { Animatable(0f) }
@@ -366,7 +374,7 @@ internal fun Player(
                     .graphicsLayer {
                         scaleX = queueDepthScale
                         scaleY = queueDepthScale
-                        alpha = chrome * queueDepthAlpha
+                        alpha = chrome * queueDepthAlpha * (1f - lyricsFraction)
                     }
                     .then(panelClip)
             ) {
@@ -536,6 +544,13 @@ internal fun Player(
                 Spacer(Modifier.height(gaps.top))
                 Column(
                     Modifier.fillMaxWidth().onSizeChanged { contentBasePx = it.height - appliedCoverExtraPx },
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                Box(Modifier.fillMaxWidth()) {
+                Column(
+                    Modifier.fillMaxWidth()
+                        .graphicsLayer { alpha = 1f - lyricsFraction }
+                        .then(if (lyricsMode) Modifier.clearAndSetSemantics { } else Modifier),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                 Spacer(Modifier.height(6.dp))
@@ -845,24 +860,11 @@ internal fun Player(
                         }
                         }
                     }
-                    val haptics = LocalHapticFeedback.current
-                    val favoriteKey = libraryKey(LibraryKind.Track, track.id)
-                    val favorite = favoriteKey in saved
-                    FilledTonalIconToggleButton(
-                        checked = favorite,
-                        onCheckedChange = {
-                            haptics.performHapticFeedback(if (favorite) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn)
-                            model.save(favoriteKey, track)
-                        },
-                        modifier = Modifier.size(48.dp).then(chromeLayer),
-                        colors = IconButtonDefaults.filledTonalIconToggleButtonColors(
-                            containerColor = colors.container, contentColor = colors.ink,
-                            checkedContainerColor = colors.selected, checkedContentColor = colors.accent
-                        )
-                    ) {
-                        Icon(if (favorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-                            stringResource(if (favorite) R.string.remove_favorite else R.string.add_favorite))
-                    }
+                    FavoriteButton(model, track, saved, colors, Modifier.then(chromeLayer))
+                }
+                }
+                if (lyricsFraction > 0f) PlayerLyricsPanel(model, playback, saved, colors,
+                    Modifier.matchParentSize().graphicsLayer { alpha = lyricsFraction })
                 }
                 val playingFrom by model.playingFrom.collectAsStateWithLifecycle()
                 val source = playingFrom.takeUnless { track.isPodcast }
@@ -892,7 +894,15 @@ internal fun Player(
                             onClick = openEpisodeSummary
                         )
                     } else {
-                        PlaybackAction(Icons.Outlined.Lyrics, stringResource(R.string.lyrics), colors.ink) { open("lyrics") }
+                        PlaybackAction(Icons.Outlined.Lyrics, stringResource(R.string.lyrics),
+                            if (lyricsMode) colors.accent else colors.ink,
+                            if (lyricsMode) stringResource(R.string.lyrics_shown) else null, lyricsMode) {
+                            if (!lyricsMode && videoMode) {
+                                fullscreenVideo = false
+                                model.setVideoMode(false)
+                            }
+                            lyricsMode = !lyricsMode
+                        }
                     }
                     if (track.isPodcast) {
                         val speeds = listOf(1f, 1.25f, 1.5f, 2f)
@@ -938,6 +948,7 @@ internal fun Player(
             }
         }
     }
+    androidx.activity.compose.BackHandler(enabled = lyricsMode) { lyricsMode = false }
     androidx.activity.compose.BackHandler(enabled = showQueue) { showQueue = false }
     val queueReducedMotion = MotionSystem.reducedMotion()
     androidx.compose.animation.AnimatedVisibility(
@@ -954,6 +965,55 @@ internal fun Player(
             QueueScreen(model, playback) { showQueue = false }
         }
     }
+    }
+}
+
+@Composable
+private fun FavoriteButton(model: MusicModel, track: Track, saved: Set<String>, colors: Tones, modifier: Modifier = Modifier) {
+    val haptics = LocalHapticFeedback.current
+    val favoriteKey = libraryKey(LibraryKind.Track, track.id)
+    val favorite = favoriteKey in saved
+    FilledTonalIconToggleButton(
+        checked = favorite,
+        onCheckedChange = {
+            haptics.performHapticFeedback(if (favorite) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn)
+            model.save(favoriteKey, track)
+        },
+        modifier = modifier.size(48.dp),
+        colors = IconButtonDefaults.filledTonalIconToggleButtonColors(
+            containerColor = colors.container, contentColor = colors.ink,
+            checkedContainerColor = colors.selected, checkedContentColor = colors.accent
+        )
+    ) {
+        Icon(if (favorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+            stringResource(if (favorite) R.string.remove_favorite else R.string.add_favorite))
+    }
+}
+
+/** One-row track header (small cover, title, artist, trailing actions) used by the lyrics mode and the queue header. */
+@Composable
+private fun CompactTrackRow(track: Track, colors: Tones, cover: Dp, modifier: Modifier = Modifier, trailing: @Composable RowScope.() -> Unit = {}) {
+    Row(modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        TrackArtwork(track, colors, cover)
+        Column(Modifier.weight(1f)) {
+            Text(track.title, color = colors.ink, style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(displayArtist(track), color = colors.ink.copy(alpha = .78f), style = MaterialTheme.typography.bodySmall,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        trailing()
+    }
+}
+
+/** Lyrics in place of the cover: a compact header row on top of the shared lyrics view. */
+@Composable
+private fun PlayerLyricsPanel(model: MusicModel, playback: Playback, saved: Set<String>, colors: Tones, modifier: Modifier) {
+    Column(modifier.pointerInput(Unit) { }) {
+        CompactTrackRow(playback.track, colors, 40.dp) { FavoriteButton(model, playback.track, saved, colors) }
+        if (!model.realPlayback) Text(stringResource(R.string.lyrics_simulation), color = colors.ink.copy(alpha = .80f),
+            style = MaterialTheme.typography.labelSmall)
+        LyricsContent(model, playback, colors, null, Modifier.weight(1f), horizontalPadding = 2.dp)
     }
 }
 
@@ -2086,6 +2146,50 @@ private fun SheetActionRow(
 internal fun LyricsScreen(model: MusicModel, playback: Playback, back: () -> Unit, colors: Tones,
     presentation: LyricsPresentation? = null
 ) {
+    val track = playback.track
+    Column(Modifier.fillMaxSize().background(colors.depth)) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 14.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(Modifier.background(colors.elevated, CircleShape)) {
+                Glyph(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back), colors.ink, back)
+            }
+            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                Row(
+                    Modifier.clip(CircleShape).background(colors.elevated).padding(horizontal = 10.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Crossfade(
+                        playback.track.artwork to playback.track.record.artworkUrl,
+                        animationSpec = tween(MotionSystem.color),
+                        label = "lyrics-art"
+                    ) { (art, url) ->
+                        PlaybackArtwork(art, Modifier.size(21.dp), 10.dp, colors, url)
+                    }
+                    Text("${playback.track.title} · ${displayArtist(playback.track)}",
+                        color = colors.ink, style = MaterialTheme.typography.labelMedium,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            Spacer(Modifier.width(48.dp))
+        }
+        LyricsContent(model, playback, colors, presentation, Modifier.weight(1f))
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+            .clip(RoundedCornerShape(22.dp)).background(Brush.verticalGradient(
+                listOf(colors.container.copy(alpha = .66f), colors.elevated)
+            )).padding(horizontal = 10.dp, vertical = 7.dp)) {
+            if (!model.realPlayback && presentation != LyricsPresentation.Unavailable) Text(stringResource(R.string.lyrics_simulation), Modifier.padding(start = 8.dp),
+                color = colors.ink.copy(alpha = .80f), style = MaterialTheme.typography.labelSmall)
+            ExpressiveProgress(model, playback, colors)
+            PlayerControls(model, playback.playing, colors, isPodcast = track.isPodcast)
+        }
+    }
+}
+
+/** Lyrics loading, translation chip and synced or plain lines; shared by [LyricsScreen] and the player's lyrics mode. */
+@Composable
+internal fun LyricsContent(model: MusicModel, playback: Playback, colors: Tones, presentation: LyricsPresentation?,
+    modifier: Modifier = Modifier, horizontalPadding: Dp = 22.dp
+) {
     val fraction = model.progress.collectAsStateWithLifecycle()
     val realSec by model.realDurationSeconds.collectAsStateWithLifecycle()
     val track = playback.track
@@ -2136,31 +2240,7 @@ internal fun LyricsScreen(model: MusicModel, playback: Playback, back: () -> Uni
     LaunchedEffect(list) {
         list.interactionSource.interactions.collect { if (it is DragInteraction.Start) sync = false }
     }
-    Column(Modifier.fillMaxSize().background(colors.depth)) {
-        Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 14.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Box(Modifier.background(colors.elevated, CircleShape)) {
-                Glyph(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back), colors.ink, back)
-            }
-            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                Row(
-                    Modifier.clip(CircleShape).background(colors.elevated).padding(horizontal = 10.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Crossfade(
-                        playback.track.artwork to playback.track.record.artworkUrl,
-                        animationSpec = tween(MotionSystem.color),
-                        label = "lyrics-art"
-                    ) { (art, url) ->
-                        PlaybackArtwork(art, Modifier.size(21.dp), 10.dp, colors, url)
-                    }
-                    Text("${playback.track.title} · ${displayArtist(playback.track)}",
-                        color = colors.ink, style = MaterialTheme.typography.labelMedium,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-            }
-            Spacer(Modifier.width(48.dp))
-        }
+    Column(modifier) {
         if (geminiConfigured && !lyricsLoading) {
             val rawLines = when (val l = lyrics) {
                 is Lyrics.Synced -> l.lines.map { it.text }
@@ -2252,7 +2332,7 @@ internal fun LyricsScreen(model: MusicModel, playback: Playback, back: () -> Uni
                 }
             }
         } else if (lyrics is Lyrics.Plain) {
-            LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 22.dp, vertical = 16.dp),
+            LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(horizontal = horizontalPadding, vertical = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 item { Text(stringResource(R.string.lyrics_unsynced), color = colors.accent, style = MaterialTheme.typography.labelLarge) }
                 itemsIndexed(lyrics.lines, key = { index, _ -> "${track.id}-plain-$index" }) { index, line ->
@@ -2285,7 +2365,7 @@ internal fun LyricsScreen(model: MusicModel, playback: Playback, back: () -> Uni
             }
             LazyColumn(
                 Modifier.fillMaxSize().scrollAwareContinuity(list, lowerControls = 8.dp), state = list,
-                contentPadding = PaddingValues(start = 22.dp, end = 22.dp, top = readingSpace, bottom = readingSpace * 1.7f),
+                contentPadding = PaddingValues(start = horizontalPadding, end = horizontalPadding, top = readingSpace, bottom = readingSpace * 1.7f),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 itemsIndexed(lines, key = { index, line -> "${track.id}-$index-${line.atMs}" }) { index, line ->
@@ -2362,15 +2442,6 @@ internal fun LyricsScreen(model: MusicModel, playback: Playback, back: () -> Uni
                     colors = ButtonDefaults.filledTonalButtonColors(containerColor = colors.selected, contentColor = colors.ink)
                 ) { Text(stringResource(R.string.resume_sync)) }
             }
-        }
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-            .clip(RoundedCornerShape(22.dp)).background(Brush.verticalGradient(
-                listOf(colors.container.copy(alpha = .66f), colors.elevated)
-            )).padding(horizontal = 10.dp, vertical = 7.dp)) {
-            if (!model.realPlayback && lyrics != Lyrics.Unavailable) Text(stringResource(R.string.lyrics_simulation), Modifier.padding(start = 8.dp),
-                color = colors.ink.copy(alpha = .80f), style = MaterialTheme.typography.labelSmall)
-            ExpressiveProgress(model, playback, colors)
-            PlayerControls(model, playback.playing, colors, isPodcast = track.isPodcast)
         }
     }
 }
