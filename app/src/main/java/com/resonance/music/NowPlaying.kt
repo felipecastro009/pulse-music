@@ -617,6 +617,7 @@ internal fun Player(
                 )
         ) {
             // Top overlay bar: Close on left, optional Video toggle in center, More options on right.
+            // Always white glyphs on dark translucent scrim over the top edge of the artwork.
             Row(
                 Modifier.fillMaxWidth()
                     .then(modifier)
@@ -629,7 +630,7 @@ internal fun Player(
                     icon = Icons.Rounded.KeyboardArrowDown,
                     label = stringResource(R.string.collapse_player),
                     background = topCircleBg,
-                    tint = ink,
+                    tint = Color.White,
                     circleSize = 44.dp,
                     iconSize = 22.dp,
                     onClick = back
@@ -644,7 +645,7 @@ internal fun Player(
                         Box(
                             Modifier.heightIn(min = 42.dp)
                                 .clip(CircleShape)
-                                .background(if (musicActive) ink else Color.Transparent)
+                                .background(if (musicActive) Color.White else Color.Transparent)
                                 .clickable(onClickLabel = stringResource(R.string.mode_music)) {
                                     headerHaptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                                     fullscreenVideo = false
@@ -657,13 +658,13 @@ internal fun Player(
                                 Icons.Default.MusicNote,
                                 stringResource(R.string.mode_music),
                                 Modifier.size(18.dp),
-                                tint = if (musicActive) surface else ink.copy(alpha = .78f)
+                                tint = if (musicActive) Color(0xFF141418) else Color.White.copy(alpha = .78f)
                             )
                         }
                         Box(
                             Modifier.heightIn(min = 42.dp)
                                 .clip(CircleShape)
-                                .background(if (videoMode) ink else Color.Transparent)
+                                .background(if (videoMode) Color.White else Color.Transparent)
                                 .clickable(
                                     enabled = videoEnabled,
                                     onClickLabel = stringResource(R.string.mode_video)
@@ -679,9 +680,9 @@ internal fun Player(
                                 stringResource(R.string.mode_video),
                                 Modifier.size(18.dp),
                                 tint = when {
-                                    videoMode -> surface
-                                    videoEnabled -> ink.copy(alpha = .78f)
-                                    else -> ink.copy(alpha = .28f)
+                                    videoMode -> Color(0xFF141418)
+                                    videoEnabled -> Color.White.copy(alpha = .78f)
+                                    else -> Color.White.copy(alpha = .28f)
                                 }
                             )
                         }
@@ -695,7 +696,7 @@ internal fun Player(
                             icon = Icons.Default.Search,
                             label = stringResource(R.string.podcast_excerpt_search),
                             background = topCircleBg,
-                            tint = ink,
+                            tint = Color.White,
                             circleSize = 44.dp,
                             iconSize = 20.dp,
                             onClick = openEpisodeSearch
@@ -705,7 +706,7 @@ internal fun Player(
                         icon = Icons.Default.MoreVert,
                         label = stringResource(R.string.more_options),
                         background = topCircleBg,
-                        tint = ink,
+                        tint = Color.White,
                         circleSize = 44.dp,
                         iconSize = 20.dp,
                         onClick = { menu = true }

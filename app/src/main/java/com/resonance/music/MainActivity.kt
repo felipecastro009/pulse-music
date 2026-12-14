@@ -255,7 +255,6 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
         }
     }
     val playerTones = tones(paletteRecord, FloatingTokens.missingArtwork)
-    val fullPlayerTones = tones(paletteRecord, NeutralDark, forceDark = true)
     val mediaLoaded = playback.hasStarted || (PlaybackProbe.enabled && track != null)
     var showPlayerEpisodeSummary by remember(track?.id) { mutableStateOf(false) }
     var showPlayerExcerptSearch by remember(track?.id) { mutableStateOf(false) }
@@ -263,7 +262,7 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
         PodcastExcerptSearchSheet(
             track = track,
             model = model,
-            colors = fullPlayerTones,
+            colors = playerTones,
             onDismiss = { showPlayerExcerptSearch = false }
         )
     }
@@ -271,7 +270,7 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
         EpisodeAiSummarySheet(
             track = track,
             model = model,
-            colors = fullPlayerTones,
+            colors = playerTones,
             openSettings = { open("settings") },
             onDismiss = { showPlayerEpisodeSummary = false }
         )
@@ -358,9 +357,9 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
     }
     val artistBarsMix = ((p - .94f) / .06f).coerceIn(0f, 1f)
     val topColor = when {
-        artistHero -> lerp(editorialTones?.surface ?: Color(0xFF474747), fullPlayerTones.surface, artistBarsMix)
+        artistHero -> lerp(editorialTones?.surface ?: Color(0xFF474747), Color(0xFF141418), artistBarsMix)
         route == "lyrics" -> frame.container
-        else -> lerp(frame.surface, fullPlayerTones.surface, p)
+        else -> lerp(frame.surface, Color(0xFF141418), p)
     }
     val lifted = browseVisible || route == "settings" || route == "onboarding"
     val systemInsets = WindowInsets.systemBars.union(WindowInsets.displayCutout)
@@ -407,7 +406,7 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
         miniScrollTracker.state = MiniScrollState()
         miniCollapsed = false
     }
-    AppScaffold(window, topColor, lerp(lowerTint, fullPlayerTones.surface, p), liftVertical = lifted, request = request) { floating ->
+    AppScaffold(window, topColor, lerp(lowerTint, playerTones.surface, p), liftVertical = lifted, request = request) { floating ->
         val footerExpected = floating.hasFooter
         val footerPadding = if (footerExpected) with(density) { footerHeight.toDp() } else 0.dp
         val floatingProtection = rememberUpdatedState(floating.navigationOpacity)
@@ -1160,12 +1159,12 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                             progress = miniProgress.asState(), collapsed = miniCollapsed, beside = bubbleBeside,
                             navigationHeight = navigationHeightPx.asIntState(), miniHeight = miniHeightPx,
                             shell = { interactive ->
-                                MiniPlayerShell(miniProgress.asState(), playback, fullPlayerTones, ringFraction, openFromBubble, interactive)
+                                MiniPlayerShell(miniProgress.asState(), playback, playerTones, ringFraction, openFromBubble, interactive)
                             },
-                            cover = { MiniMorphCover(playback, fullPlayerTones) },
-                            ring = { MiniProgressRing(fullPlayerTones, ringFraction) },
+                            cover = { MiniMorphCover(playback, playerTones) },
+                            ring = { MiniProgressRing(playerTones, ringFraction) },
                             mini = { coverHidden ->
-                                MiniPlayer(model, playback, fullPlayerTones,
+                                MiniPlayer(model, playback, playerTones,
                                     { moveTo(true) }, gesture, p, artworkShared || coverHidden,
                                     { miniBounds = it }, { miniCover = it }, { miniTitle = it },
                                     { miniPrimary = it }, sharedControl)
@@ -1187,8 +1186,8 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                             Modifier.placeAt(panel)
                                 .clip(RoundedCornerShape(radius))
                                 .background(Brush.verticalGradient(listOf(
-                                    lerp(FloatingTokens.miniTop(fullPlayerTones), fullPlayerTones.surface, p),
-                                    lerp(miniPlayerBase(fullPlayerTones), fullPlayerTones.surface, p)
+                                    lerp(FloatingTokens.miniTop(playerTones), playerTones.surface, p),
+                                    lerp(miniPlayerBase(playerTones), playerTones.surface, p)
                                 )))
                         )
                     }
@@ -1210,13 +1209,13 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                                 animationSpec = if (MotionSystem.reducedMotion()) snap() else tween(MotionSystem.color),
                                 label = "arte compartilhada"
                             ) { (art, url) ->
-                                PlaybackArtwork(art, Modifier.fillMaxSize(), 0.dp, fullPlayerTones, url)
+                                PlaybackArtwork(art, Modifier.fillMaxSize(), 0.dp, playerTones, url)
                             }
                         }
                     }
                     CompositionLocalProvider(LocalDecorativeMotionAllowed provides true) {
                         Player(
-                            model, playback, saved, { moveTo(false) }, open, fullPlayerTones,
+                            model, playback, saved, { moveTo(false) }, open, playerTones,
                             modifier = gesture,
                             panelClip = panelClipModifier,
                             progress = p, sharedArtwork = artworkShared, drawBehindTop = lifted,
