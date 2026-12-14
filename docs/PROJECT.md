@@ -43,6 +43,7 @@ Aprovado:
 - 2026-12-10: botões de ação, "Sobre o álbum" com opção 1, pílula larga favorita; semver a partir de 1.0.0-beta.2.
 - 2026-12-11: ícone do dia.
 - 2026-12-12: bolha do mini player igualada ao Cider (keyframes medidos, progresso ao longo do contorno cookie), haptics de limiar e de seek.
+- 2026-12-13: redesign "Mistura" aprovado (navegação A, player/letra/fila B com `B-Player.html` como referência); player sempre escuro no tom da capa mesmo no modo claro (autorizando a transição claro → escuro); na Busca, trocar os chips de humor genéricos por categorias/descobertas reais do YouTube Music.
 - Processo (2026-12-10): ver opções em HTML antes de implementar; aprovar a direção visual antes ("Quero aprovar a direção visual antes da implementação"); validar no celular antes do próximo beta; dados reais em vez de mocks nos testes de aparelho.
 
 Rejeitado:
@@ -86,22 +87,23 @@ Histórico completo (RAES, orçamentos, infraestrutura autônoma, versões V1 a 
 - DEC-RAES-033 (2026-12-11): chamadas de player com sessão logada removidas (retornavam HTTP 400); `VisionOsClient.player` usa só o caminho anônimo.
 - DEC-RAES-034 (2026-12-12): região do catálogo define `gl` (catálogo, depois país do sistema, depois BR); arraste da capa troca de faixa (limite de 72 dp ou fling acima de 650; 144 dp para crossfade completo); bolha do mini player (colapsa com 24 dp de rolagem, reabre com 12 dp inversos); fechar o player só acima de 40% do curso.
 - 2026-12-13: letras dentro do player e fila como sheet rejeitadas e revertidas. Releases anteriores permanecem públicas.
-- 2026-12-13: redesign "Mistura" proposto (navegação A, player B); aguarda aprovação de Felipe. Ver "Próximo trabalho".
+- 2026-12-13: redesign "Mistura" aprovado por Felipe (navegação A, player/letra/fila B com `B-Player.html` como referência; player sempre escuro; Busca com categorias reais do YouTube Music). Tela 1 (Player) implementada e instalada no aparelho para validação. Ver "Próximo trabalho".
 - Pendente de Felipe: empacotamento do release (flags do piloto e assinatura); fonte e licença das letras (LRCLIB foi a primeira opção técnica; permissão de exibição de terceiros em verificação).
 - Atribuição: dados do MusicBrainz exigem atribuição na documentação do projeto; `RESONANCE_MB_USER_AGENT` vem do ambiente e o contato nunca é versionado.
 
-## Próximo trabalho: redesign "Mistura" (proposto em 2026-12-13, aguardando aprovação)
+## Próximo trabalho: redesign "Mistura" (aprovado em 2026-12-13, em execução)
 
-Esta seção é o roteiro completo para qualquer agente continuar. Nada dela está implementado.
+Esta seção é o roteiro completo para qualquer agente continuar.
 
 ### Situação
 
-- Em 2026-12-13 Felipe pediu direções de design para o app inteiro ("qualquer coisa no app pode ser mudado"). Foram feitas três: A "Papel" (o Pulse de hoje, mais calmo), B "Capa" (escuro, a cor da capa pinta tudo) e C "Expressivo" (formas M3 Expressive, blocos tonais). O agente recomendou a mistura: navegação na linha A, player, letra e fila na linha B. Felipe pediu para desenhar a mistura; os mockups estão em `docs/design/mistura/`.
-- **Felipe ainda não aprovou a Mistura.** A última pergunta em aberto foi se o player do protótipo animado deve ficar idêntico ao `B-Player.html` (ver "Diferenças conhecidas"). Nenhum código começa antes da aprovação explícita (regra de `AGENTS.md`).
-- Conflitos com rejeições anteriores, a confirmar com Felipe antes de implementar:
-  1. 2026-12-04 rejeitou "transição claro para escuro". A Mistura abre o player escuro a partir da navegação clara. Pode ser exatamente o que ele não quer.
-  2. 2026-12-04 rejeitou "gêneros e humores genéricos". O mockup de Buscar tem chips "Explorar" com humores (Clima alegre, Foco, Festa...). Trocar por algo vindo do catálogo real ou remover.
-  3. Os mockups usam cores fixas. No app, o acento e o fundo do player vêm da paleta da arte da faixa (anti-padrão: cor fixa fora do sistema de paletas).
+- Em 2026-12-13 Felipe pediu direções de design para o app inteiro ("qualquer coisa no app pode ser mudado"). Foram feitas três: A "Papel" (o Pulse de hoje, mais calmo), B "Capa" (escuro, a cor da capa pinta tudo) e C "Expressivo" (formas M3 Expressive, blocos tonais). O agente recomendou a mistura: navegação na linha A, player, letra e fila na linha B. Os mockups estão em `docs/design/mistura/`.
+- **Aprovado por Felipe em 2026-12-13:**
+  - Direção Mistura aprovada, com `B-Player.html` como referência do player.
+  - Conflito 1 resolvido: player sempre escuro no tom da capa em ambos os temas (autorizando a transição claro → escuro ao expandir o mini player).
+  - Conflito 2 resolvido: trocar os chips genéricos de humor do `M-Buscar.html` por categorias/descobertas reais vindas do catálogo do YouTube Music.
+  - Paleta dinâmica preservada: acento e fundo do player vêm sempre da paleta da arte da faixa (fallback grafite neutro `NeutralDark`).
+- **Progresso:** Tela 1 (Player escuro com capa de ponta a ponta) implementada em `Design.kt`, `MainActivity.kt` e `NowPlaying.kt`, testada (`testDebugUnitTest`, `lintDebug` na linha de base de 9 erros) e instalada no aparelho para validação antes da Tela 2.
 
 ### Mockups (`docs/design/mistura/`)
 
@@ -139,7 +141,7 @@ Diferenças conhecidas entre `M-Transicao.html` e `B-Player.html` (o protótipo 
 
 Uma tela por commit, com este documento atualizado no mesmo commit. Localizar os arquivos com `grep` (ponto de partida: `Browse.kt`, `Podcasts.kt`, `NowPlaying.kt`, `Lyrics.kt`, `MainActivity.kt`).
 
-1. Player escuro com capa de ponta a ponta -> verificar: build e testes, instalar, comparar com `B-Player.html` no aparelho em claro e escuro, títulos longos e capa ausente.
+1. [Feito — aguardando validação no aparelho] Player escuro com capa de ponta a ponta -> verificado: build debug, `testDebugUnitTest`, `lintDebug` (9 erros pré-existentes, 0 regressões), instalado no aparelho e conferido (capa edge-to-edge com degradê, paleta escura da arte, swipe horizontal na capa para trocar de faixa, barra reta de 6 dp, controles soltos + play circular de 84 dp, rodapé Letra/Fila).
 2. Transição mini para player -> verificar: gravar o aparelho e comparar com o protótipo quadro a quadro; cancelar o gesto no meio volta à âncora; movimento reduzido.
 3. Letra em tela cheia no novo estilo -> verificar: sincronização, rolagem, faixa sem letra.
 4. Fila em tela cheia no novo estilo -> verificar: reordenar, remover, fila vazia.

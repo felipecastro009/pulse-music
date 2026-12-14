@@ -255,6 +255,7 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
         }
     }
     val playerTones = tones(paletteRecord, FloatingTokens.missingArtwork)
+    val fullPlayerTones = tones(paletteRecord, NeutralDark, forceDark = true)
     val mediaLoaded = playback.hasStarted || (PlaybackProbe.enabled && track != null)
     var showPlayerEpisodeSummary by remember(track?.id) { mutableStateOf(false) }
     var showPlayerExcerptSearch by remember(track?.id) { mutableStateOf(false) }
@@ -262,7 +263,7 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
         PodcastExcerptSearchSheet(
             track = track,
             model = model,
-            colors = playerTones,
+            colors = fullPlayerTones,
             onDismiss = { showPlayerExcerptSearch = false }
         )
     }
@@ -270,7 +271,7 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
         EpisodeAiSummarySheet(
             track = track,
             model = model,
-            colors = playerTones,
+            colors = fullPlayerTones,
             openSettings = { open("settings") },
             onDismiss = { showPlayerEpisodeSummary = false }
         )
@@ -357,9 +358,9 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
     }
     val artistBarsMix = ((p - .94f) / .06f).coerceIn(0f, 1f)
     val topColor = when {
-        artistHero -> lerp(editorialTones?.surface ?: Color(0xFF474747), playerTones.container, artistBarsMix)
+        artistHero -> lerp(editorialTones?.surface ?: Color(0xFF474747), fullPlayerTones.surface, artistBarsMix)
         route == "lyrics" -> frame.container
-        else -> lerp(frame.surface, playerTones.container, p)
+        else -> lerp(frame.surface, fullPlayerTones.surface, p)
     }
     val lifted = browseVisible || route == "settings" || route == "onboarding"
     val systemInsets = WindowInsets.systemBars.union(WindowInsets.displayCutout)
@@ -406,7 +407,7 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
         miniScrollTracker.state = MiniScrollState()
         miniCollapsed = false
     }
-    AppScaffold(window, topColor, lerp(lowerTint, playerTones.surface, p), liftVertical = lifted, request = request) { floating ->
+    AppScaffold(window, topColor, lerp(lowerTint, fullPlayerTones.surface, p), liftVertical = lifted, request = request) { floating ->
         val footerExpected = floating.hasFooter
         val footerPadding = if (footerExpected) with(density) { footerHeight.toDp() } else 0.dp
         val floatingProtection = rememberUpdatedState(floating.navigationOpacity)
@@ -485,8 +486,6 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
             val fromControl = miniPrimary
             val toControl = expandedPrimary
             val sharedControl = p > 0f && p < 1f && fromControl != null && toControl != null
-            val sculptedCorner by animateDpAsState(if (playback.playing) 19.dp else 34.dp,
-                MotionSystem.spatialSpec(), label = " botão compartilhado")
             val emphasizedEnter = remember { CubicBezierEasing(0.23f, 1f, 0.32f, 1f) }
             val emphasizedExit = remember { CubicBezierEasing(0.23f, 1f, 0.32f, 1f) }
             val targetAccent = remember(playerTones, mediaLoaded, isAppLightTheme) { screenAccent(playerTones, mediaLoaded) }
@@ -1192,8 +1191,8 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                             Modifier.placeAt(panel)
                                 .clip(RoundedCornerShape(radius))
                                 .background(Brush.verticalGradient(listOf(
-                                    lerp(FloatingTokens.miniTop(playerTones), playerTones.container, p),
-                                    lerp(miniPlayerBase(playerTones), playerTones.surface, p)
+                                    lerp(FloatingTokens.miniTop(playerTones), fullPlayerTones.surface, p),
+                                    lerp(miniPlayerBase(playerTones), fullPlayerTones.surface, p)
                                 )))
                         )
                     }
@@ -1202,7 +1201,7 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                     val artwork = if (from != null && to != null) interpolateBounds(from, to, p) else null
                     CompositionLocalProvider(LocalDecorativeMotionAllowed provides true) {
                         Player(
-                            model, playback, saved, { moveTo(false) }, open, playerTones,
+                            model, playback, saved, { moveTo(false) }, open, fullPlayerTones,
                             modifier = gesture,
                             panelClip = if (panel != null && p < 1f) {
                                 val corner = CornerRadius(with(density) { radius.toPx() })
@@ -1218,17 +1217,23 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                     }
                     if (artworkShared && artwork != null) {
                         Crossfade(playback.track.artwork to playback.track.record.artworkUrl, Modifier.placeAt(artwork.translate(-rootOffset)).clip(
-                            RoundedCornerShape(FloatingTokens.miniArtworkRadius + 9.dp * p)
+                            RoundedCornerShape(FloatingTokens.miniArtworkRadius * (1f - p))
                         ).then(gesture).testTag("player-shared-cover"),
                             animationSpec = tween(MotionSystem.color), label = "arte compartilhada") { (art, url) ->
-                            PlaybackArtwork(art,Modifier.fillMaxSize(), 0.dp, playerTones, url)
+                            PlaybackArtwork(art, Modifier.fillMaxSize(), 0.dp, fullPlayerTones, url)
                         }
                     }
                 }
                 if (sharedControl) {
                     val bounds = interpolateBounds(fromControl, toControl, p).translate(-rootOffset)
-                    val radius = FloatingTokens.orbitalFace / 2 + (sculptedCorner - FloatingTokens.orbitalFace / 2) * p
-                    PlaybackFace(playback.playing, playerTones, RoundedCornerShape(radius), 22.dp + 9.dp * p,
+                    val sharedTones = Tones(
+                        surface = lerp(playerTones.surface, fullPlayerTones.surface, p),
+                        container = lerp(playerTones.container, fullPlayerTones.container, p),
+                        ink = lerp(playerTones.ink, fullPlayerTones.ink, p),
+                        accent = lerp(FloatingTokens.primaryControl(playerTones), fullPlayerTones.ink, p),
+                        onAccent = lerp(playerTones.onAccent, fullPlayerTones.surface, p)
+                    )
+                    PlaybackFace(playback.playing, sharedTones, androidx.compose.foundation.shape.CircleShape, 22.dp + 12.dp * p,
                         Modifier.placeAt(bounds).testTag("player-shared-primary"))
                 }
                 if (artistHero && continuityMode == ContinuityMode.Off) {

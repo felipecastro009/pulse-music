@@ -545,10 +545,10 @@ internal fun CatalogArtwork(drawable: Int, modifier: Modifier = Modifier, url: S
 }
 
 @Composable
-internal fun tones(record: Record?, fallback: Tones = Neutral): Tones {
+internal fun tones(record: Record?, fallback: Tones = Neutral, forceDark: Boolean = false): Tones {
     val resources = LocalResources.current
     val context = LocalContext.current
-    val light = isAppLightTheme
+    val light = if (forceDark) false else isAppLightTheme
     val url = record?.artworkUrl
     val cacheKey = url?.let { "$it:$light" }
     val artKey: Any? = cacheKey ?: (record?.art to light)
