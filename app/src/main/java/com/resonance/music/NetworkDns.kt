@@ -48,19 +48,5 @@ internal fun debugLog(message: () -> String) {
     if (BuildConfig.DEBUG) runCatching { android.util.Log.i("PulseAudio", message()) } // never throws (plain JVM unit tests)
 }
 
-/** Debug-only listener logging the connected socket family (v4/v6), protocol and host class; never the host or address. */
-internal object ConnectionDiagnostics : okhttp3.EventListener() {
-    override fun connectionAcquired(call: okhttp3.Call, connection: okhttp3.Connection) {
-        val host = call.request().url.host
-        val hostClass = when {
-            host.endsWith("googlevideo.com") -> "googlevideo"
-            host.endsWith("youtube.com") -> "youtube"
-            else -> "other"
-        }
-        debugLog { "conn host=$hostClass family=${ipFamily(connection.socket().inetAddress)} protocol=${connection.protocol()}" }
-    }
-}
-
-/** Adds [ConnectionDiagnostics] to debug builds only. */
-internal fun okhttp3.OkHttpClient.Builder.debugConnectionListener(): okhttp3.OkHttpClient.Builder =
-    if (BuildConfig.DEBUG) eventListener(ConnectionDiagnostics) else this
+/** No-op placeholder kept for call-site compatibility after removing temporary region/googlevideo debug logging. */
+internal fun okhttp3.OkHttpClient.Builder.debugConnectionListener(): okhttp3.OkHttpClient.Builder = this

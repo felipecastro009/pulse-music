@@ -29,7 +29,6 @@ Felipe quer uma experiência premium, com "acabamento próximo a aplicativos de 
 ### Problemas abertos
 
 - O build release tem `YTM_PILOT` e `REAL_PLAYBACK` ligados e assinatura debug. Decisão adiada por Felipe.
-- Logging só de debug do trabalho de região (googlevideo e `gl`) a limpar.
 - Lint com 9 erros pré-existentes (ver `AGENTS.md`).
 - Áudio anônimo fica em cerca de 130 kbps; formatos de 258 e 269 kbps do Premium exigem assinatura ou token, o que é contorno e fica fora do escopo (DEC-RAES-033).
 
@@ -159,7 +158,6 @@ Felipe valida cada tela no próprio celular antes da próxima. Se ele rejeitar, 
 ### Outras pendências
 
 - Refatorar o conteúdo da tela de Podcasts (curadoria/organização de programas, episódios e fontes — anotado por Felipe em 2026-12-13 para fazer depois do redesign visual).
-- Limpar o logging só de debug do trabalho de região (googlevideo e `gl`).
 - Release: flags do piloto e assinatura debug, decisão adiada por Felipe.
 - Visto uma vez no build com letra no player e fila em sheet (já revertidos), sem diagnóstico: a faixa trocou sem toque em pular. Observar se repete.
 - Nada foi enviado ao remoto. Push e release só com permissão explícita de Felipe.

@@ -350,22 +350,11 @@ internal class ChunkedYouTubeDataSource(
             httpSource.open(chunkSpec)
         } catch (e: HttpDataSource.InvalidResponseCodeException) {
             httpOpen = false
-            debugLog { "googlevideo 403-check status=${e.responseCode} initial=$initial elapsedSinceOpenMs=${android.os.SystemClock.elapsedRealtime() - openedAtMs}" }
-            if (BuildConfig.DEBUG) {
-                android.util.Log.w("PulseAudio", "googlevideo HTTP ${e.responseCode} c=${googleVideoClient(spec.uri.toString())} range=$currentPos-$endByte urlIp=${streamUrlIpFamily(spec.uri.toString())} conn=${Ipv4FirstDns.familyFor(spec.uri.host.orEmpty())}")
-            }
             // 416 past the end of the media is end of input, but only for continuation chunks; an initial one is a real error.
             if (e.responseCode == 416 && !initial) return false
             throw e
         }
         httpOpen = true
-        if (BuildConfig.DEBUG && initial) {
-            val urlFamily = streamUrlIpFamily(spec.uri.toString())
-            val connFamily = Ipv4FirstDns.familyFor(spec.uri.host.orEmpty())
-            if (urlFamily != "none" && connFamily != "none" && urlFamily != connFamily) {
-                android.util.Log.w("PulseAudio", "googlevideo family mismatch urlIp=$urlFamily conn=$connFamily")
-            }
-        }
         chunkRemaining = if (opened != unset) opened else chunkLen
         if (requestedEnd == unset) {
             val total = HttpUtil.getDocumentSize(httpSource.responseHeaders.entries.firstOrNull { it.key.equals("Content-Range", ignoreCase = true) }?.value?.firstOrNull())

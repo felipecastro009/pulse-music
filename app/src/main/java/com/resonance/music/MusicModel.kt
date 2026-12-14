@@ -328,7 +328,6 @@ class MusicModel @JvmOverloads constructor(
                 delay(2_000)
                 result = source.recentReleases(requestedMarket)
             }
-            if (BuildConfig.DEBUG) android.util.Log.d("ResonanceCatalog", "regional result=${result.javaClass.simpleName}")
             if (result is CatalogResult.Success) {
                 var releases = result.copy(items = result.items.map { known ->
                     remoteRecords[known.id]?.artworkUrl?.let { known.copy(artworkUrl = it) } ?: known
