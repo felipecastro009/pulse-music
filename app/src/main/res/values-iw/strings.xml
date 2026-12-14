@@ -398,4 +398,8 @@
     <string name="settings_private_session_desc">השהיית היסטוריית ההאזנה ולמידת ההמלצות</string>
     <string name="track_dont_recommend">לא להמליץ</string>
     <string name="track_allow_recommend">להמליץ שוב</string>
+    <string name="podcasts_filter_in_progress">בתהליך</string>
+    <string name="podcasts_chapters">פרקים</string>
+    <string name="podcasts_about_episode">על הפרק הזה</string>
+    <string name="podcasts_no_description">אין תיאור זמין לפרק הזה.</string>
 </resources>

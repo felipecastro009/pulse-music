@@ -398,4 +398,8 @@
     <string name="settings_private_session_desc">Met en pause l’historique et l’apprentissage des recommandations</string>
     <string name="track_dont_recommend">Ne plus recommander</string>
     <string name="track_allow_recommend">Recommander à nouveau</string>
+    <string name="podcasts_filter_in_progress">En cours</string>
+    <string name="podcasts_chapters">Chapitres</string>
+    <string name="podcasts_about_episode">À propos de cet épisode</string>
+    <string name="podcasts_no_description">Aucune description disponible pour cet épisode.</string>
 </resources>

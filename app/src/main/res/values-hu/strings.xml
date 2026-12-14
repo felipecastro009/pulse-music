@@ -392,4 +392,8 @@
     <string name="settings_private_session_desc">Hallgatási előzmények és ajánlások tanulásának szüneteltetése</string>
     <string name="track_dont_recommend">Ne ajánlja</string>
     <string name="track_allow_recommend">Ajánlja újra</string>
+    <string name="podcasts_filter_in_progress">Folyamatban</string>
+    <string name="podcasts_chapters">Fejezetek</string>
+    <string name="podcasts_about_episode">Erről az epizódról</string>
+    <string name="podcasts_no_description">Ehhez az epizódhoz nem érhető el leírás.</string>
 </resources>

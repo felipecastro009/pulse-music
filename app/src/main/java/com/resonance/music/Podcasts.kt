@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -252,7 +253,9 @@ internal fun PodcastsScreen(model: MusicModel, playback: Playback, open: (String
         discoveredShows.ifEmpty { myShows }.take(6)
     }
     val featuredShowIds = remember(featuredShows) { featuredShows.mapTo(mutableSetOf(), Record::id) }
+    val downloadedIds by model.downloaded.collectAsStateWithLifecycle()
     val inProgressIds = remember(inProgress) { inProgress.mapTo(mutableSetOf(), PodcastProgress::trackId) }
+    val inProgressTracks = remember(inProgress) { inProgress.map { it.toTrack() } }
     val newEpisodes = remember(feedItems, feed.quickPicks, inProgressIds) {
         val fromShelves = feedItems.filterIsInstance<RemoteHomeItem.Song>().map { it.track.copy(isPodcast = true) }
         val fromQuickPicks = feed.quickPicks.map { it.copy(isPodcast = true) }
@@ -261,6 +264,11 @@ internal fun PodcastsScreen(model: MusicModel, playback: Playback, open: (String
             .filterNot { it.id in inProgressIds }
             .take(NEW_EPISODES_LIMIT)
     }
+    val downloadedPodcastEpisodes = remember(newEpisodes, inProgressTracks, downloadedIds) {
+        (inProgressTracks + newEpisodes).distinctBy(Track::id).filter { it.id in downloadedIds }
+    }
+    var episodeFilter by rememberSaveable { mutableStateOf(0) }
+    var summaryTarget by remember { mutableStateOf<Track?>(null) }
     val extraShowShelves = remember(feed.shelves, myShowIds, featuredShowIds) {
         feed.shelves.mapNotNull { shelf ->
             if (shelf.title.isBlank()) return@mapNotNull null
@@ -420,6 +428,10 @@ internal fun PodcastsScreen(model: MusicModel, playback: Playback, open: (String
                                         haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                                         if (isActive) model.toggle()
                                         else model.playPodcastEpisode(listOf(track), track)
+                                    },
+                                    onSummary = {
+                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        summaryTarget = track
                                     }
                                 )
                             }
@@ -441,6 +453,10 @@ internal fun PodcastsScreen(model: MusicModel, playback: Playback, open: (String
                                         haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                                         if (isActive) model.toggle()
                                         else model.playPodcastEpisode(listOf(track), track)
+                                    },
+                                    onSummary = {
+                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        summaryTarget = track
                                     }
                                 )
                             }
@@ -471,8 +487,62 @@ internal fun PodcastsScreen(model: MusicModel, playback: Playback, open: (String
                     }
                 }
 
-                // Programas em destaque (3-column square cover grid, deduplicated from Seus programas).
                 val showFeaturedPlaceholder = loading && feed.shelves.isEmpty()
+
+                // 03 · Novos episódios (Option A Inbox above discovery, with counter filter chips).
+                val displayedEpisodes = when (episodeFilter) {
+                    1 -> inProgressTracks
+                    2 -> downloadedPodcastEpisodes
+                    else -> newEpisodes
+                }
+                if (!showFeaturedPlaceholder && (newEpisodes.isNotEmpty() || inProgressTracks.isNotEmpty() || downloadedPodcastEpisodes.isNotEmpty())) {
+                    val epIdx = nextPodIndex()
+                    item("podcasts-new-title") {
+                        MisturaSectionTitle(epIdx, stringResource(R.string.podcasts_new_episodes), accent)
+                    }
+                    item("podcasts-episode-filters") {
+                        val filters = buildList {
+                            add(0 to "${stringResource(R.string.filter_all)} · ${newEpisodes.size}")
+                            if (inProgressTracks.isNotEmpty()) {
+                                add(1 to "${stringResource(R.string.podcasts_filter_in_progress)} · ${inProgressTracks.size}")
+                            }
+                            if (downloadedPodcastEpisodes.isNotEmpty()) {
+                                add(2 to "${stringResource(R.string.downloads)} · ${downloadedPodcastEpisodes.size}")
+                            }
+                        }
+                        LazyRow(
+                            contentPadding = PaddingValues(horizontal = 24.dp, vertical = 4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            items(filters, key = { "pod-filter-${it.first}" }) { (id, label) ->
+                                PulseChip(
+                                    label = label,
+                                    selected = episodeFilter == id,
+                                    onClick = {
+                                        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                                        episodeFilter = id
+                                    }
+                                )
+                            }
+                        }
+                    }
+                    items(displayedEpisodes, key = { "pod-ep-${episodeFilter}-${it.id}" }) { ep ->
+                        val isActive = activeTrackId == ep.id
+                        MisturaPodcastEpisodeRow(
+                            episode = ep,
+                            active = isActive,
+                            playing = isActive && playback.playing,
+                            accent = accent,
+                            onClick = {
+                                haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                                if (isActive) model.toggle()
+                                else model.playPodcastEpisode(listOf(ep), ep)
+                            }
+                        )
+                    }
+                }
+
+                // Programas em destaque (3-column square cover grid, deduplicated from Seus programas).
                 if (showFeaturedPlaceholder || featuredShows.isNotEmpty()) {
                     val featuredIdx = nextPodIndex()
                     item("podcasts-featured-title") {
@@ -513,26 +583,6 @@ internal fun PodcastsScreen(model: MusicModel, playback: Playback, open: (String
                         )
                     }
                 } else if (!showFeaturedPlaceholder) {
-                    // Novos episódios (deduplicated from in-progress, combining shelf + quickPicks episodes).
-                    if (newEpisodes.isNotEmpty()) {
-                        val idx = nextPodIndex()
-                        item("podcasts-new-title") {
-                            MisturaSectionTitle(idx, stringResource(R.string.podcasts_new_episodes), accent)
-                        }
-                        items(newEpisodes, key = { "pod-new-${it.id}" }) { ep ->
-                            val isActive = activeTrackId == ep.id
-                            MisturaPodcastEpisodeRow(
-                                episode = ep,
-                                active = isActive,
-                                playing = isActive && playback.playing,
-                                accent = accent
-                            ) {
-                                haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                                if (isActive) model.toggle()
-                                else model.playPodcastEpisode(listOf(ep), ep)
-                            }
-                        }
-                    }
                     // Curated regional podcast shelves directly from YouTube Music (deduplicated).
                     extraShowShelves.forEach { (shelfTitle, shelfShows) ->
                         val shelfIdx = nextPodIndex()
@@ -558,6 +608,18 @@ internal fun PodcastsScreen(model: MusicModel, playback: Playback, open: (String
                 }
             }
         }
+    }
+    summaryTarget?.let { target ->
+        EpisodeAiSummarySheet(
+            track = target,
+            model = model,
+            colors = tones(target.record.takeIf { it.artworkUrl != null }, Neutral),
+            onDismiss = { summaryTarget = null },
+            openSettings = {
+                summaryTarget = null
+                open("settings")
+            }
+        )
     }
 }
 
@@ -597,7 +659,9 @@ private fun MisturaContinuePodcastRow(
     item: PodcastProgress,
     isPlaying: Boolean,
     fallbackAccent: Color,
-    onToggle: () -> Unit
+    onToggle: () -> Unit,
+    onSummary: () -> Unit,
+    onOpenDetail: (() -> Unit)? = null
 ) {
     val interaction = remember { MutableInteractionSource() }
     val track = remember(item) { item.toTrack() }
@@ -605,71 +669,133 @@ private fun MisturaContinuePodcastRow(
     val epAccent = if (epTones == Neutral) fallbackAccent else epTones.accent
     val surfaceBg = lerp(Neutral.container, epAccent, .11f)
     val remainingSec = ((1f - item.fraction) * item.durationSeconds).toInt().coerceAtLeast(0)
-    val remainingLabel = if (remainingSec >= 60) "${remainingSec / 60} min" else if (remainingSec > 0) "${remainingSec}s" else ""
-    val subtitle = listOf(item.showName.ifBlank { item.creator }, remainingLabel).filter(String::isNotBlank).joinToString(" · ")
+    val remainingLabel = when {
+        remainingSec >= 3600 -> "${remainingSec / 3600} h ${(remainingSec % 3600) / 60} min"
+        remainingSec >= 60 -> "${remainingSec / 60} min"
+        remainingSec > 0 -> "${remainingSec}s"
+        else -> ""
+    }
+    val showLine = item.showName.ifBlank { item.creator }
+    val percent = (item.fraction * 100).toInt().coerceIn(0, 100)
+    val metaLine = listOfNotNull(
+        remainingLabel.takeIf(String::isNotBlank),
+        "$percent%".takeIf { percent > 0 }
+    ).joinToString(" · ")
     val shape = RoundedCornerShape(22.dp)
-    Row(
+    Column(
         Modifier.fillMaxWidth()
             .clip(shape)
             .background(surfaceBg)
             .tactilePress(interaction, .98f)
-            .clickable(interactionSource = interaction, indication = ripple(), role = Role.Button, onClick = onToggle)
+            .clickable(interactionSource = interaction, indication = ripple(), role = Role.Button) {
+                if (onOpenDetail != null) onOpenDetail() else onToggle()
+            }
             .padding(14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp)
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        PlaybackArtwork(ArtKey.Focus, Modifier.size(72.dp), 14.dp, FloatingTokens.missingArtwork, item.artworkUrl)
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(
-                item.title,
-                color = Neutral.ink,
-                style = MaterialTheme.typography.titleMedium.copy(
-                    fontSize = 17.sp,
-                    lineHeight = 21.sp,
-                    fontWeight = FontWeight.SemiBold
-                ),
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-            if (subtitle.isNotBlank()) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            PlaybackArtwork(ArtKey.Focus, Modifier.size(72.dp), 14.dp, FloatingTokens.missingArtwork, item.artworkUrl)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                if (showLine.isNotBlank()) {
+                    Text(
+                        showLine,
+                        color = epAccent,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
                 Text(
-                    subtitle,
-                    color = NeutralMuted,
-                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp, fontFeatureSettings = "tnum"),
-                    maxLines = 1,
+                    item.title,
+                    color = Neutral.ink,
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontSize = 16.sp,
+                        lineHeight = 20.sp,
+                        fontWeight = FontWeight.SemiBold
+                    ),
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
-            }
-            Box(
-                Modifier.padding(top = 4.dp)
-                    .fillMaxWidth()
-                    .height(5.dp)
-                    .clip(RoundedCornerShape(3.dp))
-                    .background(Neutral.ink.copy(alpha = .14f))
-            ) {
-                Box(
-                    Modifier.fillMaxHeight()
-                        .fillMaxWidth(item.fraction.coerceIn(0.03f, 1f))
-                        .clip(RoundedCornerShape(3.dp))
-                        .background(epAccent)
-                )
+                if (metaLine.isNotBlank()) {
+                    Text(
+                        metaLine,
+                        color = NeutralMuted,
+                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp, fontFeatureSettings = "tnum"),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
         }
-        val playInteraction = remember { MutableInteractionSource() }
         Box(
-            Modifier.size(52.dp)
-                .tactilePress(playInteraction, .92f)
-                .clip(CircleShape)
-                .background(epAccent)
-                .clickable(interactionSource = playInteraction, indication = ripple(), role = Role.Button, onClick = onToggle),
-            contentAlignment = Alignment.Center
+            Modifier.fillMaxWidth()
+                .height(4.dp)
+                .clip(RoundedCornerShape(3.dp))
+                .background(Neutral.ink.copy(alpha = .14f))
         ) {
-            Icon(
-                if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                stringResource(if (isPlaying) R.string.pause else R.string.play),
-                Modifier.size(24.dp),
-                tint = readableOn(epAccent)
+            Box(
+                Modifier.fillMaxHeight()
+                    .fillMaxWidth(item.fraction.coerceIn(0.03f, 1f))
+                    .clip(RoundedCornerShape(3.dp))
+                    .background(epAccent)
             )
+        }
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            val playInteraction = remember { MutableInteractionSource() }
+            val primaryLabel = when {
+                isPlaying -> stringResource(R.string.pause)
+                remainingLabel.isNotBlank() -> "${stringResource(R.string.podcasts_resume)} · $remainingLabel"
+                else -> stringResource(R.string.podcasts_resume)
+            }
+            Row(
+                Modifier.heightIn(min = 42.dp)
+                    .tactilePress(playInteraction, .95f)
+                    .clip(CircleShape)
+                    .background(epAccent)
+                    .clickable(interactionSource = playInteraction, indication = ripple(), role = Role.Button, onClick = onToggle)
+                    .padding(horizontal = 16.dp, vertical = 9.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Icon(
+                    if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                    null,
+                    Modifier.size(18.dp),
+                    tint = readableOn(epAccent)
+                )
+                Text(
+                    primaryLabel,
+                    color = readableOn(epAccent),
+                    style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1
+                )
+            }
+            val aiInteraction = remember { MutableInteractionSource() }
+            Row(
+                Modifier.heightIn(min = 42.dp)
+                    .tactilePress(aiInteraction, .95f)
+                    .clip(CircleShape)
+                    .background(epAccent.copy(alpha = .14f))
+                    .clickable(interactionSource = aiInteraction, indication = ripple(), role = Role.Button, onClick = onSummary)
+                    .padding(horizontal = 13.dp, vertical = 9.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                Icon(Icons.Default.AutoAwesome, null, Modifier.size(15.dp), tint = epAccent)
+                Text(
+                    stringResource(R.string.ai_podcast_summary),
+                    color = epAccent,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1
+                )
+            }
         }
     }
 }

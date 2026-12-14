@@ -392,4 +392,8 @@
     <string name="settings_private_session_desc">Pauzeer luistergeschiedenis en aanbevelingen leren</string>
     <string name="track_dont_recommend">Niet aanbevelen</string>
     <string name="track_allow_recommend">Opnieuw aanbevelen</string>
+    <string name="podcasts_filter_in_progress">Bezig</string>
+    <string name="podcasts_chapters">Hoofdstukken</string>
+    <string name="podcasts_about_episode">Over deze aflevering</string>
+    <string name="podcasts_no_description">Geen beschrijving beschikbaar voor deze aflevering.</string>
 </resources>

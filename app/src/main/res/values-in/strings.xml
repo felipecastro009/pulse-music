@@ -386,4 +386,8 @@
     <string name="settings_private_session_desc">Jeda riwayat dengar dan pembelajaran rekomendasi</string>
     <string name="track_dont_recommend">Jangan rekomendasikan</string>
     <string name="track_allow_recommend">Rekomendasikan lagi</string>
+    <string name="podcasts_filter_in_progress">Sedang didengar</string>
+    <string name="podcasts_chapters">Bab</string>
+    <string name="podcasts_about_episode">Tentang episode ini</string>
+    <string name="podcasts_no_description">Tidak ada deskripsi untuk episode ini.</string>
 </resources>

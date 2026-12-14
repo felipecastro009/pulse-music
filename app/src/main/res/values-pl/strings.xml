@@ -404,4 +404,8 @@
     <string name="settings_private_session_desc">Wstrzymaj historię odtwarzania i uczenie rekomendacji</string>
     <string name="track_dont_recommend">Nie polecaj</string>
     <string name="track_allow_recommend">Polecaj ponownie</string>
+    <string name="podcasts_filter_in_progress">W trakcie</string>
+    <string name="podcasts_chapters">Rozdziały</string>
+    <string name="podcasts_about_episode">O tym odcinku</string>
+    <string name="podcasts_no_description">Brak opisu dla tego odcinka.</string>
 </resources>

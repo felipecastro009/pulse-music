@@ -398,4 +398,8 @@
     <string name="settings_private_session_desc">Oprește temporar istoricul și învățarea recomandărilor</string>
     <string name="track_dont_recommend">Nu recomanda</string>
     <string name="track_allow_recommend">Recomandă din nou</string>
+    <string name="podcasts_filter_in_progress">În curs</string>
+    <string name="podcasts_chapters">Capitole</string>
+    <string name="podcasts_about_episode">Despre acest episod</string>
+    <string name="podcasts_no_description">Nu există nicio descriere disponibilă pentru acest episod.</string>
 </resources>

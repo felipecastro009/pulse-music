@@ -386,4 +386,8 @@
     <string name="settings_private_session_desc">หยุดบันทึกประวัติการฟังและการเรียนรู้คำแนะนำชั่วคราว</string>
     <string name="track_dont_recommend">ไม่ต้องแนะนำ</string>
     <string name="track_allow_recommend">แนะนำอีกครั้ง</string>
+    <string name="podcasts_filter_in_progress">กำลังฟังค้างไว้</string>
+    <string name="podcasts_chapters">บท</string>
+    <string name="podcasts_about_episode">เกี่ยวกับตอนนี้</string>
+    <string name="podcasts_no_description">ไม่มีคำอธิบายสำหรับตอนนี้</string>
 </resources>

@@ -386,4 +386,8 @@
     <string name="settings_private_session_desc">재생 기록과 추천 학습 일시중지</string>
     <string name="track_dont_recommend">추천 안 함</string>
     <string name="track_allow_recommend">다시 추천하기</string>
+    <string name="podcasts_filter_in_progress">청취 중</string>
+    <string name="podcasts_chapters">챕터</string>
+    <string name="podcasts_about_episode">에피소드 정보</string>
+    <string name="podcasts_no_description">이 에피소드에 대한 설명이 없습니다.</string>
 </resources>

@@ -386,4 +386,8 @@
     <string name="settings_private_session_desc">Tạm dừng lịch sử nghe và học đề xuất</string>
     <string name="track_dont_recommend">Không đề xuất</string>
     <string name="track_allow_recommend">Đề xuất lại</string>
+    <string name="podcasts_filter_in_progress">Đang nghe</string>
+    <string name="podcasts_chapters">Chương</string>
+    <string name="podcasts_about_episode">Về tập này</string>
+    <string name="podcasts_no_description">Không có mô tả cho tập này.</string>
 </resources>

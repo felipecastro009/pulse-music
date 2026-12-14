@@ -392,4 +392,8 @@
     <string name="settings_private_session_desc">سننے کی سرگزشت اور تجاویز سیکھنا روکیں</string>
     <string name="track_dont_recommend">تجویز نہ کریں</string>
     <string name="track_allow_recommend">دوبارہ تجویز کریں</string>
+    <string name="podcasts_filter_in_progress">جاری</string>
+    <string name="podcasts_chapters">ابواب</string>
+    <string name="podcasts_about_episode">اس قسط کے بارے میں</string>
+    <string name="podcasts_no_description">اس قسط کی کوئی تفصیل دستیاب نہیں ہے۔</string>
 </resources>

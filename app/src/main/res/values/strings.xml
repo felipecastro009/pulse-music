@@ -394,4 +394,8 @@
     <string name="settings_private_session_desc">Pause listening history and recommendation learning</string>
     <string name="track_dont_recommend">Don’t recommend</string>
     <string name="track_allow_recommend">Recommend again</string>
+    <string name="podcasts_filter_in_progress">In progress</string>
+    <string name="podcasts_chapters">Chapters</string>
+    <string name="podcasts_about_episode">About this episode</string>
+    <string name="podcasts_no_description">No episode description available.</string>
 </resources>

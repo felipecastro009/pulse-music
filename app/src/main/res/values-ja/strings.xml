@@ -386,4 +386,8 @@
     <string name="settings_private_session_desc">再生履歴とおすすめの学習を一時停止</string>
     <string name="track_dont_recommend">おすすめしない</string>
     <string name="track_allow_recommend">再びおすすめする</string>
+    <string name="podcasts_filter_in_progress">再生途中</string>
+    <string name="podcasts_chapters">チャプター</string>
+    <string name="podcasts_about_episode">このエピソードについて</string>
+    <string name="podcasts_no_description">このエピソードの説明はありません。</string>
 </resources>

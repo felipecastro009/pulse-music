@@ -386,4 +386,8 @@
     <string name="settings_private_session_desc">暫停播放紀錄與推薦學習</string>
     <string name="track_dont_recommend">不要推薦</string>
     <string name="track_allow_recommend">重新推薦</string>
+    <string name="podcasts_filter_in_progress">收聽中</string>
+    <string name="podcasts_chapters">章節</string>
+    <string name="podcasts_about_episode">關於此單集</string>
+    <string name="podcasts_no_description">此單集尚無簡介。</string>
 </resources>

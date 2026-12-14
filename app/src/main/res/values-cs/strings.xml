@@ -404,4 +404,8 @@
     <string name="settings_private_session_desc">Pozastavit historii poslechu a učení doporučení</string>
     <string name="track_dont_recommend">Nedoporučovat</string>
     <string name="track_allow_recommend">Doporučovat znovu</string>
+    <string name="podcasts_filter_in_progress">Rozposlouchané</string>
+    <string name="podcasts_chapters">Kapitoly</string>
+    <string name="podcasts_about_episode">O této epizodě</string>
+    <string name="podcasts_no_description">Pro tuto epizodu není k dispozici žádný popis.</string>
 </resources>

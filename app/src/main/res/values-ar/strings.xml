@@ -416,4 +416,8 @@
     <string name="settings_private_session_desc">إيقاف سجل الاستماع وتعلم التوصيات مؤقتًا</string>
     <string name="track_dont_recommend">عدم التوصية</string>
     <string name="track_allow_recommend">التوصية مجددًا</string>
+    <string name="podcasts_filter_in_progress">قيد الاستماع</string>
+    <string name="podcasts_chapters">الفصول</string>
+    <string name="podcasts_about_episode">حول هذه الحلقة</string>
+    <string name="podcasts_no_description">لا يوجد وصف متاح لهذه الحلقة.</string>
 </resources>
