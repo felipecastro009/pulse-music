@@ -408,7 +408,21 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
     }
     AppScaffold(window, topColor, lerp(lowerTint, playerTones.surface, p), liftVertical = lifted, request = request) { floating ->
         val footerExpected = floating.hasFooter
-        val footerPadding = if (footerExpected) with(density) { footerHeight.toDp() } else 0.dp
+        val collapsedFooterHeight = if (navigationHeightPx.intValue > 0) {
+            with(density) { navigationHeightPx.intValue.toDp() } + navigationInset
+        } else {
+            with(density) { footerHeight.toDp() }
+        }
+        val targetFooterPadding = when {
+            !footerExpected -> 0.dp
+            miniCollapsed && floating.miniPlayer -> collapsedFooterHeight
+            else -> with(density) { footerHeight.toDp() }
+        }
+        val footerPadding by animateDpAsState(
+            targetValue = targetFooterPadding,
+            animationSpec = if (MotionSystem.reducedMotion()) snap() else tween(220, easing = MotionSystem.easeOut),
+            label = "footer-padding"
+        )
         val floatingProtection = rememberUpdatedState(floating.navigationOpacity)
         val protectionProvider = remember(floatingProtection) { { floatingProtection.value } }
         val continuity = SurfaceContinuity(
