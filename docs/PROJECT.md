@@ -103,7 +103,7 @@ Esta seção é o roteiro completo para qualquer agente continuar.
   - Conflito 1 resolvido (atualizado): player e mini player acompanham o tema do app sempre derivados da capa — paleta clara derivada da capa no modo claro, paleta escura derivada da capa no modo escuro (mantendo a preferência de 04/12 sem transição claro → escuro).
   - Conflito 2 resolvido: trocar os chips genéricos de humor do `M-Buscar.html` por categorias/descobertas reais vindas do catálogo do YouTube Music.
   - Paleta dinâmica preservada: acento e fundo do player vêm sempre da paleta da arte da faixa (fallback grafite neutro `NeutralDark`).
-- **Progresso:** Telas 1 (Player + mini player com paleta adaptativa da capa) e 2 (Transição mini → player) aprovadas por Felipe. Tela 3 (Letra em tela cheia no estilo `B-Letra.html`) implementada em `NowPlaying.kt`, testada (`testDebugUnitTest`, `lintDebug` na linha de base de 9 erros) e instalada no aparelho para validação antes da Tela 4.
+- **Progresso:** Telas 1 (Player + mini player), 2 (Transição mini → player) e 3 (Letra em tela cheia) aprovadas por Felipe. Tela 4 (Fila em tela cheia "A seguir") implementada em `NowPlaying.kt`, testada (`testDebugUnitTest`, `lintDebug` na linha de base de 9 erros) e instalada no aparelho para validação antes da Tela 5 (Biblioteca).
 
 ### Mockups (`docs/design/mistura/`)
 
@@ -143,8 +143,8 @@ Uma tela por commit, com este documento atualizado no mesmo commit. Localizar os
 
 1. [Aprovado em 2026-12-13] Player escuro com capa de ponta a ponta + mini player na paleta escura da capa (`47f40ae`, `c34e14d`).
 2. [Aprovado em 2026-12-13] Transição mini para player (`f8c2766`) + paleta adaptativa derivada da capa nos modos claro e escuro (`795f412`).
-3. [Feito — aguardando validação no aparelho] Letra em tela cheia no novo estilo (`B-Letra.html`) -> cabeçalho limpo com capa 44 dp, título/artista e fechar circular; versos sincronizados em 32 sp ExtraBold com opacidade por distância (100% atual, 45%/30%/25%/18% vizinhas) em `graphicsLayer`; rodapé minimalista sem card com barra reta de 5 dp e controles centralizados (Play 64 dp); tradução IA, retomar sincronização e estado sem letra preservados. Verificado build debug, `testDebugUnitTest`, `lintDebug` (9 erros pré-existentes) e instalado no OPPO.
-4. Fila em tela cheia no novo estilo -> verificar: reordenar, remover, fila vazia.
+3. [Aprovado em 2026-12-13] Letra em tela cheia no novo estilo (`a656b21`).
+4. [Feito — aguardando validação no aparelho] Fila em tela cheia no novo estilo -> fundo em degradê da paleta derivada da capa (acompanhando tema claro/escuro), cabeçalho "A seguir" (24 sp Bold) + botões circulares Limpar/Fechar, abas translúcidas (Fila atual / Histórico / Recomendações), faixa atual compacta sem borda, linhas sem cards com capa 48 dp (raio 10), botão remover e alça de arraste `DragHandle` à direita, barra inferior compacta de Aleatório e Repetir integrada à paleta. Verificado build debug, `testDebugUnitTest`, `lintDebug` (9 erros pré-existentes) e instalado no OPPO.
 5. Biblioteca -> verificar: biblioteca vazia, deslogado, nomes longos, Importar do Spotify acessível pelo "+".
 6. Podcasts -> verificar: sem episódio em andamento, resumo com IA acessível no episódio.
 7. Buscar -> verificar: sem recentes, resultados.
