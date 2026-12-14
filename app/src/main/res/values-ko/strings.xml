@@ -382,4 +382,8 @@
     <string name="podcast_excerpt_query">스크립트 검색</string>
     <string name="podcast_excerpt_no_transcript">이 에피소드에는 타임코드 스크립트가 없습니다.</string>
     <string name="podcast_summary_regenerate">다시 생성</string>
+    <string name="settings_private_session">프라이빗 세션</string>
+    <string name="settings_private_session_desc">재생 기록과 추천 학습 일시중지</string>
+    <string name="track_dont_recommend">추천 안 함</string>
+    <string name="track_allow_recommend">다시 추천하기</string>
 </resources>

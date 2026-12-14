@@ -1011,6 +1011,7 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                                 val normalizeLoudness by model.normalizeLoudness.collectAsStateWithLifecycle()
                                 val crossfadeSeconds by model.crossfadeSeconds.collectAsStateWithLifecycle()
                                 val offlineOnlyMode by model.offlineOnlyMode.collectAsStateWithLifecycle()
+                                val privateSession by model.privateSession.collectAsStateWithLifecycle()
                                 AppLanguages.Settings(
                                     activity = activity,
                                     back = back,
@@ -1039,6 +1040,8 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                                     setCrossfadeSeconds = model::setCrossfadeSeconds,
                                     offlineOnlyMode = offlineOnlyMode,
                                     setOfflineOnlyMode = model::setOfflineOnlyMode,
+                                    privateSession = privateSession,
+                                    setPrivateSession = model::setPrivateSession,
                                     clearCache = model::clearCaches,
                                     offlineCount = offlineIds.size,
                                     offlineBytes = offlineBytes,

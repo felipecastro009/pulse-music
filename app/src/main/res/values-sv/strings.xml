@@ -388,4 +388,8 @@
     <string name="podcast_excerpt_query">Sök i transkriptet</string>
     <string name="podcast_excerpt_no_transcript">Inget tidssynkat transkript för det här avsnittet.</string>
     <string name="podcast_summary_regenerate">Generera igen</string>
+    <string name="settings_private_session">Privat session</string>
+    <string name="settings_private_session_desc">Pausa lyssningshistorik och inlärning av rekommendationer</string>
+    <string name="track_dont_recommend">Rekommendera inte</string>
+    <string name="track_allow_recommend">Rekommendera igen</string>
 </resources>

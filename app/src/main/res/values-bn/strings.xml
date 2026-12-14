@@ -388,4 +388,8 @@
     <string name="podcast_excerpt_query">ট্রান্সক্রিপ্টে খুঁজুন</string>
     <string name="podcast_excerpt_no_transcript">এই পর্বের জন্য সময়যুক্ত ট্রান্সক্রিপ্ট নেই।</string>
     <string name="podcast_summary_regenerate">আবার তৈরি করুন</string>
+    <string name="settings_private_session">ব্যক্তিগত সেশন</string>
+    <string name="settings_private_session_desc">শোনার ইতিহাস এবং সুপারিশ শেখা বিরতি দিন</string>
+    <string name="track_dont_recommend">সুপারিশ করবেন না</string>
+    <string name="track_allow_recommend">আবার সুপারিশ করুন</string>
 </resources>

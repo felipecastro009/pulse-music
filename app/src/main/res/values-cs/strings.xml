@@ -400,4 +400,8 @@
     <string name="podcast_excerpt_query">Hledat v přepisu</string>
     <string name="podcast_excerpt_no_transcript">Pro tuto epizodu není časovaný přepis.</string>
     <string name="podcast_summary_regenerate">Vygenerovat znovu</string>
+    <string name="settings_private_session">Soukromá relace</string>
+    <string name="settings_private_session_desc">Pozastavit historii poslechu a učení doporučení</string>
+    <string name="track_dont_recommend">Nedoporučovat</string>
+    <string name="track_allow_recommend">Doporučovat znovu</string>
 </resources>

@@ -2057,6 +2057,20 @@ internal fun TrackActionsSheet(
                         }
                     }
                 }
+                if (!track.isPodcast) {
+                    val dislikedIds by model.dislikedTrackIds.collectAsStateWithLifecycle()
+                    val isDisliked = track.id in dislikedIds
+                    HorizontalDivider(Modifier.padding(horizontal = 16.dp), thickness = Dp.Hairline, color = colors.ink.copy(alpha = .10f))
+                    SheetActionRow(
+                        icon = if (isDisliked) Icons.Default.ThumbDown else Icons.Default.ThumbDownOffAlt,
+                        label = stringResource(if (isDisliked) R.string.track_allow_recommend else R.string.track_dont_recommend),
+                        colors = colors
+                    ) {
+                        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                        model.toggleDislikeTrack(track)
+                        onDismiss()
+                    }
+                }
                 HorizontalDivider(Modifier.padding(horizontal = 16.dp), thickness = Dp.Hairline, color = colors.ink.copy(alpha = .10f))
                 SheetActionRow(
                     icon = Icons.Default.Share,

@@ -388,4 +388,8 @@
     <string name="podcast_excerpt_query">Αναζήτηση στην απομαγνητοφώνηση</string>
     <string name="podcast_excerpt_no_transcript">Δεν υπάρχει χρονισμένη απομαγνητοφώνηση για αυτό το επεισόδιο.</string>
     <string name="podcast_summary_regenerate">Δημιουργία ξανά</string>
+    <string name="settings_private_session">Ιδιωτική συνεδρία</string>
+    <string name="settings_private_session_desc">Παύση ιστορικού ακρόασης και εκμάθησης προτάσεων</string>
+    <string name="track_dont_recommend">Να μην προτείνεται</string>
+    <string name="track_allow_recommend">Πρόταση ξανά</string>
 </resources>

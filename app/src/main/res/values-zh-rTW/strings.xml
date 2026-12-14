@@ -382,4 +382,8 @@
     <string name="podcast_excerpt_query">搜尋逐字稿</string>
     <string name="podcast_excerpt_no_transcript">此單集沒有含時間軸的逐字稿。</string>
     <string name="podcast_summary_regenerate">重新產生</string>
+    <string name="settings_private_session">私密工作階段</string>
+    <string name="settings_private_session_desc">暫停播放紀錄與推薦學習</string>
+    <string name="track_dont_recommend">不要推薦</string>
+    <string name="track_allow_recommend">重新推薦</string>
 </resources>

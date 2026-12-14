@@ -388,4 +388,8 @@
     <string name="podcast_excerpt_query">ट्रांसक्रिप्ट में खोजें</string>
     <string name="podcast_excerpt_no_transcript">इस एपिसोड के लिए समयबद्ध ट्रांसक्रिप्ट नहीं है।</string>
     <string name="podcast_summary_regenerate">फिर से बनाएँ</string>
+    <string name="settings_private_session">निजी सत्र</string>
+    <string name="settings_private_session_desc">सुनने का इतिहास और सुझाव सीखना रोकें</string>
+    <string name="track_dont_recommend">सुझाव न दें</string>
+    <string name="track_allow_recommend">फिर से सुझाव दें</string>
 </resources>

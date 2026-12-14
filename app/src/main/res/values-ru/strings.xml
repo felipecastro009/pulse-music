@@ -400,4 +400,8 @@
     <string name="podcast_excerpt_query">Поиск по расшифровке</string>
     <string name="podcast_excerpt_no_transcript">Для этого выпуска нет расшифровки с таймкодами.</string>
     <string name="podcast_summary_regenerate">Сгенерировать снова</string>
+    <string name="settings_private_session">Приватная сессия</string>
+    <string name="settings_private_session_desc">Приостановить историю прослушивания и обучение рекомендаций</string>
+    <string name="track_dont_recommend">Не рекомендовать</string>
+    <string name="track_allow_recommend">Снова рекомендовать</string>
 </resources>

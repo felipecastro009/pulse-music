@@ -400,4 +400,8 @@
     <string name="podcast_excerpt_query">Szukaj w transkrypcji</string>
     <string name="podcast_excerpt_no_transcript">Brak zsynchronizowanej transkrypcji dla tego odcinka.</string>
     <string name="podcast_summary_regenerate">Wygeneruj ponownie</string>
+    <string name="settings_private_session">Sesja prywatna</string>
+    <string name="settings_private_session_desc">Wstrzymaj historię odtwarzania i uczenie rekomendacji</string>
+    <string name="track_dont_recommend">Nie polecaj</string>
+    <string name="track_allow_recommend">Polecaj ponownie</string>
 </resources>

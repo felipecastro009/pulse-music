@@ -390,4 +390,8 @@
     <string name="podcast_excerpt_no_transcript">No timed transcript for this episode.</string>
     <string name="podcast_summary_regenerate">Generate again</string>
     <string name="podcasts_my_shows">Your shows</string>
+    <string name="settings_private_session">Private session</string>
+    <string name="settings_private_session_desc">Pause listening history and recommendation learning</string>
+    <string name="track_dont_recommend">Don’t recommend</string>
+    <string name="track_allow_recommend">Recommend again</string>
 </resources>

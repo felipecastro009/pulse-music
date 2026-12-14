@@ -388,4 +388,8 @@
     <string name="podcast_excerpt_query">Metinde ara</string>
     <string name="podcast_excerpt_no_transcript">Bu bölüm için zaman damgalı metin yok.</string>
     <string name="podcast_summary_regenerate">Yeniden oluştur</string>
+    <string name="settings_private_session">Gizli oturum</string>
+    <string name="settings_private_session_desc">Dinleme geçmişini ve öneri öğrenimini duraklat</string>
+    <string name="track_dont_recommend">Önerme</string>
+    <string name="track_allow_recommend">Tekrar öner</string>
 </resources>

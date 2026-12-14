@@ -412,4 +412,8 @@
     <string name="podcast_excerpt_query">ابحث في النص</string>
     <string name="podcast_excerpt_no_transcript">لا يوجد نص متزامن لهذه الحلقة.</string>
     <string name="podcast_summary_regenerate">إنشاء مجددًا</string>
+    <string name="settings_private_session">جلسة خاصة</string>
+    <string name="settings_private_session_desc">إيقاف سجل الاستماع وتعلم التوصيات مؤقتًا</string>
+    <string name="track_dont_recommend">عدم التوصية</string>
+    <string name="track_allow_recommend">التوصية مجددًا</string>
 </resources>

@@ -43,6 +43,7 @@ import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.BrightnessAuto
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.CleaningServices
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CropSquare
@@ -202,6 +203,8 @@ internal object AppLanguages {
         setCrossfadeSeconds: (Int) -> Unit = {},
         offlineOnlyMode: Boolean = false,
         setOfflineOnlyMode: (Boolean) -> Unit = {},
+        privateSession: Boolean = false,
+        setPrivateSession: (Boolean) -> Unit = {},
         clearCache: () -> Unit = {},
         offlineCount: Int = 0,
         offlineBytes: Long = 0L,
@@ -712,6 +715,26 @@ internal object AppLanguages {
                                     onCheckedChange = {
                                         haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                                         setOfflineOnlyMode(it)
+                                    },
+                                    colors = switchColors
+                                )
+                            }
+                            SettingsDivider()
+                            Row(
+                                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(14.dp)
+                            ) {
+                                SettingsIconBadge(Icons.Default.VisibilityOff)
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(stringResource(R.string.settings_private_session), color = Neutral.ink, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium)
+                                    Text(stringResource(R.string.settings_private_session_desc), color = NeutralMuted, style = MaterialTheme.typography.bodySmall)
+                                }
+                                Switch(
+                                    checked = privateSession,
+                                    onCheckedChange = {
+                                        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                                        setPrivateSession(it)
                                     },
                                     colors = switchColors
                                 )

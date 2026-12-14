@@ -388,4 +388,8 @@
     <string name="podcast_excerpt_query">ٹرانسکرپٹ میں تلاش کریں</string>
     <string name="podcast_excerpt_no_transcript">اس قسط کے لیے وقت کے ساتھ ٹرانسکرپٹ دستیاب نہیں ہے۔</string>
     <string name="podcast_summary_regenerate">دوبارہ بنائیں</string>
+    <string name="settings_private_session">نجی سیشن</string>
+    <string name="settings_private_session_desc">سننے کی سرگزشت اور تجاویز سیکھنا روکیں</string>
+    <string name="track_dont_recommend">تجویز نہ کریں</string>
+    <string name="track_allow_recommend">دوبارہ تجویز کریں</string>
 </resources>

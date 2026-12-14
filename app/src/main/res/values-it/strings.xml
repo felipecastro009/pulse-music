@@ -394,4 +394,8 @@
     <string name="podcast_excerpt_query">Cerca nella trascrizione</string>
     <string name="podcast_excerpt_no_transcript">Nessuna trascrizione sincronizzata per questo episodio.</string>
     <string name="podcast_summary_regenerate">Genera di nuovo</string>
+    <string name="settings_private_session">Sessione privata</string>
+    <string name="settings_private_session_desc">Metti in pausa cronologia e apprendimento dei consigli</string>
+    <string name="track_dont_recommend">Non consigliare</string>
+    <string name="track_allow_recommend">Consiglia di nuovo</string>
 </resources>

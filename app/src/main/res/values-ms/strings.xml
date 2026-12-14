@@ -382,4 +382,8 @@
     <string name="podcast_excerpt_query">Cari dalam transkrip</string>
     <string name="podcast_excerpt_no_transcript">Tiada transkrip bermasa untuk episod ini.</string>
     <string name="podcast_summary_regenerate">Jana semula</string>
+    <string name="settings_private_session">Sesi peribadi</string>
+    <string name="settings_private_session_desc">Jeda sejarah pendengaran dan pembelajaran cadangan</string>
+    <string name="track_dont_recommend">Jangan cadangkan</string>
+    <string name="track_allow_recommend">Cadangkan semula</string>
 </resources>

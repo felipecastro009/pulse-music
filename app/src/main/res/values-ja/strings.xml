@@ -382,4 +382,8 @@
     <string name="podcast_excerpt_query">文字起こしを検索</string>
     <string name="podcast_excerpt_no_transcript">このエピソードにはタイムコード付き文字起こしがありません。</string>
     <string name="podcast_summary_regenerate">もう一度生成</string>
+    <string name="settings_private_session">プライベートセッション</string>
+    <string name="settings_private_session_desc">再生履歴とおすすめの学習を一時停止</string>
+    <string name="track_dont_recommend">おすすめしない</string>
+    <string name="track_allow_recommend">再びおすすめする</string>
 </resources>

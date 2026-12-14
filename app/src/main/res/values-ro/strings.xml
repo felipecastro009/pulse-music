@@ -394,4 +394,8 @@
     <string name="podcast_excerpt_query">Caută în transcriere</string>
     <string name="podcast_excerpt_no_transcript">Nu există transcriere sincronizată pentru acest episod.</string>
     <string name="podcast_summary_regenerate">Generează din nou</string>
+    <string name="settings_private_session">Sesiune privată</string>
+    <string name="settings_private_session_desc">Oprește temporar istoricul și învățarea recomandărilor</string>
+    <string name="track_dont_recommend">Nu recomanda</string>
+    <string name="track_allow_recommend">Recomandă din nou</string>
 </resources>

@@ -382,4 +382,8 @@
     <string name="podcast_excerpt_query">ค้นหาในบทถอดเสียง</string>
     <string name="podcast_excerpt_no_transcript">ไม่มีบทถอดเสียงแบบระบุเวลาสำหรับตอนนี้</string>
     <string name="podcast_summary_regenerate">สร้างอีกครั้ง</string>
+    <string name="settings_private_session">เซสชันส่วนตัว</string>
+    <string name="settings_private_session_desc">หยุดบันทึกประวัติการฟังและการเรียนรู้คำแนะนำชั่วคราว</string>
+    <string name="track_dont_recommend">ไม่ต้องแนะนำ</string>
+    <string name="track_allow_recommend">แนะนำอีกครั้ง</string>
 </resources>

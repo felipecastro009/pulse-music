@@ -394,4 +394,8 @@
     <string name="podcast_excerpt_query">חיפוש בתמלול</string>
     <string name="podcast_excerpt_no_transcript">אין תמלול מתוזמן לפרק הזה.</string>
     <string name="podcast_summary_regenerate">יצירה מחדש</string>
+    <string name="settings_private_session">הפעלה פרטית</string>
+    <string name="settings_private_session_desc">השהיית היסטוריית ההאזנה ולמידת ההמלצות</string>
+    <string name="track_dont_recommend">לא להמליץ</string>
+    <string name="track_allow_recommend">להמליץ שוב</string>
 </resources>

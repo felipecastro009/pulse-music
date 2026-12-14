@@ -388,4 +388,8 @@
     <string name="podcast_excerpt_query">Maghanap sa transcript</string>
     <string name="podcast_excerpt_no_transcript">Walang naka-time na transcript para sa episode na ito.</string>
     <string name="podcast_summary_regenerate">Bumuo muli</string>
+    <string name="settings_private_session">Pribadong session</string>
+    <string name="settings_private_session_desc">I-pause ang history ng pakikinig at pag-aaral ng rekomendasyon</string>
+    <string name="track_dont_recommend">Huwag irekomenda</string>
+    <string name="track_allow_recommend">Irekomenda muli</string>
 </resources>

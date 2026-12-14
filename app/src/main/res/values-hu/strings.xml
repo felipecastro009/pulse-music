@@ -388,4 +388,8 @@
     <string name="podcast_excerpt_query">Keresés az átiratban</string>
     <string name="podcast_excerpt_no_transcript">Ehhez az epizódhoz nincs időzített átirat.</string>
     <string name="podcast_summary_regenerate">Újragenerálás</string>
+    <string name="settings_private_session">Privát munkamenet</string>
+    <string name="settings_private_session_desc">Hallgatási előzmények és ajánlások tanulásának szüneteltetése</string>
+    <string name="track_dont_recommend">Ne ajánlja</string>
+    <string name="track_allow_recommend">Ajánlja újra</string>
 </resources>

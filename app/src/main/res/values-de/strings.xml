@@ -388,4 +388,8 @@
     <string name="podcast_excerpt_query">Im Transkript suchen</string>
     <string name="podcast_excerpt_no_transcript">Für diese Folge gibt es kein zeitgesteuertes Transkript.</string>
     <string name="podcast_summary_regenerate">Erneut erstellen</string>
+    <string name="settings_private_session">Private Sitzung</string>
+    <string name="settings_private_session_desc">Hörverlauf und Empfehlungs-Lernen pausieren</string>
+    <string name="track_dont_recommend">Nicht empfehlen</string>
+    <string name="track_allow_recommend">Wieder empfehlen</string>
 </resources>

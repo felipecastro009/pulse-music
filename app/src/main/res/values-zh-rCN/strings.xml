@@ -382,4 +382,8 @@
     <string name="podcast_excerpt_query">搜索文字稿</string>
     <string name="podcast_excerpt_no_transcript">此单集没有带时间轴的文字稿。</string>
     <string name="podcast_summary_regenerate">重新生成</string>
+    <string name="settings_private_session">隐私会话</string>
+    <string name="settings_private_session_desc">暂停播放历史与推荐学习</string>
+    <string name="track_dont_recommend">不再推荐</string>
+    <string name="track_allow_recommend">重新推荐</string>
 </resources>

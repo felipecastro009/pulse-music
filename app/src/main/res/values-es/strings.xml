@@ -394,4 +394,8 @@
     <string name="podcast_excerpt_query">Buscar en la transcripción</string>
     <string name="podcast_excerpt_no_transcript">No hay transcripción sincronizada para este episodio.</string>
     <string name="podcast_summary_regenerate">Generar de nuevo</string>
+    <string name="settings_private_session">Sesión privada</string>
+    <string name="settings_private_session_desc">Pausa el historial y el aprendizaje de recomendaciones</string>
+    <string name="track_dont_recommend">No recomendar</string>
+    <string name="track_allow_recommend">Volver a recomendar</string>
 </resources>

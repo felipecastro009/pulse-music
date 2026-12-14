@@ -388,4 +388,8 @@
     <string name="podcast_excerpt_query">Zoeken in transcript</string>
     <string name="podcast_excerpt_no_transcript">Geen gesynchroniseerd transcript voor deze aflevering.</string>
     <string name="podcast_summary_regenerate">Opnieuw genereren</string>
+    <string name="settings_private_session">Privésessie</string>
+    <string name="settings_private_session_desc">Pauzeer luistergeschiedenis en aanbevelingen leren</string>
+    <string name="track_dont_recommend">Niet aanbevelen</string>
+    <string name="track_allow_recommend">Opnieuw aanbevelen</string>
 </resources>

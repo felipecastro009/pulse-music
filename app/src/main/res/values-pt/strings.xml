@@ -394,4 +394,8 @@
     <string name="podcast_excerpt_no_transcript">Este episódio não tem uma transcrição com tempos.</string>
     <string name="podcast_summary_regenerate">Gerar novamente</string>
     <string name="podcasts_my_shows">Seus programas</string>
+    <string name="settings_private_session">Sessão privada</string>
+    <string name="settings_private_session_desc">Pausa o histórico e o aprendizado de recomendações</string>
+    <string name="track_dont_recommend">Não recomendar</string>
+    <string name="track_allow_recommend">Voltar a recomendar</string>
 </resources>

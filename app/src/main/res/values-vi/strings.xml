@@ -382,4 +382,8 @@
     <string name="podcast_excerpt_query">Tìm trong bản chép lời</string>
     <string name="podcast_excerpt_no_transcript">Không có bản chép lời theo thời gian cho tập này.</string>
     <string name="podcast_summary_regenerate">Tạo lại</string>
+    <string name="settings_private_session">Phiên riêng tư</string>
+    <string name="settings_private_session_desc">Tạm dừng lịch sử nghe và học đề xuất</string>
+    <string name="track_dont_recommend">Không đề xuất</string>
+    <string name="track_allow_recommend">Đề xuất lại</string>
 </resources>
