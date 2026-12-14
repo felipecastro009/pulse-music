@@ -103,7 +103,7 @@ Esta seção é o roteiro completo para qualquer agente continuar.
   - Conflito 1 resolvido (atualizado): player e mini player acompanham o tema do app sempre derivados da capa — paleta clara derivada da capa no modo claro, paleta escura derivada da capa no modo escuro (mantendo a preferência de 04/12 sem transição claro → escuro).
   - Conflito 2 resolvido: trocar os chips genéricos de humor do `M-Buscar.html` por categorias/descobertas reais vindas do catálogo do YouTube Music.
   - Paleta dinâmica preservada: acento e fundo do player vêm sempre da paleta da arte da faixa (fallback grafite neutro `NeutralDark`).
-- **Progresso:** Telas 1 a 4 aprovadas por Felipe (incluindo remoção do modo vídeo e barra com onda unificada `2a9c396`). Tela 5 (Biblioteca na linha A, `M-Biblioteca.html`) implementada em `Browse.kt` e `MusicModel.kt`, testada (`testDebugUnitTest` 288/288, `lintDebug` na linha de base de 9 erros) e instalada no aparelho para validação antes da Tela 6 (Podcasts).
+- **Progresso:** Telas 1 a 5 aprovadas por Felipe. Tela 6 (Podcasts na linha A, `M-Podcasts.html`) implementada em `Podcasts.kt`, testada (`testDebugUnitTest`, `lintDebug` na linha de base de 9 erros) e instalada no aparelho para validação antes da Tela 7 (Buscar).
 
 ### Mockups (`docs/design/mistura/`)
 
@@ -145,8 +145,8 @@ Uma tela por commit, com este documento atualizado no mesmo commit. Localizar os
 2. [Aprovado em 2026-12-13] Transição mini para player (`f8c2766`) + paleta adaptativa derivada da capa nos modos claro e escuro (`795f412`).
 3. [Aprovado em 2026-12-13] Letra em tela cheia no novo estilo (`a656b21`).
 4. [Aprovado em 2026-12-13] Fila em tela cheia no novo estilo (`91146b9`) + remoção do modo vídeo do player e barra com onda unificada (`2a9c396`).
-5. [Feito — aguardando validação no aparelho] Biblioteca (`M-Biblioteca.html`) -> cabeçalho 34 sp SemiBold com Buscar inline e "+" à direita (menu com Criar playlist e Importar do Spotify, saindo da vitrine); 4 chips (Tudo, Playlists, Álbuns, Artistas); linha de ordenação e contagem; lista em linhas sem cards (56 dp raio 12, artistas redondos) com "Músicas curtidas" e "Baixadas" como linhas da lista e sub-visão dedicada ao tocar. Verificado `assembleDebug`, `testDebugUnitTest` (288/288), `lintDebug` (9 erros pré-existentes) e instalado no OPPO.
-6. Podcasts -> verificar: sem episódio em andamento, resumo com IA acessível no episódio.
+5. [Aprovado em 2026-12-13] Biblioteca (`79ae38d`).
+6. [Feito — aguardando validação no aparelho] Podcasts (`M-Podcasts.html`) -> cabeçalho 34 sp SemiBold + busca em pílula de 52 dp; "01 Continuar ouvindo" em linha única limpa com barra de 4 dp e botão circular Retomar de 48 dp (resumo com IA removido da vitrine e mantido na tela do episódio/player); "02 Programas em destaque" em grade de 3 colunas (capas quadradas raio 16 dp + nome); "03 Novos episódios" em linhas sem cards (56 dp raio 12 dp). Verificado `assembleDebug`, `testDebugUnitTest`, `lintDebug` (9 erros pré-existentes) e instalado no OPPO.
 7. Buscar -> verificar: sem recentes, resultados.
 8. Início -> verificar: carga, erro e offline.
 

@@ -204,18 +204,16 @@ internal fun PodcastsScreen(model: MusicModel, playback: Playback, open: (String
     val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
     val focusManager = LocalFocusManager.current
+    val accent = LocalScreenAccent.current
     val inProgress by model.podcastStore.inProgress.collectAsStateWithLifecycle()
     val followedShows by model.podcastStore.followedShows.collectAsStateWithLifecycle()
     val signedIn = model.ytmSession?.signedIn?.collectAsStateWithLifecycle()?.value == true
 
     var query by rememberSaveable { mutableStateOf("") }
-    var selectedCategory by rememberSaveable { mutableStateOf("trending") }
     val feed by model.podcastsFeed.collectAsStateWithLifecycle()
     val accountShows by model.accountPodcasts.collectAsStateWithLifecycle()
-    var categoryShows by remember { mutableStateOf<List<Record>>(emptyList()) }
     var searchResults by remember { mutableStateOf<List<Record>>(emptyList()) }
     var loading by remember { mutableStateOf(feed.shelves.isEmpty()) }
-    var categoryLoading by remember { mutableStateOf(false) }
     var searchLoading by remember { mutableStateOf(false) }
     var refreshing by remember { mutableStateOf(false) }
 
@@ -227,19 +225,6 @@ internal fun PodcastsScreen(model: MusicModel, playback: Playback, open: (String
         if (feed.shelves.isEmpty()) loading = true
         model.loadPodcasts(signedIn)
         loading = false
-    }
-
-    LaunchedEffect(selectedCategory) {
-        val term = podcastCategories.firstOrNull { it.key == selectedCategory }?.query.orEmpty()
-        if (term.isBlank()) {
-            categoryShows = emptyList()
-            categoryLoading = false
-            return@LaunchedEffect
-        }
-        val yt = model.youtube ?: return@LaunchedEffect
-        categoryLoading = true
-        categoryShows = yt.searchPodcasts(term)
-        categoryLoading = false
     }
 
     LaunchedEffect(query) {
@@ -269,7 +254,7 @@ internal fun PodcastsScreen(model: MusicModel, playback: Playback, open: (String
                 is RemoteHomeItem.Album -> it.record
                 else -> null
             }
-        }).distinctBy(Record::id)
+        }).distinctBy(Record::id).take(6)
     }
     val newEpisodes = remember(feedItems) {
         feedItems.filterIsInstance<RemoteHomeItem.Song>()
@@ -277,24 +262,12 @@ internal fun PodcastsScreen(model: MusicModel, playback: Playback, open: (String
             .distinctBy(Track::id)
             .take(NEW_EPISODES_LIMIT)
     }
-    var summaryTrack by remember { mutableStateOf<Track?>(null) }
-    val spotlightPager = rememberPagerState { inProgress.size }
-
-    summaryTrack?.let { ep ->
-        EpisodeAiSummarySheet(
-            track = ep,
-            model = model,
-            colors = tones(ep.record.takeIf { it.artworkUrl != null }, FloatingTokens.missingArtwork),
-            openSettings = { summaryTrack = null; open("settings") },
-            onDismiss = { summaryTrack = null }
-        )
-    }
 
     PullToRefreshBox(
         isRefreshing = refreshing,
         onRefresh = {
             if (refreshing) return@PullToRefreshBox
-            val yt = model.youtube ?: return@PullToRefreshBox
+            if (model.youtube == null) return@PullToRefreshBox
             refreshing = true
             scope.launch {
                 model.loadPodcasts(signedIn, forceRefresh = true)
@@ -306,8 +279,7 @@ internal fun PodcastsScreen(model: MusicModel, playback: Playback, open: (String
         LazyColumn(
             Modifier.fillMaxSize().scrollAwareContinuity(list),
             state = list,
-            contentPadding = edge.padding(bottom = edge.bottom + 28.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            contentPadding = edge.padding(bottom = edge.bottom + 28.dp)
         ) {
             var podSectionIdx = 0
             fun nextPodIndex(): String {
@@ -315,14 +287,40 @@ internal fun PodcastsScreen(model: MusicModel, playback: Playback, open: (String
                 return podSectionIdx.toString().padStart(2, '0')
             }
 
+            // Line A Header: 34sp SemiBold title + 52dp pill search bar.
             item("podcasts-header") {
-                PodcastsHeader(query, { query = it }) { focusManager.clearFocus() }
+                Column(Modifier.fillMaxWidth()) {
+                    Text(
+                        stringResource(R.string.nav_podcasts),
+                        color = Neutral.ink,
+                        style = MaterialTheme.typography.headlineLarge.copy(
+                            fontSize = 34.sp,
+                            lineHeight = 38.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            letterSpacing = (-0.6).sp
+                        ),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 16.dp)
+                    )
+                    Spacer(Modifier.height(16.dp))
+                    Box(Modifier.padding(horizontal = 8.dp)) {
+                        StudioSearchField(
+                            value = query,
+                            onValueChange = { query = it },
+                            hint = stringResource(R.string.podcasts_search_hint),
+                            onSearch = { focusManager.clearFocus() }
+                        )
+                    }
+                }
             }
 
             if (query.trim().length >= 2) {
-                item("podcasts-search-title") { StudioSectionTitle(nextPodIndex(), stringResource(R.string.podcasts_results)) }
+                item("podcasts-search-title") {
+                    MisturaSectionTitle(nextPodIndex(), stringResource(R.string.podcasts_results), accent)
+                }
                 if (searchLoading && searchResults.isEmpty()) {
-                    item("podcasts-search-shimmer") { PodcastGridShimmer() }
+                    item("podcasts-search-shimmer") { MisturaPodcastGridShimmer() }
                 } else if (searchResults.isEmpty()) {
                     item("podcasts-search-empty") {
                         ContentNotice(
@@ -331,171 +329,302 @@ internal fun PodcastsScreen(model: MusicModel, playback: Playback, open: (String
                         )
                     }
                 } else {
-                    items(searchResults.chunked(2), key = { row -> "pod-search-row-${row.joinToString { it.id }}" }) { row ->
+                    items(searchResults.chunked(3), key = { row -> "pod-search-row-${row.joinToString { it.id }}" }) { row ->
                         Row(
-                            Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                            Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 6.dp),
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             row.forEach { show ->
                                 Box(Modifier.weight(1f)) {
-                                    PodcastShowGridCard(show) {
+                                    MisturaPodcastShowTile(show) {
                                         model.remoteRecords[show.id] = show
                                         open("ytm-podcast/${show.id}")
                                     }
                                 }
                             }
-                            if (row.size == 1) Spacer(Modifier.weight(1f))
+                            repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
                         }
                     }
                 }
             } else {
-                // Category chips directly under the header, above every section
-                item("podcasts-categories") {
-                    PodcastCategoryChips(selectedCategory) { selectedCategory = it }
-                }
-
-                // 01 · Continuar ouvindo (spotlight pager)
-                if (inProgress.isNotEmpty() && selectedCategory == "trending") {
+                // 01 · Continuar ouvindo (clean row with 4dp progress bar and 48dp resume button; AI summary lives in episode/player).
+                val resumeItem = inProgress.firstOrNull()
+                if (resumeItem != null) {
                     val idx = nextPodIndex()
                     item("podcasts-continue-title") {
-                        StudioSectionTitle(
-                            idx,
-                            stringResource(R.string.podcasts_continue),
-                            trailing = if (inProgress.size > 1) {
-                                {
-                                    Text(
-                                        stringResource(
-                                            R.string.podcasts_continue_counter,
-                                            spotlightPager.currentPage.coerceIn(0, inProgress.lastIndex) + 1,
-                                            inProgress.size
-                                        ),
-                                        color = NeutralMuted,
-                                        style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum")
-                                    )
-                                }
-                            } else null
+                        MisturaSectionTitle(idx, stringResource(R.string.podcasts_continue), accent)
+                    }
+                    item("podcasts-continue-row") {
+                        val track = remember(resumeItem) { resumeItem.toTrack() }
+                        val isActive = activeTrackId == resumeItem.trackId
+                        MisturaContinuePodcastRow(
+                            item = resumeItem,
+                            isPlaying = isActive && playback.playing,
+                            accent = accent,
+                            onToggle = {
+                                haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                                if (isActive) model.toggle()
+                                else model.playPodcastEpisode(listOf(track), track)
+                            }
                         )
                     }
-                    item("podcasts-continue-pager") {
-                        HorizontalPager(
-                            state = spotlightPager,
-                            contentPadding = PaddingValues(horizontal = 16.dp),
-                            pageSpacing = 12.dp,
-                            verticalAlignment = Alignment.Top,
-                            key = { inProgress.getOrNull(it)?.trackId ?: it }
-                        ) { page ->
-                            val entry = inProgress.getOrNull(page) ?: return@HorizontalPager
-                            val track = remember(entry) { entry.toTrack() }
-                            val isActive = activeTrackId == entry.trackId
-                            PodcastSpotlightCard(
-                                item = entry,
-                                isPlaying = isActive && playback.playing,
-                                onToggle = {
-                                    haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                                    if (isActive) model.toggle()
-                                    else model.playPodcastEpisode(listOf(track), track)
-                                },
-                                onSummary = {
-                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    summaryTrack = track
+                }
+
+                // 02 · Programas em destaque (3-column square cover grid, radius 16dp, name below).
+                val featuredIdx = nextPodIndex()
+                item("podcasts-featured-title") {
+                    MisturaSectionTitle(featuredIdx, stringResource(R.string.podcasts_featured_shows), accent)
+                }
+                val showFeaturedPlaceholder = loading && feed.shelves.isEmpty()
+                if (showFeaturedPlaceholder) {
+                    item("podcasts-featured-shimmer") { MisturaPodcastGridShimmer() }
+                } else if (featuredShows.isNotEmpty()) {
+                    items(featuredShows.chunked(3), key = { row -> "pod-featured-row-${row.joinToString { it.id }}" }) { row ->
+                        Row(
+                            Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            row.forEach { show ->
+                                Box(Modifier.weight(1f)) {
+                                    MisturaPodcastShowTile(show) {
+                                        model.remoteRecords[show.id] = show
+                                        open("ytm-podcast/${show.id}")
+                                    }
                                 }
-                            )
+                            }
+                            repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
                         }
                     }
                 }
 
-                if (selectedCategory != "trending") {
-                    val catObj = podcastCategories.firstOrNull { it.key == selectedCategory }
+                if (!showFeaturedPlaceholder && feed.shelves.isEmpty()) {
+                    item("podcasts-feed-empty") {
+                        ContentNotice(
+                            stringResource(R.string.nav_podcasts),
+                            stringResource(R.string.podcasts_empty_feed),
+                            retry = {
+                                scope.launch {
+                                    model.loadPodcasts(signedIn, forceRefresh = true)
+                                }
+                            }
+                        )
+                    }
+                } else if (!showFeaturedPlaceholder && newEpisodes.isNotEmpty()) {
+                    // 03 · Novos episódios (clean borderless rows, 56dp artwork radius 12dp).
                     val idx = nextPodIndex()
-                    item("podcasts-cat-title") { StudioSectionTitle(idx, stringResource(catObj?.labelRes ?: R.string.podcast_cat_trending)) }
-                    if (categoryLoading && categoryShows.isEmpty()) {
-                        item("podcasts-cat-shimmer") { PodcastGridShimmer() }
-                    } else if (categoryShows.isEmpty()) {
-                        item("podcasts-cat-empty") {
-                            ContentNotice(
-                                stringResource(catObj?.labelRes ?: R.string.nav_podcasts),
-                                stringResource(R.string.podcasts_empty_feed),
-                                retry = {
-                                    val prev = selectedCategory
-                                    selectedCategory = "trending"
-                                    selectedCategory = prev
-                                }
-                            )
-                        }
-                    } else {
-                        items(categoryShows.chunked(2), key = { row -> "pod-cat-row-${row.joinToString { it.id }}" }) { row ->
-                            Row(
-                                Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
-                            ) {
-                                row.forEach { show ->
-                                    Box(Modifier.weight(1f)) {
-                                        PodcastShowGridCard(show) {
-                                            model.remoteRecords[show.id] = show
-                                            open("ytm-podcast/${show.id}")
-                                        }
-                                    }
-                                }
-                                if (row.size == 1) Spacer(Modifier.weight(1f))
-                            }
-                        }
+                    item("podcasts-new-title") {
+                        MisturaSectionTitle(idx, stringResource(R.string.podcasts_new_episodes), accent)
                     }
-                } else {
-                    // 02 · Programas em destaque
-                    val featuredIdx = nextPodIndex()
-                    item("podcasts-featured-title") {
-                        StudioSectionTitle(featuredIdx, stringResource(R.string.podcasts_featured_shows))
-                    }
-                    val showFeaturedPlaceholder = loading && feed.shelves.isEmpty()
-                    if (showFeaturedPlaceholder || featuredShows.isNotEmpty()) {
-                        item("podcasts-featured-row") {
-                            LazyRow(
-                                contentPadding = PaddingValues(horizontal = 16.dp),
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
-                            ) {
-                                if (showFeaturedPlaceholder) {
-                                    items(3) { PodcastShowCardPlaceholder() }
-                                } else {
-                                    items(featuredShows, key = { "pod-featured-${it.id}" }) { show ->
-                                        PodcastShowCard(show, width = FeaturedShowWidth) {
-                                            model.remoteRecords[show.id] = show
-                                            open("ytm-podcast/${show.id}")
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    if (!showFeaturedPlaceholder && feed.shelves.isEmpty()) {
-                        item("podcasts-feed-empty") {
-                            ContentNotice(
-                                stringResource(R.string.nav_podcasts),
-                                stringResource(R.string.podcasts_empty_feed),
-                                retry = {
-                                    scope.launch {
-                                        model.loadPodcasts(signedIn, forceRefresh = true)
-                                    }
-                                }
-                            )
-                        }
-                    } else if (!showFeaturedPlaceholder) {
-                        // 03 · Novos episódios
-                        if (newEpisodes.isNotEmpty()) {
-                            val idx = nextPodIndex()
-                            item("podcasts-new-title") { StudioSectionTitle(idx, stringResource(R.string.podcasts_new_episodes)) }
-                            items(newEpisodes, key = { "pod-new-${it.id}" }) { ep ->
-                                val isActive = activeTrackId == ep.id
-                                Box(Modifier.padding(horizontal = 16.dp)) {
-                                    PodcastEpisodeRow(ep, isActive, isActive && playback.playing) {
-                                        if (isActive) model.toggle()
-                                        else model.playPodcastEpisode(listOf(ep), ep)
-                                    }
-                                }
-                            }
+                    items(newEpisodes, key = { "pod-new-${it.id}" }) { ep ->
+                        val isActive = activeTrackId == ep.id
+                        MisturaPodcastEpisodeRow(
+                            episode = ep,
+                            active = isActive,
+                            playing = isActive && playback.playing,
+                            accent = accent
+                        ) {
+                            haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                            if (isActive) model.toggle()
+                            else model.playPodcastEpisode(listOf(ep), ep)
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun MisturaSectionTitle(index: String, title: String, accent: Color = LocalScreenAccent.current) {
+    Row(
+        Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.Bottom,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Text(
+            index,
+            color = accent,
+            style = MaterialTheme.typography.labelLarge.copy(
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold,
+                fontFeatureSettings = "tnum"
+            ),
+            modifier = Modifier.padding(bottom = 2.dp)
+        )
+        Text(
+            title,
+            color = Neutral.ink,
+            style = MaterialTheme.typography.titleLarge.copy(
+                fontSize = 22.sp,
+                lineHeight = 26.sp,
+                fontWeight = FontWeight.SemiBold
+            ),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+@Composable
+private fun MisturaContinuePodcastRow(
+    item: PodcastProgress,
+    isPlaying: Boolean,
+    accent: Color,
+    onToggle: () -> Unit
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val remainingSec = ((1f - item.fraction) * item.durationSeconds).toInt().coerceAtLeast(0)
+    val remainingLabel = if (remainingSec >= 60) "${remainingSec / 60} min" else if (remainingSec > 0) "${remainingSec}s" else ""
+    val subtitle = listOf(item.showName.ifBlank { item.creator }, remainingLabel).filter(String::isNotBlank).joinToString(" · ")
+    Row(
+        Modifier.fillMaxWidth()
+            .clickable(interactionSource = interaction, indication = ripple(), role = Role.Button, onClick = onToggle)
+            .padding(horizontal = 24.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        PlaybackArtwork(ArtKey.Focus, Modifier.size(56.dp), 12.dp, FloatingTokens.missingArtwork, item.artworkUrl)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(
+                item.title,
+                color = Neutral.ink,
+                style = MaterialTheme.typography.titleMedium.copy(fontSize = 16.sp, fontWeight = FontWeight.Medium),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (subtitle.isNotBlank()) {
+                Text(
+                    subtitle,
+                    color = NeutralMuted,
+                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Box(
+                Modifier.padding(top = 3.dp)
+                    .fillMaxWidth()
+                    .height(4.dp)
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(Neutral.ink.copy(alpha = .14f))
+            ) {
+                Box(
+                    Modifier.fillMaxHeight()
+                        .fillMaxWidth(item.fraction.coerceIn(0.03f, 1f))
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(accent)
+                )
+            }
+        }
+        val playInteraction = remember { MutableInteractionSource() }
+        Box(
+            Modifier.size(48.dp)
+                .tactilePress(playInteraction, .92f)
+                .clip(CircleShape)
+                .background(accent)
+                .clickable(interactionSource = playInteraction, indication = ripple(), role = Role.Button, onClick = onToggle),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                stringResource(if (isPlaying) R.string.pause else R.string.play),
+                Modifier.size(22.dp),
+                tint = readableOn(accent)
+            )
+        }
+    }
+}
+
+@Composable
+private fun MisturaPodcastShowTile(show: Record, onClick: () -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
+    Column(
+        Modifier.fillMaxWidth()
+            .tactilePress(interaction, .96f)
+            .clickable(interactionSource = interaction, indication = ripple(), role = Role.Button, onClick = onClick)
+    ) {
+        PlaybackArtwork(
+            ArtKey.Focus,
+            Modifier.fillMaxWidth().aspectRatio(1f),
+            16.dp,
+            FloatingTokens.missingArtwork,
+            show.artworkUrl
+        )
+        Text(
+            show.name,
+            color = Neutral.ink,
+            style = MaterialTheme.typography.bodyMedium.copy(
+                fontSize = 14.sp,
+                lineHeight = 18.sp,
+                fontWeight = FontWeight.Medium
+            ),
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 8.dp)
+        )
+    }
+}
+
+@Composable
+private fun MisturaPodcastEpisodeRow(
+    episode: Track,
+    active: Boolean,
+    playing: Boolean,
+    accent: Color,
+    onClick: () -> Unit
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val showLabel = episode.record.name.ifBlank { episode.artistLabel }
+    val duration = episode.durationLabel.takeIf { episode.seconds > 0 }
+    val subtitle = listOfNotNull(showLabel.takeIf(String::isNotBlank), duration).joinToString(" · ")
+    Row(
+        Modifier.fillMaxWidth()
+            .tactilePress(interaction, .98f)
+            .clickable(interactionSource = interaction, indication = ripple(), role = Role.Button, onClick = onClick)
+            .padding(horizontal = 24.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        PlaybackArtwork(episode.artwork, Modifier.size(56.dp), 12.dp, FloatingTokens.missingArtwork, episode.record.artworkUrl)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                episode.title,
+                color = if (active) accent else Neutral.ink,
+                style = MaterialTheme.typography.titleMedium.copy(fontSize = 17.sp, fontWeight = FontWeight.Medium),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (subtitle.isNotBlank()) {
+                Text(
+                    subtitle,
+                    color = NeutralMuted,
+                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+        if (active) {
+            Icon(
+                if (playing) Icons.Default.Pause else Icons.Default.PlayArrow,
+                null,
+                Modifier.size(20.dp),
+                tint = accent
+            )
+        }
+    }
+}
+
+@Composable
+private fun MisturaPodcastGridShimmer() {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        repeat(3) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                ShimmerBox(Modifier.fillMaxWidth().aspectRatio(1f), shape = RoundedCornerShape(16.dp))
+                ShimmerBox(Modifier.fillMaxWidth(.75f).height(12.dp), shape = RoundedCornerShape(6.dp))
             }
         }
     }
