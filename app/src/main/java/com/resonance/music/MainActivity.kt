@@ -85,6 +85,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import androidx.core.view.WindowCompat
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.stringResource
 import androidx.activity.compose.LocalActivity
 import androidx.compose.ui.text.font.FontWeight
@@ -1351,13 +1353,6 @@ internal fun FloatingNavigation(
     val density = LocalDensity.current
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val labels = tabs.map { stringResource(it) }
-    val labelStyle = MaterialTheme.typography.labelSmall.capFontScale()
-    val measurer = rememberTextMeasurer()
-    val labelWidths = labels.map { label ->
-        val width = measurer.measure(AnnotatedString(label), labelStyle.copy(fontWeight = FontWeight.SemiBold),
-            softWrap = false, maxLines = 1).size.width
-        with(density) { width.toDp() + 2.dp }
-    }
     var dragIndex by remember { mutableStateOf<Int?>(null) }
     val isDragging = dragIndex != null
     val activeIndex = dragIndex ?: selected
@@ -1365,30 +1360,34 @@ internal fun FloatingNavigation(
     val latestOnSelect by rememberUpdatedState(onSelect)
     val scope = rememberCoroutineScope()
     val reduced = MotionSystem.reducedMotion()
+    val outerPad = 4.dp
+    val slotHeight = 52.dp
+    val preferredSlotWidth = 58.dp
+    val preferredCapsuleWidth = preferredSlotWidth * labels.size + outerPad * 2
     BoxWithConstraints(
         Modifier.layout { measurable, constraints ->
-            val width = FloatingTokens.navigationWidth(
-                constraints.maxWidth.toDp(), labelWidths.max(), labels.size
-            ).roundToPx().coerceAtLeast(constraints.minWidth)
+            val width = preferredCapsuleWidth.coerceAtMost(constraints.maxWidth.toDp())
+                .roundToPx().coerceAtLeast(constraints.minWidth)
             val placeable = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
             layout(placeable.width, placeable.height) { placeable.place(0, 0) }
         }.testTag("floating-navigation")
             .clip(pillShape)
-            .tonalTranslucency(lerp(surface, ink, .04f), surface, continuity.navigationOpacity, tonalVeil = !continuity.floatingGlass, pill = true)
+            .tonalTranslucency(lerp(surface, ink, .02f), surface, continuity.navigationOpacity, tonalVeil = !continuity.floatingGlass, pill = true)
             .border(
                 0.75.dp,
-                Brush.verticalGradient(listOf(ink.copy(alpha = .14f), ink.copy(alpha = .06f))),
+                Brush.verticalGradient(listOf(ink.copy(alpha = .11f), ink.copy(alpha = .04f))),
                 pillShape
             )
-            .padding(FloatingTokens.navigationPadding).selectableGroup()
+            .padding(outerPad).selectableGroup()
     ) {
-        val widths = FloatingTokens.navigationSlots(maxWidth, labelWidths)
-        val starts = widths.runningFold(0.dp, Dp::plus)
-        val animatedWidth by animateDpAsState(widths[activeIndex], MotionSystem.spatialSpec(), label = "largura da aba")
+        val slotWidth = maxWidth / labels.size
+        val starts = List(labels.size + 1) { idx -> slotWidth * idx }
+        val indicatorSize = slotHeight.coerceAtMost(slotWidth)
+        val indicatorInsetX = (slotWidth - indicatorSize) / 2f
         val pillOffsetAnim = remember {
             androidx.compose.animation.core.Animatable(with(density) { starts[selected].toPx() })
         }
-        LaunchedEffect(selected, starts, isDragging) {
+        LaunchedEffect(selected, slotWidth, isDragging) {
             if (!isDragging) {
                 val targetPx = with(density) { starts[selected].toPx() }
                 if (reduced) pillOffsetAnim.snapTo(targetPx)
@@ -1396,7 +1395,7 @@ internal fun FloatingNavigation(
             }
         }
         val dragScale by animateFloatAsState(
-            if (isDragging && !reduced) 1.04f else 1f,
+            if (isDragging && !reduced) 1.06f else 1f,
             MotionSystem.spatialSpec(),
             label = "nav-drag-scale"
         )
@@ -1406,21 +1405,19 @@ internal fun FloatingNavigation(
             label = "nav-pill-fill"
         )
         val pillRingAlpha by animateFloatAsState(
-            if (isDragging) .26f else 0f,
+            if (isDragging) .24f else 0f,
             MotionSystem.tweenSpec(160),
             label = "nav-pill-ring"
         )
-        val inset = 2.dp
-        val indicatorShape = RoundedCornerShape(RadiusTokens.pill)
-        Box(Modifier.fillMaxWidth().pointerInput(enabled, rtl, starts, reduced) {
+        Box(Modifier.fillMaxWidth().height(slotHeight).pointerInput(enabled, rtl, slotWidth, reduced) {
             if (!enabled) return@pointerInput
+            val slotPx = with(density) { slotWidth.toPx() }
             fun updateDrag(position: Float, haptic: Boolean) {
                 val fromStart = (if (rtl) size.width - position else position).coerceIn(0f, size.width.toFloat())
-                val index = (starts.indexOfLast { it.toPx() <= fromStart }).coerceIn(0, labels.lastIndex)
+                val index = (fromStart / slotPx).toInt().coerceIn(0, labels.lastIndex)
                 if (haptic && index != dragIndex) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                 dragIndex = index
-                val slot = widths[index].toPx()
-                val clamped = (fromStart - slot / 2f).coerceIn(0f, (size.width - slot).coerceAtLeast(0f))
+                val clamped = (fromStart - slotPx / 2f).coerceIn(0f, (size.width - slotPx).coerceAtLeast(0f))
                 scope.launch { pillOffsetAnim.snapTo(clamped) }
             }
             fun settleTo(targetIndex: Int) {
@@ -1448,61 +1445,52 @@ internal fun FloatingNavigation(
                 }
             )
         }) {
-            Box(Modifier.matchParentSize()) {
+            Box(Modifier.matchParentSize(), contentAlignment = Alignment.CenterStart) {
                 Box(
-                    Modifier.offset { IntOffset((pillOffsetAnim.value + inset.toPx()).roundToInt(), 0) }
-                        .width(animatedWidth - inset * 2).fillMaxHeight().padding(vertical = 2.dp)
+                    Modifier.offset { IntOffset((pillOffsetAnim.value + indicatorInsetX.toPx()).roundToInt(), 0) }
+                        .size(indicatorSize)
                         .graphicsLayer {
                             scaleX = dragScale
                             scaleY = dragScale
                         }
-                        .background(pillFill, indicatorShape)
+                        .background(pillFill, pillShape)
                         .then(
                             when {
-                                isHighContrast -> Modifier.border(1.5.dp, ink, indicatorShape)
-                                pillRingAlpha > .01f -> Modifier.border(1.dp, selectedInk.copy(alpha = pillRingAlpha), indicatorShape)
+                                isHighContrast -> Modifier.border(1.5.dp, ink, pillShape)
+                                pillRingAlpha > .01f -> Modifier.border(1.dp, selectedInk.copy(alpha = pillRingAlpha), pillShape)
                                 else -> Modifier
                             }
                         )
                 )
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
                 labels.forEachIndexed { index, label ->
                     val isSelected = index == activeIndex
-                    val tint = if (isSelected) selectedInk else ink.copy(alpha = if (isHighContrast) 1f else .74f)
+                    val tint = if (isSelected) selectedInk else ink.copy(alpha = if (isHighContrast) 1f else .64f)
                     val tabScale by animateFloatAsState(
-                        if (isDragging && isSelected && !reduced) 1.05f else 1f,
+                        if (isDragging && isSelected && !reduced) 1.08f else 1f,
                         MotionSystem.spatialSpec(),
                         label = "nav-tab-scale-$index"
                     )
-                    val target = Modifier.weight(widths[index].value).heightIn(min = FloatingTokens.navigationHeight).clip(indicatorShape)
-                        .selectable(index == selected, enabled = enabled, role = Role.Tab, onClick = {
-                            if (index != selected) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                            onSelect(index)
-                        })
-                    Column(
-                        target
+                    Box(
+                        Modifier.weight(1f).fillMaxHeight().clip(pillShape)
+                            .selectable(index == selected, enabled = enabled, role = Role.Tab, onClick = {
+                                if (index != selected) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                                onSelect(index)
+                            })
+                            .semantics { contentDescription = label }
                             .graphicsLayer {
                                 scaleX = tabScale
                                 scaleY = tabScale
-                            }
-                            .padding(horizontal = FloatingTokens.navigationTabPadding, vertical = 5.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically)
+                            },
+                        contentAlignment = Alignment.Center
                     ) {
-                        Icon(if (isSelected) tabIconsSelected[index] else tabIconsOutlined[index], null, Modifier.size(20.dp), tint)
-                        Text(label, color = tint,
-                            modifier = if (!isSelected) Modifier else Modifier
-                                .graphicsLayer { alpha = 1f - activeLabelCollapse() }
-                                .layout { measurable, constraints ->
-                                    val placeable = measurable.measure(constraints)
-                                    layout(placeable.width, (placeable.height * (1f - activeLabelCollapse())).roundToInt()) {
-                                        placeable.place(0, 0)
-                                    }
-                                },
-                            style = labelStyle,
-                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                            maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+                        Icon(
+                            if (isSelected) tabIconsSelected[index] else tabIconsOutlined[index],
+                            null,
+                            Modifier.size(24.dp),
+                            tint
+                        )
                     }
                 }
             }
