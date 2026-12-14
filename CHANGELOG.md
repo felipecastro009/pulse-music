@@ -3,6 +3,29 @@
 All notable changes to **Pulse Music** are documented here.
 This project adheres to [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
+## [v1.0.0-beta.6] — 2026-12-14
+
+### Redesign ("Mistura") & Visual Polish
+- **Theme-Adaptive Artwork-Driven Player & Mini Player:** edge-to-edge top artwork with smooth gradient fade, 30sp bold title + Like action, unified wavy `ExpressiveProgress` across the collapsed bubble, mini player, expanded player, and lyrics, and adaptive palettes derived from the current cover art (light palette in Light mode, dark palette in Dark mode). Video mode was removed from the player for a 100% audio-focused top bar.
+- **Choreographed Mini → Player Transition:** shared-cover expansion with floating navigation dropping smoothly (`cubic-bezier(0.23, 1, 0.32, 1)`), interruptible drag-to-dismiss (40% settle threshold), and full `reducedMotion()` support.
+- **Fullscreen Editorial Lyrics & Queue:** redesigned fullscreen lyrics (34–36sp bold active line) and fullscreen *"Up Next"* queue with 48dp covers and drag handles.
+- **Line A Navigation Surfaces (Home, Podcasts, Search, Library):**
+  - **Home:** clean uppercase eyebrow + 34sp SemiBold greeting, borderless *"01 Listen again"* rows, and 128dp rounded *"02 Stations for you"* carousel.
+  - **Podcasts:** highlighted *"01 Continue listening"* tonal block with `HorizontalPager`, separate *"Your shows"* (followed + account shows) and *"Featured shows"* (deduplicated 3-column grid), combined *"New episodes"* from shelves + quick picks, and regional podcast shelves from YouTube Music.
+  - **Search:** pill search bar, recent searches with Clear action, and real YouTube Music Explore categories (`44dp` `FlowRow`).
+  - **Library:** inline search, `+` menu for *Create playlist* and *Import from Spotify*, 4 filter chips, and Liked Songs / Downloads as clean list rows.
+- **Detail Screen Consistency:** unified track row typography (`17sp Medium` / `14sp`), artist section headers (`22sp SemiBold`), and consistent neutral floating navigation on album, playlist, and artist screens.
+
+### Motion, Haptics & Playback
+- **Cider-Inspired Collapsed Mini Player Bubble:** measured keyframes, cookie-contour wavy progress ring, smooth bottom-padding animation when collapsing/expanding, and threshold haptics on cover swipe and progress scrubbing.
+- **Artwork Swipe Crossfade:** dragging the player artwork reveals the adjacent cover and crossfades title and artist.
+- **Regional Catalog (`gl`):** catalog region is applied to YouTube Music requests and selectable during onboarding.
+- **External Play/Pause Sync:** `Media3Transport` now syncs external play/pause events (notification, headset, Android Auto) cleanly via `onPlayWhenReadyChanged` without interfering with automatic playback when tapping a track.
+
+### Quality & Localization
+- **Zero Lint Errors:** resolved all 9 pre-existing `lintDebug` issues (added `MEDIA_PLAY_FROM_SEARCH` intent filter for Android Auto, gated `PulseSummary` debug logs with `BuildConfig.DEBUG`, and completed missing podcast transcript & show translations across all 32 locales).
+- **Removed Temporary Region Debug Logs:** cleaned up temporary `gl` and `googlevideo` diagnostic logs.
+
 ## [v1.0.0-beta.4] — 2026-12-10
 
 - Retry automatic queue suggestions when the first response yields no playable additions.

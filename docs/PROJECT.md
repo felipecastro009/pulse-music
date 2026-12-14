@@ -101,7 +101,7 @@ Esta seção é o roteiro completo para qualquer agente continuar.
   - Conflito 1 resolvido (atualizado): player e mini player acompanham o tema do app sempre derivados da capa — paleta clara derivada da capa no modo claro, paleta escura derivada da capa no modo escuro (mantendo a preferência de 04/12 sem transição claro → escuro).
   - Conflito 2 resolvido: trocar os chips genéricos de humor do `M-Buscar.html` por categorias/descobertas reais vindas do catálogo do YouTube Music.
   - Paleta dinâmica preservada: acento e fundo do player vêm sempre da paleta da arte da faixa (fallback grafite neutro `NeutralDark`).
-- **Progresso:** Telas 1 a 8 do redesign Mistura, ajustes 9.1–9.3 nas telas de detalhe, correção do padding inferior com mini player recolhido, pendências técnicas (`onPlayWhenReadyChanged` + limpeza de logs de debug `gl`/`googlevideo`), refatoração de conteúdo da tela de Podcasts e limpeza dos 9 erros pré-existentes de `lintDebug` concluídos. Resta preparar o build release da `v1.0.0-beta.6` (sem push).
+- **Progresso:** Telas 1 a 8 do redesign Mistura, ajustes 9.1–9.3 nas telas de detalhe, correção do padding inferior com mini player recolhido, pendências técnicas (`onPlayWhenReadyChanged` + limpeza de logs de debug `gl`/`googlevideo`), refatoração de conteúdo da tela de Podcasts, limpeza dos 9 erros pré-existentes de `lintDebug` e preparação local do release `v1.0.0-beta.6` (`CHANGELOG.md` + `assembleRelease` + instalação no aparelho) concluídos. Aguardando validação final de Felipe e permissão explícita antes de qualquer push ou publicação.
 
 ### Mockups (`docs/design/mistura/`)
 
