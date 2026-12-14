@@ -386,4 +386,10 @@
     <string name="spotify_import_default_name">Λίστα αναπαραγωγής Spotify</string>
     <string name="about_album">Σχετικά με το άλμπουμ</string>
     <string name="podcasts_my_shows">Οι εκπομπές σου</string>
+    <string name="podcast_excerpt_search">Εύρεση αποσπάσματος</string>
+    <string name="podcast_excerpt_no_matches">Δεν βρέθηκαν αποσπάσματα</string>
+    <string name="podcast_excerpt_unavailable">Αυτό το απόσπασμα δεν είναι διαθέσιμο τώρα.</string>
+    <string name="podcast_excerpt_query">Αναζήτηση στην απομαγνητοφώνηση</string>
+    <string name="podcast_excerpt_no_transcript">Δεν υπάρχει χρονισμένη απομαγνητοφώνηση για αυτό το επεισόδιο.</string>
+    <string name="podcast_summary_regenerate">Δημιουργία ξανά</string>
 </resources>

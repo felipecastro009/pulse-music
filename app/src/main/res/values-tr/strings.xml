@@ -386,4 +386,10 @@
     <string name="spotify_import_default_name">Spotify çalma listesi</string>
     <string name="about_album">Albüm hakkında</string>
     <string name="podcasts_my_shows">Programların</string>
+    <string name="podcast_excerpt_search">Bölüm bul</string>
+    <string name="podcast_excerpt_no_matches">Eşleşen bölüm yok</string>
+    <string name="podcast_excerpt_unavailable">Bu bölüm şu anda kullanılamıyor.</string>
+    <string name="podcast_excerpt_query">Metinde ara</string>
+    <string name="podcast_excerpt_no_transcript">Bu bölüm için zaman damgalı metin yok.</string>
+    <string name="podcast_summary_regenerate">Yeniden oluştur</string>
 </resources>

@@ -380,4 +380,10 @@
     <string name="spotify_import_default_name">Spotify 플레이리스트</string>
     <string name="about_album">앨범 소개</string>
     <string name="podcasts_my_shows">내 프로그램</string>
+    <string name="podcast_excerpt_search">구간 찾기</string>
+    <string name="podcast_excerpt_no_matches">일치하는 구간이 없습니다</string>
+    <string name="podcast_excerpt_unavailable">지금은 이 구간을 재생할 수 없습니다.</string>
+    <string name="podcast_excerpt_query">스크립트 검색</string>
+    <string name="podcast_excerpt_no_transcript">이 에피소드에는 타임코드 스크립트가 없습니다.</string>
+    <string name="podcast_summary_regenerate">다시 생성</string>
 </resources>

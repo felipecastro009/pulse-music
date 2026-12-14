@@ -398,4 +398,10 @@
     <string name="spotify_import_default_name">Плейлист Spotify</string>
     <string name="about_album">Про альбом</string>
     <string name="podcasts_my_shows">Ваші шоу</string>
+    <string name="podcast_excerpt_search">Знайти фрагмент</string>
+    <string name="podcast_excerpt_no_matches">Відповідних фрагментів немає</string>
+    <string name="podcast_excerpt_unavailable">Цей фрагмент зараз недоступний.</string>
+    <string name="podcast_excerpt_query">Пошук у розшифровці</string>
+    <string name="podcast_excerpt_no_transcript">Для цього випуску немає розшифровки з таймкодами.</string>
+    <string name="podcast_summary_regenerate">Згенерувати знову</string>
 </resources>

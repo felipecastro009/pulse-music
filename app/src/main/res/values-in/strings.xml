@@ -380,4 +380,10 @@
     <string name="spotify_import_default_name">Playlist Spotify</string>
     <string name="about_album">Tentang album</string>
     <string name="podcasts_my_shows">Acara Anda</string>
+    <string name="podcast_excerpt_search">Cari cuplikan</string>
+    <string name="podcast_excerpt_no_matches">Tidak ada cuplikan yang cocok</string>
+    <string name="podcast_excerpt_unavailable">Cuplikan ini tidak tersedia saat ini.</string>
+    <string name="podcast_excerpt_query">Cari di transkrip</string>
+    <string name="podcast_excerpt_no_transcript">Tidak ada transkrip berwaktu untuk episode ini.</string>
+    <string name="podcast_summary_regenerate">Buat lagi</string>
 </resources>

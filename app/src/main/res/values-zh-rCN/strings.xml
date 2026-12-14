@@ -380,4 +380,10 @@
     <string name="spotify_import_default_name">Spotify 播放列表</string>
     <string name="about_album">关于专辑</string>
     <string name="podcasts_my_shows">你的节目</string>
+    <string name="podcast_excerpt_search">查找片段</string>
+    <string name="podcast_excerpt_no_matches">未找到匹配的片段</string>
+    <string name="podcast_excerpt_unavailable">此片段目前不可用。</string>
+    <string name="podcast_excerpt_query">搜索文字稿</string>
+    <string name="podcast_excerpt_no_transcript">此单集没有带时间轴的文字稿。</string>
+    <string name="podcast_summary_regenerate">重新生成</string>
 </resources>

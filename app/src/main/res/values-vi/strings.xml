@@ -380,4 +380,10 @@
     <string name="spotify_import_default_name">Danh sách phát Spotify</string>
     <string name="about_album">Giới thiệu album</string>
     <string name="podcasts_my_shows">Chương trình của bạn</string>
+    <string name="podcast_excerpt_search">Tìm đoạn trích</string>
+    <string name="podcast_excerpt_no_matches">Không có đoạn trích phù hợp</string>
+    <string name="podcast_excerpt_unavailable">Đoạn trích này hiện không khả dụng.</string>
+    <string name="podcast_excerpt_query">Tìm trong bản chép lời</string>
+    <string name="podcast_excerpt_no_transcript">Không có bản chép lời theo thời gian cho tập này.</string>
+    <string name="podcast_summary_regenerate">Tạo lại</string>
 </resources>

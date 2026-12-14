@@ -869,7 +869,7 @@ class MusicModel @JvmOverloads constructor(
         return viewModelScope.async {
             podcastSummaryCache.getOrGenerate(track.id, languageTag, force) {
                 if (!force && key in failedPodcastSummaries) return@getOrGenerate null
-                if (android.util.Log.isLoggable("PulseSummary", android.util.Log.DEBUG)) {
+                if (BuildConfig.DEBUG) {
                     android.util.Log.d("PulseSummary", "Gemini summary requested")
                 }
                 val context = withTimeoutOrNull(15_000L) { youtube?.episodeContext(track.id) }

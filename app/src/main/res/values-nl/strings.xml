@@ -386,4 +386,10 @@
     <string name="spotify_import_default_name">Spotify-afspeellijst</string>
     <string name="about_album">Over het album</string>
     <string name="podcasts_my_shows">Jouw shows</string>
+    <string name="podcast_excerpt_search">Fragment zoeken</string>
+    <string name="podcast_excerpt_no_matches">Geen overeenkomende fragmenten</string>
+    <string name="podcast_excerpt_unavailable">Dit fragment is momenteel niet beschikbaar.</string>
+    <string name="podcast_excerpt_query">Zoeken in transcript</string>
+    <string name="podcast_excerpt_no_transcript">Geen gesynchroniseerd transcript voor deze aflevering.</string>
+    <string name="podcast_summary_regenerate">Opnieuw genereren</string>
 </resources>

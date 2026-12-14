@@ -386,4 +386,10 @@
     <string name="spotify_import_default_name">Spotify প্লেলিস্ট</string>
     <string name="about_album">অ্যালবাম সম্পর্কে</string>
     <string name="podcasts_my_shows">আপনার শোগুলো</string>
+    <string name="podcast_excerpt_search">অংশ খুঁজুন</string>
+    <string name="podcast_excerpt_no_matches">কোনো মিল পাওয়া যায়নি</string>
+    <string name="podcast_excerpt_unavailable">এই অংশটি এখন উপলব্ধ নয়।</string>
+    <string name="podcast_excerpt_query">ট্রান্সক্রিপ্টে খুঁজুন</string>
+    <string name="podcast_excerpt_no_transcript">এই পর্বের জন্য সময়যুক্ত ট্রান্সক্রিপ্ট নেই।</string>
+    <string name="podcast_summary_regenerate">আবার তৈরি করুন</string>
 </resources>

@@ -380,4 +380,10 @@
     <string name="spotify_import_default_name">Spotify のプレイリスト</string>
     <string name="about_album">アルバムについて</string>
     <string name="podcasts_my_shows">あなたの番組</string>
+    <string name="podcast_excerpt_search">該当箇所を探す</string>
+    <string name="podcast_excerpt_no_matches">一致する箇所がありません</string>
+    <string name="podcast_excerpt_unavailable">この箇所は現在再生できません。</string>
+    <string name="podcast_excerpt_query">文字起こしを検索</string>
+    <string name="podcast_excerpt_no_transcript">このエピソードにはタイムコード付き文字起こしがありません。</string>
+    <string name="podcast_summary_regenerate">もう一度生成</string>
 </resources>

@@ -380,4 +380,10 @@
     <string name="spotify_import_default_name">เพลย์ลิสต์ Spotify</string>
     <string name="about_album">เกี่ยวกับอัลบั้ม</string>
     <string name="podcasts_my_shows">รายการของคุณ</string>
+    <string name="podcast_excerpt_search">ค้นหาช่วงเนื้อหา</string>
+    <string name="podcast_excerpt_no_matches">ไม่พบช่วงเนื้อหาที่ตรงกัน</string>
+    <string name="podcast_excerpt_unavailable">ช่วงเนื้อหานี้ไม่พร้อมใช้งานในขณะนี้</string>
+    <string name="podcast_excerpt_query">ค้นหาในบทถอดเสียง</string>
+    <string name="podcast_excerpt_no_transcript">ไม่มีบทถอดเสียงแบบระบุเวลาสำหรับตอนนี้</string>
+    <string name="podcast_summary_regenerate">สร้างอีกครั้ง</string>
 </resources>

@@ -386,4 +386,10 @@
     <string name="spotify_import_default_name">Spotify-lejátszási lista</string>
     <string name="about_album">Az albumról</string>
     <string name="podcasts_my_shows">Műsoraid</string>
+    <string name="podcast_excerpt_search">Részlet keresése</string>
+    <string name="podcast_excerpt_no_matches">Nincs egyező részlet</string>
+    <string name="podcast_excerpt_unavailable">Ez a részlet most nem érhető el.</string>
+    <string name="podcast_excerpt_query">Keresés az átiratban</string>
+    <string name="podcast_excerpt_no_transcript">Ehhez az epizódhoz nincs időzített átirat.</string>
+    <string name="podcast_summary_regenerate">Újragenerálás</string>
 </resources>

@@ -563,7 +563,7 @@ internal fun EpisodeAiSummarySheet(
 
     LaunchedEffect(track.id, langTag, hasKey) {
         summary = model.podcastSummaryCache.read(track.id, langTag)
-        if (android.util.Log.isLoggable("PulseSummary", android.util.Log.DEBUG)) {
+        if (BuildConfig.DEBUG) {
             android.util.Log.d("PulseSummary", if (summary == null) "Summary cache miss" else "Summary cache hit")
         }
         reading = false

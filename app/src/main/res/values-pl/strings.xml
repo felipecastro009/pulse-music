@@ -398,4 +398,10 @@
     <string name="spotify_import_default_name">Playlista Spotify</string>
     <string name="about_album">O albumie</string>
     <string name="podcasts_my_shows">Twoje programy</string>
+    <string name="podcast_excerpt_search">Znajdź fragment</string>
+    <string name="podcast_excerpt_no_matches">Brak pasujących fragmentów</string>
+    <string name="podcast_excerpt_unavailable">Ten fragment jest teraz niedostępny.</string>
+    <string name="podcast_excerpt_query">Szukaj w transkrypcji</string>
+    <string name="podcast_excerpt_no_transcript">Brak zsynchronizowanej transkrypcji dla tego odcinka.</string>
+    <string name="podcast_summary_regenerate">Wygeneruj ponownie</string>
 </resources>

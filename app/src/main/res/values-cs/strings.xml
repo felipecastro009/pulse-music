@@ -398,4 +398,10 @@
     <string name="spotify_import_default_name">Playlist ze Spotify</string>
     <string name="about_album">O albu</string>
     <string name="podcasts_my_shows">Vaše pořady</string>
+    <string name="podcast_excerpt_search">Najít pasáž</string>
+    <string name="podcast_excerpt_no_matches">Žádné odpovídající pasáže</string>
+    <string name="podcast_excerpt_unavailable">Tato pasáž teď není k dispozici.</string>
+    <string name="podcast_excerpt_query">Hledat v přepisu</string>
+    <string name="podcast_excerpt_no_transcript">Pro tuto epizodu není časovaný přepis.</string>
+    <string name="podcast_summary_regenerate">Vygenerovat znovu</string>
 </resources>

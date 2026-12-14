@@ -386,4 +386,10 @@
     <string name="spotify_import_default_name">Playlist sa Spotify</string>
     <string name="about_album">Tungkol sa album</string>
     <string name="podcasts_my_shows">Mga palabas mo</string>
+    <string name="podcast_excerpt_search">Maghanap ng bahagi</string>
+    <string name="podcast_excerpt_no_matches">Walang tugmang bahagi</string>
+    <string name="podcast_excerpt_unavailable">Hindi available ang bahaging ito sa ngayon.</string>
+    <string name="podcast_excerpt_query">Maghanap sa transcript</string>
+    <string name="podcast_excerpt_no_transcript">Walang naka-time na transcript para sa episode na ito.</string>
+    <string name="podcast_summary_regenerate">Bumuo muli</string>
 </resources>

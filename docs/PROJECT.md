@@ -29,7 +29,7 @@ Felipe quer uma experiência premium, com "acabamento próximo a aplicativos de 
 ### Problemas abertos
 
 - O build release tem `YTM_PILOT` e `REAL_PLAYBACK` ligados e assinatura debug. Decisão adiada por Felipe.
-- Lint com 9 erros pré-existentes (ver `AGENTS.md`).
+- Lint zerado (`./gradlew :app:lintDebug` passa com 0 erros).
 - Áudio anônimo fica em cerca de 130 kbps; formatos de 258 e 269 kbps do Premium exigem assinatura ou token, o que é contorno e fica fora do escopo (DEC-RAES-033).
 
 ## Preferências de Felipe
@@ -101,7 +101,7 @@ Esta seção é o roteiro completo para qualquer agente continuar.
   - Conflito 1 resolvido (atualizado): player e mini player acompanham o tema do app sempre derivados da capa — paleta clara derivada da capa no modo claro, paleta escura derivada da capa no modo escuro (mantendo a preferência de 04/12 sem transição claro → escuro).
   - Conflito 2 resolvido: trocar os chips genéricos de humor do `M-Buscar.html` por categorias/descobertas reais vindas do catálogo do YouTube Music.
   - Paleta dinâmica preservada: acento e fundo do player vêm sempre da paleta da arte da faixa (fallback grafite neutro `NeutralDark`).
-- **Progresso:** Telas 1 a 8 do redesign Mistura, ajustes 9.1–9.3 nas telas de detalhe, correção do padding inferior com mini player recolhido, pendências técnicas (`onPlayWhenReadyChanged` + limpeza de logs de debug `gl`/`googlevideo`) e refatoração de conteúdo da tela de Podcasts concluídos. Restam apenas: zerar os 9 erros pré-existentes de `lintDebug` e preparar o build release da `v1.0.0-beta.6` (sem push).
+- **Progresso:** Telas 1 a 8 do redesign Mistura, ajustes 9.1–9.3 nas telas de detalhe, correção do padding inferior com mini player recolhido, pendências técnicas (`onPlayWhenReadyChanged` + limpeza de logs de debug `gl`/`googlevideo`), refatoração de conteúdo da tela de Podcasts e limpeza dos 9 erros pré-existentes de `lintDebug` concluídos. Resta preparar o build release da `v1.0.0-beta.6` (sem push).
 
 ### Mockups (`docs/design/mistura/`)
 

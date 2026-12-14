@@ -386,4 +386,10 @@
     <string name="spotify_import_default_name">Spotify-spellista</string>
     <string name="about_album">Om albumet</string>
     <string name="podcasts_my_shows">Dina program</string>
+    <string name="podcast_excerpt_search">Hitta ett avsnitt</string>
+    <string name="podcast_excerpt_no_matches">Inga matchande avsnitt</string>
+    <string name="podcast_excerpt_unavailable">Det här avsnittet är inte tillgängligt just nu.</string>
+    <string name="podcast_excerpt_query">Sök i transkriptet</string>
+    <string name="podcast_excerpt_no_transcript">Inget tidssynkat transkript för det här avsnittet.</string>
+    <string name="podcast_summary_regenerate">Generera igen</string>
 </resources>

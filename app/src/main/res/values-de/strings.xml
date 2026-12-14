@@ -386,4 +386,10 @@
     <string name="spotify_import_default_name">Spotify-Playlist</string>
     <string name="about_album">Über das Album</string>
     <string name="podcasts_my_shows">Deine Shows</string>
+    <string name="podcast_excerpt_search">Stelle finden</string>
+    <string name="podcast_excerpt_no_matches">Keine passenden Stellen</string>
+    <string name="podcast_excerpt_unavailable">Diese Stelle ist gerade nicht verfügbar.</string>
+    <string name="podcast_excerpt_query">Im Transkript suchen</string>
+    <string name="podcast_excerpt_no_transcript">Für diese Folge gibt es kein zeitgesteuertes Transkript.</string>
+    <string name="podcast_summary_regenerate">Erneut erstellen</string>
 </resources>

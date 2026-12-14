@@ -27,4 +27,4 @@ Pulse Music é um player nativo (Kotlin, Jetpack Compose, Media3) para YouTube M
 
 - Build e testes: `RESONANCE_REAL_PLAYBACK=1 RESONANCE_YTM_PILOT=1 ./gradlew :app:assembleDebug testDebugUnitTest`
 - Lint: `./gradlew :app:lintDebug`
-- Linha de base do lint: 9 erros pré-existentes (6 MissingTranslation `podcast_*`, 2 LogTagMismatch, 1 MissingIntentFilterForMediaSearch). Qualquer erro novo é regressão.
+- Linha de base do lint: 0 erros (`./gradlew :app:lintDebug` passa limpo). Qualquer erro novo é regressão.
