@@ -50,6 +50,7 @@ internal class Media3Transport(context: Context) : AudioTransport {
     private var currentEqPreset: EqualizerPreset = EqualizerPreset.Off
     private var currentNormalize: Boolean = false
     private var lastLoadedOffline: Boolean = false
+    private var expectedPlayWhenReady: Boolean = false
 
     private val listener = object : Player.Listener {
         override fun onPlaybackStateChanged(state: Int) {
@@ -61,11 +62,12 @@ internal class Media3Transport(context: Context) : AudioTransport {
             }
         }
 
-        override fun onIsPlayingChanged(isPlaying: Boolean) {
+        override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+            if (playWhenReady == expectedPlayWhenReady) return
+            expectedPlayWhenReady = playWhenReady
             val state = player.playbackState
             if (state == Player.STATE_IDLE || state == Player.STATE_ENDED) return
-            if (!isPlaying && player.playWhenReady && state == Player.STATE_BUFFERING) return
-            onPlayingChanged(isPlaying)
+            onPlayingChanged(playWhenReady)
         }
 
         override fun onTracksChanged(tracks: androidx.media3.common.Tracks) {
@@ -242,11 +244,15 @@ internal class Media3Transport(context: Context) : AudioTransport {
     }
 
     override fun play() {
+        expectedPlayWhenReady = true
         ensureServiceBound()
         player.play()
     }
 
-    override fun pause() = player.pause()
+    override fun pause() {
+        expectedPlayWhenReady = false
+        player.pause()
+    }
     override fun seekTo(ms: Long) {
         pendingSeekMs = ms.coerceAtLeast(0L)
         player.seekTo(ms)
