@@ -141,7 +141,7 @@ internal fun TrackLabel(
 ) {
     val effectiveLines = if (LocalDensity.current.fontScale >= 1.3f) maxOf(titleLines, 2) else titleLines
     Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        TrackText(track.title, MaterialTheme.typography.titleMedium.copy(fontSize = 16.sp),
+        TrackText(track.title, MaterialTheme.typography.titleMedium.copy(fontSize = 17.sp, fontWeight = FontWeight.Medium),
             if (active) colors.accent else colors.ink, effectiveLines)
         val artist = displayArtist(track)
         val subtitle = when {
@@ -149,7 +149,7 @@ internal fun TrackLabel(
             showDuration && track.seconds > 0 -> "$artist · ${track.durationLabel}"
             else -> artist
         }
-        TrackText(subtitle, MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp), colors.trackSecondary)
+        TrackText(subtitle, MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp), colors.trackSecondary)
     }
 }
 
