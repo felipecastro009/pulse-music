@@ -558,7 +558,11 @@ class MusicModel @JvmOverloads constructor(
             }
         }
         if (realPlayback) viewModelScope.launch {
-            engine.keepAutoplayFilled(offlineOnlyMode) { trackId ->
+            engine.keepAutoplayFilled(
+                offlineOnly = offlineOnlyMode,
+                dislikedIds = { dislikedTrackIds.value },
+                earlySkippedIds = { sessionEarlySkippedIds.value }
+            ) { trackId ->
                 ytm?.recommendations(trackId).orEmpty()
             }
         }

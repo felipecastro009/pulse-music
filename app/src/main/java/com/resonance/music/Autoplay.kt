@@ -22,6 +22,8 @@ private fun Playback.autoplaySeed(offlineOnly: Boolean): Pair<String, String>? {
 
 internal suspend fun PlaybackController.keepAutoplayFilled(
     offlineOnly: StateFlow<Boolean>,
+    dislikedIds: () -> Set<String> = { emptySet() },
+    earlySkippedIds: () -> Set<String> = { emptySet() },
     recommendations: suspend (String) -> List<Track>
 ) {
     combine(playback, offlineOnly) { state, offline -> state.autoplaySeed(offline) }
@@ -33,7 +35,14 @@ internal suspend fun PlaybackController.keepAutoplayFilled(
                 val recommendationsForSeed = withTimeoutOrNull(8_000) { recommendations(seed.second) }.orEmpty()
                 val current = playback.value
                 if (current.autoplaySeed(offlineOnly.value) != seed) return@collectLatest
-                val additions = recommendationsForSeed.uniqueSuggestions(existing = current.queue, limit = SIMILAR_BATCH)
+                val additions = DiversityEngine.selectBatch(
+                    candidates = recommendationsForSeed,
+                    existingQueue = current.queue,
+                    seedTrack = current.track,
+                    dislikedIds = dislikedIds(),
+                    earlySkippedIds = earlySkippedIds(),
+                    limit = SIMILAR_BATCH
+                )
                 if (additions.isNotEmpty()) {
                     additions.forEach(::enqueue)
                     return@collectLatest
