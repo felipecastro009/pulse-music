@@ -262,6 +262,7 @@ internal fun PodcastsScreen(model: MusicModel, playback: Playback, open: (String
             .distinctBy(Track::id)
             .take(NEW_EPISODES_LIMIT)
     }
+    val pagerState = rememberPagerState { inProgress.size }
 
     PullToRefreshBox(
         isRefreshing = refreshing,
@@ -347,26 +348,91 @@ internal fun PodcastsScreen(model: MusicModel, playback: Playback, open: (String
                     }
                 }
             } else {
-                // 01 · Continuar ouvindo (clean row with 4dp progress bar and 48dp resume button; AI summary lives in episode/player).
-                val resumeItem = inProgress.firstOrNull()
-                if (resumeItem != null) {
+                // 01 · Continuar ouvindo (featured tonal resume block derived from episode artwork; AI summary lives in episode/player).
+                if (inProgress.isNotEmpty()) {
                     val idx = nextPodIndex()
                     item("podcasts-continue-title") {
-                        MisturaSectionTitle(idx, stringResource(R.string.podcasts_continue), accent)
+                        Row(
+                            Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 8.dp),
+                            verticalAlignment = Alignment.Bottom,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.Bottom,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text(
+                                    idx,
+                                    color = accent,
+                                    style = MaterialTheme.typography.labelLarge.copy(
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontFeatureSettings = "tnum"
+                                    ),
+                                    modifier = Modifier.padding(bottom = 2.dp)
+                                )
+                                Text(
+                                    stringResource(R.string.podcasts_continue),
+                                    color = Neutral.ink,
+                                    style = MaterialTheme.typography.titleLarge.copy(
+                                        fontSize = 22.sp,
+                                        lineHeight = 26.sp,
+                                        fontWeight = FontWeight.SemiBold
+                                    ),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            if (inProgress.size > 1) {
+                                Text(
+                                    "${pagerState.currentPage.coerceIn(0, inProgress.lastIndex) + 1} / ${inProgress.size}",
+                                    color = NeutralMuted,
+                                    style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                                    modifier = Modifier.padding(bottom = 3.dp)
+                                )
+                            }
+                        }
                     }
                     item("podcasts-continue-row") {
-                        val track = remember(resumeItem) { resumeItem.toTrack() }
-                        val isActive = activeTrackId == resumeItem.trackId
-                        MisturaContinuePodcastRow(
-                            item = resumeItem,
-                            isPlaying = isActive && playback.playing,
-                            accent = accent,
-                            onToggle = {
-                                haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                                if (isActive) model.toggle()
-                                else model.playPodcastEpisode(listOf(track), track)
+                        if (inProgress.size == 1) {
+                            val resumeItem = inProgress.first()
+                            val track = remember(resumeItem) { resumeItem.toTrack() }
+                            val isActive = activeTrackId == resumeItem.trackId
+                            Box(Modifier.padding(horizontal = 24.dp, vertical = 4.dp)) {
+                                MisturaContinuePodcastRow(
+                                    item = resumeItem,
+                                    isPlaying = isActive && playback.playing,
+                                    fallbackAccent = accent,
+                                    onToggle = {
+                                        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                                        if (isActive) model.toggle()
+                                        else model.playPodcastEpisode(listOf(track), track)
+                                    }
+                                )
                             }
-                        )
+                        } else {
+                            HorizontalPager(
+                                state = pagerState,
+                                contentPadding = PaddingValues(horizontal = 24.dp),
+                                pageSpacing = 12.dp,
+                                key = { inProgress.getOrNull(it)?.trackId ?: it }
+                            ) { page ->
+                                val resumeItem = inProgress.getOrNull(page) ?: return@HorizontalPager
+                                val track = remember(resumeItem) { resumeItem.toTrack() }
+                                val isActive = activeTrackId == resumeItem.trackId
+                                MisturaContinuePodcastRow(
+                                    item = resumeItem,
+                                    isPlaying = isActive && playback.playing,
+                                    fallbackAccent = accent,
+                                    onToggle = {
+                                        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                                        if (isActive) model.toggle()
+                                        else model.playPodcastEpisode(listOf(track), track)
+                                    }
+                                )
+                            }
+                        }
                     }
                 }
 
@@ -469,67 +535,79 @@ internal fun MisturaSectionTitle(index: String, title: String, accent: Color = L
 private fun MisturaContinuePodcastRow(
     item: PodcastProgress,
     isPlaying: Boolean,
-    accent: Color,
+    fallbackAccent: Color,
     onToggle: () -> Unit
 ) {
     val interaction = remember { MutableInteractionSource() }
+    val track = remember(item) { item.toTrack() }
+    val epTones = tones(track.record.takeIf { it.artworkUrl != null }, Neutral)
+    val epAccent = if (epTones == Neutral) fallbackAccent else epTones.accent
+    val surfaceBg = lerp(Neutral.container, epAccent, .11f)
     val remainingSec = ((1f - item.fraction) * item.durationSeconds).toInt().coerceAtLeast(0)
     val remainingLabel = if (remainingSec >= 60) "${remainingSec / 60} min" else if (remainingSec > 0) "${remainingSec}s" else ""
     val subtitle = listOf(item.showName.ifBlank { item.creator }, remainingLabel).filter(String::isNotBlank).joinToString(" · ")
+    val shape = RoundedCornerShape(22.dp)
     Row(
         Modifier.fillMaxWidth()
+            .clip(shape)
+            .background(surfaceBg)
+            .tactilePress(interaction, .98f)
             .clickable(interactionSource = interaction, indication = ripple(), role = Role.Button, onClick = onToggle)
-            .padding(horizontal = 24.dp, vertical = 8.dp),
+            .padding(14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        PlaybackArtwork(ArtKey.Focus, Modifier.size(56.dp), 12.dp, FloatingTokens.missingArtwork, item.artworkUrl)
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        PlaybackArtwork(ArtKey.Focus, Modifier.size(72.dp), 14.dp, FloatingTokens.missingArtwork, item.artworkUrl)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
                 item.title,
                 color = Neutral.ink,
-                style = MaterialTheme.typography.titleMedium.copy(fontSize = 16.sp, fontWeight = FontWeight.Medium),
-                maxLines = 1,
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontSize = 17.sp,
+                    lineHeight = 21.sp,
+                    fontWeight = FontWeight.SemiBold
+                ),
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
             if (subtitle.isNotBlank()) {
                 Text(
                     subtitle,
                     color = NeutralMuted,
-                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
+                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp, fontFeatureSettings = "tnum"),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
             }
             Box(
-                Modifier.padding(top = 3.dp)
+                Modifier.padding(top = 4.dp)
                     .fillMaxWidth()
-                    .height(4.dp)
-                    .clip(RoundedCornerShape(2.dp))
+                    .height(5.dp)
+                    .clip(RoundedCornerShape(3.dp))
                     .background(Neutral.ink.copy(alpha = .14f))
             ) {
                 Box(
                     Modifier.fillMaxHeight()
                         .fillMaxWidth(item.fraction.coerceIn(0.03f, 1f))
-                        .clip(RoundedCornerShape(2.dp))
-                        .background(accent)
+                        .clip(RoundedCornerShape(3.dp))
+                        .background(epAccent)
                 )
             }
         }
         val playInteraction = remember { MutableInteractionSource() }
         Box(
-            Modifier.size(48.dp)
+            Modifier.size(52.dp)
                 .tactilePress(playInteraction, .92f)
                 .clip(CircleShape)
-                .background(accent)
+                .background(epAccent)
                 .clickable(interactionSource = playInteraction, indication = ripple(), role = Role.Button, onClick = onToggle),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
                 stringResource(if (isPlaying) R.string.pause else R.string.play),
-                Modifier.size(22.dp),
-                tint = readableOn(accent)
+                Modifier.size(24.dp),
+                tint = readableOn(epAccent)
             )
         }
     }

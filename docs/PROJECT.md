@@ -146,7 +146,7 @@ Uma tela por commit, com este documento atualizado no mesmo commit. Localizar os
 3. [Aprovado em 2026-12-13] Letra em tela cheia no novo estilo (`a656b21`).
 4. [Aprovado em 2026-12-13] Fila em tela cheia no novo estilo (`91146b9`) + remoção do modo vídeo do player e barra com onda unificada (`2a9c396`).
 5. [Aprovado em 2026-12-13] Biblioteca (`79ae38d`).
-6. [Feito — aguardando validação no aparelho] Podcasts (`M-Podcasts.html`) -> cabeçalho 34 sp SemiBold + busca em pílula de 52 dp; "01 Continuar ouvindo" em linha única limpa com barra de 4 dp e botão circular Retomar de 48 dp (resumo com IA removido da vitrine e mantido na tela do episódio/player); "02 Programas em destaque" em grade de 3 colunas (capas quadradas raio 16 dp + nome); "03 Novos episódios" em linhas sem cards (56 dp raio 12 dp). Verificado `assembleDebug`, `testDebugUnitTest`, `lintDebug` (9 erros pré-existentes) e instalado no OPPO.
+6. [Feito — aguardando validação no aparelho] Podcasts (`M-Podcasts.html`) -> cabeçalho 34 sp SemiBold + busca em pílula de 52 dp; "01 Continuar ouvindo" destacado em bloco tonal derivado da capa do episódio (capa 72 dp raio 14 dp, título 17 sp SemiBold em até 2 linhas, barra de 5 dp, botão circular Retomar de 52 dp e `HorizontalPager` quando houver múltiplos episódios; resumo com IA mantido no episódio/player); "02 Programas em destaque" em grade de 3 colunas (capas quadradas raio 16 dp + nome); "03 Novos episódios" em linhas sem cards (56 dp raio 12 dp). Verificado `assembleDebug`, `testDebugUnitTest`, `lintDebug` (9 erros pré-existentes) e instalado no OPPO.
 7. Buscar -> verificar: sem recentes, resultados.
 8. Início -> verificar: carga, erro e offline.
 
