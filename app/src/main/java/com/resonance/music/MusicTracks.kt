@@ -10,7 +10,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.toggleable
@@ -37,6 +36,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
@@ -57,18 +57,11 @@ private fun TrackSurface(
     onClick: () -> Unit, selection: Boolean? = null, divide: Boolean = true,
     body: @Composable RowScope.() -> Unit
 ) {
-    val isTonalDetail = colors.surface != Neutral.surface
-    val cardRestFill = if (isTonalDetail) {
-        if (readableOn(colors.surface) == Color.White) lerp(colors.surface, Color.Black, .24f)
-        else lerp(colors.container, Color.White, .38f)
-    } else {
-        Color.Transparent
-    }
     val fill by animateColorAsState(
         when {
             selection == true -> colors.selected
             active -> colors.highlight
-            else -> cardRestFill
+            else -> Color.Transparent
         },
         MotionSystem.tweenSpec(MotionSystem.state), label = "superfície da faixa"
     )
@@ -78,23 +71,19 @@ private fun TrackSurface(
     val unavailable = stringResource(R.string.state_unavailable)
     val playingState = stringResource(R.string.state_playing)
     val pausedState = stringResource(R.string.state_paused)
-    Column(Modifier.fillMaxWidth().padding(horizontal = if (isTonalDetail) 16.dp else 12.dp)) {
-        val cardBorder = if (isTonalDetail) {
-            Modifier.border(0.75.dp, colors.ink.copy(alpha = if (active) .20f else .08f), TrackShape)
-        } else Modifier
+    Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
         Row(
             Modifier.fillMaxWidth().heightIn(min = height).clip(TrackShape).background(fill)
-                .then(cardBorder)
                 .then(interaction).semantics {
                     if (!track.available) stateDescription = unavailable
                     else if (active) stateDescription = if (playing) playingState else pausedState
-                }.padding(horizontal = if (isTonalDetail) 10.dp else 4.dp, vertical = 4.dp),
+                }.padding(horizontal = 6.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             content = body
         )
-        if (divide && !isTonalDetail) HorizontalDivider(
+        if (divide) HorizontalDivider(
             Modifier.padding(horizontal = 8.dp), thickness = Dp.Hairline,
-            color = if (active || selection == true) Color.Transparent else colors.ink.copy(alpha = .16f)
+            color = if (active || selection == true) Color.Transparent else colors.ink.copy(alpha = .11f)
         )
     }
 }
@@ -152,7 +141,7 @@ internal fun TrackLabel(
 ) {
     val effectiveLines = if (LocalDensity.current.fontScale >= 1.3f) maxOf(titleLines, 2) else titleLines
     Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        TrackText(track.title, MaterialTheme.typography.titleMedium.copy(fontSize = 16.sp),
+        TrackText(track.title, MaterialTheme.typography.titleMedium.copy(fontSize = 17.sp, fontWeight = FontWeight.Medium),
             if (active) colors.accent else colors.ink, effectiveLines)
         val artist = displayArtist(track)
         val subtitle = when {
@@ -160,7 +149,7 @@ internal fun TrackLabel(
             showDuration && track.seconds > 0 -> "$artist · ${track.durationLabel}"
             else -> artist
         }
-        TrackText(subtitle, MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp), colors.trackSecondary)
+        TrackText(subtitle, MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp), colors.trackSecondary)
     }
 }
 
@@ -212,6 +201,8 @@ internal fun DownloadProgressGlyph(
     label: String,
     modifier: Modifier = Modifier.size(48.dp),
     ringSize: Dp = 24.dp,
+    idleTint: Color = colors.trackSecondary,
+    paused: Boolean = false,
     onClick: () -> Unit
 ) {
     val isDownloading = progress != null
@@ -225,7 +216,7 @@ internal fun DownloadProgressGlyph(
         downloaded -> 2
         else -> 0
     }
-    IconButton(onClick = onClick, enabled = !isDownloading, modifier = modifier) {
+    IconButton(onClick = onClick, modifier = modifier) {
         AnimatedContent(
             targetState = stateKey,
             transitionSpec = {
@@ -241,27 +232,27 @@ internal fun DownloadProgressGlyph(
                         CircularProgressIndicator(
                             progress = { smoothProgress },
                             modifier = Modifier.size(ringSize),
-                            color = colors.accent,
+                            color = if (paused) colors.accent.copy(alpha = .55f) else colors.accent,
                             trackColor = colors.ink.copy(alpha = .16f),
                             strokeWidth = 2.4.dp
                         )
                     } else {
                         CircularProgressIndicator(
                             modifier = Modifier.size(ringSize),
-                            color = colors.accent,
+                            color = if (paused) colors.accent.copy(alpha = .55f) else colors.accent,
                             trackColor = colors.ink.copy(alpha = .16f),
                             strokeWidth = 2.4.dp
                         )
                     }
                     Icon(
-                        Icons.Default.FileDownload,
+                        StrokeIcons.Download,
                         label,
                         Modifier.size(ringSize * 0.52f),
                         colors.accent
                     )
                 }
-                2 -> Icon(Icons.Default.DownloadDone, label, Modifier.size(21.dp), colors.accent)
-                else -> Icon(Icons.Default.FileDownload, label, Modifier.size(21.dp), colors.trackSecondary)
+                2 -> Icon(StrokeIcons.DownloadDone, label, Modifier.size(24.dp), colors.accent)
+                else -> Icon(StrokeIcons.Download, label, Modifier.size(24.dp), idleTint)
             }
         }
     }
@@ -275,7 +266,10 @@ private fun TrackDownloadBadge(downloaded: Boolean, colors: Tones, downloadProgr
             animationSpec = tween(MotionSystem.feedback),
             label = "row-download-progress"
         )
-        Box(Modifier.padding(end = 6.dp).size(20.dp), contentAlignment = Alignment.Center) {
+        val percent = percentLabel(downloadProgress, LocalConfiguration.current.locales[0])
+        val progressDescription = stringResource(R.string.offline_download_progress, percent)
+        Box(Modifier.padding(end = 6.dp).size(20.dp).clearAndSetSemantics { contentDescription = progressDescription },
+            contentAlignment = Alignment.Center) {
             if (smooth > 0.02f) {
                 CircularProgressIndicator(
                     progress = { smooth },
@@ -304,6 +298,7 @@ private fun TrackDownloadBadge(downloaded: Boolean, colors: Tones, downloadProgr
 
 @Composable
 private fun TrackDuration(duration: String, colors: Tones) {
+    if (duration.isBlank()) return
     Text(duration, Modifier.padding(start = 2.dp).widthIn(min = 34.dp),
         color = colors.trackSecondary, style = MaterialTheme.typography.bodySmall.copy(
             fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
@@ -323,13 +318,7 @@ internal fun AlbumTrackItem(
         TrackIndex(position, true, active, playing, colors, selection)
         TrackLabel(track, colors, Modifier.weight(1f).padding(start = 6.dp), active, showDuration = true)
         if (selection == null) {
-            if (track.available) DownloadProgressGlyph(
-                downloaded = downloaded,
-                progress = downloadProgress,
-                colors = colors,
-                label = stringResource(if (downloaded) R.string.remove_simulated_download_of else R.string.simulate_download_of, track.title),
-                onClick = onDownload
-            ) else Spacer(Modifier.width(48.dp))
+            if (track.available) TrackDownloadBadge(downloaded, colors, downloadProgress)
             TrackFavorite(track, saved, colors, onFavorite)
             menu()
         }
@@ -340,6 +329,7 @@ internal fun AlbumTrackItem(
 internal fun PlaylistTrackItem(
     track: Track, position: Int, active: Boolean, playing: Boolean, downloaded: Boolean,
     selection: Boolean?, colors: Tones, onClick: () -> Unit, downloadProgress: Float? = null,
+    handle: (@Composable () -> Unit)? = null,
     menu: @Composable () -> Unit
 ) {
     TrackSurface(track, colors, active, playing, 70.dp, onClick, selection) {
@@ -348,7 +338,10 @@ internal fun PlaylistTrackItem(
         TrackLabel(track, colors, Modifier.weight(1f).padding(horizontal = 9.dp), active)
         TrackDownloadBadge(downloaded, colors, downloadProgress)
         TrackDuration(track.durationLabel.takeIf { track.seconds > 0 }.orEmpty(), colors)
-        if (selection == null) menu()
+        if (selection == null) {
+            menu()
+            handle?.invoke()
+        }
     }
 }
 
@@ -377,4 +370,14 @@ internal fun QueueTrackItem(
         TrackLabel(track, colors, Modifier.weight(1f).padding(start = 10.dp), active, showDuration = true)
         trailing()
     }
+}
+
+/**
+ * Returns the id of the entry that should render as active. Prefers the exact queue entry, then falls back to the
+ * first entry with the same track id (the queue may have been built from another surface). Null before playback starts.
+ */
+internal fun activeEntryId(entries: List<TrackEntry>, playback: Playback): String? {
+    if (!playback.hasStarted) return null
+    return entries.firstOrNull { it.id == playback.entryId }?.id
+        ?: entries.firstOrNull { it.track.id == playback.track.id }?.id
 }

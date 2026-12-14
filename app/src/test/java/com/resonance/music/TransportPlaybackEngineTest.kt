@@ -2,6 +2,11 @@ package com.resonance.music
 
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -10,6 +15,7 @@ class TransportPlaybackEngineTest {
     private class FakeTransport : AudioTransport {
         override var onEnded: () -> Unit = {}
         override var onFailed: () -> Unit = {}
+        override var onPlayingChanged: (Boolean) -> Unit = {}
         override var positionMs = 0L
         override var durationMs = 10_000L
         var playing = false
@@ -50,6 +56,19 @@ class TransportPlaybackEngineTest {
         assertEquals(0f, engine.progress.value, .001f)
     }
 
+    @Test fun externalPauseAndResumeSyncPlaybackPhase() {
+        engine.playEntries(tracks.mapIndexed { index, track -> TrackEntry("e$index", track) })
+        assertEquals(PlaybackPhase.Playing, engine.playback.value.phase)
+
+        transport.playing = false
+        transport.onPlayingChanged(false)
+        assertEquals(PlaybackPhase.Paused, engine.playback.value.phase)
+
+        transport.playing = true
+        transport.onPlayingChanged(true)
+        assertEquals(PlaybackPhase.Playing, engine.playback.value.phase)
+    }
+
     @Test fun endOfLastTrackEndsAndToggleRestarts() {
         engine.playEntries(listOf(TrackEntry("only", tracks[0])))
         transport.finish()
@@ -71,6 +90,56 @@ class TransportPlaybackEngineTest {
         assertEquals(2, transport.loads.size)
     }
 
+    @Test fun autoplayRetriesAnEmptyQueueAndPlaysTheRecommendationOnCompletion() = runBlocking {
+        val seed = tracks[0].copy(id = YTM_PREFIX + "seed")
+        val suggestion = tracks[1].copy(id = YTM_PREFIX + "suggestion")
+        val duplicateSeed = seed.copy(id = YTM_PREFIX + "other-upload")
+        var seedRequests = 0
+        val autoplay = launch {
+            engine.keepAutoplayFilled(MutableStateFlow(false)) { trackId ->
+                if (trackId != seed.id) emptyList()
+                else if (++seedRequests == 1) listOf(duplicateSeed)
+                else listOf(suggestion, suggestion)
+            }
+        }
+        try {
+            engine.play(listOf(seed))
+            val filled = withTimeout(5_000) { engine.playback.first { it.queue.size > 1 } }
+            assertEquals(2, seedRequests)
+            assertEquals(listOf(seed, suggestion), filled.queue)
+            assertEquals(seed, filled.track)
+
+            transport.finish()
+            assertEquals(suggestion, engine.playback.value.track)
+            assertEquals("file:/audio/${suggestion.id}", transport.loads.last())
+            assertTrue(transport.playing)
+        } finally {
+            autoplay.cancel()
+        }
+    }
+
+    @Test fun radioSuggestionsKeepDifferentVersionsAndExistingManualEntries() {
+        val studio = tracks[0].copy(title = "Canção", seconds = 240)
+        val duplicate = studio.copy(id = "duplicate", title = "Cancao (From Somewhere)", seconds = 280)
+        val live = studio.copy(id = "live", title = "Canção - Ao Vivo", record = studio.record.copy(name = "Ao Vivo"), artists = listOf("FHOP Music", "Caio Freitas"))
+        val duplicateLive = live.copy(id = "live-upload", title = "Canção (Ao Vivo)", seconds = 400, artists = listOf("Caio Freitas e FHOP Music"))
+        val acoustic = studio.copy(id = "acoustic", title = "Canção (Acústico)")
+        val manual = listOf(studio, duplicate)
+        engine.play(manual)
+        val additions = listOf(studio, duplicate, live, duplicateLive, acoustic)
+            .uniqueSuggestions(existing = engine.playback.value.queue)
+        additions.forEach(engine::enqueue)
+        assertEquals(listOf(live, acoustic), additions)
+        assertEquals(manual + listOf(live, acoustic), engine.playback.value.queue)
+    }
+
+    @Test fun radioSuggestionsIgnoreARepeatedArtistCreditInAnUploadTitle() {
+        val studio = tracks[0].copy(title = "Maravilhado", artists = listOf("Nívea Soares"))
+        val live = studio.copy(id = "live", title = "Maravilhado (Ao Vivo)", seconds = 455)
+        val alternateUpload = live.copy(id = "upload", title = "MARAVILHADO - NÍVEA SOARES | AO VIVO", seconds = 458)
+        assertEquals(listOf(studio, live), listOf(studio, live, alternateUpload).uniqueSuggestions())
+    }
+
     @Test fun newQueueWithRepeatedEntryIdLoadsTheNewTrack() {
         engine.play(listOf(tracks[0]))
         engine.play(listOf(tracks[1]))
@@ -84,5 +153,22 @@ class TransportPlaybackEngineTest {
         silent.playEntries(listOf(TrackEntry("only", tracks[0])))
         assertEquals(PlaybackPhase.Failed, silent.playback.value.phase)
         assertEquals(false, transport.playing)
+    }
+
+    @Test fun restorePausedRestoresStateAndLoadsOnToggle() {
+        val scope = CoroutineScope(Dispatchers.Unconfined)
+        val engine = TransportPlaybackEngine(scope, SimulatedPlaybackEngine(scope, Catalog, { 0L }, { false }, startEmpty = true), transport) {
+            "file:/audio/${it.id}"
+        }
+        engine.restorePaused(listOf(tracks[0], tracks[1]), index = 1, fraction = 0.5f)
+        assertEquals(PlaybackPhase.Paused, engine.playback.value.phase)
+        assertEquals(tracks[1].id, engine.playback.value.track.id)
+        assertEquals(0.5f, engine.progress.value, 0.01f)
+        assertEquals(0, transport.loads.size)
+
+        engine.toggle()
+        assertEquals(PlaybackPhase.Playing, engine.playback.value.phase)
+        assertEquals(1, transport.loads.size)
+        assertEquals("file:/audio/${tracks[1].id}", transport.loads.single())
     }
 }

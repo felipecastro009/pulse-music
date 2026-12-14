@@ -5,7 +5,7 @@
 //   app/src/main/java/com/prism/music/data/innertube/InnerTube.kt (WEB_REMIX client, visitor/version bootstrap)
 //   app/src/main/java/com/prism/music/data/innertube/Parser.kt (responsive, twoRow, panelVideo, shelves)
 //   app/src/main/java/com/prism/music/data/innertube/YouTubeMusic.kt (search, artist, album, playlist, next)
-// Adapted for Resonance: debug pilot behind BuildConfig.YTM_PILOT; anonymous by default, optional session cookie.
+// Adapted for Resonance: pilot gated by BuildConfig.YTM_PILOT (currently enabled in release too; pending decision); anonymous by default, optional session cookie.
 package com.resonance.music
 
 import kotlinx.coroutines.Dispatchers
@@ -54,8 +54,24 @@ data class RemoteHomeShelf(
     val title: String,
     val strapline: String? = null,
     val items: List<RemoteHomeItem>,
-    val isSongRows: Boolean = false
+    val isSongRows: Boolean = false,
+    /** Language-independent id of the shelf's "more" destination (e.g. `FEmusic_new_releases_albums`), when the renderer exposes one. */
+    val browseId: String? = null
 )
+
+/** Browse ids YouTube Music uses for the home sections [findHomeShelf] recognises without title keywords. */
+object HomeShelfIds {
+    val releases = setOf("FEmusic_new_releases_albums", "FEmusic_new_releases")
+    val videos = setOf("FEmusic_new_releases_videos")
+}
+
+/** First shelf whose [RemoteHomeShelf.browseId] is in [browseIds], else the first whose title contains a keyword. */
+fun findHomeShelf(shelves: List<RemoteHomeShelf>, browseIds: Set<String>, keywords: List<String>): RemoteHomeShelf? =
+    shelves.firstOrNull { it.browseId != null && it.browseId in browseIds }
+        ?: shelves.firstOrNull { shelf ->
+            val lower = shelf.title.trim().lowercase()
+            keywords.any { it in lower }
+        }
 
 data class RemoteHomeFeed(
     val chips: List<RemoteHomeChip> = emptyList(),
@@ -362,6 +378,19 @@ internal object InnerTubeParser {
         return RemoteArtistPage(browseId, name, thumb, subscribers, description, songs, albums, related)
     }
 
+    fun hasConfirmedYouTubePremium(membershipsPage: JsonObject): Boolean {
+        if (membershipsPage.str("responseContext", "mainAppWebResponseContext", "loggedOut") == "true") return false
+        val logo = membershipsPage.obj("topbar", "desktopTopbarRenderer", "logo", "topbarLogoRenderer", "tooltipText")
+        val brand = logo.text()?.trim().orEmpty()
+        if (!Regex("""\bYouTube Premium\b""").containsMatchIn(brand)) return false
+        return membershipsPage.findAll("cardItemRenderer").any { card ->
+            val heading = card.obj("headingRenderer", "cardItemTextWithImageRenderer", "imageRenderer", "themedImageRenderer")
+            listOf("imageLight", "imageDark").any { image ->
+                heading.str(image, "accessibility", "accessibilityData", "label")?.trim() == "YouTube Premium"
+            }
+        }
+    }
+
     fun parseAccountProfile(res: JsonObject): AccountProfile? {
         val header = res.findFirst("activeAccountHeaderRenderer") as? JsonObject ?: return null
         val name = header.obj("accountName").text()?.trim().orEmpty()
@@ -398,8 +427,17 @@ internal object InnerTubeParser {
             ?: editable.findFirst("musicResponsiveHeaderRenderer")
             ?: res.findFirst("musicDetailHeaderRenderer")
         val title = header.obj("title").text().orEmpty()
+        val album = id.startsWith("MPREb_")
+        val subtitle = header.obj("subtitle")
+        val year = if (album) subtitle.text()?.split('•', '·')
+            ?.map(String::trim)?.firstOrNull { it.matches(Regex("[12][0-9]{3}")) } else null
+        val descriptionField = header.obj("description")
+        val description = if (album) {
+            (descriptionField.obj("musicDescriptionShelfRenderer").obj("description").text()
+                ?: descriptionField.text())?.trim()?.takeIf(String::isNotEmpty)
+        } else null
         val artistLine = header.obj("straplineTextOne").text()
-            ?: header.obj("subtitle").text()
+            ?: (if (album) artistRefs(subtitle.runs()).joinToString(", ") { it.first } else subtitle.text())
             ?: ""
         val thumb = header.obj("thumbnail").bestInnerTubeThumbnail()
         val record = Record(id, title, artistLine, "", ArtKey.Night, thumb)
@@ -423,7 +461,7 @@ internal object InnerTubeParser {
             )
             TrackEntry("$id:${offset + index}", track)
         }
-        return RemotePlaylist(record, entries)
+        return RemotePlaylist(record, entries, year, description)
     }
 
     fun parseHomeItem(wrapper: JsonElement?): RemoteHomeItem? {
@@ -534,12 +572,16 @@ internal object InnerTubeParser {
                     val contents = s.arr("contents").orEmpty()
                     val isSongRows = contents.firstOrNull().obj("musicResponsiveListItemRenderer") != null
                     val items = contents.mapNotNull(::parseHomeItem).distinctBy(RemoteHomeItem::id)
-                    if (items.isNotEmpty()) shelves += RemoteHomeShelf(title, strapline, items, isSongRows)
+                    val browseId = header.str("moreContentButton", "buttonRenderer", "navigationEndpoint", "browseEndpoint", "browseId")
+                        ?: header.obj("title").arr("runs")?.firstOrNull().str("navigationEndpoint", "browseEndpoint", "browseId")
+                    if (items.isNotEmpty()) shelves += RemoteHomeShelf(title, strapline, items, isSongRows, browseId?.takeIf(String::isNotBlank))
                 }
                 node.obj("musicShelfRenderer")?.let { s ->
                     val title = s.obj("title").text()?.takeIf(String::isNotBlank) ?: return@let
                     val items = s.arr("contents").orEmpty().mapNotNull(::parseHomeItem).distinctBy(RemoteHomeItem::id)
-                    if (items.isNotEmpty()) shelves += RemoteHomeShelf(title, null, items, isSongRows = true)
+                    val browseId = s.str("bottomEndpoint", "browseEndpoint", "browseId")
+                        ?: s.obj("title").arr("runs")?.firstOrNull().str("navigationEndpoint", "browseEndpoint", "browseId")
+                    if (items.isNotEmpty()) shelves += RemoteHomeShelf(title, null, items, isSongRows = true, browseId = browseId?.takeIf(String::isNotBlank))
                 }
             }
         }
@@ -609,6 +651,34 @@ internal object InnerTubeParser {
         return WatchPlaylistResult(tracks, lyricsBrowseId, relatedBrowseId)
     }
 
+    fun parseRelatedTab(res: JsonObject): RelatedTabResult {
+        val songs = LinkedHashMap<String, YtmSong>()
+        val artists = LinkedHashMap<String, Record>()
+        res.findAll("musicResponsiveListItemRenderer").forEach { r ->
+            parseSong(r)?.let { s -> songs.putIfAbsent(s.videoId, s) }
+        }
+        res.findAll("musicTwoRowItemRenderer").forEach { r ->
+            val vid = r.str("navigationEndpoint", "watchEndpoint", "videoId")
+            if (!vid.isNullOrBlank()) {
+                val title = r.obj("title").text()?.trim().orEmpty()
+                if (title.isNotBlank()) {
+                    val sub = r.obj("subtitle").text().orEmpty()
+                    val artistList = sub.split("•", "·", ",", "&").map(String::trim)
+                        .filter { it.isNotBlank() && !it.equals("Song", true) && !it.equals("Música", true) }
+                        .take(3)
+                    val thumb = r.obj("thumbnailRenderer").bestInnerTubeThumbnail() ?: r.obj("thumbnail").bestInnerTubeThumbnail()
+                    songs.putIfAbsent(vid, YtmSong(vid, title, artistList, null, 0, thumb))
+                }
+            } else {
+                val parsed = parseTwoRow(r)
+                if (parsed != null && parsed.first == "artist") {
+                    artists.putIfAbsent(parsed.second.id, parsed.second)
+                }
+            }
+        }
+        return RelatedTabResult(songs.values.toList(), artists.values.toList())
+    }
+
     fun parseYtmLyrics(res: JsonObject): String? {
         val shelf = res.findFirst("musicDescriptionShelfRenderer") ?: return null
         return shelf.obj("description").text()?.trim()?.takeIf(String::isNotBlank)
@@ -636,9 +706,16 @@ internal data class WatchPlaylistResult(
     val relatedBrowseId: String?
 )
 
+internal data class RelatedTabResult(
+    val songs: List<YtmSong>,
+    val artists: List<Record>
+)
+
 internal class InnerTubeClient(
     private val http: OkHttpClient,
-    private val session: () -> String? = { null }
+    private val session: () -> String? = { null },
+    // User-chosen catalog region, read on every request so a change in Settings applies to the next call.
+    private val region: () -> String = { "" }
 ) {
     @Volatile
     private var clientVersion = defaultClientVersion()
@@ -650,8 +727,13 @@ internal class InnerTubeClient(
 
     private val hl: String
         get() = Locale.getDefault().language.lowercase(Locale.ROOT).takeIf { it.matches(Regex("[a-z]{2,3}")) } ?: "pt"
+    // Set after an HTTP 400 with the resolved region (base to BR): last safety net for regions YouTube Music rejects as INVALID_ARGUMENT.
+    @Volatile
+    private var glOverride: Pair<String, String>? = null
+    private val baseGl: String
+        get() = YtRegion.resolveGl(region(), Locale.getDefault().country)
     private val gl: String
-        get() = Locale.getDefault().country.uppercase(Locale.ROOT).takeIf { it.matches(Regex("[A-Z]{2}")) } ?: "BR"
+        get() = baseGl.let { base -> glOverride?.takeIf { it.first == base }?.second ?: base }
     private val acceptLanguage: String
         get() = "$hl-$gl,$hl;q=0.9"
 
@@ -721,7 +803,8 @@ internal class InnerTubeClient(
                 }
             }
             .build()
-        http.newCall(req).execute().use { resp ->
+        val resp = http.newCall(req).execute()
+        resp.use {
             val text = resp.body.string()
             if (!resp.isSuccessful) throw IOException("InnerTube HTTP ${resp.code}")
             val parsed = JSON.parseToJsonElement(text).jsonObject
@@ -743,6 +826,15 @@ internal class InnerTubeClient(
             postOnce(endpoint, body, anonymous, urlQuery, cookieOverride, stripVisitor = false)
         } catch (e: IOException) {
             if (e.message?.contains("HTTP 400") != true) throw e
+            val base = baseGl
+            if (gl == base && base != FALLBACK_GL) {
+                glOverride = base to FALLBACK_GL
+                try {
+                    return postOnce(endpoint, body, anonymous, urlQuery, cookieOverride, stripVisitor = false)
+                } catch (retry: IOException) {
+                    glOverride = null
+                }
+            }
             if (visitorData.isNotBlank()) {
                 postOnce(endpoint, body, anonymous, urlQuery, cookieOverride, stripVisitor = true)
             } else {
@@ -922,6 +1014,7 @@ internal class InnerTubeClient(
         }
         const val BASE = "https://music.youtube.com/youtubei/v1/"
         const val ORIGIN = "https://music.youtube.com"
+        const val FALLBACK_GL = YtRegion.FALLBACK
         const val USER_AGENT =
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36"
         const val FILTER_SONGS = "EgWKAQIIAWoMEA4QChADEAQQCRAF"

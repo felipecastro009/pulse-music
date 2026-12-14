@@ -117,6 +117,21 @@ internal class SimulatedPlaybackEngine(
         if (track == null || chosen != null) playEntries(entries, chosen?.id)
     }
 
+    fun restorePaused(tracks: List<Track>, index: Int, fraction: Float) {
+        val playable = tracks.filter { it.available }
+        if (playable.isEmpty()) return
+        val safeIdx = index.coerceIn(0, playable.lastIndex)
+        val entries = playable.mapIndexed { i, value -> TrackEntry("restore:$i", value) }
+        originalOrder = entries.map { it.id }
+        _playback.value = _playback.value.copy(
+            queue = playable,
+            entryIds = entries.map { it.id },
+            index = safeIdx,
+            phase = PlaybackPhase.Paused
+        )
+        seek(fraction.coerceIn(0f, 0.99f))
+    }
+
     override fun playEntries(entries: List<TrackEntry>, entryId: String?) {
         val playable = entries.filter { it.track.available }
         val selected = if (entryId == null) playable.firstOrNull() else playable.find { it.id == entryId }
@@ -148,13 +163,20 @@ internal class SimulatedPlaybackEngine(
     override fun next() {
         _playback.update {
             val advanced = it.advance(automatic = false)
-            if (it.phase == PlaybackPhase.Ended) advanced.copy(phase = PlaybackPhase.Playing) else advanced
+            if (it.phase == PlaybackPhase.Ended || it.phase == PlaybackPhase.Failed) {
+                advanced.copy(phase = PlaybackPhase.Playing)
+            } else advanced
         }
         seek(0f)
     }
 
     override fun previous() {
-        if (elapsedMs < 3000) _playback.update { it.copy(index = (it.index - 1).coerceAtLeast(0)) }
+        if (elapsedMs < 3000) _playback.update {
+            val prev = it.copy(index = (it.index - 1).coerceAtLeast(0))
+            if (it.phase == PlaybackPhase.Ended || it.phase == PlaybackPhase.Failed) {
+                prev.copy(phase = PlaybackPhase.Playing)
+            } else prev
+        }
         seek(0f)
     }
 
@@ -200,16 +222,34 @@ internal class SimulatedPlaybackEngine(
     // Hooks for TransportPlaybackEngine, which reuses this queue and replaces the simulated clock.
     internal fun complete() = _playback.update { it.advance(automatic = true) }
     internal fun fail() = _playback.update { it.copy(phase = PlaybackPhase.Failed) }
+    internal fun syncPlaying(playing: Boolean) = _playback.update {
+        if (it.queue.isEmpty() || it.phase == PlaybackPhase.Failed || it.phase == PlaybackPhase.Ended || it.phase == PlaybackPhase.Idle) it
+        else {
+            val next = if (playing) PlaybackPhase.Playing else PlaybackPhase.Paused
+            if (it.phase == next) it else it.copy(phase = next)
+        }
+    }
 }
 
 /** Audio output driven by [TransportPlaybackEngine]; Media3 in debug, a fake in JVM tests. */
 interface AudioTransport {
     var onEnded: () -> Unit
     var onFailed: () -> Unit
+    var onPlayingChanged: (Boolean) -> Unit
+        get() = {}
+        set(_) {}
     val positionMs: Long
     val durationMs: Long
+    /** Position to resume from after a failure: the pending seek target if a seek had not completed, else [positionMs]. */
+    val resumePositionMs: Long get() = positionMs
+    /** HTTP status behind the last [onFailed] when a remote stream was rejected (e.g. 403/410), else 0. */
+    val failureHttpStatus: Int get() = 0
     fun load(uri: String)
     fun load(uri: String, track: Track?) = load(uri)
+    /** Video+audio streams currently loaded, or null while an audio-only stream is loaded. */
+    val videoStreams: YtmVideoStreams? get() = null
+    /** Rebuilds the merged video+audio source at [positionMs]; false when the URLs are not playable. */
+    fun loadVideo(streams: YtmVideoStreams, track: Track?, positionMs: Long, playWhenReady: Boolean): Boolean = false
     fun play()
     fun pause()
     fun seekTo(ms: Long)
@@ -230,6 +270,15 @@ internal class TransportPlaybackEngine(
     private var loaded: String? = null
     private var clock: Job? = null
     private var resolving: Job? = null
+    // Set by the app to re-resolve a remote track's stream after the loaded one was rejected (HTTP 403/410):
+    // receives the track and the failed URL and returns a fresh URL that avoids the client behind the failed one.
+    var recoverUri: (suspend (Track, String) -> String?)? = null
+    private var recoveryUsed = false
+    // Video mode counterpart of [recoverUri]: receives the track and the failed streams, returns fresh video+audio streams.
+    var recoverVideo: (suspend (Track, YtmVideoStreams) -> YtmVideoStreams?)? = null
+    // Called when video playback was abandoned for audio-only after a failed recovery.
+    var onVideoFallback: (() -> Unit)? = null
+    private var recoveredVideo: YtmVideoStreams? = null
     private var fadeInPending: Boolean = false
     private var fadeInStartedAtMs: Long = 0L
     @Volatile
@@ -248,12 +297,85 @@ internal class TransportPlaybackEngine(
             queue.complete()
             restart()
         }
-        transport.onFailed = {
-            fadeInPending = false
-            transport.setVolume(1f)
-            queue.fail()
-            apply()
+        transport.onFailed = { if (!recoverStream()) failNow() }
+        transport.onPlayingChanged = { playing ->
+            if (resolving?.isActive != true) {
+                queue.syncPlaying(playing)
+                publishPosition()
+            }
         }
+    }
+
+    /** Debug-log only: client names already rejected for the current track. */
+    private fun rejectedClientsFor(): Set<String> =
+        queue.playback.value.track.id.removePrefix(YTM_PREFIX).let(RejectedStreamClients::rejected)
+
+    private fun failNow() {
+        fadeInPending = false
+        transport.setVolume(1f)
+        queue.fail()
+        apply()
+    }
+
+    // One retry per track load: a 403/410 on a remote stream (typically a seek rejected by the client that issued the
+    // URL) re-resolves the stream, reloads it, seeks to where the user wanted to be and keeps the play/pause state.
+    private fun recoverStream(): Boolean {
+        val status = transport.failureHttpStatus
+        transport.videoStreams?.let { return recoverVideoStream(it, status) }
+        val recover = recoverUri ?: return false
+        val failedUri = loaded
+        debugLog { "recoverStream status=$status recoveryUsed=$recoveryUsed rejected=${rejectedClientsFor()} failedC=${failedUri?.let(::googleVideoClient)}" }
+        val current = queue.playback.value
+        if ((status != 403 && status != 410) || recoveryUsed) return false
+        if (failedUri == null || !failedUri.startsWith("https://", ignoreCase = true)) return false
+        if (current.queue.isEmpty() || current.phase == PlaybackPhase.Failed || current.phase == PlaybackPhase.Ended) return false
+        recoveryUsed = true
+        val resumeMs = transport.resumePositionMs
+        resolving?.cancel()
+        resolving = scope.launch {
+            val uri = recover(current.track, failedUri)
+            debugLog { "recoverStream recoveredC=${uri?.let(::googleVideoClient) ?: "null -> failNow"} rejectedNow=${rejectedClientsFor()}" }
+            if (uri == null) failNow() else {
+                loaded = uri
+                transport.load(uri, current.track)
+                if (resumeMs > 0L) transport.seekTo(resumeMs)
+                apply()
+            }
+        }
+        return true
+    }
+
+    // Video mode: a 403/410 re-resolves both URLs once and rebuilds the merged source at the user's target. When that
+    // retry fails too (or nothing could be resolved), playback drops to audio-only at the same position if an audio URL
+    // exists, else the track becomes unavailable.
+    private fun recoverVideoStream(failed: YtmVideoStreams, status: Int): Boolean {
+        val current = queue.playback.value
+        if (current.queue.isEmpty() || current.phase == PlaybackPhase.Failed || current.phase == PlaybackPhase.Ended) return false
+        val retryFailed = recoveredVideo == failed
+        val recover = recoverVideo
+        debugLog { "recoverVideoStream status=$status recoveryUsed=$retryFailed rejected=${rejectedClientsFor()} failedC=${googleVideoClient(failed.videoUrl)}/${failed.audioUrl?.let(::googleVideoClient)}" }
+        if (!retryFailed && (recover == null || (status != 403 && status != 410))) return false
+        val resumeMs = transport.resumePositionMs
+        val playing = current.phase == PlaybackPhase.Playing
+        resolving?.cancel()
+        resolving = scope.launch {
+            val fresh = if (retryFailed || recover == null) null else recover(current.track, failed)
+            debugLog { "recoverVideoStream recoveredC=${fresh?.let { googleVideoClient(it.videoUrl) } ?: "null -> failNow or audio fallback"} rejectedNow=${rejectedClientsFor()}" }
+            if (fresh != null && transport.loadVideo(fresh, current.track, resumeMs, playing)) {
+                recoveredVideo = fresh
+                apply()
+            } else {
+                val audio = failed.audioUrl ?: loaded
+                if (audio == null) failNow() else {
+                    loaded = audio
+                    transport.load(audio, current.track)
+                    if (resumeMs > 0L) transport.seekTo(resumeMs)
+                    onVideoFallback?.invoke()
+                    apply()
+                }
+            }
+        }
+        return true
     }
 
     override fun foreground(active: Boolean) {
@@ -311,11 +433,23 @@ internal class TransportPlaybackEngine(
         restart()
     }
 
+    private var pendingRestoreFraction: Float? = null
+
+    fun restorePaused(tracks: List<Track>, index: Int, fraction: Float) {
+        resolving?.cancel()
+        loaded = null
+        fadeInPending = false
+        val clamped = fraction.coerceIn(0f, 0.99f)
+        pendingRestoreFraction = clamped.takeIf { it > 0.005f }
+        queue.restorePaused(tracks, index, clamped)
+        _progress.value = clamped
+    }
+
     override fun toggle() {
         if (_progress.value >= 1f) transport.seekTo(0)
-        val retry = queue.playback.value.phase == PlaybackPhase.Failed
+        val needsLoad = loaded == null || queue.playback.value.phase == PlaybackPhase.Failed
         queue.toggle()
-        if (retry) restart() else apply()
+        if (needsLoad && queue.playback.value.playing) restart() else apply()
     }
 
     override fun seek(fraction: Float) {
@@ -334,14 +468,22 @@ internal class TransportPlaybackEngine(
     // Resolution may hit the network, so a newer restart cancels a pending one.
     private fun restart() {
         resolving?.cancel()
+        recoveryUsed = false
+        recoveredVideo = null
         val current = queue.playback.value
         if (current.queue.isEmpty() || current.phase == PlaybackPhase.Ended) return apply()
         transport.pause()
         resolving = scope.launch {
             val uri = uriFor(current.track)
+            val restoreFrac = pendingRestoreFraction
+            pendingRestoreFraction = null
             if (uri != null && uri == loaded) transport.seekTo(0) else {
                 loaded = uri
                 if (uri == null) queue.fail() else transport.load(uri, current.track)
+            }
+            if (restoreFrac != null && uri != null) {
+                val estDurationMs = current.track.seconds.coerceAtLeast(1) * 1_000L
+                transport.seekTo((restoreFrac * estDurationMs).toLong())
             }
             apply()
         }

@@ -23,16 +23,6 @@
 -keep @androidx.room.Entity class *
 -dontwarn androidx.room.paging.**
 
-# Keep NewPipe Extractor & Rhino JS engine used for YouTube signature/cipher extraction
--keep class org.schabi.newpipe.** { *; }
--keep class org.mozilla.javascript.** { *; }
--dontwarn org.schabi.newpipe.**
--dontwarn org.mozilla.javascript.**
--dontwarn org.mozilla.classfile.**
--dontwarn javax.naming.**
--dontwarn javax.annotation.**
--dontwarn org.jsoup.**
-
 # Keep OkHttp / Okio
 -dontwarn okhttp3.**
 -dontwarn okio.**

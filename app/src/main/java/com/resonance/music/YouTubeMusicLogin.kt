@@ -1,15 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Derived from Prism by Yigder (https://github.com/Yigder/Prism) at 38b926d082, GPL-3.0:
 //   app/src/main/java/com/prism/music/ui/screens/LoginScreen.kt (LoginScreen: WebView setup, cookie polling, ServiceLogin URL)
-// Adapted for Resonance (DEC-RAES-015/017): debug only behind youTubeMusicLogin; no cookie paste, no account
-// adding, no account info fetch. Google's own page takes the password; the app only keeps the resulting session,
-// encrypted, and then drops the WebView's copy. Nothing here is logged.
+// Adapted for Resonance (DEC-RAES-015/017): gated by youTubeMusicLogin (BuildConfig.YTM_PILOT, currently enabled in
+// release too; pending Felipe's distribution decision); no cookie paste, no account adding in this screen. Google's
+// own page takes the password; the app only keeps the resulting session, encrypted, and then drops the WebView's
+// copy. After sign-in, InnerTube reads the account profile (account_menu) with that session. Nothing here is logged.
 package com.resonance.music
 
 import android.annotation.SuppressLint
 import android.graphics.Bitmap
 import android.webkit.CookieManager
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebStorage
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -50,13 +52,31 @@ internal fun clearWebSession() {
     WebStorage.getInstance().deleteAllData()
 }
 
-private fun isAllowedLoginHost(host: String): Boolean {
-    val h = host.lowercase()
-    return h == "youtube.com" || h.endsWith(".youtube.com") ||
-        h == "google.com" || h.endsWith(".google.com") ||
-        h == "gstatic.com" || h.endsWith(".gstatic.com") ||
-        h == "googleapis.com" || h.endsWith(".googleapis.com")
+private val LOGIN_DOCUMENT_HOSTS = setOf(
+    "accounts.google.com", "accounts.youtube.com", "music.youtube.com", "www.youtube.com", "youtube.com",
+    // Static Google hosts that can serve login sub-documents (frames).
+    "ssl.gstatic.com", "www.gstatic.com"
+)
+
+// Regional sign-in redirects, e.g. accounts.google.de, accounts.google.com.br, accounts.google.co.uk.
+private val ACCOUNTS_CCTLD = Regex("^accounts\\.google\\.(?:com?\\.)?[a-z]{2}$")
+
+// The captcha challenge the sign-in page may embed lives under these paths only.
+private val RECAPTCHA_HOSTS = setOf("www.google.com", "www.recaptcha.net")
+
+/**
+ * True when a document (top-level page or frame) may load inside the login WebView: HTTPS only, and only the hosts the
+ * sign-in flow needs. Anything else, including other google.com / youtube.com subdomains with user content, is refused.
+ */
+internal fun isAllowedLoginUrl(url: String): Boolean {
+    val uri = runCatching { java.net.URI(url) }.getOrNull() ?: return false
+    if (uri.scheme?.lowercase() != "https" || uri.userInfo != null) return false
+    val host = uri.host?.lowercase() ?: return false
+    if (host in LOGIN_DOCUMENT_HOSTS || ACCOUNTS_CCTLD.matches(host)) return true
+    return host in RECAPTCHA_HOSTS && uri.path.orEmpty().startsWith("/recaptcha/")
 }
+
+private fun blockedResponse() = WebResourceResponse("text/plain", "utf-8", 403, "Blocked", emptyMap(), "".byteInputStream())
 
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
@@ -132,6 +152,8 @@ internal fun YouTubeMusicLogin(session: YouTubeMusicSession, back: () -> Unit) {
                     // Google blocks sign-in from user agents flagged as embedded web views.
                     settings.userAgentString = settings.userAgentString.replace("; wv", "")
                     CookieManager.getInstance().setAcceptCookie(true)
+                    // Third-party cookies stay on: accounts.google.com sets the youtube.com session cookies through
+                    // cross-site frames (accounts.youtube.com SetSID). The document allowlist below bounds that exposure.
                     CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
                     webChromeClient = object : android.webkit.WebChromeClient() {
                         override fun onProgressChanged(view: WebView, newProgress: Int) { progress = newProgress / 100f }
@@ -140,14 +162,21 @@ internal fun YouTubeMusicLogin(session: YouTubeMusicSession, back: () -> Unit) {
                         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                             check()
                             if (finishing) return true
-                            // Only allow HTTPS navigations on Google / YouTube auth domains.
-                            val scheme = request.url.scheme?.lowercase()
-                            val host = request.url.host.orEmpty()
-                            if (scheme != "https" || !isAllowedLoginHost(host)) {
-                                view.loadUrl("https://music.youtube.com/")
+                            // Only HTTPS navigations to the sign-in hosts; anything else falls back to Music.
+                            if (!isAllowedLoginUrl(request.url.toString())) {
+                                if (request.isForMainFrame) view.loadUrl("https://music.youtube.com/")
                                 return true
                             }
                             return false
+                        }
+
+                        // Frames never reach shouldOverrideUrlLoading, so refuse non-allowlisted documents here too.
+                        override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
+                            val scheme = request.url.scheme?.lowercase()
+                            if (scheme != "https" && scheme != "http") return null
+                            val isDocument = request.isForMainFrame ||
+                                request.requestHeaders.entries.any { (k, v) -> k.equals("Accept", true) && v.contains("text/html") }
+                            return if (isDocument && !isAllowedLoginUrl(request.url.toString())) blockedResponse() else null
                         }
 
                         override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) { check() }

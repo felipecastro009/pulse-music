@@ -91,9 +91,8 @@ internal enum class PersonalMixKind(
 internal data class PersonalMixSummary(
     val tracks: List<Track>,
     val subtitle: String,
-    val totalMinutes: Int = 0,
     val topArtist: String = "",
-    val coverUrl: String? = null
+    val minutes: Int = 0
 )
 
 /**
@@ -264,15 +263,12 @@ internal class MonthlyPlayStats(private val prefs: SharedPreferences) {
         val mergedHistory = (history + accountHistory).distinctBy(Track::id)
         val tracks = topOfMonth(mergedHistory, favorites)
         if (tracks.isEmpty()) return PersonalMixSummary(emptyList(), "")
-        val counts = readCounts()
-        val totalPlays = counts.values.sum()
         val lead = tracks.first()
         val mins = tracks.sumOf { if (it.seconds > 0) it.seconds else 210 } / 60
         val topArtist = tracks.map { it.artistLabel }.filter(String::isNotBlank)
             .groupingBy { it }.eachCount().maxByOrNull { it.value }?.key
             ?: lead.artistLabel
-        val subtitle = if (mins > 0) "${lead.title} · $mins min" else lead.title
-        return PersonalMixSummary(tracks, subtitle, mins, topArtist, lead.record.artworkUrl)
+        return PersonalMixSummary(tracks, lead.title, topArtist, mins)
     }
 
     fun retrospectiveSummary(
@@ -288,11 +284,7 @@ internal class MonthlyPlayStats(private val prefs: SharedPreferences) {
         if (merged.isEmpty()) return PersonalMixSummary(emptyList(), "")
         val mins = merged.sumOf { if (it.seconds > 0) it.seconds else 210 } / 60
         val lead = merged.first()
-        val subtitle = buildString {
-            append(lead.artistLabel.ifBlank { lead.title })
-            if (mins > 0) append(" · $mins min")
-        }
-        return PersonalMixSummary(merged, subtitle, mins, lead.artistLabel, lead.record.artworkUrl)
+        return PersonalMixSummary(merged, lead.artistLabel.ifBlank { lead.title }, lead.artistLabel, mins)
     }
 }
 
@@ -460,6 +452,7 @@ internal fun PersonalMixScreen(
         accent = kind.accentColor,
         onAccent = readableOn(kind.accentColor)
     )
+    val subtitleText = if (summary.minutes > 0) "${summary.subtitle} · ${stringResource(R.string.minutes, summary.minutes)}" else summary.subtitle
     val entries = remember(summary.tracks) {
         summary.tracks.mapIndexed { index, track -> TrackEntry("pmix-${kind.name}-$index-${track.id}", track) }
     }
@@ -476,12 +469,12 @@ internal fun PersonalMixScreen(
                 title = title,
                 colors = colors,
                 titleModifier = titleModifier,
-                subtitle = summary.subtitle,
+                subtitle = subtitleText,
                 artwork = { mod, radius ->
                     EditorialMixCover(
                         kind = kind,
                         title = title,
-                        subtitle = summary.subtitle,
+                        subtitle = subtitleText,
                         modifier = mod,
                         cornerRadius = radius.dp,
                         compact = false
@@ -562,22 +555,23 @@ internal fun StationDetailScreen(
         )
     }
     val title = stringResource(R.string.station_of, spec.artistName)
+    val source = PlayingFrom.of(title, "station/${spec.id}")
     var tracks by remember(spec.id) { androidx.compose.runtime.mutableStateOf(listOf(spec.seedTrack)) }
     var loading by remember(spec.id) { androidx.compose.runtime.mutableStateOf(true) }
 
     androidx.compose.runtime.LaunchedEffect(spec.id) {
         loading = true
+        val seed = listOf(spec.seedTrack)
         val recs = model.youtube?.recommendations(spec.seedTrack.id).orEmpty()
-            .filter { it.id != spec.seedTrack.id }
-            .distinctBy(Track::id)
-            .take(19)
-        tracks = (listOf(spec.seedTrack) + recs).distinctBy(Track::id)
+        tracks = seed + recs.uniqueSuggestions(existing = seed, limit = 19)
         loading = false
     }
 
     val entries = remember(tracks) {
         tracks.mapIndexed { index, track -> TrackEntry("station-${spec.id}-$index-${track.id}", track) }
     }
+    val downloaded by model.downloaded.collectAsStateWithLifecycle()
+    val downloading by model.downloadingProgress.collectAsStateWithLifecycle()
 
     EditorialDetail(
         title = title,
@@ -606,13 +600,11 @@ internal fun StationDetailScreen(
         }
     ) {
         item("station-actions") {
-            if (entries.isNotEmpty()) CollectionActions(model, entries, colors, playback)
+            if (entries.isNotEmpty()) CollectionActions(model, entries, colors, playback, source = source)
         }
         itemsIndexed(entries, key = { _, entry -> entry.id }) { index, entry ->
             val track = entry.track
             val active = playback.queue.isNotEmpty() && playback.track.id == track.id
-            val downloaded by model.downloaded.collectAsStateWithLifecycle()
-            val downloading by model.downloadingProgress.collectAsStateWithLifecycle()
             PlaylistTrackItem(
                 track = track,
                 position = index + 1,
@@ -621,7 +613,7 @@ internal fun StationDetailScreen(
                 downloaded = track.id in downloaded,
                 selection = null,
                 colors = colors,
-                onClick = { if (active) model.toggle() else model.playEntries(entries, entry.id) },
+                onClick = { if (active) model.toggle() else model.playEntriesFrom(source, entries, entry.id) },
                 downloadProgress = downloading[track.id],
                 menu = { TrackMenu(track, model, saved, colors, open) }
             )
@@ -660,7 +652,10 @@ internal fun GenreDetailScreen(
     open: (String) -> Unit
 ) {
     val seedColor = Color(spec.colorArgb)
-    val colors = if (isAppLightTheme) contextualLight(seedColor) else contextual(seedColor, light = false)
+    val source = PlayingFrom.of(spec.title, "genre/${spec.id}")
+    val colors = remember(spec.colorArgb, isAppLightTheme) {
+        if (isAppLightTheme) contextualLight(seedColor) else contextual(seedColor, light = false)
+    }
     var tracks by remember(spec.id) { androidx.compose.runtime.mutableStateOf<List<Track>>(emptyList()) }
     var loading by remember(spec.id) { androidx.compose.runtime.mutableStateOf(true) }
 
@@ -673,6 +668,8 @@ internal fun GenreDetailScreen(
     val entries = remember(tracks) {
         tracks.mapIndexed { index, track -> TrackEntry("genre-${spec.id}-$index-${track.id}", track) }
     }
+    val downloaded by model.downloaded.collectAsStateWithLifecycle()
+    val downloading by model.downloadingProgress.collectAsStateWithLifecycle()
 
     EditorialDetail(
         title = spec.title,
@@ -705,13 +702,11 @@ internal fun GenreDetailScreen(
     ) {
         if (entries.isNotEmpty()) {
             item("genre-actions") {
-                CollectionActions(model, entries, colors, playback)
+                CollectionActions(model, entries, colors, playback, source = source)
             }
             itemsIndexed(entries, key = { _, entry -> entry.id }) { index, entry ->
                 val track = entry.track
                 val active = playback.queue.isNotEmpty() && playback.track.id == track.id
-                val downloaded by model.downloaded.collectAsStateWithLifecycle()
-                val downloading by model.downloadingProgress.collectAsStateWithLifecycle()
                 PlaylistTrackItem(
                     track = track,
                     position = index + 1,
@@ -720,7 +715,7 @@ internal fun GenreDetailScreen(
                     downloaded = track.id in downloaded,
                     selection = null,
                     colors = colors,
-                    onClick = { if (active) model.toggle() else model.playEntries(entries, entry.id) },
+                    onClick = { if (active) model.toggle() else model.playEntriesFrom(source, entries, entry.id) },
                     downloadProgress = downloading[track.id],
                     menu = { TrackMenu(track, model, saved, colors, open) }
                 )
@@ -800,7 +795,7 @@ private fun GenreHeroArtwork(
     Box(
         modifier
             .clip(shape)
-            .background(Color(0xFF111318))
+            .background(NeutralDark.surface)
             .border(1.dp, Color.White.copy(alpha = .12f), shape)
     ) {
         androidx.compose.foundation.Image(

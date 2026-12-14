@@ -9,24 +9,26 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/felipecastro009/pulse-music/releases/download/v1.0.0-beta.4/pulse-music-v1.0.0-beta.4.apk"><strong>Download the Android APK</strong></a>
+  <a href="https://github.com/felipecastro009/pulse-music/releases/download/v1.0.0-beta.6/pulse-music-v1.0.0-beta.6.apk"><strong>Download the Android APK</strong></a>
   &nbsp;·&nbsp;
-  <a href="https://github.com/felipecastro009/pulse-music/releases/tag/v1.0.0-beta.4">Release notes</a>
+  <a href="https://github.com/felipecastro009/pulse-music/releases/tag/v1.0.0-beta.6">Release notes</a>
   &nbsp;·&nbsp;
   Android 8.0 or later
 </p>
 
 <p align="center">
-  <img src="docs/assets/screen-home.png" alt="Pulse Music Home with music recommendations and discovery shelves" width="235" />
+  <img src="docs/assets/screen-home.png" alt="Pulse Music Home showing Listen Again, Editorial Feature, dynamic mini player, and floating navigation" width="195" />
   &nbsp;
-  <img src="docs/assets/screen-player.png" alt="Pulse Music player with album artwork, progress, and playback controls" width="235" />
+  <img src="docs/assets/screen-player.png" alt="Pulse Music Player showing edge-to-edge artwork, adaptive palette, wavy progress bar, and playback controls" width="195" />
   &nbsp;
-  <img src="docs/assets/screen-search.png" alt="Pulse Music Search with genre and mood suggestions" width="235" />
+  <img src="docs/assets/screen-podcasts.png" alt="Pulse Music Podcasts tab with Continue Listening, Resume pill, AI Summary, and New Episodes filters" width="195" />
+  &nbsp;
+  <img src="docs/assets/screen-search.png" alt="Pulse Music Search tab with recent searches and YouTube Music Explore genre and mood chips" width="195" />
 </p>
 
 ## Install and sign in
 
-1. Download [Pulse Music v1.0.0-beta.4](https://github.com/felipecastro009/pulse-music/releases/download/v1.0.0-beta.4/pulse-music-v1.0.0-beta.4.apk) from GitHub Releases. You can verify the file with the [SHA-256 checksum](https://github.com/felipecastro009/pulse-music/releases/download/v1.0.0-beta.4/pulse-music-v1.0.0-beta.4.apk.sha256).
+1. Download [Pulse Music v1.0.0-beta.6](https://github.com/felipecastro009/pulse-music/releases/download/v1.0.0-beta.6/pulse-music-v1.0.0-beta.6.apk) from GitHub Releases. You can verify the file with the [SHA-256 checksum](https://github.com/felipecastro009/pulse-music/releases/download/v1.0.0-beta.6/pulse-music-v1.0.0-beta.6.apk.sha256).
 2. Open the APK on your Android device. If Android asks, allow installs from the app you used to open the file.
 3. To connect YouTube Music, select **Connect Google account** during setup or open **Settings → YouTube Music account → Sign in with Google**. Complete the sign-in on the Google page shown in Pulse Music. You can also use the app without an account.
 
@@ -34,12 +36,14 @@ Signing in makes your YouTube Music library available in Pulse Music and lets yo
 
 ## What you can do
 
-- **Listen to music.** Search for songs, albums, artists, and playlists. Use the queue and synced lyrics, switch supported tracks between audio and video, and adjust audio quality, equalizer, or volume normalization.
-- **Follow podcasts.** Browse the dedicated Podcasts tab, follow shows, resume episodes, and change playback speed.
-- **Make the library your own.** Save favorites, create local playlists, and download supported tracks for offline listening.
-- **Set up the app for your device.** Choose a light or dark theme, adjust the player’s artwork layout, and use any of 32 interface languages. Arabic, Persian, Hebrew, and Urdu use right-to-left navigation. Pulse Music respects Android’s reduced-motion setting.
+- **Listen to music.** Search for songs, albums, artists, and playlists, browse real YouTube Music Explore moods and genres, use fullscreen synced lyrics and queue management, and tune audio quality, equalizer, or volume normalization.
+- **Pick up right where you left off.** Pulse remembers your last track, queue, and playback position across restarts, with an artwork-tinted mini player and compact floating navigation dock.
+- **Follow podcasts.** Browse an inbox-style Podcasts tab with *Continue listening*, *Your shows*, and filterable *New episodes*, open episode details with show notes and chapters, adjust playback speed, set a sleep timer, and search transcripts.
+- **Smarter autoplay & privacy.** Endless radio and autoplay use YouTube Music Related tracks with diversity filtering (artist cooldown, clone deduplication, and *Don't recommend* controls), plus a **Private session** toggle in Settings.
+- **Make the library your own.** Save favorites, create local playlists, reorder your Home shelves, and download supported tracks or episodes for offline listening.
+- **Tailored to your device.** Switch between Light mode and Warm Obsidian Dark mode (`#0F0E0D`) with artwork-derived player palettes, choose from 32 interface languages (including Arabic, Persian, Hebrew, and Urdu RTL support), and respect Android's reduced-motion setting.
 
-I built Pulse Music to make browsing a catalog and playing something feel like parts of the same app. The interface uses artwork-based color in the player, a compact mini player, and a home feed you can reorder.
+I built Pulse Music to make browsing a catalog and playing something feel like parts of the same app—fast, audio-first, and distraction-free.
 
 ## Beta feedback
 
@@ -52,7 +56,6 @@ Use JDK 17 or later and install Android SDK Platform 37 and Build Tools 37.0.0. 
 ```bash
 git clone https://github.com/felipecastro009/pulse-music.git
 cd pulse-music
-git switch --detach v1.0.0-beta.4
 ./gradlew testDebugUnitTest assembleRelease
 ```
 
@@ -66,7 +69,7 @@ The app uses Jetpack Compose and Material 3 Expressive for its interface, Media3
 
 ### Optional Gemini features
 
-To use features such as lyric translation or episode summaries, add your own Gemini API key under **Settings → Advanced & AI**. Pulse Music stores the key on your device. Basic playback and browsing work without a Gemini key.
+To use features such as lyric translation or episode summaries, add your own Gemini API key under **Settings → Advanced & AI**. Pulse Music stores the key on your device. Gemini features require that key. Basic playback and browsing work independently.
 
 ## License
 

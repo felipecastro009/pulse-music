@@ -11,16 +11,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.PersonAdd
-import androidx.compose.material.icons.filled.Radio
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -67,7 +58,6 @@ internal fun RemoteArtistScreen(
     var failed by remember(id) { mutableStateOf(false) }
     var attempt by remember(id) { mutableIntStateOf(0) }
     var aboutExpanded by rememberSaveable(id) { mutableStateOf(false) }
-    var menu by remember { mutableStateOf(false) }
     val haptics = LocalHapticFeedback.current
     LaunchedEffect(id, attempt) {
         if (page != null && attempt == 0) {
@@ -86,6 +76,7 @@ internal fun RemoteArtistScreen(
     val title = page?.name?.ifBlank { null }
         ?: cached?.artist?.ifBlank { null }
         ?: stringResource(R.string.unknown_artist)
+    val source = PlayingFrom.of(title, "ytm-artist/$id")
     val heroUrl = page?.artworkUrl ?: cached?.artworkUrl
     val paletteRecord = heroUrl?.let { Record(id, "", title, "", ArtKey.Night, it) }
         ?: page?.albums?.firstOrNull { it.artworkUrl != null }
@@ -137,57 +128,24 @@ internal fun RemoteArtistScreen(
                     haptics.performHapticFeedback(if (following) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn)
                     model.save(followKey)
                 }
-                if (hasSongs) {
-                    val shuffle = { model.play(current.songs.shuffled()) }
-                    Box(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
-                        MusicActionGroup(
-                            colors = colors,
-                            saved = following,
-                            play = toggleFollow,
-                            save = null,
-                            shuffle = shuffle,
-                            primaryLabel = stringResource(if (following) R.string.following else R.string.follow),
-                            primaryIcon = if (following) Icons.Default.Check else Icons.Default.PersonAdd
-                        ) { compact ->
-                            if (!compact) {
-                                Glyph(Icons.Default.Radio, stringResource(R.string.radio), colors.ink) {
-                                    model.play(current.songs)
-                                }
-                            } else {
-                                Box {
-                                    Glyph(Icons.Default.MoreVert, stringResource(R.string.more_options), colors.ink) { menu = true }
-                                    DropdownMenu(
-                                        menu,
-                                        onDismissRequest = { menu = false },
-                                        shape = RoundedCornerShape(18.dp),
-                                        containerColor = colors.elevated
-                                    ) {
-                                        DropdownMenuItem(
-                                            text = { Text(stringResource(R.string.radio), color = colors.ink) },
-                                            onClick = { menu = false; model.play(current.songs) }
-                                        )
-                                        DropdownMenuItem(
-                                            text = { Text(stringResource(R.string.play_shuffled), color = colors.ink) },
-                                            onClick = { menu = false; shuffle() }
-                                        )
-                                    }
-                                }
-                            }
+                val radio: (@Composable () -> Unit)? = if (hasSongs) {
+                    {
+                        Glyph(StrokeIcons.Radio, stringResource(R.string.radio), colors.strokeInk) {
+                            model.playFrom(source, current.songs)
                         }
                     }
-                } else {
-                    Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), contentAlignment = Alignment.Center) {
-                        Button(
-                            onClick = toggleFollow,
-                            modifier = Modifier.widthIn(min = 140.dp).heightIn(min = 52.dp),
-                            shape = CircleShape,
-                            colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
-                        ) {
-                            Icon(if (following) Icons.Default.Check else Icons.Default.PersonAdd, null, Modifier.size(20.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text(stringResource(if (following) R.string.following else R.string.follow))
-                        }
-                    }
+                } else null
+                Box(Modifier.padding(vertical = 4.dp)) {
+                    MusicActionGroup(
+                        colors = colors,
+                        saved = following,
+                        play = toggleFollow,
+                        save = null,
+                        shuffle = if (hasSongs) ({ model.playFrom(source, current.songs.shuffled()) }) else null,
+                        primaryLabel = stringResource(if (following) R.string.following else R.string.follow),
+                        primaryIcon = if (following) StrokeIcons.Check else StrokeIcons.PersonAdd,
+                        leading = radio
+                    )
                 }
             }
             if (hasSongs) {
@@ -197,7 +155,7 @@ internal fun RemoteArtistScreen(
                     val trackKey = libraryKey(LibraryKind.Track, song.id)
                     ArtistPopularTrackItem(
                         song, index + 1, active, playback.playing, trackKey in saved, colors,
-                        onClick = { if (active) model.toggle() else model.play(current.songs, song) },
+                        onClick = { if (active) model.toggle() else model.playFrom(source, current.songs, song) },
                         onFavorite = { model.save(trackKey, song) }
                     ) {
                         TrackMenu(song, model, saved, colors, open, song.id in downloaded)
@@ -411,6 +369,7 @@ internal fun TrackDetails(
         loading = false
     }
     val trackTones = tones(track.record.takeIf { it.artworkUrl != null }, FloatingTokens.missingArtwork)
+    val downloadedIds by model.downloaded.collectAsStateWithLifecycle()
     sourceArtist?.let { artistPage ->
         RemoteArtistScreen(artistPage.id, model, playback, saved, back, open, initial = artistPage, fallback = trackTones)
         return
@@ -449,7 +408,15 @@ internal fun TrackDetails(
                 }
             } else if (tracks.isNotEmpty() && model.realPlayback) {
                 val entries = remember(tracks) { tracks.map { TrackEntry("detail:${it.id}", it) } }
-                CollectionActions(model, entries, colors, playback)
+                val saveKey = libraryKey(LibraryKind.Album, track.record.id)
+                CollectionActions(
+                    model = model,
+                    entries = entries,
+                    colors = colors,
+                    playback = playback,
+                    isSaved = saveKey in saved,
+                    onSave = { model.save(saveKey) }
+                )
             }
         }
         if (!loading && artistAlbums.isEmpty()) item {
@@ -480,7 +447,6 @@ internal fun TrackDetails(
         }
         items(tracks, key = Track::id) { song ->
             val active = playback.hasStarted && playback.track.id == song.id
-            val downloadedIds by model.downloaded.collectAsStateWithLifecycle()
             SearchTrackItem(song, active, playback.playing, song.id in downloadedIds, colors,
                 { if (active) model.toggle() else model.play(tracks, song) }) {
                 TrackMenu(song, model, saved, colors, open)

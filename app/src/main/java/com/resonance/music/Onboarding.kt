@@ -24,7 +24,6 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -45,6 +44,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.BrightnessAuto
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.LightMode
@@ -62,6 +62,7 @@ import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -103,6 +104,9 @@ internal fun OnboardingScreen(
     selectTheme: (ThemeMode) -> Unit,
     signedIn: Boolean?,
     accountProfile: AccountProfile?,
+    market: String,
+    marketChosen: Boolean,
+    selectMarket: (String) -> Unit,
     onConnectGoogle: () -> Unit,
     onFinish: () -> Unit
 ) {
@@ -115,6 +119,10 @@ internal fun OnboardingScreen(
         label = "onboarding-progress"
     )
     val activeLang = AppLanguages.selected(activity)
+    // Pre-selected from the system country unless the user already chose a region; persisted on pick and on Next.
+    var pendingMarket by rememberSaveable {
+        mutableStateOf(if (marketChosen) market else YtRegion.suggestedMarket(java.util.Locale.getDefault().country))
+    }
 
     Column(
         Modifier.fillMaxSize()
@@ -145,14 +153,18 @@ internal fun OnboardingScreen(
                     Modifier.fillMaxWidth(progress).height(3.dp).clip(CircleShape).background(Neutral.accent)
                 )
             }
-            TextButton(
-                onClick = {
-                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    onFinish()
-                },
-                modifier = Modifier.heightIn(min = 48.dp)
-            ) {
-                Text(stringResource(R.string.onboarding_skip), color = NeutralMuted)
+            if (step < totalSteps - 1) {
+                TextButton(
+                    onClick = {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onFinish()
+                    },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text(stringResource(R.string.onboarding_skip), color = NeutralMuted)
+                }
+            } else {
+                Spacer(Modifier.height(48.dp))
             }
         }
 
@@ -186,7 +198,12 @@ internal fun OnboardingScreen(
                         activity = activity,
                         themeMode = themeMode,
                         selectTheme = selectTheme,
-                        activeLang = activeLang
+                        activeLang = activeLang,
+                        market = pendingMarket,
+                        selectMarket = {
+                            pendingMarket = it
+                            selectMarket(it)
+                        }
                     )
                     else -> ConnectAccountStep(
                         signedIn = signedIn == true,
@@ -211,17 +228,19 @@ internal fun OnboardingScreen(
                         haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         step -= 1
                     },
-                    modifier = Modifier.height(54.dp),
-                    shape = RoundedCornerShape(RadiusTokens.pill),
+                    modifier = Modifier.size(54.dp),
+                    shape = CircleShape,
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
                     border = androidx.compose.foundation.BorderStroke(1.dp, Neutral.ink.copy(alpha = .14f))
                 ) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back), Modifier.size(18.dp), Neutral.ink)
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back), Modifier.size(20.dp), Neutral.ink)
                 }
             }
             if (step < totalSteps - 1) {
                 Button(
                     onClick = {
                         haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                        if (step == 1) selectMarket(pendingMarket)
                         step += 1
                     },
                     modifier = Modifier.weight(1f).heightIn(min = 54.dp),
@@ -339,9 +358,12 @@ private fun SetupPreferencesStep(
     activity: Activity,
     themeMode: ThemeMode,
     selectTheme: (ThemeMode) -> Unit,
-    activeLang: String
+    activeLang: String,
+    market: String,
+    selectMarket: (String) -> Unit
 ) {
     val haptics = LocalHapticFeedback.current
+    var showRegions by rememberSaveable { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             OnboardingEyebrow(stringResource(R.string.onboarding_eyebrow_setup))
@@ -470,7 +492,67 @@ private fun SetupPreferencesStep(
                 }
             }
         }
+
+        // Catalog region selector (shared picker with Settings)
+        Column(
+            Modifier.fillMaxWidth()
+                .clip(cardShape)
+                .background(Neutral.container)
+                .border(1.dp, Neutral.ink.copy(alpha = .07f), cardShape)
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    stringResource(R.string.home_market_setting),
+                    color = Neutral.ink,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    stringResource(R.string.onboarding_region_hint),
+                    color = NeutralMuted,
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+            val displayLocale = activity.resources.configuration.locales[0]
+            val globalLabel = stringResource(R.string.home_market_global)
+            val marketText = remember(market, displayLocale, globalLabel) { marketLabel(market, displayLocale, globalLabel) }
+            val regionInteraction = remember { MutableInteractionSource() }
+            val regionShape = RoundedCornerShape(RadiusTokens.pill)
+            Row(
+                Modifier.fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .tactilePress(regionInteraction, .98f)
+                    .clip(regionShape)
+                    .background(Neutral.surface)
+                    .clickable(
+                        interactionSource = regionInteraction,
+                        indication = ripple(),
+                        onClickLabel = stringResource(R.string.home_market_setting),
+                        role = Role.Button
+                    ) {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        showRegions = true
+                    }
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    marketText,
+                    Modifier.weight(1f),
+                    color = Neutral.ink,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Icon(Icons.Default.ChevronRight, null, tint = NeutralMuted)
+            }
+        }
     }
+    if (showRegions) RegionPickerSheet(market, selectMarket) { showRegions = false }
 }
 
 @Composable

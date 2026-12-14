@@ -42,7 +42,7 @@ class V15VisualFindingsTest {
     fun clickableCoversDoNotDuplicateCaptionTarget() {
         assertFalse("Column(Modifier.width(126.dp).clickable" in browse)
         val covers = Regex("\\.clickable \\{ open\\(\"record/\\$\\{").findAll(browse).toList()
-        assertEquals(4, covers.size)
+        assertEquals(3, covers.size)
         covers.forEach { click ->
             val context = browse.substring(browse.lastIndexOf('\n', browse.lastIndexOf('\n', click.range.first) - 1) + 1, click.range.first)
             assertTrue("capa clicável sem clearAndSetSemantics: $context", "clearAndSetSemantics {}" in context)

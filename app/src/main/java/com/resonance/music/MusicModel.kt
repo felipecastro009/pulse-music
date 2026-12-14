@@ -20,8 +20,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 
-internal val homeRhythms = listOf("MPB", "Samba", "Jazz", "Rock")
-
 enum class HomeModule(val key: String) {
     QuickGrid("quick_grid"),
     Stations("stations"),
@@ -34,7 +32,7 @@ enum class HomeModule(val key: String) {
 
     companion object {
         val defaultOrder: List<HomeModule> = listOf(
-            QuickGrid, Stations, EditorialHero, Releases, Discovery, MusicVideos, DailyDiscover, Community
+            QuickGrid, EditorialHero, Stations, Releases, Discovery, MusicVideos, DailyDiscover, Community
         )
         fun fromKey(key: String): HomeModule? = entries.firstOrNull { it.key == key }
     }
@@ -49,6 +47,7 @@ class MusicModel @JvmOverloads constructor(
     val remote: CatalogRepository? = if (simulatedFixture) null else remoteSearchSource()
     // Session memory cache: real records seen (titles for detail pages) and successful detail results; failures are retried.
     val remoteRecords = androidx.compose.runtime.mutableStateMapOf<String, Record>()
+    internal val podcastEpisodeCache = java.util.concurrent.ConcurrentHashMap<String, Track>()
     internal val detailTracks = mutableMapOf<String, Track>()
     val remoteDetails = mutableMapOf<String, CatalogResult<*>>()
     // Home "Lançamentos em alta": null while loading; any non-Success keeps the simulated shelf with the fallback label.
@@ -59,6 +58,8 @@ class MusicModel @JvmOverloads constructor(
 
     private val homePreferences = application.getSharedPreferences("home_preferences", 0)
     internal val homeFeedCache = HomeFeedDiskCache(application)
+    internal val podcastSummaryCache = PodcastSummaryCache(File(application.noBackupFilesDir, "podcast-summaries"))
+    private val failedPodcastSummaries = java.util.concurrent.ConcurrentHashMap.newKeySet<Pair<String, String>>()
     internal val playStats = MonthlyPlayStats(homePreferences)
     internal val podcastStore = PodcastStore(application.getSharedPreferences("podcasts_store", 0))
     private val _podcastsFeed = MutableStateFlow(RemoteHomeFeed())
@@ -69,23 +70,15 @@ class MusicModel @JvmOverloads constructor(
     internal val stationSpecs = mutableMapOf<String, StationSpec>()
     internal val genreSpecs = mutableMapOf<String, GenreSpec>()
 
-    private val profilePrefs by lazy { getApplication<Application>().getSharedPreferences("account_profile", 0) }
+    // The account profile lives only in memory and is re-fetched at start (refreshAccountProfile).
     private val _accountProfile = MutableStateFlow<AccountProfile?>(null)
     internal val accountProfile = _accountProfile.asStateFlow()
     private var profileJob: Job? = null
 
     init {
+        // Earlier builds kept name, handle and avatar in plaintext SharedPreferences: delete that file.
         viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
-            val saved = profilePrefs.getString("name", null)?.takeIf(String::isNotBlank)?.let { name ->
-                AccountProfile(
-                    name = name,
-                    handle = profilePrefs.getString("handle", null),
-                    avatarUrl = profilePrefs.getString("avatar", null)
-                )
-            }
-            if (saved != null && _accountProfile.value == null) {
-                _accountProfile.value = saved
-            }
+            getApplication<Application>().deleteSharedPreferences("account_profile")
         }
     }
 
@@ -101,21 +94,14 @@ class MusicModel @JvmOverloads constructor(
             _accountAlbums.value = emptyList()
             _accountArtists.value = emptyList()
             _accountLibraryLoading.value = false
-            viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
-                profilePrefs.edit().clear().apply()
-            }
             return
         }
         val yt = youtube ?: return
+        _accountProfile.update { it?.copy(isPremium = false) }
         profileJob = viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             val loaded = yt.accountProfile()
             if (loaded != null && ytmSession?.signedIn?.value != false) {
                 _accountProfile.value = loaded
-                profilePrefs.edit()
-                    .putString("name", loaded.name)
-                    .putString("handle", loaded.handle)
-                    .putString("avatar", loaded.avatarUrl)
-                    .apply()
             }
         }
     }
@@ -133,6 +119,8 @@ class MusicModel @JvmOverloads constructor(
     }
     private val _market = MutableStateFlow(homePreferences.getString("market", "BR").orEmpty())
     val market = _market.asStateFlow()
+    // False until the user (or the welcome flow) stores a region; the welcome flow then suggests one from the system country.
+    val marketChosen: Boolean get() = homePreferences.contains("market")
     private val _rhythms = MutableStateFlow(homePreferences.getStringSet("rhythms", emptySet()).orEmpty().toSet())
     val rhythms = _rhythms.asStateFlow()
     private val _themeMode = MutableStateFlow(
@@ -224,15 +212,6 @@ class MusicModel @JvmOverloads constructor(
         _offlineOnlyMode.value = enabled
     }
 
-    private val _autoplayEnabled = MutableStateFlow(true)
-    val autoplayEnabled = _autoplayEnabled.asStateFlow()
-    private var lastAutoplaySeedId: String? = null
-
-    fun setAutoplayEnabled(enabled: Boolean) {
-        if (enabled == _autoplayEnabled.value) return
-        homePreferences.edit().putBoolean("autoplay_enabled", enabled).apply()
-        _autoplayEnabled.value = enabled
-    }
 
     private val _currentAudioInfo = MutableStateFlow<AudioStreamInfo?>(null)
     internal val currentAudioInfo = _currentAudioInfo.asStateFlow()
@@ -284,9 +263,12 @@ class MusicModel @JvmOverloads constructor(
     }
 
     fun clearCaches() {
-        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) { homeFeedCache.clear() }
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            homeFeedCache.clear()
+            podcastSummaryCache.clear()
+            failedPodcastSummaries.clear()
+        }
         ytm?.clearCache()
-        synchronized(videoStreamsCache) { videoStreamsCache.clear() }
     }
 
     fun setMarket(value: String) {
@@ -344,7 +326,6 @@ class MusicModel @JvmOverloads constructor(
                 delay(2_000)
                 result = source.recentReleases(requestedMarket)
             }
-            if (BuildConfig.DEBUG) android.util.Log.d("ResonanceCatalog", "regional result=${result.javaClass.simpleName}")
             if (result is CatalogResult.Success) {
                 var releases = result.copy(items = result.items.map { known ->
                     remoteRecords[known.id]?.artworkUrl?.let { known.copy(artworkUrl = it) } ?: known
@@ -368,7 +349,6 @@ class MusicModel @JvmOverloads constructor(
     @Volatile private var cachedGeminiKey: String? = null
     private val _geminiConfigured = MutableStateFlow(false)
     val geminiConfigured = _geminiConfigured.asStateFlow()
-    val hasGeminiKey: Boolean get() = _geminiConfigured.value
 
     init {
         if (geminiKeyStore != null) {
@@ -485,7 +465,7 @@ class MusicModel @JvmOverloads constructor(
     val ytmSession: YouTubeMusicSession? = if (!simulatedFixture && youTubeMusicLogin) YouTubeMusicSession(KeystoreSessionStore(application.noBackupFilesDir), ::clearWebSession) else null
     // YouTube Music provider (debug flag YTM_PILOT, anonymous unless signed in); null keeps the simulated catalog.
     // Screens see only the CatalogRepository contract; the concrete provider stays here for stream resolution.
-    private val ytm = if (simulatedFixture) null else youTubeMusicSource(session = { ytmSession?.cookie() })
+    private val ytm = if (simulatedFixture) null else youTubeMusicSource(session = { ytmSession?.cookie() }, region = { _market.value })
     val youtube: CatalogRepository? = ytm
     private val offlineDownloads = OfflineDownloadManager(application)
     // Real Media3 engine only when the debug flag is on; it plays downloaded local files first,
@@ -533,7 +513,17 @@ class MusicModel @JvmOverloads constructor(
                     _currentAudioInfo.value = AudioStreamInfo("LOCAL", 0, isOffline = true)
                     resolveLocalAudioUri(application.filesDir, track.id)
                 }
-            }.also { it.crossfadeSeconds = _crossfadeSeconds.value }
+            }.also {
+                it.crossfadeSeconds = _crossfadeSeconds.value
+                // 403/410 on a remote stream (e.g. a seek rejected by the client that issued the URL): re-resolve once,
+                // skipping that client, so the ladder falls through to the seek-safe anonymous visionOS / ANDROID_VR path.
+                it.recoverUri = { track, failedUri ->
+                    if (!track.id.startsWith(YTM_PREFIX)) null else {
+                        RejectedStreamClients.reject(track.id.removePrefix(YTM_PREFIX), googleVideoClient(failedUri))
+                        ytm?.streamFormat(track, _audioQuality.value)?.url?.takeIf { url -> url != failedUri }
+                    }
+                }
+            }
         } ?: queue
     }
 
@@ -554,6 +544,11 @@ class MusicModel @JvmOverloads constructor(
             PlaybackServiceBridge.onSetPlaying = { wantPlay ->
                 if (playback.value.playing != wantPlay) toggle()
             }
+            PlaybackServiceBridge.onToggleLike = {
+                val t = playback.value.track
+                if (playback.value.hasStarted) save(libraryKey(LibraryKind.Track, t.id), t)
+            }
+            PlaybackServiceBridge.onSeekBySeconds = { seekBySeconds(it) }
             PlaybackServiceBridge.onPlayTrackById = { trackId ->
                 viewModelScope.launch {
                     val pool = (offlineTracks.value + savedTracks.value + listeningHistory.value + catalog.tracks)
@@ -563,22 +558,13 @@ class MusicModel @JvmOverloads constructor(
                 }
             }
         }
-        // Infinite Autoplay: when the last track in the queue starts playing and Repeat is Off,
-        // automatically enqueue YouTube Music's official "Up Next" recommendations.
-        viewModelScope.launch {
-            playback.collect { state ->
-                if (!realPlayback || !_autoplayEnabled.value || _offlineOnlyMode.value) return@collect
-                if (!state.hasStarted || !state.playing || state.repeat != RepeatMode.Off) return@collect
-                if (state.queue.isEmpty() || state.index < state.queue.lastIndex) return@collect
-                val seed = state.track
-                if (!seed.id.startsWith(YTM_PREFIX) || seed.isPodcast) return@collect
-                if (lastAutoplaySeedId == seed.id) return@collect
-                lastAutoplaySeedId = seed.id
-                viewModelScope.launch {
-                    val recs = ytm?.recommendations(seed.id).orEmpty()
-                    val existing = playback.value.queue.mapTo(HashSet(), Track::id)
-                    recs.filter { it.id !in existing && it.available }.take(8).forEach(::enqueue)
-                }
+        if (realPlayback) viewModelScope.launch {
+            engine.keepAutoplayFilled(
+                offlineOnly = offlineOnlyMode,
+                dislikedIds = { dislikedTrackIds.value },
+                earlySkippedIds = { sessionEarlySkippedIds.value }
+            ) { trackId ->
+                ytm?.recommendations(trackId).orEmpty()
             }
         }
         viewModelScope.launch {
@@ -612,123 +598,7 @@ class MusicModel @JvmOverloads constructor(
                         lastSavedMs = now
                     }
                 }
-                if (lastVideoTrackId != null && state.hasStarted && state.track.id != lastVideoTrackId) {
-                    videoSwitchJob?.cancel()
-                    resumeVideoOnForeground = false
-                    _videoMode.value = false
-                    _videoLoading.value = false
-                    _videoUnavailable.value = false
-                    lastVideoTrackId = null
-                }
                 wasPlaying = state.playing
-            }
-        }
-    }
-
-    private val _videoMode = MutableStateFlow(false)
-    val videoMode = _videoMode.asStateFlow()
-    private val _videoLoading = MutableStateFlow(false)
-    val videoLoading = _videoLoading.asStateFlow()
-    private val _videoUnavailable = MutableStateFlow(false)
-    val videoUnavailable = _videoUnavailable.asStateFlow()
-    private val _videoAvailable = MutableStateFlow<Boolean?>(null)
-    val videoAvailable = _videoAvailable.asStateFlow()
-    private data class CachedVideoStreams(val streams: YtmVideoStreams?, val cachedAtMs: Long)
-    private val videoStreamsCache = LinkedHashMap<String, CachedVideoStreams>()
-    private var videoProbeJob: kotlinx.coroutines.Job? = null
-    private var videoSwitchJob: kotlinx.coroutines.Job? = null
-    private var lastVideoTrackId: String? = null
-    private var resumeVideoOnForeground: Boolean = false
-
-    private fun getCachedVideoStreams(trackId: String): Pair<Boolean, YtmVideoStreams?> {
-        val now = System.currentTimeMillis()
-        synchronized(videoStreamsCache) {
-            val entry = videoStreamsCache[trackId] ?: return false to null
-            val ttl = if (entry.streams != null) 30L * 60_000L else 2L * 60_000L
-            if (now - entry.cachedAtMs > ttl) {
-                videoStreamsCache.remove(trackId)
-                return false to null
-            }
-            return true to entry.streams
-        }
-    }
-
-    private fun putCachedVideoStreams(trackId: String, streams: YtmVideoStreams?) {
-        synchronized(videoStreamsCache) {
-            if (videoStreamsCache.size >= 32 && !videoStreamsCache.containsKey(trackId)) {
-                val first = videoStreamsCache.keys.firstOrNull()
-                if (first != null) videoStreamsCache.remove(first)
-            }
-            videoStreamsCache[trackId] = CachedVideoStreams(streams, System.currentTimeMillis())
-        }
-    }
-
-    fun videoPlayer(): androidx.media3.exoplayer.ExoPlayer? = transport?.videoPlayer
-
-    fun checkVideoAvailability(trackId: String) {
-        if (!trackId.startsWith(YTM_PREFIX) || ytm == null) {
-            _videoAvailable.value = false
-            return
-        }
-        val (hit, cached) = getCachedVideoStreams(trackId)
-        if (hit) {
-            _videoAvailable.value = cached != null
-            return
-        }
-        _videoAvailable.value = null
-        videoProbeJob?.cancel()
-        videoProbeJob = viewModelScope.launch {
-            val streams = ytm.videoStreams(trackId)
-            putCachedVideoStreams(trackId, streams)
-            if (playback.value.track.id == trackId) {
-                _videoAvailable.value = streams != null
-            }
-        }
-    }
-
-    fun setVideoMode(enabled: Boolean) {
-        videoSwitchJob?.cancel()
-        if (!enabled) {
-            resumeVideoOnForeground = false
-            val wasVideo = _videoMode.value
-            _videoMode.value = false
-            _videoLoading.value = false
-            _videoUnavailable.value = false
-            if (wasVideo) transport?.switchToAudioOnly()
-            return
-        }
-        val state = playback.value
-        val track = state.track
-        val yt = ytm
-        val media3 = transport
-        if (!state.hasStarted || !track.id.startsWith(YTM_PREFIX) || yt == null || media3 == null) {
-            _videoMode.value = false
-            _videoUnavailable.value = true
-            return
-        }
-        if (_videoMode.value && lastVideoTrackId == track.id) return
-        _videoLoading.value = true
-        _videoUnavailable.value = false
-        lastVideoTrackId = track.id
-        videoSwitchJob = viewModelScope.launch {
-            val (hit, cached) = getCachedVideoStreams(track.id)
-            val streams = if (hit && cached != null) cached else yt.videoStreams(track.id).also { loaded ->
-                putCachedVideoStreams(track.id, loaded)
-            }
-            if (playback.value.track.id != track.id) {
-                _videoLoading.value = false
-                return@launch
-            }
-            _videoAvailable.value = streams != null
-            if (streams != null && media3.switchToVideo(streams.videoUrl, streams.audioUrl, track)) {
-                _videoMode.value = true
-                _videoLoading.value = false
-            } else {
-                _videoMode.value = false
-                _videoLoading.value = false
-                _videoUnavailable.value = true
-                kotlinx.coroutines.delay(2_500L)
-                _videoUnavailable.value = false
             }
         }
     }
@@ -793,15 +663,11 @@ class MusicModel @JvmOverloads constructor(
     fun signOut() {
         profileJob?.cancel()
         profileJob = null
-        videoProbeJob?.cancel()
-        videoSwitchJob?.cancel()
         ytmSession?.signOut()
         viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             homeFeedCache.clear()
-            profilePrefs.edit().clear().apply()
         }
         ytm?.clearCache()
-        synchronized(videoStreamsCache) { videoStreamsCache.clear() }
         _accountProfile.value = null
         accountLibraryJob?.cancel()
         accountLibraryLoaded = false
@@ -813,10 +679,11 @@ class MusicModel @JvmOverloads constructor(
 
     override fun onCleared() {
         profileJob?.cancel()
-        videoProbeJob?.cancel()
-        videoSwitchJob?.cancel()
         sleepTimerJob?.cancel()
         resumeSeekJob?.cancel()
+        PlaybackServiceBridge.onToggleLike = null
+        PlaybackServiceBridge.onSeekBySeconds = null
+        PlaybackServiceBridge.onPlayTrackById = null
         transport?.release()
     }
     override val playback get() = engine.playback
@@ -824,31 +691,65 @@ class MusicModel @JvmOverloads constructor(
     override fun foreground(active: Boolean) {
         engine.foreground(active)
         if (!active) {
-            videoProbeJob?.cancel()
-            videoSwitchJob?.cancel()
-            if (_videoMode.value || _videoLoading.value) {
-                resumeVideoOnForeground = true
-                val wasVideo = _videoMode.value
-                _videoMode.value = false
-                _videoLoading.value = false
-                if (wasVideo) transport?.switchToAudioOnly()
-            }
             trendingJob?.cancel()
             trendingJob = null
         } else {
-            if (resumeVideoOnForeground) {
-                resumeVideoOnForeground = false
-                setVideoMode(true)
-            }
             if (_trending.value == null) refreshTrending()
         }
     }
-    override fun play(tracks: List<Track>, track: Track?) = engine.play(tracks, track)
-    override fun playEntries(entries: List<TrackEntry>, entryId: String?) = engine.playEntries(entries, entryId)
+    // Source of the current playback; calls that do not name one (play, playEntries) leave it unknown.
+    private val _playingFrom = MutableStateFlow<PlayingFrom?>(null)
+    internal val playingFrom = _playingFrom.asStateFlow()
+    internal fun playFrom(source: PlayingFrom?, tracks: List<Track>, track: Track? = null) {
+        play(tracks, track)
+        _playingFrom.value = source
+    }
+    internal fun playEntriesFrom(source: PlayingFrom?, entries: List<TrackEntry>, entryId: String? = null) {
+        playEntries(entries, entryId)
+        _playingFrom.value = source
+    }
+    override fun play(tracks: List<Track>, track: Track?) {
+        _playingFrom.value = null
+        engine.play(tracks, track)
+    }
+    override fun playEntries(entries: List<TrackEntry>, entryId: String?) {
+        _playingFrom.value = null
+        engine.playEntries(entries, entryId)
+    }
     override fun playQueued(entryId: String) = engine.playQueued(entryId)
     override fun toggle() = engine.toggle()
     override fun next() = engine.next()
     override fun previous() = engine.previous()
+    internal suspend fun generatePodcastSummary(track: Track, languageTag: String, force: Boolean): AiPodcastSummary? {
+        val apiKey = geminiApiKey() ?: return null
+        val key = track.id to languageTag
+        return viewModelScope.async {
+            podcastSummaryCache.getOrGenerate(track.id, languageTag, force) {
+                if (!force && key in failedPodcastSummaries) return@getOrGenerate null
+                if (BuildConfig.DEBUG) {
+                    android.util.Log.d("PulseSummary", "Gemini summary requested")
+                }
+                val context = withTimeoutOrNull(15_000L) { youtube?.episodeContext(track.id) }
+                val showName = track.record.name.ifBlank { track.artistLabel }
+                GeminiClient.summarizeEpisode(apiKey, track.title, showName, context, languageTag).also {
+                    if (it == null) failedPodcastSummaries.add(key) else failedPodcastSummaries.remove(key)
+                }
+            }
+        }.await()
+    }
+
+    internal fun playPodcastExcerpt(trackId: String, startMs: Long): Boolean {
+        val state = playback.value
+        val duration = transport?.durationMs ?: return false
+        if (!state.hasStarted || !state.track.isPodcast || state.track.id != trackId ||
+            startMs !in 0 until duration ||
+            state.phase !in setOf(PlaybackPhase.Playing, PlaybackPhase.Paused)
+        ) return false
+        seek(startMs / duration.toFloat())
+        if (!state.playing) toggle()
+        return true
+    }
+
     override fun seek(fraction: Float) = engine.seek(fraction)
     override fun shuffle() = engine.shuffle()
     override fun repeat() = engine.repeat()
@@ -866,13 +767,117 @@ class MusicModel @JvmOverloads constructor(
         .stateIn(viewModelScope, SharingStarted.Eagerly, legacyFavorites.map { LibraryFavorite(it) })
     val saved = favorites.map { entries -> entries.mapTo(mutableSetOf(), LibraryFavorite::id) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, legacyFavorites)
+
+    init {
+        // Declared after `saved` so the flow is not null while the class initialises.
+        if (transport != null) {
+            viewModelScope.launch {
+                playback.combine(saved) { state, ids -> state.hasStarted && libraryKey(LibraryKind.Track, state.track.id) in ids }
+                    .collect { PlaybackServiceBridge.currentLiked.value = it }
+            }
+        }
+    }
     val savedTracks = favorites.map { entries -> entries.mapNotNull { it.snapshot?.let(::libraryTrack) } }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     internal val playlists = library.playlists().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val listeningHistory = library.history().map { entries -> entries.map { libraryTrack(it.snapshot) } }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val dislikedTrackIds = library.dislikedTrackIds().map { it.toSet() }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
+    private val _sessionEarlySkippedIds = MutableStateFlow<Set<String>>(emptySet())
+    val sessionEarlySkippedIds = _sessionEarlySkippedIds.asStateFlow()
+    private val _privateSession = MutableStateFlow(false)
+    val privateSession = _privateSession.asStateFlow()
+
+    fun setPrivateSession(enabled: Boolean) {
+        _privateSession.value = enabled
+    }
+
+    fun toggleDislikeTrack(track: Track) {
+        if (simulatedFixture) return
+        val currentlyDisliked = track.id in dislikedTrackIds.value
+        val artistKey = (track.artists.firstOrNull()?.ifBlank { track.artistLabel } ?: track.artistLabel).trim().lowercase()
+        viewModelScope.launch {
+            if (currentlyDisliked) {
+                library.removeFeedback(track.id)
+            } else {
+                library.upsertFeedback(TrackFeedbackRow(track.id, artistKey, "DISLIKED", System.currentTimeMillis()))
+            }
+        }
+        if (!currentlyDisliked && playback.value.hasStarted && playback.value.track.id == track.id) {
+            next()
+        }
+    }
+
+    private fun currentHourBucket(nowMs: Long = System.currentTimeMillis()): Int {
+        val cal = java.util.Calendar.getInstance().apply { timeInMillis = nowMs }
+        val period = cal.get(java.util.Calendar.HOUR_OF_DAY) / 6 // 0..3
+        val dow = cal.get(java.util.Calendar.DAY_OF_WEEK)
+        val weekend = dow == java.util.Calendar.SATURDAY || dow == java.util.Calendar.SUNDAY
+        return period + if (weekend) 4 else 0
+    }
+
+    private fun currentSourceType(): String {
+        val route = _playingFrom.value?.route.orEmpty()
+        return when {
+            route.startsWith("station/") || route.startsWith("genre/") -> "RADIO"
+            route.startsWith("search") -> "SEARCH"
+            route.startsWith("playlist/") || route.startsWith("ytm-playlist/") || route.startsWith("ytm-album/") -> "LIBRARY"
+            route.isBlank() -> "AUTOPLAY"
+            else -> "HOME"
+        }
+    }
+
+    private val playbackStatePrefs = application.getSharedPreferences("playback_state", 0)
+
+    private fun savePlaybackSnapshot(state: Playback, fraction: Float) {
+        if (!state.hasStarted || state.queue.isEmpty() || simulatedFixture) return
+        val windowStart = (state.index - 5).coerceAtLeast(0)
+        val windowEnd = (state.index + 20).coerceAtMost(state.queue.size)
+        val slice = state.queue.subList(windowStart, windowEnd)
+        val arr = org.json.JSONArray()
+        slice.forEach { t ->
+            arr.put(org.json.JSONObject(t.librarySnapshot()).put("isPodcast", t.isPodcast))
+        }
+        val payload = org.json.JSONObject()
+            .put("index", state.index - windowStart)
+            .put("fraction", fraction.coerceIn(0f, 0.99f).toDouble())
+            .put("queue", arr)
+        _playingFrom.value?.let { src ->
+            payload.put("fromLabel", src.label)
+            if (src.route != null) payload.put("fromRoute", src.route)
+        }
+        playbackStatePrefs.edit().putString("last", payload.toString()).apply()
+    }
+
+    private fun restoreLastPlayback() {
+        if (!realPlayback || simulatedFixture) return
+        val raw = playbackStatePrefs.getString("last", null) ?: return
+        runCatching {
+            val obj = org.json.JSONObject(raw)
+            val arr = obj.optJSONArray("queue") ?: return
+            val tracks = buildList {
+                for (i in 0 until arr.length()) {
+                    val item = arr.optJSONObject(i) ?: continue
+                    val isPod = item.optBoolean("isPodcast", false)
+                    add(libraryTrack(item.toString()).copy(isPodcast = isPod))
+                }
+            }
+            if (tracks.isEmpty()) return
+            val idx = obj.optInt("index", 0).coerceIn(0, tracks.lastIndex)
+            val frac = obj.optDouble("fraction", 0.0).toFloat().coerceIn(0f, 0.99f)
+            val fromLabel = obj.optString("fromLabel", "").takeIf(String::isNotBlank)
+            val fromRoute = obj.optString("fromRoute", "").takeIf(String::isNotBlank)
+            if (fromLabel != null) _playingFrom.value = PlayingFrom.of(fromLabel, fromRoute)
+            when (val eng = engine) {
+                is TransportPlaybackEngine -> eng.restorePaused(tracks, idx, frac)
+                is SimulatedPlaybackEngine -> eng.restorePaused(tracks, idx, frac)
+            }
+        }
+    }
 
     init {
+        restoreLastPlayback()
         viewModelScope.launch {
             playback.collect { state ->
                 val active = state.hasStarted
@@ -884,12 +889,84 @@ class MusicModel @JvmOverloads constructor(
                 )
             }
         }
+        if (realPlayback && !simulatedFixture) viewModelScope.launch {
+            var lastSavedTrackId: String? = null
+            var lastSavedAtMs = 0L
+            playback.combine(progress) { state, fraction -> state to fraction }.collect { (state, fraction) ->
+                if (!state.hasStarted || state.queue.isEmpty()) return@collect
+                val now = System.currentTimeMillis()
+                val trackChanged = state.track.id != lastSavedTrackId
+                if (trackChanged || !state.playing || now - lastSavedAtMs >= 5_000L) {
+                    lastSavedTrackId = state.track.id
+                    lastSavedAtMs = now
+                    savePlaybackSnapshot(state, fraction)
+                }
+            }
+        }
         if (transport != null && !simulatedFixture) viewModelScope.launch {
-            playback.combine(progress) { state, fraction -> state.takeIf { it.playing && fraction > 0f && !it.track.isPodcast } }
-                .filter { it != null }.map { checkNotNull(it) }
-                .distinctUntilChangedBy { it.entryId to it.track.id }.collect {
-                library.recordPlayback(LibraryHistory(it.track.id, it.track.librarySnapshot(), System.currentTimeMillis()))
-                playStats.recordPlay(it.track.id)
+            var activeEntryId: String? = null
+            var activeTrack: Track? = null
+            var activeStartedMs = 0L
+            var activeMaxFraction = 0f
+            var activeFlushed = false
+            var lastEndedTrackId: String? = null
+            var eventsSincePrune = 0
+
+            suspend fun flushActiveSession(nowMs: Long) {
+                val track = activeTrack ?: return
+                if (activeFlushed || track.isPodcast) return
+                activeFlushed = true
+                val durationMs = (track.seconds.coerceAtLeast(1) * 1_000L)
+                val playedMs = (durationMs * activeMaxFraction).toLong().coerceAtLeast(0L)
+                val skippedEarly = playedMs in 1_000L until 30_000L && activeMaxFraction < 0.50f
+                if (skippedEarly) {
+                    _sessionEarlySkippedIds.value = (_sessionEarlySkippedIds.value + track.id).toList().takeLast(64).toSet()
+                }
+                if (_privateSession.value) return
+                if (playedMs < 1_000L && activeMaxFraction < 0.02f) return
+                val artistKey = (track.artists.firstOrNull()?.ifBlank { track.artistLabel } ?: track.artistLabel).trim().lowercase()
+                library.insertPlayEvent(
+                    PlayEventRow(
+                        trackId = track.id,
+                        artistKey = artistKey,
+                        startedAtMs = activeStartedMs,
+                        playedMs = playedMs,
+                        durationMs = durationMs,
+                        completionRatio = activeMaxFraction.coerceIn(0f, 1f),
+                        skippedEarly = skippedEarly,
+                        repeated = lastEndedTrackId == track.id,
+                        hourBucket = currentHourBucket(activeStartedMs),
+                        sourceType = currentSourceType()
+                    )
+                )
+                lastEndedTrackId = track.id
+                if (++eventsSincePrune >= 25) {
+                    eventsSincePrune = 0
+                    library.prunePlayEvents()
+                }
+            }
+
+            playback.combine(progress) { state, fraction -> state to fraction }.collect { (state, fraction) ->
+                if (!state.hasStarted || state.track.isPodcast) return@collect
+                val now = System.currentTimeMillis()
+                if (state.entryId != activeEntryId) {
+                    flushActiveSession(now)
+                    activeEntryId = state.entryId
+                    activeTrack = state.track
+                    activeStartedMs = now
+                    activeMaxFraction = 0f
+                    activeFlushed = false
+                }
+                if (state.playing && fraction > 0f) {
+                    if (activeMaxFraction == 0f && !_privateSession.value) {
+                        library.recordPlayback(LibraryHistory(state.track.id, state.track.librarySnapshot(), now))
+                        playStats.recordPlay(state.track.id)
+                    }
+                    if (fraction > activeMaxFraction) activeMaxFraction = fraction
+                    if (activeMaxFraction >= 0.85f && !activeFlushed) {
+                        flushActiveSession(now)
+                    }
+                }
             }
         }
     }
@@ -901,6 +978,7 @@ class MusicModel @JvmOverloads constructor(
     )
     val downloaded = if (realPlayback) offlineDownloads.downloadedIds else _downloaded.asStateFlow()
     val downloadingProgress = offlineDownloads.downloading
+    val downloadsPaused = offlineDownloads.paused
     val offlineTracks = offlineDownloads.tracks
     val offlineBytes = offlineDownloads.totalBytes
     val recent = _recent.asStateFlow()
@@ -932,15 +1010,9 @@ class MusicModel @JvmOverloads constructor(
         viewModelScope.launch { library.createPlaylistWithTrack(name.trim(), track.librarySnapshot()) }
     }
 
-    fun createPlaylistWithTracks(name: String, tracks: List<Track>) {
-        val clean = name.trim()
-        if (clean.isBlank() || tracks.isEmpty()) return
-        viewModelScope.launch {
-            val id = library.insertPlaylist(LocalPlaylist(name = clean))
-            tracks.forEach { track ->
-                library.addEntry(LocalPlaylistEntry(playlistId = id, snapshot = track.librarySnapshot()))
-            }
-        }
+    fun createEmptyPlaylist(name: String) {
+        if (name.isBlank()) return
+        viewModelScope.launch { library.insertPlaylist(LocalPlaylist(name = name.trim())) }
     }
 
     internal suspend fun importSpotifyPlaylist(
@@ -981,6 +1053,10 @@ class MusicModel @JvmOverloads constructor(
         return SpotifyImportResult(playlistName = payload.name, matchedCount = matched.size, totalCount = total)
     }
 
+    internal fun reorderPlaylist(playlistId: Long, ordered: List<LocalPlaylistEntry>) {
+        viewModelScope.launch { library.reorderEntries(playlistId, ordered) }
+    }
+
     fun removePlaylistEntry(playlistId: Long, entryId: Long) {
         viewModelScope.launch { library.removeEntry(playlistId, entryId) }
     }
@@ -995,7 +1071,9 @@ class MusicModel @JvmOverloads constructor(
             toggleSimulatedDownload(track.id)
             return
         }
-        if (offlineDownloads.isDownloaded(track.id)) {
+        if (offlineDownloads.isDownloading(track.id)) {
+            offlineDownloads.cancel(listOf(track.id))
+        } else if (offlineDownloads.isDownloaded(track.id)) {
             offlineDownloads.remove(track.id)
         } else {
             viewModelScope.launch {
@@ -1019,6 +1097,15 @@ class MusicModel @JvmOverloads constructor(
                 if (t.id.startsWith(YTM_PREFIX)) ytm?.streamUrl(t, _audioQuality.value) else null
             }
         }
+    }
+
+    /** Cancels the running or queued downloads among [trackIds]; partial files are removed. No-op for simulated downloads. */
+    fun cancelDownloads(trackIds: Collection<String>) {
+        if (realPlayback) offlineDownloads.cancel(trackIds)
+    }
+
+    fun setDownloadsPaused(paused: Boolean) {
+        if (realPlayback) offlineDownloads.setPaused(paused)
     }
 
     fun clearOfflineDownloads() {

@@ -3,7 +3,10 @@ package com.resonance.music
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -32,6 +35,29 @@ class YouTubeMusicProviderTest {
 
     // Synthetic placeholder, not a real cookie value.
     private val fakeSession = "SAPISID=placeholder"
+
+    @Test fun premiumBadgeRequiresTheMembershipCardAndPremiumAccountLogo() {
+        val page = """{
+          "responseContext":{"mainAppWebResponseContext":{"loggedOut":false}},
+          "topbar":{"desktopTopbarRenderer":{"logo":{"topbarLogoRenderer":{
+            "tooltipText":{"runs":[{"text":"YouTube Premium"}]}
+          }}}},
+          "contents":{"cardItemRenderer":{"headingRenderer":{"cardItemTextWithImageRenderer":{
+            "imageRenderer":{"themedImageRenderer":{"imageLight":{
+              "accessibility":{"accessibilityData":{"label":"YouTube Premium"}}
+            }}}
+          }}}}
+        }"""
+        fun confirmed(source: String) =
+            InnerTubeParser.hasConfirmedYouTubePremium(Json.parseToJsonElement(source).jsonObject)
+
+        assertTrue(confirmed(page))
+        assertTrue(confirmed(page.replaceFirst("YouTube Premium", "Página inicial do YouTube Premium")))
+        assertFalse(confirmed(page.replace("false", "true")))
+        assertFalse(confirmed(page.replaceFirst("YouTube Premium", "YouTube")))
+        assertFalse(confirmed(page.replace("\"label\":\"YouTube Premium\"", "\"label\":\"Music Premium\"")))
+        assertFalse(confirmed("{}"))
+    }
 
     @Test fun streamUrlIsAnonymousWithoutSessionAndSignedInWithOne() = runBlocking {
         val track = Track("ytm:abc123", "Canção", Catalog.tracks.first().record, 201)

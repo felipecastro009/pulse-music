@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -44,6 +43,7 @@ import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.BrightnessAuto
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.CleaningServices
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CropSquare
@@ -52,10 +52,7 @@ import androidx.compose.material.icons.filled.Wallpaper
 import androidx.compose.material.icons.filled.DownloadDone
 import androidx.compose.material.icons.filled.Equalizer
 import androidx.compose.material.icons.rounded.Explore
-import androidx.compose.material.icons.filled.ExpandLess
-import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.FastForward
-import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.HighQuality
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Language
@@ -69,8 +66,6 @@ import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.HorizontalDivider
@@ -99,6 +94,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -109,18 +105,58 @@ import kotlin.math.abs
 
 internal object AppLanguages {
     internal val languages = linkedMapOf(
-        "en" to "English", "pt-BR" to "Português (Brasil)", "es" to "Español",
-        "fr" to "Français", "de" to "Deutsch", "it" to "Italiano", "pt-PT" to "Português (Portugal)"
+        "en" to "English",
+        "pt-BR" to "Português (Brasil)",
+        "pt-PT" to "Português (Portugal)",
+        "es" to "Español",
+        "fr" to "Français",
+        "de" to "Deutsch",
+        "it" to "Italiano",
+        "ar" to "العربية",
+        "bn" to "বাংলা",
+        "cs" to "Čeština",
+        "el" to "Ελληνικά",
+        "fa" to "فارسی",
+        "fil" to "Filipino",
+        "he" to "עברית",
+        "hi" to "हिन्दी",
+        "hu" to "Magyar",
+        "id" to "Bahasa Indonesia",
+        "ja" to "日本語",
+        "ko" to "한국어",
+        "ms" to "Bahasa Melayu",
+        "nl" to "Nederlands",
+        "pl" to "Polski",
+        "ro" to "Română",
+        "ru" to "Русский",
+        "sv" to "Svenska",
+        "th" to "ไทย",
+        "tr" to "Türkçe",
+        "uk" to "Українська",
+        "ur" to "اردو",
+        "vi" to "Tiếng Việt",
+        "zh-CN" to "简体中文",
+        "zh-TW" to "繁體中文"
     )
 
-    fun selected(context: Context): String = if (Build.VERSION.SDK_INT >= 33)
-        context.getSystemService(LocaleManager::class.java).applicationLocales.toLanguageTags()
-    else context.getSharedPreferences("appearance", Context.MODE_PRIVATE).getString("language", "").orEmpty()
+    private fun normalizeTag(tag: String): String = when (tag) {
+        "in" -> "id"
+        "iw" -> "he"
+        else -> tag
+    }
+
+    fun selected(context: Context): String {
+        val raw = if (Build.VERSION.SDK_INT >= 33)
+            context.getSystemService(LocaleManager::class.java).applicationLocales.toLanguageTags()
+        else context.getSharedPreferences("appearance", Context.MODE_PRIVATE).getString("language", "").orEmpty()
+        return normalizeTag(raw.substringBefore(','))
+    }
 
     fun wrap(context: Context): Context {
         if (Build.VERSION.SDK_INT >= 33) return context
         val language = selected(context)
         if (language.isEmpty()) return context
+        AppLocale.current = java.util.Locale.forLanguageTag(language)
         return context.createConfigurationContext(Configuration(context.resources.configuration).apply {
             setLocales(LocaleList.forLanguageTags(language))
         })
@@ -167,6 +203,8 @@ internal object AppLanguages {
         setCrossfadeSeconds: (Int) -> Unit = {},
         offlineOnlyMode: Boolean = false,
         setOfflineOnlyMode: (Boolean) -> Unit = {},
+        privateSession: Boolean = false,
+        setPrivateSession: (Boolean) -> Unit = {},
         clearCache: () -> Unit = {},
         offlineCount: Int = 0,
         offlineBytes: Long = 0L,
@@ -186,13 +224,7 @@ internal object AppLanguages {
         val activeLangLabel = langOptions.firstOrNull { it.first == activeLang }?.second ?: stringResource(R.string.system_language)
         val displayLocale = activity.resources.configuration.locales[0]
         val globalLabel = stringResource(R.string.home_market_global)
-        val activeMarketLabel = remember(market, displayLocale, globalLabel) {
-            if (market.isBlank()) "${countryFlag("")} $globalLabel"
-            else {
-                val name = java.util.Locale.Builder().setRegion(market).build().getDisplayCountry(displayLocale)
-                "${countryFlag(market)} $name"
-            }
-        }
+        val activeMarketLabel = remember(market, displayLocale, globalLabel) { marketLabel(market, displayLocale, globalLabel) }
         var showLanguages by remember { mutableStateOf(false) }
         var showRegions by remember { mutableStateOf(false) }
         var cacheCleared by remember { mutableStateOf(false) }
@@ -563,27 +595,19 @@ internal object AppLanguages {
                                     .padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                listOf(null to stringResource(R.string.settings_off), 15 to "15 min", 30 to "30 min", 45 to "45 min", 60 to "60 min").forEach { (mins, label) ->
+                                listOf(null to stringResource(R.string.settings_off), 15 to stringResource(R.string.minutes, 15), 30 to stringResource(R.string.minutes, 30), 45 to stringResource(R.string.minutes, 45), 60 to stringResource(R.string.minutes, 60)).forEach { (mins, label) ->
                                     val selected = if (mins == null) {
                                         sleepSeconds == null
                                     } else {
                                         sleepSeconds != null && (selectedSleepPreset == mins || (selectedSleepPreset == null && (sleepSeconds + 59) / 60 == mins))
                                     }
-                                    FilterChip(
+                                    PulseChip(
+                                        label = label,
                                         selected = selected,
                                         onClick = {
-                                            haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                                             selectedSleepPreset = mins
                                             setSleepTimer(mins)
-                                        },
-                                        label = { Text(label, style = MaterialTheme.typography.labelMedium) },
-                                        shape = RoundedCornerShape(RadiusTokens.pill),
-                                        colors = FilterChipDefaults.filterChipColors(
-                                            containerColor = Neutral.surface,
-                                            labelColor = Neutral.ink,
-                                            selectedContainerColor = Neutral.selected,
-                                            selectedLabelColor = Neutral.accent
-                                        )
+                                        }
                                     )
                                 }
                             }
@@ -602,20 +626,10 @@ internal object AppLanguages {
                             ) {
                                 listOf(1f to "1x", 1.25f to "1.25x", 1.5f to "1.5x", 2f to "2x").forEach { (speed, label) ->
                                     val selected = abs(playbackSpeed - speed) < 0.05f
-                                    FilterChip(
+                                    PulseChip(
+                                        label = label,
                                         selected = selected,
-                                        onClick = {
-                                            haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                                            setPlaybackSpeed(speed)
-                                        },
-                                        label = { Text(label, style = MaterialTheme.typography.labelMedium) },
-                                        shape = RoundedCornerShape(RadiusTokens.pill),
-                                        colors = FilterChipDefaults.filterChipColors(
-                                            containerColor = Neutral.surface,
-                                            labelColor = Neutral.ink,
-                                            selectedContainerColor = Neutral.selected,
-                                            selectedLabelColor = Neutral.accent
-                                        )
+                                        onClick = { setPlaybackSpeed(speed) }
                                     )
                                 }
                             }
@@ -645,10 +659,9 @@ internal object AppLanguages {
                             }
                             SettingsDivider()
                             val offlineInteraction = remember { MutableInteractionSource() }
-                            val formattedSize = remember(offlineBytes) {
-                                val mb = offlineBytes / (1024.0 * 1024.0)
-                                if (mb >= 0.1) String.format(java.util.Locale.US, "%.1f MB", mb)
-                                else "${(offlineBytes / 1024L).coerceAtLeast(0L)} KB"
+                            val sizeContext = androidx.compose.ui.platform.LocalContext.current
+                            val formattedSize = remember(offlineBytes, sizeContext) {
+                                android.text.format.Formatter.formatShortFileSize(sizeContext, offlineBytes.coerceAtLeast(0L))
                             }
                             Row(
                                 Modifier.fillMaxWidth()
@@ -673,7 +686,7 @@ internal object AppLanguages {
                                     Text(
                                         when {
                                             offlineCleared -> stringResource(R.string.settings_offline_cleared)
-                                            offlineCount > 0 -> stringResource(R.string.settings_offline_usage, offlineCount, formattedSize)
+                                            offlineCount > 0 -> pluralStringResource(R.plurals.settings_offline_usage, offlineCount, offlineCount, formattedSize)
                                             else -> stringResource(R.string.settings_offline_empty)
                                         },
                                         color = if (offlineCleared || offlineCount > 0) Neutral.accent else NeutralMuted,
@@ -702,6 +715,26 @@ internal object AppLanguages {
                                     onCheckedChange = {
                                         haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                                         setOfflineOnlyMode(it)
+                                    },
+                                    colors = switchColors
+                                )
+                            }
+                            SettingsDivider()
+                            Row(
+                                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(14.dp)
+                            ) {
+                                SettingsIconBadge(Icons.Default.VisibilityOff)
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(stringResource(R.string.settings_private_session), color = Neutral.ink, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium)
+                                    Text(stringResource(R.string.settings_private_session_desc), color = NeutralMuted, style = MaterialTheme.typography.bodySmall)
+                                }
+                                Switch(
+                                    checked = privateSession,
+                                    onCheckedChange = {
+                                        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                                        setPrivateSession(it)
                                     },
                                     colors = switchColors
                                 )
@@ -911,7 +944,7 @@ internal object AppLanguages {
                             geminiStatus?.let { (ok, _) ->
                                 Text(
                                     stringResource(if (ok) R.string.ai_test_ok else R.string.ai_test_fail),
-                                    color = if (ok) Neutral.accent else NeutralMuted,
+                                    color = if (ok) Neutral.accent else MaterialTheme.colorScheme.error,
                                     style = MaterialTheme.typography.bodySmall,
                                     fontWeight = FontWeight.Medium
                                 )
@@ -1034,65 +1067,19 @@ internal object AppLanguages {
             }
         }
         if (showLanguages) {
+            var langQuery by remember { mutableStateOf("") }
+            val filteredLanguages = remember(langOptions, langQuery, displayLocale) {
+                val q = langQuery.trim().lowercase(displayLocale)
+                if (q.isEmpty()) langOptions
+                else langOptions.filter { (tag, nativeName) ->
+                    val localizedName = if (tag.isBlank()) "" else java.util.Locale.forLanguageTag(tag).getDisplayName(displayLocale)
+                    nativeName.lowercase(displayLocale).contains(q) ||
+                        localizedName.lowercase(displayLocale).contains(q) ||
+                        tag.lowercase(java.util.Locale.ROOT).contains(q)
+                }
+            }
             ModalBottomSheet(
                 onDismissRequest = { showLanguages = false },
-                shape = RoundedCornerShape(topStart = RadiusTokens.sheet, topEnd = RadiusTokens.sheet),
-                containerColor = Neutral.container,
-                contentColor = Neutral.ink
-            ) {
-                Column(
-                    Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = 16.dp)
-                ) {
-                    Text(
-                        stringResource(R.string.language),
-                        Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
-                        color = Neutral.ink,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-                    langOptions.forEach { (tag, name) ->
-                        val isSelected = tag == activeLang
-                        Row(
-                            Modifier.fillMaxWidth()
-                                .selectable(isSelected, role = Role.RadioButton) {
-                                    haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                                    showLanguages = false
-                                    select(activity, tag)
-                                }
-                                .padding(horizontal = 20.dp, vertical = 13.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                name,
-                                Modifier.weight(1f),
-                                color = if (isSelected) Neutral.accent else Neutral.ink,
-                                style = MaterialTheme.typography.bodyLarge,
-                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal
-                            )
-                            if (isSelected) Icon(Icons.Default.Check, null, Modifier.size(20.dp), Neutral.accent)
-                        }
-                    }
-                }
-            }
-        }
-        if (showRegions) {
-            val allRegions = remember(displayLocale, globalLabel) {
-                val sorted = YTM_REGIONS.map { code ->
-                    val name = java.util.Locale.Builder().setRegion(code).build().getDisplayCountry(displayLocale)
-                    code to name
-                }.sortedBy { it.second.lowercase(displayLocale) }
-                listOf("" to globalLabel) + sorted
-            }
-            var regionQuery by remember { mutableStateOf("") }
-            val filteredRegions = remember(allRegions, regionQuery) {
-                val q = regionQuery.trim().lowercase(displayLocale)
-                if (q.isEmpty()) allRegions
-                else allRegions.filter { (code, name) ->
-                    name.lowercase(displayLocale).contains(q) || code.lowercase(displayLocale) == q
-                }
-            }
-            ModalBottomSheet(
-                onDismissRequest = { showRegions = false },
                 shape = RoundedCornerShape(topStart = RadiusTokens.sheet, topEnd = RadiusTokens.sheet),
                 containerColor = Neutral.container,
                 contentColor = Neutral.ink
@@ -1101,21 +1088,21 @@ internal object AppLanguages {
                     Modifier.fillMaxWidth().fillMaxHeight(0.78f).navigationBarsPadding()
                 ) {
                     Text(
-                        stringResource(R.string.home_market_setting),
+                        stringResource(R.string.language),
                         Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
                         color = Neutral.ink,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold
                     )
                     OutlinedTextField(
-                        value = regionQuery,
-                        onValueChange = { regionQuery = it },
+                        value = langQuery,
+                        onValueChange = { langQuery = it },
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
                         singleLine = true,
                         leadingIcon = { Icon(Icons.Default.Search, null, tint = NeutralMuted) },
-                        trailingIcon = if (regionQuery.isNotEmpty()) {
+                        trailingIcon = if (langQuery.isNotEmpty()) {
                             {
-                                IconButton(onClick = { regionQuery = "" }) {
+                                IconButton(onClick = { langQuery = "" }) {
                                     Icon(Icons.Default.Close, stringResource(R.string.clear_search), tint = NeutralMuted)
                                 }
                             }
@@ -1135,30 +1122,61 @@ internal object AppLanguages {
                         Modifier.fillMaxWidth().weight(1f),
                         contentPadding = PaddingValues(vertical = 6.dp)
                     ) {
-                        items(filteredRegions.size, key = { idx -> "reg-${filteredRegions[idx].first}" }) { idx ->
-                            val (code, name) = filteredRegions[idx]
-                            val isSelected = code == market
+                        items(filteredLanguages.size, key = { idx -> "lang-${filteredLanguages[idx].first}" }) { idx ->
+                            val (tag, name) = filteredLanguages[idx]
+                            val isSelected = tag == activeLang
+                            val localized = if (tag.isBlank()) null else java.util.Locale.forLanguageTag(tag).getDisplayName(displayLocale)
+                                .replaceFirstChar { it.titlecase(displayLocale) }
+                                .takeIf { !it.equals(name, ignoreCase = true) }
                             Row(
                                 Modifier.fillMaxWidth()
                                     .selectable(isSelected, role = Role.RadioButton) {
                                         haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                                        selectMarket(code)
-                                        showRegions = false
+                                        showLanguages = false
+                                        select(activity, tag)
                                     }
                                     .padding(horizontal = 20.dp, vertical = 12.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
-                                Text(countryFlag(code), style = MaterialTheme.typography.titleMedium)
-                                Text(
-                                    name,
-                                    Modifier.weight(1f),
-                                    color = if (isSelected) Neutral.accent else Neutral.ink,
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
+                                Box(
+                                    Modifier.width(48.dp)
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(if (isSelected) Neutral.selected else Neutral.surface)
+                                        .padding(vertical = 4.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        if (tag.isBlank()) stringResource(R.string.language_auto_badge) else tag.uppercase(java.util.Locale.ROOT),
+                                        color = if (isSelected) Neutral.accent else NeutralMuted,
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                                            fontFeatureSettings = "tnum",
+                                            fontSize = 11.sp
+                                        ),
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1
+                                    )
+                                }
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                                    Text(
+                                        name,
+                                        color = if (isSelected) Neutral.accent else Neutral.ink,
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    if (localized != null) {
+                                        Text(
+                                            localized,
+                                            color = NeutralMuted,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
                                 if (isSelected) Icon(Icons.Default.Check, null, Modifier.size(20.dp), Neutral.accent)
                             }
                         }
@@ -1166,30 +1184,9 @@ internal object AppLanguages {
                 }
             }
         }
+        if (showRegions) RegionPickerSheet(market, selectMarket) { showRegions = false }
     }
 }
-
-private fun countryFlag(isoCode: String): String {
-    if (isoCode.length != 2) return "\uD83C\uDF0D"
-    val first = Character.codePointAt(isoCode.uppercase(), 0) - 0x41 + 0x1F1E6
-    val second = Character.codePointAt(isoCode.uppercase(), 1) - 0x41 + 0x1F1E6
-    return String(Character.toChars(first)) + String(Character.toChars(second))
-}
-
-// All ~100 YouTube Music supported country/region codes (ISO 3166-1 alpha-2).
-private val YTM_REGIONS = listOf(
-    "AE", "AR", "AT", "AU", "AZ", "BA", "BD", "BE", "BG", "BH",
-    "BO", "BR", "BY", "CA", "CH", "CL", "CO", "CR", "CY", "CZ",
-    "DE", "DK", "DO", "DZ", "EC", "EE", "EG", "ES", "FI", "FR",
-    "GB", "GE", "GH", "GR", "GT", "HK", "HN", "HR", "HU", "ID",
-    "IE", "IL", "IN", "IQ", "IS", "IT", "JM", "JO", "JP", "KE",
-    "KH", "KR", "KW", "KZ", "LA", "LB", "LI", "LK", "LT", "LU",
-    "LV", "LY", "MA", "ME", "MK", "MT", "MX", "MY", "NG", "NI",
-    "NL", "NO", "NP", "NZ", "OM", "PA", "PE", "PG", "PH", "PK",
-    "PL", "PR", "PT", "PY", "QA", "RO", "RS", "RU", "SA", "SE",
-    "SG", "SI", "SK", "SN", "SV", "TH", "TN", "TR", "TW", "TZ",
-    "UA", "UG", "US", "UY", "VE", "VN", "YE", "ZA", "ZW"
-)
 
 @Composable
 private fun SettingsSection(title: String, index: String? = null, content: @Composable () -> Unit) {

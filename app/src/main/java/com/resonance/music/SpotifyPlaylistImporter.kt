@@ -32,6 +32,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -41,6 +42,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -77,6 +79,8 @@ internal enum class SpotifyImportError { InvalidUrl, FetchFailed, EmptyPlaylist,
  * requiring zero API keys or OAuth credentials, and parses them with R8-safe `org.json`.
  */
 internal object SpotifyPlaylistImporter {
+    /** Localized fallback for playlists without a title; set from the import UI. */
+    @Volatile var defaultPlaylistName: String = "Spotify"
     private const val MAX_HTML_BYTES = 2L * 1024L * 1024L
     private val http = OkHttpClient.Builder()
         .connectTimeout(12, TimeUnit.SECONDS)
@@ -120,7 +124,7 @@ internal object SpotifyPlaylistImporter {
             if (tracks.isEmpty()) null
             else SpotifyPlaylistPayload(
                 id = playlistId,
-                name = name.ifBlank { "Spotify Playlist" },
+                name = name.ifBlank { defaultPlaylistName },
                 tracks = tracks
             )
         }.getOrNull()
@@ -157,6 +161,8 @@ internal fun SpotifyImportSheet(
     model: MusicModel,
     onDismiss: () -> Unit
 ) {
+    val defaultName = stringResource(R.string.spotify_import_default_name)
+    SideEffect { SpotifyPlaylistImporter.defaultPlaylistName = defaultName }
     var urlInput by remember { mutableStateOf("") }
     var importing by remember { mutableStateOf(false) }
     var progressDone by remember { mutableIntStateOf(0) }
@@ -283,7 +289,7 @@ internal fun SpotifyImportSheet(
                     if (ok) Icon(Icons.Default.CheckCircle, null, Modifier.size(20.dp), Neutral.accent)
                     Text(
                         when (res.error) {
-                            null -> stringResource(R.string.spotify_import_success, res.matchedCount, res.totalCount, res.playlistName)
+                            null -> pluralStringResource(R.plurals.spotify_import_success, res.totalCount, res.matchedCount, res.totalCount, res.playlistName)
                             SpotifyImportError.InvalidUrl -> stringResource(R.string.spotify_import_error_url)
                             SpotifyImportError.FetchFailed -> stringResource(R.string.spotify_import_error_fetch)
                             SpotifyImportError.EmptyPlaylist -> stringResource(R.string.spotify_import_error_empty)

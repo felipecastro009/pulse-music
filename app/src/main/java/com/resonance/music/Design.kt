@@ -22,6 +22,8 @@ import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -32,6 +34,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -39,7 +42,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.painter.BitmapPainter
 import coil3.compose.AsyncImage
 import coil3.imageLoader
 import coil3.request.ImageRequest
@@ -51,11 +53,16 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -141,22 +148,49 @@ internal data class Tones(val surface: Color, val container: Color, val ink: Col
     val elevated get() = lerp(container, ink, .055f)
     val highlight get() = lerp(container, accent, .075f)
     val depth get() = Brush.verticalGradient(0f to container, .46f to highlight, 1f to surface)
+    /** Pale tonal ink for the stroke icons of the action dock: ink nudged toward accent. */
+    val strokeInk get() = lerp(ink, accent, .22f)
 }
 
 enum class ThemeMode { System, Dark, Light }
 enum class PlayerCoverStyle { Studio, Immersive }
 
-internal val NeutralDark = Tones(Color(0xFF111318), Color(0xFF252932), Color(0xFFE2E2E9), Color(0xFFA8C7FA), Color(0xFF083063))
+internal val NeutralDark = Tones(Color(0xFF0F0E0D), Color(0xFF1C1A18), Color(0xFFF2EFE9), Color(0xFFE8DED1), Color(0xFF141210))
 internal val NeutralLight = Tones(Color(0xFFECEADF), Color(0xFFF7F5EE), Color(0xFF1A1715), Color(0xFF1D49C8), Color(0xFFFFFFFF))
-internal val NeutralSelectionDark = Color(0xFF343E4F)
+internal val NeutralSelectionDark = Color(0xFF2B2825)
 internal val NeutralSelectionLight = Color(0xFFDCD8CC)
-internal val NeutralMutedDark = Color(0xFFBDC3CE)
+internal val NeutralMutedDark = Color(0xFFA8A298)
 internal val NeutralMutedLight = Color(0xFF5D5850)
 
 internal var isAppLightTheme by mutableStateOf(false)
-internal val Neutral get() = if (isAppLightTheme) NeutralLight else NeutralDark
+
+/** True while the system asks for more contrast (see [systemWantsMoreContrast]); set by [ResonanceTheme]. */
+internal var isHighContrast by mutableStateOf(false)
+
+internal const val AaContrast = 4.5f
+internal const val AaaContrast = 7f
+
+/** Contrast the accent guard asks for: AA normally, AAA when the system asks for more contrast. */
+internal fun accentGuard(highContrast: Boolean = isHighContrast): Float = if (highContrast) AaaContrast else AaContrast
+
+/** Pure black or white, whichever contrasts more with [background]. */
+internal fun fullContrastInk(background: Color): Color = if (background.luminance() > .179f) Color.Black else Color.White
+
+/** Neutral tones with full-contrast ink and an accent that keeps 7:1 on its surface and container. */
+internal fun highContrastTones(base: Tones): Tones {
+    val accent = accentLadder(base.accent, fullContrastInk(base.surface), listOf(base.surface, base.container), AaaContrast)
+    return base.copy(ink = fullContrastInk(base.surface), accent = accent, onAccent = fullContrastInk(accent))
+}
+
+private val NeutralDarkHighContrast = highContrastTones(NeutralDark)
+private val NeutralLightHighContrast = highContrastTones(NeutralLight)
+
+internal val Neutral get() = when {
+    isAppLightTheme -> if (isHighContrast) NeutralLightHighContrast else NeutralLight
+    else -> if (isHighContrast) NeutralDarkHighContrast else NeutralDark
+}
 internal val NeutralSelection get() = if (isAppLightTheme) NeutralSelectionLight else NeutralSelectionDark
-internal val NeutralMuted get() = if (isAppLightTheme) NeutralMutedLight else NeutralMutedDark
+internal val NeutralMuted get() = if (isHighContrast) Neutral.ink else if (isAppLightTheme) NeutralMutedLight else NeutralMutedDark
 
 internal object DetailTokens {
     val editorialLabelGap = 12.dp
@@ -179,7 +213,6 @@ internal object RadiusTokens {
     val card = 14.dp
     val compactCard = 18.dp
     val mini = 20.dp
-    val feature = 22.dp
     val recap = 24.dp
     val pill = 28.dp
     val sheet = 28.dp
@@ -192,10 +225,10 @@ internal object FloatingTokens {
     val miniInset = 10.dp
     val orbitalTarget = 48.dp
     val orbitalFace = 40.dp
-    val graphite = Color(0xFF25272B)
-    val graphiteSelected = Color(0xFF3E4147)
-    val graphiteInk = Color(0xFFE3E5E9)
-    private val missingArtworkDark = Tones(Color(0xFF121416), graphite, graphiteInk, graphiteInk, Color(0xFF25272B))
+    val graphite = Color(0xFF22201D)
+    val graphiteSelected = Color(0xFF383430)
+    val graphiteInk = Color(0xFFEFECE6)
+    private val missingArtworkDark = Tones(Color(0xFF141210), graphite, graphiteInk, graphiteInk, Color(0xFF22201D))
     private val missingArtworkLight = Tones(Color(0xFFECEADF), Color(0xFFE2DFD3), Color(0xFF1A1715), Color(0xFF1D49C8), Color.White)
     val missingArtwork get() = if (isAppLightTheme) missingArtworkLight else missingArtworkDark
     val navigationHeight = 48.dp
@@ -203,16 +236,25 @@ internal object FloatingTokens {
     val navigationPadding = 4.dp
     val navigationTabPadding = 4.dp
 
-    /** Returns the capsule width: labels wrap inside their slot instead of widening the capsule. */
-    fun navigationWidth(available: Dp) = available.coerceAtMost(navigationMaxWidth)
-
-    /** Returns the lines each label needs in its tab slot; [labels] are single-line widths at the current font scale. */
-    fun navigationLabelLines(width: Dp, labels: List<Dp>): List<Int> {
-        val slot = (width - navigationPadding * 2) / labels.size - navigationTabPadding * 2
-        return labels.map { kotlin.math.ceil(it / slot).toInt() }
+    /** The standard capsule can grow to keep translated labels legible. */
+    fun navigationWidth(available: Dp, widestLabel: Dp, slots: Int): Dp {
+        val preferred = (widestLabel + navigationTabPadding * 2) * slots + navigationPadding * 2
+        return preferred.coerceAtLeast(navigationMaxWidth).coerceAtMost(available)
     }
-    val surface get() = if (isAppLightTheme) Color(0xFFFFFFFF) else Color(0xFF252628)
-    val outline get() = if (isAppLightTheme) Color(0xFFD5DCE8) else Color(0xFF363739)
+
+    fun navigationSlots(width: Dp, labelWidths: List<Dp>): List<Dp> {
+        val count = labelWidths.size
+        val equal = width / count
+        val demand = labelWidths.map { (it + navigationTabPadding * 2 - navigationHeight).coerceAtLeast(0.dp) }
+        if (equal <= navigationHeight || demand.max() + navigationHeight <= equal) return List(count) { equal }
+        val remaining = width - navigationHeight * count
+        val requested = demand.fold(0.dp, Dp::plus)
+        val proportional = (remaining.value / requested.value).coerceAtMost(1f)
+        val spare = (remaining - requested).coerceAtLeast(0.dp) / count
+        return demand.map { navigationHeight + it * proportional + spare }
+    }
+    val surface get() = if (isAppLightTheme) Color(0xFFFFFFFF) else Color(0xFF22201D)
+    val outline get() = if (isAppLightTheme) Color(0xFFDAD5C8) else Color(0xFF34302C)
 
     fun navigationSurface(context: Tones) =
         if (readableOn(context.surface) == Color.White) graphite else Color(0xFFF3F0EB)
@@ -235,20 +277,18 @@ internal object FloatingTokens {
         val dark = surface.luminance() < .25f
         val ink = if (dark) graphiteInk else readableOn(surface)
         val rawAccent = music?.accent ?: ink
-        val contextualAccent = if (contrast(rawAccent, surface) >= 4.5f) rawAccent
+        val guard = accentGuard()
+        val contextualAccent = if (contrast(rawAccent, surface) >= guard) rawAccent
             else lerp(music?.container ?: surface, ink, .70f)
         val musicalAccent = lerp(ink, contextualAccent, presence)
         val idleSelection = if (dark) graphiteSelected else lerp(surface, ink, .14f)
         val selection = lerp(idleSelection, lerp(surface, musicalAccent, .15f), presence)
         val selectedInk = listOf(musicalAccent, lerp(musicalAccent, ink, .46f))
-            .firstOrNull { contrast(it, selection) >= 4.5f } ?: ink
+            .firstOrNull { contrast(it, selection) >= guard } ?: ink
         return NavigationColors(surface, ink, selection, selectedInk)
     }
 
     fun orbitalSurface(music: Tones) = lerp(music.surface, music.container, .32f)
-    fun sideControl(music: Tones) =
-        if (readableOn(music.surface) == Color.White) lerp(music.surface, Color.Black, .40f)
-        else lerp(music.surface, music.ink, .08f)
     fun primaryControl(music: Tones) = music.accent
 
     fun navigationSelection(context: Tones): Color {
@@ -266,7 +306,7 @@ internal object FloatingTokens {
     }
 }
 
-private val NeutralOutline = Color(0xFF838B99)
+private val NeutralOutline = Color(0xFF8C857B)
 private val paletteCache = ConcurrentHashMap<Int, Tones>()
 private val remotePaletteCache = LinkedHashMap<String, Tones>()
 private val artworkCache = ConcurrentHashMap<Int, ImageBitmap>()
@@ -276,6 +316,30 @@ internal fun contrast(a: Color, b: Color): Float {
     val second = b.luminance()
     return (maxOf(first, second) + .05f) / (minOf(first, second) + .05f)
 }
+
+/** Lerp ladder toward ink until the color reaches [minContrast] against every given background, then ink, then black or white. */
+private fun accentLadder(accent: Color, ink: Color, backgrounds: List<Color>, minContrast: Float = AaContrast): Color =
+    (listOf(accent) + listOf(.25f, .45f, .65f).map { lerp(accent, ink, it) } + ink + listOf(Color.Black, Color.White))
+        .let { ladder -> ladder.firstOrNull { c -> backgrounds.all { contrast(c, it) >= minContrast } }
+            ?: ladder.maxBy { c -> backgrounds.minOf { contrast(c, it) } } }
+
+/**
+ * Accent of the main screens: the playing track's accent when it reads on the page, else a darkened or lightened step of it.
+ * [minContrast] is 4.5:1 by default and 7:1 when the system asks for more contrast.
+ */
+internal fun screenAccent(
+    music: Tones?, mediaLoaded: Boolean, page: Tones = Neutral, minContrast: Float = accentGuard()
+): Color =
+    if (!mediaLoaded || music == null) {
+        if (minContrast <= AaContrast) page.accent
+        else accentLadder(page.accent, page.ink, listOf(page.surface, page.container), minContrast)
+    } else accentLadder(music.accent, page.ink, listOf(page.surface, page.container), minContrast)
+
+/** Accent text over a tonal surface, nudged toward ink until it reaches [minContrast] (4.5:1, or 7:1 in high contrast). */
+internal fun accentText(accent: Color, background: Color, ink: Color, minContrast: Float = accentGuard()): Color =
+    accentLadder(accent, ink, listOf(background), minContrast)
+
+internal val LocalScreenAccent = compositionLocalOf { Neutral.accent }
 
 internal fun contextualLight(seed: Color): Tones {
     val channelMin = minOf(seed.red, seed.green, seed.blue)
@@ -478,10 +542,10 @@ internal fun CatalogArtwork(drawable: Int, modifier: Modifier = Modifier, url: S
 }
 
 @Composable
-internal fun tones(record: Record?, fallback: Tones = Neutral): Tones {
+internal fun tones(record: Record?, fallback: Tones = Neutral, forceDark: Boolean = false): Tones {
     val resources = LocalResources.current
     val context = LocalContext.current
-    val light = isAppLightTheme
+    val light = if (forceDark) false else isAppLightTheme
     val url = record?.artworkUrl
     val cacheKey = url?.let { "$it:$light" }
     val artKey: Any? = cacheKey ?: (record?.art to light)
@@ -531,7 +595,8 @@ internal fun ResonanceTheme(mode: ThemeMode = ThemeMode.Dark, content: @Composab
         ThemeMode.System -> !androidx.compose.foundation.isSystemInDarkTheme()
     }
     isAppLightTheme = light
-    val scheme = if (light) {
+    isHighContrast = systemWantsMoreContrast(LocalContext.current)
+    val baseScheme = if (light) {
         lightColorScheme(
             surface = NeutralLight.surface, background = NeutralLight.surface, onSurface = NeutralLight.ink,
             onBackground = NeutralLight.ink, primary = NeutralLight.accent, onPrimary = NeutralLight.onAccent,
@@ -541,9 +606,9 @@ internal fun ResonanceTheme(mode: ThemeMode = ThemeMode.Dark, content: @Composab
             tertiary = NeutralLight.accent, onTertiary = NeutralLight.onAccent,
             tertiaryContainer = NeutralSelectionLight, onTertiaryContainer = NeutralLight.ink,
             surfaceVariant = NeutralLight.container, onSurfaceVariant = NeutralMutedLight,
-            surfaceContainerLow = Color(0xFFF0F2F8), surfaceContainer = NeutralLight.container,
-            surfaceContainerHigh = Color(0xFFDFE5F0), surfaceContainerHighest = NeutralSelectionLight,
-            outline = Color(0xFF7B8494), outlineVariant = Color(0xFFCFD6E4)
+            surfaceContainerLow = Color(0xFFF3F1E8), surfaceContainer = NeutralLight.container,
+            surfaceContainerHigh = Color(0xFFE6E2D5), surfaceContainerHighest = NeutralSelectionLight,
+            outline = Color(0xFF837D72), outlineVariant = Color(0xFFD5CFC1)
         )
     } else {
         darkColorScheme(
@@ -555,10 +620,13 @@ internal fun ResonanceTheme(mode: ThemeMode = ThemeMode.Dark, content: @Composab
             tertiary = NeutralDark.accent, onTertiary = NeutralDark.onAccent,
             tertiaryContainer = NeutralSelectionDark, onTertiaryContainer = NeutralDark.ink,
             surfaceVariant = NeutralDark.container, onSurfaceVariant = NeutralMutedDark,
-            surfaceContainerLow = Color(0xFF1A1E26), surfaceContainer = NeutralDark.container,
-            surfaceContainerHigh = Color(0xFF2B303B), surfaceContainerHighest = NeutralSelectionDark,
+            surfaceContainerLow = Color(0xFF161412), surfaceContainer = NeutralDark.container,
+            surfaceContainerHigh = Color(0xFF24211E), surfaceContainerHighest = NeutralSelectionDark,
             outline = NeutralOutline, outlineVariant = NeutralSelectionDark
         )
+    }
+    val scheme = if (!isHighContrast) baseScheme else Neutral.let { n ->
+        baseScheme.copy(onSurface = n.ink, onBackground = n.ink, onSurfaceVariant = n.ink, primary = n.accent, tertiary = n.accent)
     }
     MaterialExpressiveTheme(
         motionScheme = MotionScheme.expressive(),
@@ -635,108 +703,122 @@ internal fun MusicActionGroup(
     saved: Boolean,
     play: () -> Unit,
     save: (() -> Unit)?,
-    shuffle: () -> Unit,
+    shuffle: (() -> Unit)?,
     primaryLabel: String? = null,
-    primaryIcon: ImageVector = Icons.Default.PlayArrow,
+    primaryIcon: ImageVector = StrokeIcons.Play,
+    leading: (@Composable () -> Unit)? = null,
     download: (@Composable () -> Unit)? = null,
     more: (@Composable (secondaryInMenu: Boolean) -> Unit)? = null
 ) {
     val haptics = LocalHapticFeedback.current
-    val circleFill = lerp(colors.surface, colors.ink, if (readableOn(colors.surface) == Color.White) .14f else .09f)
-    val circleBorder = colors.ink.copy(alpha = .10f)
+    val isDark = readableOn(colors.surface) == Color.White
+    val dockFill = lerp(colors.surface, if (isDark) Color.Black else colors.ink, if (isDark) .34f else .08f)
+    val effectiveLabel = primaryLabel ?: androidx.compose.ui.res.stringResource(
+        if (primaryIcon == StrokeIcons.Pause) R.string.pause else R.string.play
+    )
+    // Narrow screens give the icon group a larger share (still fixed) so four icons keep fitting.
+    val narrow = LocalConfiguration.current.screenWidthDp < 360
+    // Action Bar Pill: tonal dock, primary pill with a fixed width share (label changes never resize it)
+    // and the secondary stroke icons evenly distributed over the remaining width.
     Row(
-        Modifier.fillMaxWidth().padding(vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+        Modifier.fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 6.dp)
+            .height(64.dp)
+            .clip(CircleShape)
+            .background(dockFill)
+            .padding(6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(
-            Modifier.size(52.dp)
-                .clip(CircleShape)
-                .background(circleFill)
-                .border(0.75.dp, circleBorder, CircleShape),
-            contentAlignment = Alignment.Center
-        ) {
-            Glyph(Icons.Default.Shuffle, androidx.compose.ui.res.stringResource(R.string.play_shuffled), colors.ink, shuffle)
-        }
         val primaryInteraction = remember { MutableInteractionSource() }
         Button(
             onClick = play,
-            modifier = Modifier.widthIn(min = 128.dp)
-                .height(60.dp)
-                .tactilePress(primaryInteraction, .95f),
+            modifier = Modifier
+                .weight(1f)
+                .height(52.dp)
+                .tactilePress(primaryInteraction, .95f)
+                .semantics { contentDescription = effectiveLabel },
             shape = CircleShape,
             interactionSource = primaryInteraction,
             colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent),
-            contentPadding = PaddingValues(horizontal = 24.dp)
+            contentPadding = PaddingValues(horizontal = 12.dp)
         ) {
-            val resolvedLabel = primaryLabel
             AnimatedContent(
-                targetState = primaryIcon to resolvedLabel,
+                targetState = primaryIcon to effectiveLabel,
+                modifier = Modifier.clearAndSetSemantics {},
                 transitionSpec = {
                     if (MotionSystem.reducedMotion()) fadeIn(snap()) togetherWith fadeOut(snap())
-                    else (fadeIn(tween(MotionSystem.feedback)) + scaleIn(initialScale = .90f, animationSpec = tween(MotionSystem.feedback)))
-                        .togetherWith(fadeOut(tween(MotionSystem.feedback)))
+                    else fadeIn(tween(MotionSystem.feedback)) togetherWith fadeOut(tween(MotionSystem.feedback))
                 },
+                contentAlignment = Alignment.Center,
                 label = "primary-action-morph"
             ) { (icon, text) ->
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(icon, androidx.compose.ui.res.stringResource(R.string.play), Modifier.size(28.dp))
-                    if (!text.isNullOrBlank()) {
-                        Spacer(Modifier.width(6.dp))
-                        Text(text, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
-                    }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Icon(icon, contentDescription = null, Modifier.size(22.dp))
+                    Text(
+                        text,
+                        Modifier.weight(1f, fill = false),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
         }
-        if (save != null) {
-            Box(
-                Modifier.size(52.dp)
-                    .clip(CircleShape)
-                    .background(if (saved) colors.accent.copy(alpha = .18f) else circleFill)
-                    .border(0.75.dp, if (saved) colors.accent.copy(alpha = .40f) else circleBorder, CircleShape),
-                contentAlignment = Alignment.Center
+        val hasSecondaryActions = shuffle != null || leading != null || download != null || save != null || more != null
+        if (hasSecondaryActions) {
+            val slot = Modifier.weight(1f)
+            Row(
+                Modifier.weight(if (narrow) 1.3f else 1f),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                IconButton(
-                    onClick = {
-                        haptics.performHapticFeedback(
-                            if (saved) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn
-                        )
-                        save()
-                    },
-                    modifier = Modifier.size(52.dp)
-                ) {
-                    AnimatedContent(
-                        targetState = saved,
-                        transitionSpec = {
-                            if (MotionSystem.reducedMotion()) fadeIn(snap()) togetherWith fadeOut(snap())
-                            else (fadeIn(tween(MotionSystem.feedback)) + scaleIn(initialScale = .82f, animationSpec = tween(MotionSystem.feedback)))
-                                .togetherWith(fadeOut(tween(MotionSystem.feedback)))
-                        },
-                        label = "save-morph"
-                    ) { isSaved ->
-                        Icon(
-                            if (isSaved) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-                            androidx.compose.ui.res.stringResource(
-                                if (isSaved) R.string.remove_from_library else R.string.save_to_library
-                            ),
-                            tint = if (isSaved) colors.accent else colors.ink
-                        )
+                if (shuffle != null) {
+                    Box(slot, contentAlignment = Alignment.Center) {
+                        Glyph(StrokeIcons.Shuffle, androidx.compose.ui.res.stringResource(R.string.play_shuffled), colors.strokeInk, shuffle)
                     }
                 }
-            }
-        }
-        if (download != null) {
-            download()
-        }
-        if (more != null) {
-            Box(
-                Modifier.size(52.dp)
-                    .clip(CircleShape)
-                    .background(circleFill)
-                    .border(0.75.dp, circleBorder, CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                more(false)
+                if (leading != null) {
+                    Box(slot, contentAlignment = Alignment.Center) { leading() }
+                }
+                if (download != null) {
+                    Box(slot, contentAlignment = Alignment.Center) { download() }
+                }
+                if (save != null) {
+                    Box(slot, contentAlignment = Alignment.Center) {
+                        IconButton(
+                            onClick = {
+                                haptics.performHapticFeedback(
+                                    if (saved) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn
+                                )
+                                save()
+                            },
+                            modifier = Modifier.size(48.dp)
+                        ) {
+                            AnimatedContent(
+                                targetState = saved,
+                                transitionSpec = {
+                                    if (MotionSystem.reducedMotion()) fadeIn(snap()) togetherWith fadeOut(snap())
+                                    else (fadeIn(tween(MotionSystem.feedback)) + scaleIn(initialScale = .82f, animationSpec = tween(MotionSystem.feedback)))
+                                        .togetherWith(fadeOut(tween(MotionSystem.feedback)))
+                                },
+                                label = "save-morph"
+                            ) { isSaved ->
+                                Icon(
+                                    if (isSaved) StrokeIcons.HeartFilled else StrokeIcons.Heart,
+                                    androidx.compose.ui.res.stringResource(
+                                        if (isSaved) R.string.remove_from_library else R.string.save_to_library
+                                    ),
+                                    Modifier.size(24.dp),
+                                    tint = if (isSaved) colors.accent else colors.strokeInk
+                                )
+                            }
+                        }
+                    }
+                }
+                if (more != null) {
+                    Box(slot, contentAlignment = Alignment.Center) { more(false) }
+                }
             }
         }
     }
@@ -890,7 +972,6 @@ internal fun PulseLaunchEntrance(onFinished: () -> Unit) {
                     "PULSE",
                     color = ink,
                     style = MaterialTheme.typography.labelLarge.copy(
-                        fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
                         fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
                         letterSpacing = 6.sp
                     )
@@ -952,53 +1033,44 @@ internal fun PulseChip(
 }
 
 @Composable
-internal fun StudioScreenHeader(
-    eyebrow: String,
-    title: String,
-    subtitle: String? = null,
+internal fun StudioSearchField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    hint: String,
+    onSearch: () -> Unit,
     modifier: Modifier = Modifier,
-    trailing: @Composable RowScope.() -> Unit = {}
+    onFocusChange: (Boolean) -> Unit = {}
 ) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 20.dp)
-            .padding(top = 12.dp, bottom = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(
-                eyebrow.uppercase(),
-                color = Neutral.accent,
-                style = MaterialTheme.typography.labelSmall.copy(
-                    fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
-                    letterSpacing = 1.6.sp,
-                    fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
-                    fontFeatureSettings = "tnum"
-                ),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                title,
-                color = Neutral.ink,
-                style = MaterialTheme.typography.headlineMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            if (!subtitle.isNullOrBlank()) {
-                Text(
-                    subtitle,
-                    color = Neutral.ink.copy(alpha = .66f),
-                    style = MaterialTheme.typography.bodySmall,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+    var focused by remember { mutableStateOf(false) }
+    val inset by animateDpAsState(if (focused) 8.dp else 16.dp, MotionSystem.spatialSpec(), label = "campo de busca")
+    TextField(
+        value = value,
+        onValueChange = onValueChange,
+        modifier = modifier.fillMaxWidth().padding(horizontal = inset, vertical = 8.dp)
+            .onFocusChanged {
+                focused = it.hasFocus
+                onFocusChange(it.hasFocus)
+            },
+        placeholder = { Text(hint, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+        trailingIcon = {
+            if (value.isNotBlank()) {
+                Glyph(Icons.Default.Close, androidx.compose.ui.res.stringResource(R.string.clear_search), Neutral.ink) {
+                    onValueChange("")
+                }
             }
-        }
-        trailing()
-    }
+        },
+        singleLine = true,
+        shape = RoundedCornerShape(RadiusTokens.pill),
+        colors = TextFieldDefaults.colors(
+            focusedContainerColor = NeutralSelection,
+            unfocusedContainerColor = Neutral.container,
+            focusedIndicatorColor = Color.Transparent,
+            unfocusedIndicatorColor = Color.Transparent
+        ),
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        keyboardActions = KeyboardActions(onSearch = { onSearch() })
+    )
 }
 
 internal fun formatTime(seconds: Int) =
@@ -1027,8 +1099,8 @@ internal fun Equalizer(playing: Boolean, color: Color) {
     }
 }
 
-@Preview(widthDp = 360, showBackground = true, backgroundColor = 0xFF111318)
-@Preview(widthDp = 412, fontScale = 1.5f, showBackground = true, backgroundColor = 0xFF111318)
+@Preview(widthDp = 360, showBackground = true, backgroundColor = 0xFF0F0E0D)
+@Preview(widthDp = 412, fontScale = 1.5f, showBackground = true, backgroundColor = 0xFF0F0E0D)
 @Composable
 private fun ActionGroupPreview() {
     ResonanceTheme {
@@ -1038,9 +1110,45 @@ private fun ActionGroupPreview() {
                 contextual(Color(0xFFFFB77C), false), contextual(Color(0xFF9060C6), false)
             ).forEach { colors ->
                 MusicActionGroup(colors, false, {}, {}, {}) {
-                    Glyph(Icons.Default.MoreVert, androidx.compose.ui.res.stringResource(R.string.more_options), colors.ink) {}
+                    Glyph(StrokeIcons.MoreVertical, androidx.compose.ui.res.stringResource(R.string.more_options), colors.strokeInk) {}
                 }
             }
         }
+    }
+}
+
+/** Locale the app UI currently uses; set by [AppLanguages.wrap] before API 33, otherwise the process default. */
+internal object AppLocale {
+    @Volatile var current: java.util.Locale? = null
+    fun get(): java.util.Locale = current ?: java.util.Locale.getDefault()
+}
+
+private val titleCaseSmallWords: Map<String, Set<String>> = mapOf(
+    "pt" to setOf("de", "da", "do", "das", "dos", "e", "a", "o", "as", "os", "em", "na", "no", "nas", "nos", "com", "para"),
+    "es" to setOf("de", "del", "la", "las", "el", "los", "y", "e", "o", "u", "en", "con", "para", "por", "a", "al"),
+    "it" to setOf("di", "del", "dello", "della", "dei", "degli", "delle", "da", "in", "con", "su", "per", "tra", "fra", "e", "ed", "il", "lo", "la", "i", "gli", "le", "a", "al"),
+    "fr" to setOf("de", "du", "des", "la", "le", "les", "et", "en", "au", "aux", "à", "dans", "sur", "pour", "par", "avec", "ou"),
+    "en" to setOf("a", "an", "the", "and", "but", "or", "nor", "for", "of", "in", "on", "at", "to", "by", "from", "with", "as", "vs")
+)
+
+/**
+ * Converts titles that are entirely upper-case (at least 3 letters, digits and punctuation ignored)
+ * to title case using [locale]. Connector words stay lower-case after the first word only for languages with a
+ * word list (pt, es, it, fr, en); other languages just capitalise each word. Scripts without case and
+ * mixed-case titles are returned unchanged.
+ */
+internal fun String.displayCase(locale: java.util.Locale = AppLocale.get()): String {
+    val letters = filter(Char::isLetter)
+    if (letters.length < 3 || letters != letters.uppercase(locale) || letters == letters.lowercase(locale)) return this
+    val small = titleCaseSmallWords[locale.language].orEmpty()
+    var first = true
+    return split(" ").joinToString(" ") { word ->
+        val lower = word.lowercase(locale)
+        val out = if (!first && lower in small) lower
+        else lower.indexOfFirst(Char::isLetter).let { i ->
+            if (i < 0) lower else lower.substring(0, i) + lower[i].titlecase(locale) + lower.substring(i + 1)
+        }
+        first = false
+        out
     }
 }
