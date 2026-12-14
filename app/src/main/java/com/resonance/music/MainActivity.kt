@@ -1345,10 +1345,12 @@ internal fun FloatingNavigation(
         with(density) { width.toDp() + 2.dp }
     }
     var dragIndex by remember { mutableStateOf<Int?>(null) }
-    var dragOffsetPx by remember { mutableStateOf<Float?>(null) }
+    val isDragging = dragIndex != null
     val activeIndex = dragIndex ?: selected
     val latestSelected by rememberUpdatedState(selected)
     val latestOnSelect by rememberUpdatedState(onSelect)
+    val scope = rememberCoroutineScope()
+    val reduced = MotionSystem.reducedMotion()
     BoxWithConstraints(
         Modifier.layout { measurable, constraints ->
             val width = FloatingTokens.navigationWidth(
@@ -1368,11 +1370,35 @@ internal fun FloatingNavigation(
     ) {
         val widths = FloatingTokens.navigationSlots(maxWidth, labelWidths)
         val starts = widths.runningFold(0.dp, Dp::plus)
-        val animatedOffset by animateDpAsState(starts[activeIndex], MotionSystem.spatialSpec(), label = "aba")
         val animatedWidth by animateDpAsState(widths[activeIndex], MotionSystem.spatialSpec(), label = "largura da aba")
-        val inset = 3.dp
-        val pillOffsetPx = dragOffsetPx ?: with(density) { animatedOffset.toPx() }
-        Box(Modifier.fillMaxWidth().pointerInput(enabled, rtl, starts) {
+        val pillOffsetAnim = remember {
+            androidx.compose.animation.core.Animatable(with(density) { starts[selected].toPx() })
+        }
+        LaunchedEffect(selected, starts, isDragging) {
+            if (!isDragging) {
+                val targetPx = with(density) { starts[selected].toPx() }
+                if (reduced) pillOffsetAnim.snapTo(targetPx)
+                else pillOffsetAnim.animateTo(targetPx, MotionSystem.spatialSpec())
+            }
+        }
+        val dragScale by animateFloatAsState(
+            if (isDragging && !reduced) 1.04f else 1f,
+            MotionSystem.spatialSpec(),
+            label = "nav-drag-scale"
+        )
+        val pillFill by animateColorAsState(
+            if (isDragging) lerp(selection, selectedInk, .10f) else selection,
+            MotionSystem.tweenSpec(160),
+            label = "nav-pill-fill"
+        )
+        val pillRingAlpha by animateFloatAsState(
+            if (isDragging) .26f else 0f,
+            MotionSystem.tweenSpec(160),
+            label = "nav-pill-ring"
+        )
+        val inset = 2.dp
+        val indicatorShape = RoundedCornerShape(RadiusTokens.pill)
+        Box(Modifier.fillMaxWidth().pointerInput(enabled, rtl, starts, reduced) {
             if (!enabled) return@pointerInput
             fun updateDrag(position: Float, haptic: Boolean) {
                 val fromStart = (if (rtl) size.width - position else position).coerceIn(0f, size.width.toFloat())
@@ -1380,19 +1406,27 @@ internal fun FloatingNavigation(
                 if (haptic && index != dragIndex) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                 dragIndex = index
                 val slot = widths[index].toPx()
-                dragOffsetPx = (fromStart - slot / 2f).coerceIn(0f, (size.width - slot).coerceAtLeast(0f))
+                val clamped = (fromStart - slot / 2f).coerceIn(0f, (size.width - slot).coerceAtLeast(0f))
+                scope.launch { pillOffsetAnim.snapTo(clamped) }
+            }
+            fun settleTo(targetIndex: Int) {
+                val targetPx = with(density) { starts[targetIndex].toPx() }
+                scope.launch {
+                    if (reduced) pillOffsetAnim.snapTo(targetPx)
+                    else pillOffsetAnim.animateTo(targetPx, MotionSystem.spatialSpec())
+                }
             }
             detectHorizontalDragGestures(
                 onDragStart = { updateDrag(it.x, haptic = false) },
                 onDragEnd = {
-                    val target = dragIndex
+                    val target = dragIndex ?: latestSelected
                     dragIndex = null
-                    dragOffsetPx = null
-                    if (target != null && target != latestSelected) latestOnSelect(target)
+                    if (target != latestSelected) latestOnSelect(target)
+                    settleTo(target)
                 },
                 onDragCancel = {
                     dragIndex = null
-                    dragOffsetPx = null
+                    settleTo(latestSelected)
                 },
                 onHorizontalDrag = { change, _ ->
                     change.consume()
@@ -1402,24 +1436,46 @@ internal fun FloatingNavigation(
         }) {
             Box(Modifier.matchParentSize()) {
                 Box(
-                    Modifier.offset { IntOffset((pillOffsetPx + inset.toPx()).roundToInt(), 0) }
+                    Modifier.offset { IntOffset((pillOffsetAnim.value + inset.toPx()).roundToInt(), 0) }
                         .width(animatedWidth - inset * 2).fillMaxHeight().padding(vertical = 2.dp)
-                        .background(selection, RoundedCornerShape(RadiusTokens.recap))
-                        .then(if (isHighContrast) Modifier.border(1.5.dp, ink, RoundedCornerShape(RadiusTokens.recap)) else Modifier)
+                        .graphicsLayer {
+                            scaleX = dragScale
+                            scaleY = dragScale
+                        }
+                        .background(pillFill, indicatorShape)
+                        .then(
+                            when {
+                                isHighContrast -> Modifier.border(1.5.dp, ink, indicatorShape)
+                                pillRingAlpha > .01f -> Modifier.border(1.dp, selectedInk.copy(alpha = pillRingAlpha), indicatorShape)
+                                else -> Modifier
+                            }
+                        )
                 )
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 labels.forEachIndexed { index, label ->
                     val isSelected = index == activeIndex
                     val tint = if (isSelected) selectedInk else ink.copy(alpha = if (isHighContrast) 1f else .74f)
-                    val target = Modifier.weight(widths[index].value).heightIn(min = FloatingTokens.navigationHeight).clip(RoundedCornerShape(RadiusTokens.recap))
+                    val tabScale by animateFloatAsState(
+                        if (isDragging && isSelected && !reduced) 1.05f else 1f,
+                        MotionSystem.spatialSpec(),
+                        label = "nav-tab-scale-$index"
+                    )
+                    val target = Modifier.weight(widths[index].value).heightIn(min = FloatingTokens.navigationHeight).clip(indicatorShape)
                         .selectable(index == selected, enabled = enabled, role = Role.Tab, onClick = {
                             if (index != selected) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                             onSelect(index)
                         })
-                    Column(target.padding(horizontal = FloatingTokens.navigationTabPadding, vertical = 5.dp),
+                    Column(
+                        target
+                            .graphicsLayer {
+                                scaleX = tabScale
+                                scaleY = tabScale
+                            }
+                            .padding(horizontal = FloatingTokens.navigationTabPadding, vertical = 5.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically)) {
+                        verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically)
+                    ) {
                         Icon(if (isSelected) tabIconsSelected[index] else tabIconsOutlined[index], null, Modifier.size(20.dp), tint)
                         Text(label, color = tint,
                             modifier = if (!isSelected) Modifier else Modifier
