@@ -1134,9 +1134,9 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                     ) {
                         Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                         FloatingNavigation(
-                            visibleTab, frame,
-                            if (hasDetailContext) frame else playerTones,
-                            mediaLoaded || hasDetailContext,
+                            visibleTab, Neutral,
+                            playerTones,
+                            mediaLoaded,
                             enabled = floating.controlsInteractive && floating.tab != null,
                             activeLabelCollapse = { if (floating.miniPlayer && bubbleBeside) miniLabelHidden(miniProgress.value) else 0f }
                         ) { tab ->

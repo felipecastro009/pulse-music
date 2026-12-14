@@ -101,7 +101,7 @@ Esta seção é o roteiro completo para qualquer agente continuar.
   - Conflito 1 resolvido (atualizado): player e mini player acompanham o tema do app sempre derivados da capa — paleta clara derivada da capa no modo claro, paleta escura derivada da capa no modo escuro (mantendo a preferência de 04/12 sem transição claro → escuro).
   - Conflito 2 resolvido: trocar os chips genéricos de humor do `M-Buscar.html` por categorias/descobertas reais vindas do catálogo do YouTube Music.
   - Paleta dinâmica preservada: acento e fundo do player vêm sempre da paleta da arte da faixa (fallback grafite neutro `NeutralDark`).
-- **Progresso:** Todas as 8 telas do redesign Mistura implementadas! Telas 1 a 7 aprovadas por Felipe; Tela 8 (Início na linha A, `A-Inicio.html`) implementada em `Browse.kt`, testada (`testDebugUnitTest`, `lintDebug` na linha de base de 9 erros) e instalada no aparelho para validação final. Próximo passo: item 9 (telas de detalhe, só ajustes de consistência). Depois: pendências técnicas (`onIsPlayingChanged`, limpeza de logs de debug, refatoração de conteúdo de Podcasts).
+- **Progresso:** Telas 1 a 8 do redesign Mistura, ajustes 9.1–9.3 nas telas de detalhe e pendências técnicas (`onIsPlayingChanged` + limpeza de logs de debug `gl`/`googlevideo`) concluídos e instalados no OPPO para validação final. Restam apenas: refatoração de conteúdo da tela de Podcasts (tarefa futura) e decisão de empacotamento release (flags/assinatura).
 
 ### Mockups (`docs/design/mistura/`)
 
@@ -150,7 +150,7 @@ Uma tela por commit, com este documento atualizado no mesmo commit. Localizar os
 9. [Próximo passo, proposto em 2026-12-14] Telas de detalhe (álbum, playlist, artista): manter a estrutura atual, sem redesenho. Elas já foram aprovadas ("Sobre o álbum" opção 1, pílula larga favorita e botões de ação em 2026-12-10), já usam linhas sem cards e título único (`AdaptiveCollapsingHeader.kt`, `MusicActionGroup`), e o tom da entidade faz a ponte entre a navegação clara e o player na paleta da capa. Só ajustes de consistência com a linha A, um commit por item:
    1. [Feito — aguardando validação no aparelho] Linhas de faixa (`AlbumTrackItem`, `PlaylistTrackItem`, `ArtistPopularTrackItem` via `TrackLabel` em `MusicTracks.kt`) com a mesma tipografia das listas de Biblioteca e Buscar: título 17 sp peso 500, subtítulo 14 sp, alvo de 48 dp. -> verificar: nomes longos, emoji, faixa tocando, fonte em 1,5x.
    2. [Feito — aguardando validação no aparelho] Títulos de seção do artista ("Populares", "Álbuns" e demais via `SectionTitle` em `Browse.kt`) no estilo de `MisturaSectionTitle` sem número (22 sp SemiBold, 26 sp lineHeight). -> verificar: artista com poucas seções e com todas.
-   3. Mini player e navegação flutuante idênticos aos das telas da linha A. -> verificar: entrar e sair de cada detalhe com música tocando e pausada.
+   3. [Feito — aguardando validação no aparelho] Mini player e navegação flutuante idênticos aos das telas da linha A (`MainActivity.kt`: `FloatingNavigation` usa sempre `Neutral` + `playerTones`, sem mudar para `frame` da entidade ao entrar em detalhes). -> verificar: entrar e sair de cada detalhe com música tocando e pausada.
    Não mexer em cabeçalho colapsável, `MusicActionGroup`, "Sobre o álbum" nem na paleta da entidade sem pedido de Felipe. Validar no aparelho com álbum, playlist e artista reais antes de cada commit.
 
 Felipe valida cada tela no próprio celular antes da próxima. Se ele rejeitar, `git revert` do commit e registrar a rejeição em "Preferências de Felipe".
