@@ -793,7 +793,7 @@ private fun GenreHeroArtwork(
     Box(
         modifier
             .clip(shape)
-            .background(Color(0xFF111318))
+            .background(NeutralDark.surface)
             .border(1.dp, Color.White.copy(alpha = .12f), shape)
     ) {
         androidx.compose.foundation.Image(

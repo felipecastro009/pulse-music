@@ -155,11 +155,11 @@ internal data class Tones(val surface: Color, val container: Color, val ink: Col
 enum class ThemeMode { System, Dark, Light }
 enum class PlayerCoverStyle { Studio, Immersive }
 
-internal val NeutralDark = Tones(Color(0xFF111318), Color(0xFF252932), Color(0xFFE2E2E9), Color(0xFFA8C7FA), Color(0xFF083063))
+internal val NeutralDark = Tones(Color(0xFF0F0E0D), Color(0xFF1C1A18), Color(0xFFF2EFE9), Color(0xFFE8DED1), Color(0xFF141210))
 internal val NeutralLight = Tones(Color(0xFFECEADF), Color(0xFFF7F5EE), Color(0xFF1A1715), Color(0xFF1D49C8), Color(0xFFFFFFFF))
-internal val NeutralSelectionDark = Color(0xFF343E4F)
+internal val NeutralSelectionDark = Color(0xFF2B2825)
 internal val NeutralSelectionLight = Color(0xFFDCD8CC)
-internal val NeutralMutedDark = Color(0xFFBDC3CE)
+internal val NeutralMutedDark = Color(0xFFA8A298)
 internal val NeutralMutedLight = Color(0xFF5D5850)
 
 internal var isAppLightTheme by mutableStateOf(false)
@@ -623,8 +623,8 @@ internal fun ResonanceTheme(mode: ThemeMode = ThemeMode.Dark, content: @Composab
             tertiary = NeutralDark.accent, onTertiary = NeutralDark.onAccent,
             tertiaryContainer = NeutralSelectionDark, onTertiaryContainer = NeutralDark.ink,
             surfaceVariant = NeutralDark.container, onSurfaceVariant = NeutralMutedDark,
-            surfaceContainerLow = Color(0xFF1A1E26), surfaceContainer = NeutralDark.container,
-            surfaceContainerHigh = Color(0xFF2B303B), surfaceContainerHighest = NeutralSelectionDark,
+            surfaceContainerLow = Color(0xFF161412), surfaceContainer = NeutralDark.container,
+            surfaceContainerHigh = Color(0xFF24211E), surfaceContainerHighest = NeutralSelectionDark,
             outline = NeutralOutline, outlineVariant = NeutralSelectionDark
         )
     }
@@ -1154,8 +1154,8 @@ internal fun Equalizer(playing: Boolean, color: Color) {
     }
 }
 
-@Preview(widthDp = 360, showBackground = true, backgroundColor = 0xFF111318)
-@Preview(widthDp = 412, fontScale = 1.5f, showBackground = true, backgroundColor = 0xFF111318)
+@Preview(widthDp = 360, showBackground = true, backgroundColor = 0xFF0F0E0D)
+@Preview(widthDp = 412, fontScale = 1.5f, showBackground = true, backgroundColor = 0xFF0F0E0D)
 @Composable
 private fun ActionGroupPreview() {
     ResonanceTheme {
