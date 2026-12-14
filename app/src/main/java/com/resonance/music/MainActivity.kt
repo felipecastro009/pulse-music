@@ -483,9 +483,7 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                 }
             }
             val artworkShared = p > 0f && p < 1f && miniCover != null && fullCover != null
-            val fromControl = miniPrimary
-            val toControl = expandedPrimary
-            val sharedControl = p > 0f && p < 1f && fromControl != null && toControl != null
+            val sharedControl = false
             val emphasizedEnter = remember { CubicBezierEasing(0.23f, 1f, 0.32f, 1f) }
             val emphasizedExit = remember { CubicBezierEasing(0.23f, 1f, 0.32f, 1f) }
             val targetAccent = remember(playerTones, mediaLoaded, isAppLightTheme) { screenAccent(playerTones, mediaLoaded) }
@@ -1127,10 +1125,8 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                             .graphicsLayer {
                                 alpha = floating.navigationOpacity
                                 if (!reducedFooterMotion) {
-                                    val scale = 1f - p * .04f
-                                    scaleX = scale
-                                    scaleY = scale
-                                    translationY = p * 12.dp.toPx()
+                                    val navEased = MotionSystem.easeOut.transform(p.coerceIn(0f, 1f))
+                                    translationY = navEased * 40.dp.toPx()
                                 }
                             }
                             .then(semantics)
@@ -1199,14 +1195,30 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                     val from = miniCover
                     val to = fullCover
                     val artwork = if (from != null && to != null) interpolateBounds(from, to, p) else null
+                    val panelClipModifier = if (panel != null && p < 1f) {
+                        val corner = CornerRadius(with(density) { radius.toPx() })
+                        Modifier.clip(GenericShape { _, _ -> addRoundRect(RoundRect(panel, corner)) })
+                    } else Modifier
+                    if (artworkShared && artwork != null) {
+                        Box(Modifier.fillMaxSize().then(panelClipModifier)) {
+                            Crossfade(
+                                playback.track.artwork to playback.track.record.artworkUrl,
+                                Modifier.placeAt(artwork.translate(-rootOffset))
+                                    .clip(RoundedCornerShape(FloatingTokens.miniArtworkRadius * (1f - p)))
+                                    .then(gesture)
+                                    .testTag("player-shared-cover"),
+                                animationSpec = if (MotionSystem.reducedMotion()) snap() else tween(MotionSystem.color),
+                                label = "arte compartilhada"
+                            ) { (art, url) ->
+                                PlaybackArtwork(art, Modifier.fillMaxSize(), 0.dp, fullPlayerTones, url)
+                            }
+                        }
+                    }
                     CompositionLocalProvider(LocalDecorativeMotionAllowed provides true) {
                         Player(
                             model, playback, saved, { moveTo(false) }, open, fullPlayerTones,
                             modifier = gesture,
-                            panelClip = if (panel != null && p < 1f) {
-                                val corner = CornerRadius(with(density) { radius.toPx() })
-                                Modifier.clip(GenericShape { _, _ -> addRoundRect(RoundRect(panel, corner)) })
-                            } else Modifier,
+                            panelClip = panelClipModifier,
                             progress = p, sharedArtwork = artworkShared, drawBehindTop = lifted,
                             coverBounds = { fullCover = it }, titleBounds = { fullTitle = it },
                             compactTitle = miniTitle, expandedTitle = fullTitle, movingCover = artwork,
@@ -1215,26 +1227,6 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                             openEpisodeSearch = { showPlayerExcerptSearch = true }
                         )
                     }
-                    if (artworkShared && artwork != null) {
-                        Crossfade(playback.track.artwork to playback.track.record.artworkUrl, Modifier.placeAt(artwork.translate(-rootOffset)).clip(
-                            RoundedCornerShape(FloatingTokens.miniArtworkRadius * (1f - p))
-                        ).then(gesture).testTag("player-shared-cover"),
-                            animationSpec = tween(MotionSystem.color), label = "arte compartilhada") { (art, url) ->
-                            PlaybackArtwork(art, Modifier.fillMaxSize(), 0.dp, fullPlayerTones, url)
-                        }
-                    }
-                }
-                if (sharedControl) {
-                    val bounds = interpolateBounds(fromControl, toControl, p).translate(-rootOffset)
-                    val sharedTones = Tones(
-                        surface = fullPlayerTones.surface,
-                        container = fullPlayerTones.container,
-                        ink = fullPlayerTones.ink,
-                        accent = lerp(FloatingTokens.primaryControl(fullPlayerTones), fullPlayerTones.ink, p),
-                        onAccent = lerp(fullPlayerTones.onAccent, fullPlayerTones.surface, p)
-                    )
-                    PlaybackFace(playback.playing, sharedTones, androidx.compose.foundation.shape.CircleShape, 22.dp + 12.dp * p,
-                        Modifier.placeAt(bounds).testTag("player-shared-primary"))
                 }
                 if (artistHero && continuityMode == ContinuityMode.Off) {
                     val safeDrawing = WindowInsets.safeDrawing

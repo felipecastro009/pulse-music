@@ -152,7 +152,8 @@ internal fun MiniPlayer(
     val miniArtistStyle = MaterialTheme.typography.bodySmall.capFontScale()
     val continuity = LocalSurfaceContinuity.current
     val glass = continuity.floatingGlass && miniLabelsLegible(colors, continuity.miniOpacity)
-    val opacity = (1f - progress / .45f).coerceIn(0f, 1f)
+    // M-Transicao: mini content fades out rapidly (~120ms / 520ms ≈ 0.24) so the expanding dark sheet stays clean.
+    val opacity = (1f - progress / .24f).coerceIn(0f, 1f)
     val shape = RoundedCornerShape(FloatingTokens.miniRadius)
     Column(
         Modifier.fillMaxWidth().onGloballyPositioned { panelBounds(it.resonanceBounds()) }
@@ -325,8 +326,16 @@ internal fun Player(
             }
         }
     }
-    val chrome = FastOutSlowInEasing.transform(((progress - .35f) / .65f).coerceIn(0f, 1f))
+    // M-Transicao choreography: player content enters after ~180ms/520ms (p = 0.35) with 24dp upward settle + fade.
+    val chromeProgress = ((progress - .35f) / .65f).coerceIn(0f, 1f)
+    val chrome = MotionSystem.easeOut.transform(chromeProgress)
     val chromeLayer = Modifier.graphicsLayer { alpha = chrome }
+    val playerContentLayer = Modifier.graphicsLayer {
+        alpha = chrome
+        if (!MotionSystem.reducedMotion()) {
+            translationY = (1f - chrome) * 24.dp.toPx()
+        }
+    }
     val swipeOffset = remember { Animatable(0f) }
     val swipeTravelPx = with(LocalDensity.current) { androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp.dp.toPx() }
     var swipeCommit by remember { mutableStateOf<SwipeCommit?>(null) }
@@ -370,7 +379,7 @@ internal fun Player(
     BoxWithConstraints(
         Modifier.fillMaxSize()
             .then(panelClip)
-            .background(surface)
+            .background(if (sharedArtwork) Color.Transparent else surface)
             .then(if (progress < .90f) Modifier.clearAndSetSemantics { hideFromAccessibility() } else Modifier)
     ) {
         val viewportHeight = maxHeight
@@ -709,6 +718,7 @@ internal fun Player(
 
             Column(
                 Modifier.fillMaxWidth()
+                    .then(playerContentLayer)
                     .padding(horizontal = 24.dp)
             ) {
                 // Title + Artist + Favorite button (B-Player: 30sp Bold, 17sp artist, 48dp circular like).
@@ -720,20 +730,6 @@ internal fun Player(
                     Column(
                         Modifier.weight(1f)
                             .onGloballyPositioned { titleBounds(it.resonanceBounds()) }
-                            .graphicsLayer {
-                                val to = expandedTitle
-                                val from = compactTitle
-                                if (from != null && to != null && progress < 1f) {
-                                    val origin = titleOrigin(progress, interpolateBounds(from, to, progress), movingCover, 8.dp.toPx())
-                                    translationX = origin.x - to.left
-                                    translationY = origin.y - to.top
-                                    transformOrigin = TransformOrigin(0f, 0f)
-                                    scaleX = .62f + progress * .38f
-                                    scaleY = scaleX
-                                }
-                                alpha = if (progress < 1f && (from == null || to == null)) 0f
-                                else FastOutSlowInEasing.transform(((progress - .03f) * 3.4f).coerceIn(0f, 1f))
-                            }
                     ) {
                         Box {
                             AnimatedContent(
@@ -832,7 +828,6 @@ internal fun Player(
                     val favoriteLabel = stringResource(if (favorite) R.string.remove_favorite else R.string.add_favorite)
                     Box(
                         Modifier.size(48.dp)
-                            .then(chromeLayer)
                             .tactilePress(favoriteInteraction, .92f)
                             .clip(CircleShape)
                             .background(favoriteBg)
@@ -858,7 +853,7 @@ internal fun Player(
                 Spacer(Modifier.height(14.dp))
 
                 // Straight 6dp progress bar with elapsed/remaining times and subtle audio quality badge.
-                Column(Modifier.fillMaxWidth().then(chromeLayer)) {
+                Column(Modifier.fillMaxWidth()) {
                     MisturaPlayerProgress(
                         model = model,
                         playback = playback,
@@ -884,7 +879,6 @@ internal fun Player(
                 val playbackSpeed by model.playbackSpeed.collectAsStateWithLifecycle()
                 Row(
                     Modifier.fillMaxWidth()
-                        .then(chromeLayer)
                         .padding(bottom = 16.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
