@@ -212,6 +212,7 @@ internal class OfflineDownloadManager(context: Context) {
                                     if (totalBytesExpected > MAX_DOWNLOAD_BYTES) return@use -1
                                 }
                                 var chunkWritten = 0L
+                                var lastProgressEmitMs = 0L
                                 resp.body.byteStream().use { input ->
                                     var read = input.read(buf)
                                     while (read >= 0) {
@@ -219,7 +220,11 @@ internal class OfflineDownloadManager(context: Context) {
                                         output.write(buf, 0, read)
                                         chunkWritten += read
                                         offset += read
-                                        report(track.id, offset, totalBytesExpected)
+                                        val nowMs = System.currentTimeMillis()
+                                        if (nowMs - lastProgressEmitMs >= 120L || (totalBytesExpected > 0L && offset >= totalBytesExpected)) {
+                                            lastProgressEmitMs = nowMs
+                                            report(track.id, offset, totalBytesExpected)
+                                        }
                                         read = input.read(buf)
                                     }
                                 }

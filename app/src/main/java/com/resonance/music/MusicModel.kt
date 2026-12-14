@@ -676,6 +676,9 @@ class MusicModel @JvmOverloads constructor(
         profileJob?.cancel()
         sleepTimerJob?.cancel()
         resumeSeekJob?.cancel()
+        PlaybackServiceBridge.onToggleLike = null
+        PlaybackServiceBridge.onSeekBySeconds = null
+        PlaybackServiceBridge.onPlayTrackById = null
         transport?.release()
     }
     override val playback get() = engine.playback

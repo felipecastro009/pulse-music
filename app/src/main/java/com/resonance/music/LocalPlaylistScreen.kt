@@ -174,14 +174,14 @@ internal fun LocalPlaylistScreen(
                 val reorderLabel = stringResource(R.string.reorder_item, entry.track.title)
                 val moveUpLabel = stringResource(R.string.move_up)
                 val moveDownLabel = stringResource(R.string.move_down)
-                val settle by animateFloatAsState(distance, MotionSystem.spatial(), label = "ordem da playlist")
+                val settle by animateFloatAsState(distance, MotionSystem.spatialSpec(), label = "ordem da playlist")
                 fun reorder(from: Int, to: Int, persist: Boolean) {
                     val moved = (pendingOrder ?: latestStored).moved(from, to)
                     pendingOrder = moved
                     if (persist) model.reorderPlaylist(id, moved)
                     hapticView.playerSegmentTick()
                 }
-                Box(Modifier.animateItem(placementSpec = if (raised) null else MotionSystem.spatial())
+                Box(Modifier.animateItem(placementSpec = if (raised) null else MotionSystem.spatialSpec())
                     .zIndex(if (raised) 1f else 0f)
                     .offset { IntOffset(0, (if (raised) distance else settle).roundToInt()) }
                     .fillMaxWidth().onSizeChanged { rowHeight = it.height }

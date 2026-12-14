@@ -1472,9 +1472,9 @@ internal fun QueueScreen(model: MusicModel, playback: Playback, back: () -> Unit
                     val reorderLabel = stringResource(R.string.reorder_item, track.title)
                     val moveUpLabel = stringResource(R.string.move_up)
                     val moveDownLabel = stringResource(R.string.move_down)
-                    val settle by animateFloatAsState(distance, MotionSystem.spatial(), label = "fila")
+                    val settle by animateFloatAsState(distance, MotionSystem.spatialSpec(), label = "fila")
                     Box(
-                        Modifier.animateItem(placementSpec = if (raised) null else MotionSystem.spatial())
+                        Modifier.animateItem(placementSpec = if (raised) null else MotionSystem.spatialSpec())
                             .zIndex(if (raised) 1f else 0f)
                             .offset { IntOffset(0, (if (raised) distance else settle).roundToInt()) }
                             .fillMaxWidth().heightIn(min = 64.dp).onSizeChanged { rowHeight = it.height }

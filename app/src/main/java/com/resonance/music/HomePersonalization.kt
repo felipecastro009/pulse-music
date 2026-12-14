@@ -570,6 +570,8 @@ internal fun StationDetailScreen(
     val entries = remember(tracks) {
         tracks.mapIndexed { index, track -> TrackEntry("station-${spec.id}-$index-${track.id}", track) }
     }
+    val downloaded by model.downloaded.collectAsStateWithLifecycle()
+    val downloading by model.downloadingProgress.collectAsStateWithLifecycle()
 
     EditorialDetail(
         title = title,
@@ -603,8 +605,6 @@ internal fun StationDetailScreen(
         itemsIndexed(entries, key = { _, entry -> entry.id }) { index, entry ->
             val track = entry.track
             val active = playback.queue.isNotEmpty() && playback.track.id == track.id
-            val downloaded by model.downloaded.collectAsStateWithLifecycle()
-            val downloading by model.downloadingProgress.collectAsStateWithLifecycle()
             PlaylistTrackItem(
                 track = track,
                 position = index + 1,
@@ -653,7 +653,9 @@ internal fun GenreDetailScreen(
 ) {
     val seedColor = Color(spec.colorArgb)
     val source = PlayingFrom.of(spec.title, "genre/${spec.id}")
-    val colors = if (isAppLightTheme) contextualLight(seedColor) else contextual(seedColor, light = false)
+    val colors = remember(spec.colorArgb, isAppLightTheme) {
+        if (isAppLightTheme) contextualLight(seedColor) else contextual(seedColor, light = false)
+    }
     var tracks by remember(spec.id) { androidx.compose.runtime.mutableStateOf<List<Track>>(emptyList()) }
     var loading by remember(spec.id) { androidx.compose.runtime.mutableStateOf(true) }
 
@@ -666,6 +668,8 @@ internal fun GenreDetailScreen(
     val entries = remember(tracks) {
         tracks.mapIndexed { index, track -> TrackEntry("genre-${spec.id}-$index-${track.id}", track) }
     }
+    val downloaded by model.downloaded.collectAsStateWithLifecycle()
+    val downloading by model.downloadingProgress.collectAsStateWithLifecycle()
 
     EditorialDetail(
         title = spec.title,
@@ -703,8 +707,6 @@ internal fun GenreDetailScreen(
             itemsIndexed(entries, key = { _, entry -> entry.id }) { index, entry ->
                 val track = entry.track
                 val active = playback.queue.isNotEmpty() && playback.track.id == track.id
-                val downloaded by model.downloaded.collectAsStateWithLifecycle()
-                val downloading by model.downloadingProgress.collectAsStateWithLifecycle()
                 PlaylistTrackItem(
                     track = track,
                     position = index + 1,

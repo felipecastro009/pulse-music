@@ -369,6 +369,7 @@ internal fun TrackDetails(
         loading = false
     }
     val trackTones = tones(track.record.takeIf { it.artworkUrl != null }, FloatingTokens.missingArtwork)
+    val downloadedIds by model.downloaded.collectAsStateWithLifecycle()
     sourceArtist?.let { artistPage ->
         RemoteArtistScreen(artistPage.id, model, playback, saved, back, open, initial = artistPage, fallback = trackTones)
         return
@@ -446,7 +447,6 @@ internal fun TrackDetails(
         }
         items(tracks, key = Track::id) { song ->
             val active = playback.hasStarted && playback.track.id == song.id
-            val downloadedIds by model.downloaded.collectAsStateWithLifecycle()
             SearchTrackItem(song, active, playback.playing, song.id in downloadedIds, colors,
                 { if (active) model.toggle() else model.play(tracks, song) }) {
                 TrackMenu(song, model, saved, colors, open)

@@ -199,6 +199,7 @@ internal class Media3Transport(context: Context) : AudioTransport {
         PlaybackServiceBridge.onSkipNext = null
         PlaybackServiceBridge.onSkipPrevious = null
         PlaybackServiceBridge.onSetPlaying = null
+        effects.release()
         player.pause()
         controllerFuture?.let { MediaController.releaseFuture(it) }
         controllerFuture = null

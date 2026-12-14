@@ -225,10 +225,10 @@ internal object FloatingTokens {
     val miniInset = 10.dp
     val orbitalTarget = 48.dp
     val orbitalFace = 40.dp
-    val graphite = Color(0xFF25272B)
-    val graphiteSelected = Color(0xFF3E4147)
-    val graphiteInk = Color(0xFFE3E5E9)
-    private val missingArtworkDark = Tones(Color(0xFF121416), graphite, graphiteInk, graphiteInk, Color(0xFF25272B))
+    val graphite = Color(0xFF22201D)
+    val graphiteSelected = Color(0xFF383430)
+    val graphiteInk = Color(0xFFEFECE6)
+    private val missingArtworkDark = Tones(Color(0xFF141210), graphite, graphiteInk, graphiteInk, Color(0xFF22201D))
     private val missingArtworkLight = Tones(Color(0xFFECEADF), Color(0xFFE2DFD3), Color(0xFF1A1715), Color(0xFF1D49C8), Color.White)
     val missingArtwork get() = if (isAppLightTheme) missingArtworkLight else missingArtworkDark
     val navigationHeight = 48.dp
@@ -253,8 +253,8 @@ internal object FloatingTokens {
         val spare = (remaining - requested).coerceAtLeast(0.dp) / count
         return demand.map { navigationHeight + it * proportional + spare }
     }
-    val surface get() = if (isAppLightTheme) Color(0xFFFFFFFF) else Color(0xFF252628)
-    val outline get() = if (isAppLightTheme) Color(0xFFDAD5C8) else Color(0xFF363739)
+    val surface get() = if (isAppLightTheme) Color(0xFFFFFFFF) else Color(0xFF22201D)
+    val outline get() = if (isAppLightTheme) Color(0xFFDAD5C8) else Color(0xFF34302C)
 
     fun navigationSurface(context: Tones) =
         if (readableOn(context.surface) == Color.White) graphite else Color(0xFFF3F0EB)
@@ -306,7 +306,7 @@ internal object FloatingTokens {
     }
 }
 
-private val NeutralOutline = Color(0xFF838B99)
+private val NeutralOutline = Color(0xFF8C857B)
 private val paletteCache = ConcurrentHashMap<Int, Tones>()
 private val remotePaletteCache = LinkedHashMap<String, Tones>()
 private val artworkCache = ConcurrentHashMap<Int, ImageBitmap>()

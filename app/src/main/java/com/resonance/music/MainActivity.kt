@@ -357,9 +357,9 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
     }
     val artistBarsMix = ((p - .94f) / .06f).coerceIn(0f, 1f)
     val topColor = when {
-        artistHero -> lerp(editorialTones?.surface ?: Color(0xFF474747), Color(0xFF141418), artistBarsMix)
+        artistHero -> lerp(editorialTones?.surface ?: Color(0xFF474747), NeutralDark.surface, artistBarsMix)
         route == "lyrics" -> frame.container
-        else -> lerp(frame.surface, Color(0xFF141418), p)
+        else -> lerp(frame.surface, NeutralDark.surface, p)
     }
     val lifted = browseVisible || route == "settings" || route == "onboarding"
     val systemInsets = WindowInsets.systemBars.union(WindowInsets.displayCutout)
