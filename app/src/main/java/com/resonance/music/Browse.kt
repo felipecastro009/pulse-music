@@ -194,50 +194,33 @@ internal fun Home(open: (String) -> Unit, play: (Record) -> Unit,
             val baseGreeting = stringResource(greetingRes)
             val headline = if (firstName != null) stringResource(R.string.greeting_named, baseGreeting, firstName) else baseGreeting
             Row(
-                Modifier.fillMaxWidth().padding(start = 14.dp, end = 12.dp, top = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                Modifier.fillMaxWidth().padding(start = 24.dp, end = 20.dp, top = 16.dp),
+                verticalAlignment = Alignment.Bottom,
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                // Direction DJ: Vertical monospace studio rail on the left edge
-                Text(
-                    stringResource(eyebrowRes).uppercase(),
-                    Modifier
-                        .layout { measurable, constraints ->
-                            val placeable = measurable.measure(constraints.copy(minWidth = 0, maxWidth = androidx.compose.ui.unit.Constraints.Infinity))
-                            layout(placeable.height, placeable.width) {
-                                placeable.place(
-                                    x = -(placeable.width / 2 - placeable.height / 2),
-                                    y = -(placeable.height / 2 - placeable.width / 2)
-                                )
-                            }
-                        }
-                        .graphicsLayer { rotationZ = -90f },
-                    color = effectiveAmbient,
-                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                    fontSize = 11.sp,
-                    fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
-                    letterSpacing = 1.6.sp,
-                    maxLines = 1,
-                    softWrap = false
-                )
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        stringResource(eyebrowRes).uppercase(),
+                        color = NeutralMuted,
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontSize = 13.sp,
+                            letterSpacing = 1.8.sp
+                        ),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                     Text(
                         headline,
                         color = Neutral.ink,
-                        style = MaterialTheme.typography.headlineLarge,
-                        fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
-                        letterSpacing = (-0.6).sp,
+                        style = MaterialTheme.typography.headlineLarge.copy(
+                            fontSize = 34.sp,
+                            lineHeight = 38.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            letterSpacing = (-0.6).sp
+                        ),
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
-                    if (signedIn == true && accountProfile?.isPremium == true) {
-                        Text(
-                            stringResource(R.string.ytm_premium_badge),
-                            modifier = Modifier.padding(top = 4.dp),
-                            color = Neutral.ink,
-                            style = MaterialTheme.typography.labelMedium
-                        )
-                    }
                 }
                 if (signedIn != null) {
                     val avatarUrl = accountProfile?.avatarUrl?.takeIf { signedIn && it.startsWith("https://") }
@@ -245,6 +228,7 @@ internal fun Home(open: (String) -> Unit, play: (Record) -> Unit,
                         val avatarInteraction = remember { MutableInteractionSource() }
                         Box(
                             Modifier.size(48.dp)
+                                .tactilePress(avatarInteraction, .94f)
                                 .clip(CircleShape)
                                 .clickable(
                                     interactionSource = avatarInteraction,
@@ -255,11 +239,11 @@ internal fun Home(open: (String) -> Unit, play: (Record) -> Unit,
                             contentAlignment = Alignment.Center
                         ) {
                             Box(
-                                Modifier.size(34.dp)
+                                Modifier.size(40.dp)
                                     .clip(CircleShape)
-                                    .border(1.dp, Neutral.ink.copy(alpha = .14f), CircleShape)
+                                    .border(1.dp, Neutral.ink.copy(alpha = .12f), CircleShape)
                             ) {
-                                PlaybackArtwork(ArtKey.Night, Modifier.fillMaxSize(), 17.dp, FloatingTokens.missingArtwork, avatarUrl)
+                                PlaybackArtwork(ArtKey.Night, Modifier.fillMaxSize(), 20.dp, FloatingTokens.missingArtwork, avatarUrl)
                             }
                         }
                     } else {
@@ -272,91 +256,65 @@ internal fun Home(open: (String) -> Unit, play: (Record) -> Unit,
                 }
             }
         }
-        if (realPlayback && lastListenedTrack != null && activeTheme.isBlank()) {
-            item("home-pulse-strip") {
-                val pulseInteraction = remember { MutableInteractionSource() }
-                val stripBg = lerp(Neutral.container, effectiveAmbient, .14f)
-                val stripShape = RoundedCornerShape(16.dp)
-                val hour = remember { java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY) }
-                val mixLabelRes = when (hour) {
-                    in 5..11 -> R.string.pulse_mix_morning
-                    in 12..17 -> R.string.pulse_mix_afternoon
-                    else -> R.string.pulse_mix_evening
-                }
-                val stationsPart = if (stationSeeds.isNotEmpty()) {
-                    " · ${pluralStringResource(R.plurals.pulse_stations_ready, stationSeeds.size, stationSeeds.size)}"
-                } else ""
-                Row(
-                    Modifier.fillMaxWidth()
-                        .padding(horizontal = 16.dp)
-                        .tactilePress(pulseInteraction, .98f)
-                        .clip(stripShape)
-                        .background(stripBg)
-                        .border(0.75.dp, Neutral.ink.copy(alpha = .08f), stripShape)
-                        .clickable(interactionSource = pulseInteraction, indication = ripple()) {
-                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            val mixQueue = (quickGridTracks + basedOnTracks).distinctBy(Track::id).shuffled()
-                            if (playQueue != null && mixQueue.isNotEmpty()) playQueue(mixQueue)
-                            else if (onQuickRadio != null) onQuickRadio()
-                            else playTrack(lastListenedTrack)
-                        }
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Equalizer(isPlaying, effectiveAmbient)
-                    Text(
-                        "${stringResource(mixLabelRes)}$stationsPart",
-                        Modifier.weight(1f),
-                        color = Neutral.ink,
-                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                        fontSize = 12.sp,
-                        fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Box(
-                        Modifier.clip(CircleShape)
-                            .background(effectiveAmbient.copy(alpha = .18f))
-                            .padding(horizontal = 12.dp, vertical = 5.dp)
-                    ) {
-                        Text(
-                            stringResource(R.string.play_short).uppercase(),
-                            color = accentText(effectiveAmbient, lerp(stripBg, effectiveAmbient, .18f), Neutral.ink),
-                            style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                            fontSize = 11.sp,
-                            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
-                            letterSpacing = 1.1.sp
-                        )
-                    }
-                }
-            }
-        }
         if (realPlayback) {
             item("home-mood-chips") {
-                val moodLabels = (if (homeChips.isNotEmpty()) {
-                    homeChips.map(RemoteHomeChip::label)
-                        .filterNot { it.trim().equals("podcasts", ignoreCase = true) || it.trim().equals("podcast", ignoreCase = true) }
-                } else listOf(
-                    stringResource(R.string.mood_relax),
-                    stringResource(R.string.mood_energy),
-                    stringResource(R.string.mood_focus)
-                ) + homeRhythms).distinct().take(10)
-                if (moodLabels.isNotEmpty()) {
+                val realChips = homeChips.map(RemoteHomeChip::label)
+                    .filterNot { it.trim().equals("podcasts", ignoreCase = true) || it.trim().equals("podcast", ignoreCase = true) }
+                    .distinct()
+                    .take(10)
+                if (realChips.isNotEmpty()) {
+                    val allLabel = stringResource(R.string.filter_all)
                     LazyRow(
-                        contentPadding = PaddingValues(horizontal = 16.dp),
+                        contentPadding = PaddingValues(horizontal = 24.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        items(moodLabels, key = { "top-mood-$it" }) { label ->
+                        item("top-mood-all") {
+                            val isSelected = activeTheme.isBlank()
+                            val chipInteraction = remember { MutableInteractionSource() }
+                            Box(
+                                Modifier.heightIn(min = 42.dp)
+                                    .tactilePress(chipInteraction, .95f)
+                                    .clip(RoundedCornerShape(20.dp))
+                                    .background(if (isSelected) Neutral.ink else Neutral.container)
+                                    .clickable(interactionSource = chipInteraction, indication = ripple()) {
+                                        if (!isSelected) {
+                                            haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                                            onSelectTheme("")
+                                        }
+                                    }
+                                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    allLabel,
+                                    color = if (isSelected) Neutral.surface else Neutral.ink,
+                                    style = MaterialTheme.typography.labelLarge.copy(fontSize = 15.sp, fontWeight = FontWeight.Medium),
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                        items(realChips, key = { "top-mood-$it" }) { label ->
                             val isSelected = label == activeTheme
-                            PulseChip(
-                                label = label,
-                                selected = isSelected,
-                                onClick = {
-                                    val next = if (isSelected) "" else label
-                                    onSelectTheme(next)
-                                }
-                            )
+                            val chipInteraction = remember { MutableInteractionSource() }
+                            Box(
+                                Modifier.heightIn(min = 42.dp)
+                                    .tactilePress(chipInteraction, .95f)
+                                    .clip(RoundedCornerShape(20.dp))
+                                    .background(if (isSelected) Neutral.ink else Neutral.container)
+                                    .clickable(interactionSource = chipInteraction, indication = ripple()) {
+                                        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                                        onSelectTheme(if (isSelected) "" else label)
+                                    }
+                                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    label,
+                                    color = if (isSelected) Neutral.surface else Neutral.ink,
+                                    style = MaterialTheme.typography.labelLarge.copy(fontSize = 15.sp, fontWeight = FontWeight.Medium),
+                                    maxLines = 1
+                                )
+                            }
                         }
                     }
                 }
@@ -415,7 +373,7 @@ internal fun Home(open: (String) -> Unit, play: (Record) -> Unit,
                     }
                     val resolvedTitle = if (titleRes != null) stringResource(titleRes) else shelf.title
                     if (indexTag != null) {
-                        StudioSectionTitle(indexTag, resolvedTitle, effectiveAmbient)
+                        MisturaSectionTitle(indexTag, resolvedTitle, effectiveAmbient)
                     } else {
                         SectionTitle(resolvedTitle)
                     }
@@ -705,23 +663,68 @@ internal fun Home(open: (String) -> Unit, play: (Record) -> Unit,
                 when (module) {
                     HomeModule.QuickGrid -> if (quickGridTracks.isNotEmpty()) {
                         val idxTag = nextSectionIndex()
-                        item("quick-grid-title") { StudioSectionTitle(idxTag, stringResource(R.string.home_quick_grid), effectiveAmbient) }
-                        item("quick-grid-body") {
-                            BitChordQuickGrid(
-                                tracks = quickGridTracks,
-                                activeTrackId = activeTrackId,
-                                isPlaying = isPlaying,
-                                onPlay = playTrack,
-                                onLongPress = onTrackLongPress
-                            )
+                        item("quick-grid-title") { MisturaSectionTitle(idxTag, stringResource(R.string.home_quick_grid), effectiveAmbient) }
+                        items(quickGridTracks.take(5), key = { "quick-row-${it.id}" }) { track ->
+                            val active = track.id == activeTrackId
+                            val rowInteraction = remember { MutableInteractionSource() }
+                            val artistSubtitle = if (active && isPlaying) {
+                                "${displayArtist(track)} · ${stringResource(R.string.now_playing).lowercase()}"
+                            } else {
+                                displayArtist(track)
+                            }
+                            Row(
+                                Modifier.fillMaxWidth()
+                                    .heightIn(min = 68.dp)
+                                    .tactilePress(rowInteraction, .98f)
+                                    .combinedClickable(
+                                        interactionSource = rowInteraction,
+                                        indication = ripple(),
+                                        onClick = { playTrack(track) },
+                                        onLongClick = onTrackLongPress?.let { cb ->
+                                            {
+                                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                cb(track)
+                                            }
+                                        }
+                                    )
+                                    .padding(start = 24.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(14.dp)
+                            ) {
+                                PlaybackArtwork(track.artwork, Modifier.size(56.dp), 12.dp, FloatingTokens.missingArtwork, track.record.artworkUrl)
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(
+                                        track.title,
+                                        color = if (active) effectiveAmbient else Neutral.ink,
+                                        style = MaterialTheme.typography.titleMedium.copy(
+                                            fontSize = 17.sp,
+                                            fontWeight = FontWeight.Medium
+                                        ),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        artistSubtitle,
+                                        color = NeutralMuted,
+                                        style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                if (onTrackLongPress != null) {
+                                    TrackAction(Icons.Default.MoreVert, stringResource(R.string.options_for, track.title), NeutralMuted) {
+                                        onTrackLongPress(track)
+                                    }
+                                }
+                            }
                         }
                     }
                     HomeModule.Stations -> if (stationSeeds.isNotEmpty()) {
                         val idxTag = nextSectionIndex()
-                        item("stations-for-you-title") { StudioSectionTitle(idxTag, stringResource(R.string.stations_for_you), effectiveAmbient) }
+                        item("stations-for-you-title") { MisturaSectionTitle(idxTag, stringResource(R.string.stations_for_you), effectiveAmbient) }
                         item("stations-for-you-carousel") {
                             LazyRow(
-                                contentPadding = PaddingValues(horizontal = 16.dp),
+                                contentPadding = PaddingValues(horizontal = 24.dp),
                                 horizontalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
                                 itemsIndexed(stationSeeds, key = { _, t -> "station-${t.id}" }) { index, seed ->
@@ -739,29 +742,51 @@ internal fun Home(open: (String) -> Unit, play: (Record) -> Unit,
                                     } else {
                                         seed.title
                                     }
-                                    SpotifyStationCard(
-                                        paletteIndex = index,
-                                        artistName = primaryArtist,
-                                        centerArtworkUrl = seed.record.artworkUrl,
-                                        leftArtworkUrl = leftTrack?.record?.artworkUrl,
-                                        rightArtworkUrl = rightTrack?.record?.artworkUrl,
-                                        subtitle = subtitleText,
-                                        isActive = seed.id == activeTrackId,
-                                        isPlaying = isPlaying && seed.id == activeTrackId,
-                                        onClick = {
-                                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                            val spec = StationSpec(
-                                                id = "st-$index-${seed.id.hashCode().toUInt()}",
-                                                paletteIndex = index,
-                                                artistName = primaryArtist,
-                                                subtitle = subtitleText,
-                                                seedTrack = seed,
-                                                leftArtworkUrl = leftTrack?.record?.artworkUrl,
-                                                rightArtworkUrl = rightTrack?.record?.artworkUrl
-                                            )
-                                            if (onOpenStation != null) onOpenStation(spec) else playTrack(seed)
-                                        }
-                                    )
+                                    val stationInteraction = remember { MutableInteractionSource() }
+                                    Column(
+                                        Modifier.width(128.dp)
+                                            .tactilePress(stationInteraction, .96f)
+                                            .clickable(interactionSource = stationInteraction, indication = ripple()) {
+                                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                val spec = StationSpec(
+                                                    id = "st-$index-${seed.id.hashCode().toUInt()}",
+                                                    paletteIndex = index,
+                                                    artistName = primaryArtist,
+                                                    subtitle = subtitleText,
+                                                    seedTrack = seed,
+                                                    leftArtworkUrl = leftTrack?.record?.artworkUrl,
+                                                    rightArtworkUrl = rightTrack?.record?.artworkUrl
+                                                )
+                                                if (onOpenStation != null) onOpenStation(spec) else playTrack(seed)
+                                            }
+                                    ) {
+                                        PlaybackArtwork(
+                                            seed.artwork,
+                                            Modifier.size(128.dp),
+                                            20.dp,
+                                            FloatingTokens.missingArtwork,
+                                            seed.record.artworkUrl
+                                        )
+                                        Text(
+                                            "${stringResource(R.string.radio)} $primaryArtist",
+                                            color = if (seed.id == activeTrackId) effectiveAmbient else Neutral.ink,
+                                            style = MaterialTheme.typography.titleSmall.copy(
+                                                fontSize = 15.sp,
+                                                fontWeight = FontWeight.Medium
+                                            ),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.padding(top = 10.dp)
+                                        )
+                                        Text(
+                                            subtitleText,
+                                            color = NeutralMuted,
+                                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.padding(top = 2.dp)
+                                        )
+                                    }
                                 }
                             }
                         }

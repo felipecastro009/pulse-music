@@ -103,7 +103,7 @@ Esta seção é o roteiro completo para qualquer agente continuar.
   - Conflito 1 resolvido (atualizado): player e mini player acompanham o tema do app sempre derivados da capa — paleta clara derivada da capa no modo claro, paleta escura derivada da capa no modo escuro (mantendo a preferência de 04/12 sem transição claro → escuro).
   - Conflito 2 resolvido: trocar os chips genéricos de humor do `M-Buscar.html` por categorias/descobertas reais vindas do catálogo do YouTube Music.
   - Paleta dinâmica preservada: acento e fundo do player vêm sempre da paleta da arte da faixa (fallback grafite neutro `NeutralDark`).
-- **Progresso:** Telas 1 a 6 aprovadas por Felipe (com tarefa futura anotada para refatorar o conteúdo da tela de Podcasts). Tela 7 (Buscar na linha A, `M-Buscar.html`, com categorias reais do YouTube Music) implementada em `Browse.kt`, testada (`testDebugUnitTest`, `lintDebug` na linha de base de 9 erros) e instalada no aparelho para validação antes da Tela 8 (Início).
+- **Progresso:** Todas as 8 telas do redesign Mistura implementadas! Telas 1 a 7 aprovadas por Felipe; Tela 8 (Início na linha A, `A-Inicio.html`) implementada em `Browse.kt`, testada (`testDebugUnitTest`, `lintDebug` na linha de base de 9 erros) e instalada no aparelho para validação final. Próximas frentes: pendências técnicas (`onIsPlayingChanged`, limpeza de logs de debug, refatoração de conteúdo de Podcasts).
 
 ### Mockups (`docs/design/mistura/`)
 
@@ -147,8 +147,8 @@ Uma tela por commit, com este documento atualizado no mesmo commit. Localizar os
 4. [Aprovado em 2026-12-13] Fila em tela cheia no novo estilo (`91146b9`) + remoção do modo vídeo do player e barra com onda unificada (`2a9c396`).
 5. [Aprovado em 2026-12-13] Biblioteca (`79ae38d`).
 6. [Aprovado em 2026-12-13] Podcasts (`981fda0`, destaque de Continuar ouvindo `c0ea320`; refatoração de conteúdo de Podcasts anotada para depois em "Outras pendências").
-7. [Feito — aguardando validação no aparelho] Buscar (`M-Buscar.html`) -> cabeçalho 34 sp SemiBold sem eyebrow + campo de busca em pílula de 52 dp; "Recentes" com ação "Limpar" e linhas limpas sem cards; "Explorar" em chips limpos de 44 dp (`FlowRow`) populados apenas pelas categorias reais vindas do YouTube Music (`moodsAndGenres()`), sem chips genéricos de humor. Verificado `assembleDebug`, `testDebugUnitTest`, `lintDebug` (9 erros pré-existentes) e instalado no OPPO.
-8. Início -> verificar: carga, erro e offline.
+7. [Aprovado em 2026-12-14] Buscar (`2d75fbb`).
+8. [Feito — aguardando validação no aparelho] Início (`A-Inicio.html`) -> cabeçalho limpo com eyebrow horizontal em caixa alta + saudação 34 sp SemiBold + avatar/conta à direita (removidos rail vertical `-90°` e faixa `home-pulse-strip`); chips de filtro na linha A ("Tudo" + chips reais do YouTube Music); "01 Voltar a ouvir" em linhas limpas sem cards (56 dp raio 12 dp); "02 Estações para você" em carrossel de quadrados 128 dp (raio 20 dp); demais prateleiras com `MisturaSectionTitle` numerado. Verificado `assembleDebug`, `testDebugUnitTest`, `lintDebug` (9 erros pré-existentes) e instalado no OPPO.
 
 Felipe valida cada tela no próprio celular antes da próxima. Se ele rejeitar, `git revert` do commit e registrar a rejeição em "Preferências de Felipe".
 
