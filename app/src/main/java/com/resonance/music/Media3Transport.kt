@@ -34,6 +34,7 @@ internal class Media3Transport(context: Context) : AudioTransport {
     private var controllerFuture: ListenableFuture<MediaController>? = null
     override var onEnded: () -> Unit = {}
     override var onFailed: () -> Unit = {}
+    override var onPlayingChanged: (Boolean) -> Unit = {}
     override val positionMs get() = player.currentPosition
     // Seek target the user asked for until the player reaches READY at it; a failed seek keeps that position, not the stale one.
     @Volatile private var pendingSeekMs: Long? = null
@@ -58,6 +59,13 @@ internal class Media3Transport(context: Context) : AudioTransport {
                 applyEffectsNow()
                 publishAudioFormat()
             }
+        }
+
+        override fun onIsPlayingChanged(isPlaying: Boolean) {
+            val state = player.playbackState
+            if (state == Player.STATE_IDLE || state == Player.STATE_ENDED) return
+            if (!isPlaying && player.playWhenReady && state == Player.STATE_BUFFERING) return
+            onPlayingChanged(isPlaying)
         }
 
         override fun onTracksChanged(tracks: androidx.media3.common.Tracks) {

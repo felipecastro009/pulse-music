@@ -28,7 +28,6 @@ Felipe quer uma experiência premium, com "acabamento próximo a aplicativos de 
 
 ### Problemas abertos
 
-- `Media3Transport` não escuta `onIsPlayingChanged`.
 - O build release tem `YTM_PILOT` e `REAL_PLAYBACK` ligados e assinatura debug. Decisão adiada por Felipe.
 - Logging só de debug do trabalho de região (googlevideo e `gl`) a limpar.
 - Lint com 9 erros pré-existentes (ver `AGENTS.md`).
@@ -160,7 +159,6 @@ Felipe valida cada tela no próprio celular antes da próxima. Se ele rejeitar, 
 ### Outras pendências
 
 - Refatorar o conteúdo da tela de Podcasts (curadoria/organização de programas, episódios e fontes — anotado por Felipe em 2026-12-13 para fazer depois do redesign visual).
-- `Media3Transport` deve escutar `onIsPlayingChanged` (pausa vinda de fora do app não reflete na interface).
 - Limpar o logging só de debug do trabalho de região (googlevideo e `gl`).
 - Release: flags do piloto e assinatura debug, decisão adiada por Felipe.
 - Visto uma vez no build com letra no player e fila em sheet (já revertidos), sem diagnóstico: a faixa trocou sem toque em pular. Observar se repete.

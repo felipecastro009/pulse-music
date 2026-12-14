@@ -207,12 +207,22 @@ internal class SimulatedPlaybackEngine(
     // Hooks for TransportPlaybackEngine, which reuses this queue and replaces the simulated clock.
     internal fun complete() = _playback.update { it.advance(automatic = true) }
     internal fun fail() = _playback.update { it.copy(phase = PlaybackPhase.Failed) }
+    internal fun syncPlaying(playing: Boolean) = _playback.update {
+        if (it.queue.isEmpty() || it.phase == PlaybackPhase.Failed || it.phase == PlaybackPhase.Ended || it.phase == PlaybackPhase.Idle) it
+        else {
+            val next = if (playing) PlaybackPhase.Playing else PlaybackPhase.Paused
+            if (it.phase == next) it else it.copy(phase = next)
+        }
+    }
 }
 
 /** Audio output driven by [TransportPlaybackEngine]; Media3 in debug, a fake in JVM tests. */
 interface AudioTransport {
     var onEnded: () -> Unit
     var onFailed: () -> Unit
+    var onPlayingChanged: (Boolean) -> Unit
+        get() = {}
+        set(_) {}
     val positionMs: Long
     val durationMs: Long
     /** Position to resume from after a failure: the pending seek target if a seek had not completed, else [positionMs]. */
@@ -273,6 +283,12 @@ internal class TransportPlaybackEngine(
             restart()
         }
         transport.onFailed = { if (!recoverStream()) failNow() }
+        transport.onPlayingChanged = { playing ->
+            if (resolving?.isActive != true) {
+                queue.syncPlaying(playing)
+                publishPosition()
+            }
+        }
     }
 
     /** Debug-log only: client names already rejected for the current track. */
