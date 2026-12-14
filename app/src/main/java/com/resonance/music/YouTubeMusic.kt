@@ -193,10 +193,11 @@ class YouTubeMusicProvider(private val backend: YouTubeMusicBackend, private val
             val feed = if (marked.shelves.isNotEmpty() || marked.mixes.isNotEmpty() || marked.quickPicks.isNotEmpty()) {
                 marked
             } else {
-                val shows = searchPodcasts("podcast brasil").take(12)
+                val country = java.util.Locale.getDefault().country.takeIf { it.length == 2 }
+                val shows = searchPodcasts(if (country != null) "podcast $country" else "podcast").take(12)
                 if (shows.isEmpty()) RemoteHomeFeed()
                 else RemoteHomeFeed(
-                    shelves = listOf(RemoteHomeShelf("Podcasts em destaque", null, shows.map { RemoteHomeItem.Playlist(it) })),
+                    shelves = listOf(RemoteHomeShelf("", null, shows.map { RemoteHomeItem.Playlist(it) })),
                     mixes = shows
                 )
             }

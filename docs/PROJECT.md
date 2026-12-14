@@ -101,7 +101,7 @@ Esta seção é o roteiro completo para qualquer agente continuar.
   - Conflito 1 resolvido (atualizado): player e mini player acompanham o tema do app sempre derivados da capa — paleta clara derivada da capa no modo claro, paleta escura derivada da capa no modo escuro (mantendo a preferência de 04/12 sem transição claro → escuro).
   - Conflito 2 resolvido: trocar os chips genéricos de humor do `M-Buscar.html` por categorias/descobertas reais vindas do catálogo do YouTube Music.
   - Paleta dinâmica preservada: acento e fundo do player vêm sempre da paleta da arte da faixa (fallback grafite neutro `NeutralDark`).
-- **Progresso:** Telas 1 a 8 do redesign Mistura, ajustes 9.1–9.3 nas telas de detalhe, correção do padding inferior excessivo com o mini player recolhido em bolha e pendências técnicas (`onIsPlayingChanged` + limpeza de logs de debug `gl`/`googlevideo`) concluídos e instalados no OPPO para validação final. Restam apenas: refatoração de conteúdo da tela de Podcasts (tarefa futura) e decisão de empacotamento release (flags/assinatura).
+- **Progresso:** Telas 1 a 8 do redesign Mistura, ajustes 9.1–9.3 nas telas de detalhe, correção do padding inferior com mini player recolhido, pendências técnicas (`onPlayWhenReadyChanged` + limpeza de logs de debug `gl`/`googlevideo`) e refatoração de conteúdo da tela de Podcasts concluídos. Restam apenas: zerar os 9 erros pré-existentes de `lintDebug` e preparar o build release da `v1.0.0-beta.6` (sem push).
 
 ### Mockups (`docs/design/mistura/`)
 
@@ -157,7 +157,7 @@ Felipe valida cada tela no próprio celular antes da próxima. Se ele rejeitar, 
 
 ### Outras pendências
 
-- Refatorar o conteúdo da tela de Podcasts (curadoria/organização de programas, episódios e fontes — anotado por Felipe em 2026-12-13 para fazer depois do redesign visual).
+- [Feito] Refatorar o conteúdo da tela de Podcasts: separados "Seus programas" (seguidos + da conta em carrossel horizontal) de "Programas em destaque" (grade deduplicada), "Novos episódios" combinado de `feed.shelves` + `feed.quickPicks` (deduplicado de Continuar ouvindo), até 2 prateleiras regionais extras de `FEmusic_podcasts` e fallback regional em `YouTubeMusic.kt` (sem `"podcast brasil"` fixo).
 - Release: flags do piloto e assinatura debug, decisão adiada por Felipe.
 - Visto uma vez no build com letra no player e fila em sheet (já revertidos), sem diagnóstico: a faixa trocou sem toque em pular. Observar se repete.
 - Nada foi enviado ao remoto. Push e release só com permissão explícita de Felipe.

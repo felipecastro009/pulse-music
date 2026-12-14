@@ -397,4 +397,5 @@
     <string name="search_genre_samba">Samba</string>
     <string name="spotify_import_default_name">Playlista Spotify</string>
     <string name="about_album">O albumie</string>
+    <string name="podcasts_my_shows">Twoje programy</string>
 </resources>

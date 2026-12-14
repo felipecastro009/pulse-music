@@ -397,4 +397,5 @@
     <string name="podcast_excerpt_query">Buscar na transcrição</string>
     <string name="podcast_excerpt_no_transcript">Este episódio não tem uma transcrição com tempos.</string>
     <string name="podcast_summary_regenerate">Gerar novamente</string>
+    <string name="podcasts_my_shows">Seus programas</string>
 </resources>

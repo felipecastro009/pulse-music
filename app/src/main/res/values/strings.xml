@@ -393,4 +393,5 @@
     <string name="podcast_excerpt_query">Search the transcript</string>
     <string name="podcast_excerpt_no_transcript">No timed transcript for this episode.</string>
     <string name="podcast_summary_regenerate">Generate again</string>
+    <string name="podcasts_my_shows">Your shows</string>
 </resources>
