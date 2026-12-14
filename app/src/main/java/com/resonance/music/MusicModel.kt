@@ -988,6 +988,11 @@ class MusicModel @JvmOverloads constructor(
         viewModelScope.launch { library.createPlaylistWithTrack(name.trim(), track.librarySnapshot()) }
     }
 
+    fun createEmptyPlaylist(name: String) {
+        if (name.isBlank()) return
+        viewModelScope.launch { library.insertPlaylist(LocalPlaylist(name = name.trim())) }
+    }
+
     internal suspend fun importSpotifyPlaylist(
         url: String,
         saveToYouTubeMusic: Boolean = false,

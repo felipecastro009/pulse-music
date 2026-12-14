@@ -103,7 +103,7 @@ Esta seção é o roteiro completo para qualquer agente continuar.
   - Conflito 1 resolvido (atualizado): player e mini player acompanham o tema do app sempre derivados da capa — paleta clara derivada da capa no modo claro, paleta escura derivada da capa no modo escuro (mantendo a preferência de 04/12 sem transição claro → escuro).
   - Conflito 2 resolvido: trocar os chips genéricos de humor do `M-Buscar.html` por categorias/descobertas reais vindas do catálogo do YouTube Music.
   - Paleta dinâmica preservada: acento e fundo do player vêm sempre da paleta da arte da faixa (fallback grafite neutro `NeutralDark`).
-- **Progresso:** Telas 1 (Player + mini player), 2 (Transição mini → player) e 3 (Letra em tela cheia) aprovadas por Felipe. Tela 4 (Fila em tela cheia "A seguir") implementada em `NowPlaying.kt`, testada (`testDebugUnitTest`, `lintDebug` na linha de base de 9 erros) e instalada no aparelho para validação antes da Tela 5 (Biblioteca).
+- **Progresso:** Telas 1 a 4 aprovadas por Felipe (incluindo remoção do modo vídeo e barra com onda unificada `2a9c396`). Tela 5 (Biblioteca na linha A, `M-Biblioteca.html`) implementada em `Browse.kt` e `MusicModel.kt`, testada (`testDebugUnitTest` 288/288, `lintDebug` na linha de base de 9 erros) e instalada no aparelho para validação antes da Tela 6 (Podcasts).
 
 ### Mockups (`docs/design/mistura/`)
 
@@ -144,8 +144,8 @@ Uma tela por commit, com este documento atualizado no mesmo commit. Localizar os
 1. [Aprovado em 2026-12-13] Player escuro com capa de ponta a ponta + mini player na paleta escura da capa (`47f40ae`, `c34e14d`).
 2. [Aprovado em 2026-12-13] Transição mini para player (`f8c2766`) + paleta adaptativa derivada da capa nos modos claro e escuro (`795f412`).
 3. [Aprovado em 2026-12-13] Letra em tela cheia no novo estilo (`a656b21`).
-4. [Feito — aguardando validação no aparelho] Fila em tela cheia no novo estilo -> fundo em degradê da paleta derivada da capa (acompanhando tema claro/escuro), cabeçalho "A seguir" (24 sp Bold) + botões circulares Limpar/Fechar, abas translúcidas (Fila atual / Histórico / Recomendações), faixa atual compacta sem borda, linhas sem cards com capa 48 dp (raio 10), botão remover e alça de arraste `DragHandle` à direita, barra inferior compacta de Aleatório e Repetir integrada à paleta. Verificado build debug, `testDebugUnitTest`, `lintDebug` (9 erros pré-existentes) e instalado no OPPO.
-5. Biblioteca -> verificar: biblioteca vazia, deslogado, nomes longos, Importar do Spotify acessível pelo "+".
+4. [Aprovado em 2026-12-13] Fila em tela cheia no novo estilo (`91146b9`) + remoção do modo vídeo do player e barra com onda unificada (`2a9c396`).
+5. [Feito — aguardando validação no aparelho] Biblioteca (`M-Biblioteca.html`) -> cabeçalho 34 sp SemiBold com Buscar inline e "+" à direita (menu com Criar playlist e Importar do Spotify, saindo da vitrine); 4 chips (Tudo, Playlists, Álbuns, Artistas); linha de ordenação e contagem; lista em linhas sem cards (56 dp raio 12, artistas redondos) com "Músicas curtidas" e "Baixadas" como linhas da lista e sub-visão dedicada ao tocar. Verificado `assembleDebug`, `testDebugUnitTest` (288/288), `lintDebug` (9 erros pré-existentes) e instalado no OPPO.
 6. Podcasts -> verificar: sem episódio em andamento, resumo com IA acessível no episódio.
 7. Buscar -> verificar: sem recentes, resultados.
 8. Início -> verificar: carga, erro e offline.
