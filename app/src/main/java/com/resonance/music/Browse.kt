@@ -1866,10 +1866,13 @@ private fun SpotifyStationCard(
 internal fun SectionTitle(title: String, colors: Tones = Neutral, maxLines: Int = 1) {
     Text(
         title,
-        Modifier.padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 2.dp),
+        Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 6.dp),
         color = colors.ink,
-        style = MaterialTheme.typography.titleLarge,
-        fontWeight = FontWeight.Bold,
+        style = MaterialTheme.typography.titleLarge.copy(
+            fontSize = 22.sp,
+            lineHeight = 26.sp,
+            fontWeight = FontWeight.SemiBold
+        ),
         maxLines = maxLines,
         overflow = TextOverflow.Ellipsis
     )
