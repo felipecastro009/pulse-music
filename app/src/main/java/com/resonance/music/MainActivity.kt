@@ -238,7 +238,7 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
     val track = playback.queue.getOrNull(playback.index)
     val detailRecord = entry?.arguments?.getString("id")?.let { id ->
         when (route) {
-            "mb-record/{id}", "mb-artist/{id}", "ytm-artist/{id}", "ytm-album/{id}", "ytm-playlist/{id}", "ytm-podcast/{id}" ->
+            "mb-record/{id}", "mb-artist/{id}", "ytm-artist/{id}", "ytm-album/{id}", "ytm-playlist/{id}", "ytm-podcast/{id}", "podcast-episode/{id}" ->
                 model.remoteRecords[id]?.takeIf { it.artworkUrl != null }
             "track-detail/{kind}/{id}" -> (model.detailTracks[id] ?: track?.takeIf { it.id == id })
                 ?.record?.takeIf { it.artworkUrl != null }
@@ -277,7 +277,7 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
     }
     var editorialTones by remember(entry?.id) { mutableStateOf<Tones?>(null) }
     val publishEditorialTones: (Tones) -> Unit = { editorialTones = it }
-    val isRealDetail = route in listOf("mb-record/{id}", "mb-artist/{id}", "ytm-artist/{id}", "ytm-album/{id}", "ytm-playlist/{id}", "ytm-podcast/{id}", "track-detail/{kind}/{id}", "local-playlist/{id}")
+    val isRealDetail = route in listOf("mb-record/{id}", "mb-artist/{id}", "ytm-artist/{id}", "ytm-album/{id}", "ytm-playlist/{id}", "ytm-podcast/{id}", "podcast-episode/{id}", "track-detail/{kind}/{id}", "local-playlist/{id}")
     val isRootTab = route?.startsWith("tab/") == true || route == "settings" || route == "onboarding"
     val fallbackFrame = tones(detailRecord, if (isRealDetail) FloatingTokens.missingArtwork else Neutral)
     val rawFrame = when {
@@ -926,6 +926,17 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                                         LocalEditorialTones provides if (screen.id == entry?.id) publishEditorialTones else ({})
                                     ) {
                                         PodcastShowScreen(id, model, playback, saved, back, open)
+                                    }
+                                }
+                            }
+                            composable("catalog/$tab/podcast-episode/{id}") { screen ->
+                                screen.arguments?.getString("id")?.let { rawId ->
+                                    val decodedId = android.net.Uri.decode(rawId)
+                                    CompositionLocalProvider(
+                                        LocalArtworkTransition provides ArtworkTransition(transition, this),
+                                        LocalEditorialTones provides if (screen.id == entry?.id) publishEditorialTones else ({})
+                                    ) {
+                                        PodcastEpisodeDetailScreen(decodedId, model, playback, saved, back, open)
                                     }
                                 }
                             }

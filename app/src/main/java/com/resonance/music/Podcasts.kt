@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,7 +21,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -30,8 +33,13 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.DownloadDone
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
@@ -432,6 +440,10 @@ internal fun PodcastsScreen(model: MusicModel, playback: Playback, open: (String
                                     onSummary = {
                                         haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                         summaryTarget = track
+                                    },
+                                    onOpenDetail = {
+                                        model.podcastEpisodeCache[track.id] = track
+                                        open("podcast-episode/${android.net.Uri.encode(track.id)}")
                                     }
                                 )
                             }
@@ -457,6 +469,10 @@ internal fun PodcastsScreen(model: MusicModel, playback: Playback, open: (String
                                     onSummary = {
                                         haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                         summaryTarget = track
+                                    },
+                                    onOpenDetail = {
+                                        model.podcastEpisodeCache[track.id] = track
+                                        open("podcast-episode/${android.net.Uri.encode(track.id)}")
                                     }
                                 )
                             }
@@ -534,6 +550,10 @@ internal fun PodcastsScreen(model: MusicModel, playback: Playback, open: (String
                             playing = isActive && playback.playing,
                             accent = accent,
                             onClick = {
+                                model.podcastEpisodeCache[ep.id] = ep
+                                open("podcast-episode/${android.net.Uri.encode(ep.id)}")
+                            },
+                            onPlay = {
                                 haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                                 if (isActive) model.toggle()
                                 else model.playPodcastEpisode(listOf(ep), ep)
@@ -836,7 +856,8 @@ private fun MisturaPodcastEpisodeRow(
     active: Boolean,
     playing: Boolean,
     accent: Color,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    onPlay: (() -> Unit)? = null
 ) {
     val interaction = remember { MutableInteractionSource() }
     val showLabel = episode.record.name.ifBlank { episode.artistLabel }
@@ -846,7 +867,7 @@ private fun MisturaPodcastEpisodeRow(
         Modifier.fillMaxWidth()
             .tactilePress(interaction, .98f)
             .clickable(interactionSource = interaction, indication = ripple(), role = Role.Button, onClick = onClick)
-            .padding(horizontal = 24.dp, vertical = 7.dp),
+            .padding(start = 24.dp, end = if (onPlay != null) 14.dp else 24.dp, top = 7.dp, bottom = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp)
     ) {
@@ -869,7 +890,16 @@ private fun MisturaPodcastEpisodeRow(
                 )
             }
         }
-        if (active) {
+        if (onPlay != null) {
+            IconButton(onClick = onPlay, modifier = Modifier.size(48.dp)) {
+                Icon(
+                    if (active && playing) Icons.Default.Pause else Icons.Default.PlayArrow,
+                    stringResource(if (active && playing) R.string.pause else R.string.play),
+                    Modifier.size(22.dp),
+                    tint = if (active) accent else Neutral.ink.copy(alpha = .78f)
+                )
+            }
+        } else if (active) {
             Icon(
                 if (playing) Icons.Default.Pause else Icons.Default.PlayArrow,
                 null,
@@ -877,6 +907,351 @@ private fun MisturaPodcastEpisodeRow(
                 tint = accent
             )
         }
+    }
+}
+
+@Composable
+internal fun PodcastEpisodeDetailScreen(
+    episodeId: String,
+    model: MusicModel,
+    playback: Playback,
+    saved: Set<String>,
+    back: () -> Unit,
+    open: (String) -> Unit
+) {
+    val episode = remember(episodeId) {
+        model.podcastEpisodeCache[episodeId]
+            ?: model.podcastStore.inProgress.value.firstOrNull { it.trackId == episodeId }?.toTrack()
+            ?: playback.track.takeIf { it.id == episodeId }
+    }
+    if (episode == null) {
+        LaunchedEffect(Unit) { back() }
+        return
+    }
+    val colors = tones(episode.record.takeIf { it.artworkUrl != null }, Neutral)
+    val publishTones = LocalEditorialTones.current
+    LaunchedEffect(colors) { publishTones(colors) }
+    val haptics = LocalHapticFeedback.current
+    val edge = LocalSurfaceContinuity.current
+    val downloadedIds by model.downloaded.collectAsStateWithLifecycle()
+    val inProgressList by model.podcastStore.inProgress.collectAsStateWithLifecycle()
+    val progressItem = remember(inProgressList, episode.id) { inProgressList.firstOrNull { it.trackId == episode.id } }
+    val isActive = playback.hasStarted && playback.track.id == episode.id
+    val isPlaying = isActive && playback.playing
+    val isDownloaded = episode.id in downloadedIds
+    val showId = remember(episode) { episode.podcastShowId() }
+    val showName = episode.record.name.ifBlank { episode.artistLabel }
+    var context by remember(episode.id) { mutableStateOf<EpisodeContext?>(null) }
+    var loadingContext by remember(episode.id) { mutableStateOf(true) }
+    var showSummary by remember { mutableStateOf(false) }
+    var showExcerpts by remember { mutableStateOf(false) }
+    var showMenu by remember { mutableStateOf(false) }
+
+    LaunchedEffect(episode.id) {
+        loadingContext = true
+        context = kotlinx.coroutines.withTimeoutOrNull(12_000L) {
+            model.youtube?.episodeContext(episode.id)
+        }
+        loadingContext = false
+    }
+
+    val remainingSec = progressItem?.let { ((1f - it.fraction) * it.durationSeconds).toInt().coerceAtLeast(0) }
+        ?: episode.seconds.coerceAtLeast(0)
+    val timeLabel = when {
+        remainingSec >= 3600 -> "${remainingSec / 3600} h ${(remainingSec % 3600) / 60} min"
+        remainingSec >= 60 -> "${remainingSec / 60} min"
+        remainingSec > 0 -> "${remainingSec}s"
+        else -> ""
+    }
+    val primaryLabel = when {
+        isPlaying -> stringResource(R.string.pause)
+        progressItem != null && timeLabel.isNotBlank() -> "${stringResource(R.string.podcasts_resume)} · $timeLabel"
+        progressItem != null -> stringResource(R.string.podcasts_resume)
+        timeLabel.isNotBlank() -> "${stringResource(R.string.play)} · $timeLabel"
+        else -> stringResource(R.string.play)
+    }
+
+    Box(Modifier.fillMaxSize().background(colors.surface)) {
+        LazyColumn(
+            Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(bottom = edge.bottom + 36.dp)
+        ) {
+            item("ep-hero") {
+                Box(
+                    Modifier.fillMaxWidth()
+                        .background(
+                            Brush.verticalGradient(
+                                0f to lerp(colors.container, colors.accent, .22f),
+                                0.72f to colors.surface,
+                                1f to colors.surface
+                            )
+                        )
+                        .statusBarsPadding()
+                        .padding(horizontal = 20.dp, vertical = 12.dp)
+                ) {
+                    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            IconButton(
+                                onClick = back,
+                                modifier = Modifier.size(48.dp).clip(CircleShape).background(colors.surface.copy(alpha = .55f))
+                            ) {
+                                Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back), tint = colors.ink)
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                IconButton(
+                                    onClick = {
+                                        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                                        model.toggleDownload(episode)
+                                    },
+                                    modifier = Modifier.size(48.dp).clip(CircleShape).background(colors.surface.copy(alpha = .55f))
+                                ) {
+                                    Icon(
+                                        if (isDownloaded) Icons.Default.DownloadDone else Icons.Default.Download,
+                                        stringResource(R.string.downloads),
+                                        tint = if (isDownloaded) colors.accent else colors.ink
+                                    )
+                                }
+                                IconButton(
+                                    onClick = { showMenu = true },
+                                    modifier = Modifier.size(48.dp).clip(CircleShape).background(colors.surface.copy(alpha = .55f))
+                                ) {
+                                    Icon(Icons.Default.MoreVert, stringResource(R.string.more_options), tint = colors.ink)
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(14.dp))
+                        PlaybackArtwork(
+                            ArtKey.Focus,
+                            Modifier.size(168.dp),
+                            22.dp,
+                            FloatingTokens.missingArtwork,
+                            episode.record.artworkUrl
+                        )
+                    }
+                }
+            }
+
+            item("ep-header") {
+                Column(
+                    Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 6.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    if (showName.isNotBlank()) {
+                        Row(
+                            Modifier.heightIn(min = 36.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .then(
+                                    if (showId != null) Modifier.clickable(role = Role.Button) {
+                                        openPodcastShow(episode, showId, model, open)
+                                    } else Modifier
+                                )
+                                .padding(end = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(
+                                showName,
+                                color = colors.accent,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            if (showId != null) {
+                                Icon(Icons.Default.ChevronRight, null, Modifier.size(18.dp), tint = colors.accent)
+                            }
+                        }
+                    }
+                    Text(
+                        episode.title,
+                        color = colors.ink,
+                        style = MaterialTheme.typography.headlineSmall.copy(
+                            fontSize = 24.sp,
+                            lineHeight = 29.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    )
+                    val meta = listOfNotNull(
+                        episode.durationLabel.takeIf { episode.seconds > 0 },
+                        progressItem?.let { "${(it.fraction * 100).toInt()}%" }
+                    ).joinToString(" · ")
+                    if (meta.isNotBlank()) {
+                        Text(
+                            meta,
+                            color = colors.ink.copy(alpha = .68f),
+                            style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum")
+                        )
+                    }
+                    Row(
+                        Modifier.fillMaxWidth().padding(top = 6.dp).horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        val playInteraction = remember { MutableInteractionSource() }
+                        Row(
+                            Modifier.heightIn(min = 48.dp)
+                                .tactilePress(playInteraction, .95f)
+                                .clip(CircleShape)
+                                .background(colors.accent)
+                                .clickable(interactionSource = playInteraction, indication = ripple(), role = Role.Button) {
+                                    haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                                    if (isActive) model.toggle() else model.playPodcastEpisode(listOf(episode), episode)
+                                }
+                                .padding(horizontal = 20.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                                null,
+                                Modifier.size(20.dp),
+                                tint = readableOn(colors.accent)
+                            )
+                            Text(
+                                primaryLabel,
+                                color = readableOn(colors.accent),
+                                style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1
+                            )
+                        }
+                        Row(
+                            Modifier.heightIn(min = 48.dp)
+                                .clip(CircleShape)
+                                .background(colors.accent.copy(alpha = .16f))
+                                .clickable(role = Role.Button) {
+                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    showSummary = true
+                                }
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(Icons.Default.AutoAwesome, null, Modifier.size(16.dp), tint = colors.accent)
+                            Text(
+                                stringResource(R.string.ai_podcast_summary),
+                                color = colors.accent,
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1
+                            )
+                        }
+                        Row(
+                            Modifier.heightIn(min = 48.dp)
+                                .clip(CircleShape)
+                                .background(colors.container)
+                                .clickable(role = Role.Button) {
+                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    showExcerpts = true
+                                }
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(Icons.Default.Search, null, Modifier.size(16.dp), tint = colors.ink)
+                            Text(
+                                stringResource(R.string.podcast_excerpt_search),
+                                color = colors.ink,
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
+            }
+
+            item("ep-description") {
+                Column(
+                    Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        stringResource(R.string.podcasts_about_episode),
+                        color = colors.ink,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    when {
+                        loadingContext -> {
+                            ShimmerBox(Modifier.fillMaxWidth().height(16.dp), colors, RoundedCornerShape(8.dp))
+                            ShimmerBox(Modifier.fillMaxWidth(.85f).height(16.dp), colors, RoundedCornerShape(8.dp))
+                            ShimmerBox(Modifier.fillMaxWidth(.6f).height(16.dp), colors, RoundedCornerShape(8.dp))
+                        }
+                        !context?.description.isNullOrBlank() -> {
+                            Text(
+                                context?.description.orEmpty().trim(),
+                                color = colors.ink.copy(alpha = .82f),
+                                style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 22.sp)
+                            )
+                        }
+                        else -> {
+                            Text(
+                                stringResource(R.string.podcasts_no_description),
+                                color = colors.ink.copy(alpha = .58f),
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                        }
+                    }
+                }
+            }
+
+            val chapters = context?.chapters.orEmpty()
+            if (chapters.isNotEmpty()) {
+                item("ep-chapters-title") {
+                    Text(
+                        stringResource(R.string.podcasts_chapters),
+                        color = colors.ink,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 4.dp, bottom = 8.dp)
+                    )
+                }
+                items(chapters.size, key = { "ep-chap-$it" }) { idx ->
+                    Text(
+                        chapters[idx],
+                        color = colors.ink.copy(alpha = .82f),
+                        style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 5.dp)
+                    )
+                }
+            }
+        }
+    }
+
+    if (showSummary) {
+        EpisodeAiSummarySheet(
+            track = episode,
+            model = model,
+            colors = colors,
+            onDismiss = { showSummary = false },
+            openSettings = {
+                showSummary = false
+                open("settings")
+            }
+        )
+    }
+    if (showExcerpts) {
+        PodcastExcerptSearchSheet(
+            track = episode,
+            model = model,
+            colors = colors,
+            onDismiss = { showExcerpts = false }
+        )
+    }
+    if (showMenu) {
+        TrackActionsSheet(
+            track = episode,
+            model = model,
+            saved = saved,
+            colors = colors,
+            open = open,
+            onDismiss = { showMenu = false }
+        )
     }
 }
 

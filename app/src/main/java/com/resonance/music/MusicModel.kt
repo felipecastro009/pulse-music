@@ -47,6 +47,7 @@ class MusicModel @JvmOverloads constructor(
     val remote: CatalogRepository? = if (simulatedFixture) null else remoteSearchSource()
     // Session memory cache: real records seen (titles for detail pages) and successful detail results; failures are retried.
     val remoteRecords = androidx.compose.runtime.mutableStateMapOf<String, Record>()
+    internal val podcastEpisodeCache = java.util.concurrent.ConcurrentHashMap<String, Track>()
     internal val detailTracks = mutableMapOf<String, Track>()
     val remoteDetails = mutableMapOf<String, CatalogResult<*>>()
     // Home "Lançamentos em alta": null while loading; any non-Success keeps the simulated shelf with the fallback label.
