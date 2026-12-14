@@ -711,6 +711,99 @@ internal fun Player(
                     }
                 }
 
+                if (track.isPodcast) {
+                    val podHaptics = LocalHapticFeedback.current
+                    val playbackSpeed by model.playbackSpeed.collectAsStateWithLifecycle()
+                    val sleepSec by model.sleepTimerSeconds.collectAsStateWithLifecycle()
+                    var showPodSummary by remember(track.id) { mutableStateOf(false) }
+                    var showPodExcerpts by remember(track.id) { mutableStateOf(false) }
+                    val speedSteps = remember { listOf(1f, 1.25f, 1.5f, 1.75f, 2f, 0.75f) }
+                    val timerSteps = remember { listOf<Int?>(null, 15, 30, 45, 60) }
+                    val speedText = if (playbackSpeed % 1f == 0f) "${playbackSpeed.toInt()}.0×" else "${playbackSpeed}×"
+                    val speedActive = kotlin.math.abs(playbackSpeed - 1f) > 0.01f
+                    val timerActive = sleepSec != null
+                    val timerText = sleepSec?.let { stringResource(R.string.minutes, (it + 59) / 60) }
+                        ?: stringResource(R.string.settings_sleep_timer)
+
+                    Spacer(Modifier.height(10.dp))
+                    Row(
+                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        @Composable
+                        fun PodQuickPill(
+                            icon: androidx.compose.ui.graphics.vector.ImageVector,
+                            label: String,
+                            active: Boolean,
+                            onClick: () -> Unit
+                        ) {
+                            val bg = if (active) colors.accent else pillBg
+                            val fg = if (active) readableOn(colors.accent) else ink
+                            Row(
+                                Modifier.heightIn(min = 38.dp)
+                                    .clip(CircleShape)
+                                    .background(bg)
+                                    .clickable(role = Role.Button, onClick = onClick)
+                                    .padding(horizontal = 13.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                Icon(icon, null, Modifier.size(15.dp), tint = fg)
+                                Text(
+                                    label,
+                                    color = fg,
+                                    style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+
+                        PodQuickPill(Icons.Default.Speed, speedText, speedActive) {
+                            podHaptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                            val curIdx = speedSteps.indexOfFirst { kotlin.math.abs(it - playbackSpeed) < 0.05f }
+                            val nextSpeed = speedSteps[(curIdx + 1) % speedSteps.size]
+                            model.setPlaybackSpeed(nextSpeed)
+                        }
+                        PodQuickPill(Icons.Default.Bedtime, timerText, timerActive) {
+                            podHaptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                            val curMin = sleepSec?.let { (it + 59) / 60 }
+                            val curIdx = timerSteps.indexOfFirst { it == curMin }.let { if (it < 0) 0 else it }
+                            val nextMin = timerSteps[(curIdx + 1) % timerSteps.size]
+                            model.setSleepTimer(nextMin)
+                        }
+                        PodQuickPill(Icons.Default.AutoAwesome, stringResource(R.string.ai_podcast_summary), false) {
+                            podHaptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            showPodSummary = true
+                        }
+                        PodQuickPill(Icons.Default.Search, stringResource(R.string.podcast_excerpt_search), false) {
+                            podHaptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            showPodExcerpts = true
+                        }
+                    }
+                    if (showPodSummary) {
+                        EpisodeAiSummarySheet(
+                            track = track,
+                            model = model,
+                            colors = colors,
+                            onDismiss = { showPodSummary = false },
+                            openSettings = {
+                                showPodSummary = false
+                                open("settings")
+                            }
+                        )
+                    }
+                    if (showPodExcerpts) {
+                        PodcastExcerptSearchSheet(
+                            track = track,
+                            model = model,
+                            colors = colors,
+                            onDismiss = { showPodExcerpts = false }
+                        )
+                    }
+                }
+
                 Spacer(Modifier.height(14.dp))
 
                 // Expressive wavy progress bar unified with the mini player and collapsed cookie bubble.
