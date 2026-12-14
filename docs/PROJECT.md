@@ -43,7 +43,7 @@ Aprovado:
 - 2026-12-10: botões de ação, "Sobre o álbum" com opção 1, pílula larga favorita; semver a partir de 1.0.0-beta.2.
 - 2026-12-11: ícone do dia.
 - 2026-12-12: bolha do mini player igualada ao Cider (keyframes medidos, progresso ao longo do contorno cookie), haptics de limiar e de seek.
-- 2026-12-13: redesign "Mistura" aprovado (navegação A, player/letra/fila B com `B-Player.html` como referência); player sempre escuro no tom da capa mesmo no modo claro (autorizando a transição claro → escuro); na Busca, trocar os chips de humor genéricos por categorias/descobertas reais do YouTube Music.
+- 2026-12-13: redesign "Mistura" aprovado (navegação A, player/letra/fila B com `B-Player.html` como referência); player e mini player sempre na paleta escura derivada da capa em ambos os temas; na Busca, trocar os chips de humor genéricos por categorias/descobertas reais do YouTube Music.
 - Processo (2026-12-10): ver opções em HTML antes de implementar; aprovar a direção visual antes ("Quero aprovar a direção visual antes da implementação"); validar no celular antes do próximo beta; dados reais em vez de mocks nos testes de aparelho.
 
 Rejeitado:

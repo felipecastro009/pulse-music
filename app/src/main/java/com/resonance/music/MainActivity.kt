@@ -1164,12 +1164,12 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                             progress = miniProgress.asState(), collapsed = miniCollapsed, beside = bubbleBeside,
                             navigationHeight = navigationHeightPx.asIntState(), miniHeight = miniHeightPx,
                             shell = { interactive ->
-                                MiniPlayerShell(miniProgress.asState(), playback, playerTones, ringFraction, openFromBubble, interactive)
+                                MiniPlayerShell(miniProgress.asState(), playback, fullPlayerTones, ringFraction, openFromBubble, interactive)
                             },
-                            cover = { MiniMorphCover(playback, playerTones) },
-                            ring = { MiniProgressRing(playerTones, ringFraction) },
+                            cover = { MiniMorphCover(playback, fullPlayerTones) },
+                            ring = { MiniProgressRing(fullPlayerTones, ringFraction) },
                             mini = { coverHidden ->
-                                MiniPlayer(model, playback, playerTones,
+                                MiniPlayer(model, playback, fullPlayerTones,
                                     { moveTo(true) }, gesture, p, artworkShared || coverHidden,
                                     { miniBounds = it }, { miniCover = it }, { miniTitle = it },
                                     { miniPrimary = it }, sharedControl)
@@ -1191,8 +1191,8 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                             Modifier.placeAt(panel)
                                 .clip(RoundedCornerShape(radius))
                                 .background(Brush.verticalGradient(listOf(
-                                    lerp(FloatingTokens.miniTop(playerTones), fullPlayerTones.surface, p),
-                                    lerp(miniPlayerBase(playerTones), fullPlayerTones.surface, p)
+                                    lerp(FloatingTokens.miniTop(fullPlayerTones), fullPlayerTones.surface, p),
+                                    lerp(miniPlayerBase(fullPlayerTones), fullPlayerTones.surface, p)
                                 )))
                         )
                     }
@@ -1227,11 +1227,11 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                 if (sharedControl) {
                     val bounds = interpolateBounds(fromControl, toControl, p).translate(-rootOffset)
                     val sharedTones = Tones(
-                        surface = lerp(playerTones.surface, fullPlayerTones.surface, p),
-                        container = lerp(playerTones.container, fullPlayerTones.container, p),
-                        ink = lerp(playerTones.ink, fullPlayerTones.ink, p),
-                        accent = lerp(FloatingTokens.primaryControl(playerTones), fullPlayerTones.ink, p),
-                        onAccent = lerp(playerTones.onAccent, fullPlayerTones.surface, p)
+                        surface = fullPlayerTones.surface,
+                        container = fullPlayerTones.container,
+                        ink = fullPlayerTones.ink,
+                        accent = lerp(FloatingTokens.primaryControl(fullPlayerTones), fullPlayerTones.ink, p),
+                        onAccent = lerp(fullPlayerTones.onAccent, fullPlayerTones.surface, p)
                     )
                     PlaybackFace(playback.playing, sharedTones, androidx.compose.foundation.shape.CircleShape, 22.dp + 12.dp * p,
                         Modifier.placeAt(bounds).testTag("player-shared-primary"))
