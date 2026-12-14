@@ -651,6 +651,34 @@ internal object InnerTubeParser {
         return WatchPlaylistResult(tracks, lyricsBrowseId, relatedBrowseId)
     }
 
+    fun parseRelatedTab(res: JsonObject): RelatedTabResult {
+        val songs = LinkedHashMap<String, YtmSong>()
+        val artists = LinkedHashMap<String, Record>()
+        res.findAll("musicResponsiveListItemRenderer").forEach { r ->
+            parseSong(r)?.let { s -> songs.putIfAbsent(s.videoId, s) }
+        }
+        res.findAll("musicTwoRowItemRenderer").forEach { r ->
+            val vid = r.str("navigationEndpoint", "watchEndpoint", "videoId")
+            if (!vid.isNullOrBlank()) {
+                val title = r.obj("title").text()?.trim().orEmpty()
+                if (title.isNotBlank()) {
+                    val sub = r.obj("subtitle").text().orEmpty()
+                    val artistList = sub.split("•", "·", ",", "&").map(String::trim)
+                        .filter { it.isNotBlank() && !it.equals("Song", true) && !it.equals("Música", true) }
+                        .take(3)
+                    val thumb = r.obj("thumbnailRenderer").bestInnerTubeThumbnail() ?: r.obj("thumbnail").bestInnerTubeThumbnail()
+                    songs.putIfAbsent(vid, YtmSong(vid, title, artistList, null, 0, thumb))
+                }
+            } else {
+                val parsed = parseTwoRow(r)
+                if (parsed != null && parsed.first == "artist") {
+                    artists.putIfAbsent(parsed.second.id, parsed.second)
+                }
+            }
+        }
+        return RelatedTabResult(songs.values.toList(), artists.values.toList())
+    }
+
     fun parseYtmLyrics(res: JsonObject): String? {
         val shelf = res.findFirst("musicDescriptionShelfRenderer") ?: return null
         return shelf.obj("description").text()?.trim()?.takeIf(String::isNotBlank)
@@ -676,6 +704,11 @@ internal data class WatchPlaylistResult(
     val tracks: List<Track>,
     val lyricsBrowseId: String?,
     val relatedBrowseId: String?
+)
+
+internal data class RelatedTabResult(
+    val songs: List<YtmSong>,
+    val artists: List<Record>
 )
 
 internal class InnerTubeClient(

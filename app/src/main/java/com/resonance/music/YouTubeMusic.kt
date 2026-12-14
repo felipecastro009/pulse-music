@@ -59,6 +59,7 @@ interface YouTubeMusicBackend {
     suspend fun setSubscription(channelId: String, subscribe: Boolean, cookie: String): Boolean = false
     suspend fun createRemotePlaylist(title: String, videoIds: List<String>, cookie: String): String? = null
     suspend fun relatedTracks(videoId: String, cookie: String? = null): List<YtmSong> = emptyList()
+    suspend fun relatedArtists(videoId: String, cookie: String? = null): List<Record> = emptyList()
     suspend fun playlist(id: String, cursor: CatalogCursor?): CatalogResult<RemotePlaylist> = CatalogResult.NotConfigured
     suspend fun playlist(id: String, cursor: CatalogCursor?, cookie: String?): CatalogResult<RemotePlaylist> = playlist(id, cursor)
     // [cookie] is the signed-in session (V16-11) or null for the anonymous path.
@@ -458,6 +459,18 @@ class YouTubeMusicProvider(private val backend: YouTubeMusicBackend, private val
                 .filter { YTM_PREFIX + it.videoId != trackId }
                 .distinctBy(YtmSong::videoId)
                 .map(::toTrack)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    suspend fun relatedArtistsForTrack(trackId: String): List<Record> {
+        if (!trackId.startsWith(YTM_PREFIX)) return emptyList()
+        val cookie = session()?.takeIf(::hasYtmSession)
+        return try {
+            backend.relatedArtists(trackId.removePrefix(YTM_PREFIX), cookie)
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -983,10 +996,62 @@ internal object NativeInnerTubeBackend : YouTubeMusicBackend {
     override suspend fun createRemotePlaylist(title: String, videoIds: List<String>, cookie: String): String? =
         innerTube.createRemotePlaylist(title, videoIds.filter { SAFE_VIDEO_ID.matches(it) }, cookie)
 
+    private val relatedTabCache = java.util.Collections.synchronizedMap(
+        object : LinkedHashMap<String, RelatedTabResult>(32, 0.75f, true) {
+            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, RelatedTabResult>?): Boolean = size > 32
+        }
+    )
+
+    private suspend fun fetchRelatedTab(videoId: String, relatedBrowseId: String?, cookie: String?): RelatedTabResult? {
+        relatedTabCache[videoId]?.let { return it }
+        val bid = relatedBrowseId?.takeIf { it.startsWith("MPTRt") } ?: return null
+        val parsed = kotlinx.coroutines.withTimeoutOrNull(4_000L) {
+            try {
+                InnerTubeParser.parseRelatedTab(innerTube.browse(bid, cookie))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
+            }
+        } ?: return null
+        relatedTabCache[videoId] = parsed
+        return parsed
+    }
+
     override suspend fun relatedTracks(videoId: String, cookie: String?): List<YtmSong> = try {
-        innerTube.next(videoId = videoId, cookie = cookie)
-            .findAll("playlistPanelVideoRenderer")
+        val nextRes = innerTube.next(videoId = videoId, cookie = cookie)
+        val watchSongs = nextRes.findAll("playlistPanelVideoRenderer")
             .mapNotNull { InnerTubeParser.parsePanelVideo(it) }
+        val relatedBrowseId = nextRes.findAll("tabRenderer")
+            .mapNotNull { it.str("endpoint", "browseEndpoint", "browseId") }
+            .firstOrNull { it.startsWith("MPTRt") }
+        val tabSongs = fetchRelatedTab(videoId, relatedBrowseId, cookie)?.songs.orEmpty()
+        if (tabSongs.isEmpty()) {
+            watchSongs
+        } else {
+            // Interleave Up Next continuity with MPTRt* Related similar songs for richer variety.
+            val merged = LinkedHashMap<String, YtmSong>()
+            val max = maxOf(watchSongs.size, tabSongs.size)
+            for (i in 0 until max) {
+                watchSongs.getOrNull(i)?.let { merged.putIfAbsent(it.videoId, it) }
+                tabSongs.getOrNull(i)?.let { merged.putIfAbsent(it.videoId, it) }
+            }
+            merged.values.toList()
+        }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        emptyList()
+    }
+
+    override suspend fun relatedArtists(videoId: String, cookie: String?): List<Record> = try {
+        relatedTabCache[videoId]?.artists ?: run {
+            val nextRes = innerTube.next(videoId = videoId, cookie = cookie)
+            val relatedBrowseId = nextRes.findAll("tabRenderer")
+                .mapNotNull { it.str("endpoint", "browseEndpoint", "browseId") }
+                .firstOrNull { it.startsWith("MPTRt") }
+            fetchRelatedTab(videoId, relatedBrowseId, cookie)?.artists.orEmpty()
+        }
     } catch (e: CancellationException) {
         throw e
     } catch (_: Exception) {
