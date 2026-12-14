@@ -307,10 +307,6 @@
     <string name="station_of">%1$s রেডিও</string>
     <string name="station_with">%1$s এবং আরও অনেকের সাথে</string>
     <string name="mode_music">সঙ্গীত</string>
-    <string name="mode_video">ভিডিও</string>
-    <string name="video_fullscreen">ফুলস্ক্রিন</string>
-    <string name="video_exit_fullscreen">প্রস্থান</string>
-    <string name="video_unavailable">এই ট্র্যাকের জন্য ভিডিও উপলব্ধ নয়</string>
     <string name="home_quick_grid">আবার শুরু করুন</string>
     <string name="home_featured_eyebrow">আজকের বিশেষ</string>
     <string name="home_customize">হোম কাস্টমাইজ করুন</string>

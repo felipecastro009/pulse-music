@@ -304,10 +304,6 @@
     <string name="station_of">Đài %1$s</string>
     <string name="station_with">Cùng %1$s và nhiều nghệ sĩ khác</string>
     <string name="mode_music">Nhạc</string>
-    <string name="mode_video">Video</string>
-    <string name="video_fullscreen">Toàn màn hình</string>
-    <string name="video_exit_fullscreen">Thoát</string>
-    <string name="video_unavailable">Không có video cho bài hát này</string>
     <string name="home_quick_grid">Quay lại nghe ngay</string>
     <string name="home_featured_eyebrow">Nổi bật hôm nay</string>
     <string name="home_customize">Tùy chỉnh trang chủ</string>

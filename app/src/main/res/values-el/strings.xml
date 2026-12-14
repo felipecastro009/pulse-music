@@ -307,10 +307,6 @@
     <string name="station_of">Ραδιόφωνο %1$s</string>
     <string name="station_with">Με %1$s και άλλους</string>
     <string name="mode_music">Μουσική</string>
-    <string name="mode_video">Βίντεο</string>
-    <string name="video_fullscreen">Πλήρης οθόνη</string>
-    <string name="video_exit_fullscreen">Έξοδος</string>
-    <string name="video_unavailable">Δεν υπάρχει διαθέσιμο βίντεο για αυτό το κομμάτι</string>
     <string name="home_quick_grid">Συνεχίστε γρήγορα</string>
     <string name="home_featured_eyebrow">Επιλεγμένα σήμερα</string>
     <string name="home_customize">Προσαρμογή Αρχικής</string>

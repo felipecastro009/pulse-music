@@ -307,10 +307,6 @@
     <string name="station_of">%1$s Radio</string>
     <string name="station_with">Met %1$s en meer</string>
     <string name="mode_music">Muziek</string>
-    <string name="mode_video">Video</string>
-    <string name="video_fullscreen">Volledig scherm</string>
-    <string name="video_exit_fullscreen">Sluiten</string>
-    <string name="video_unavailable">Video niet beschikbaar voor dit nummer</string>
     <string name="home_quick_grid">Ga direct verder</string>
     <string name="home_featured_eyebrow">Uitgelicht vandaag</string>
     <string name="home_customize">Home aanpassen</string>

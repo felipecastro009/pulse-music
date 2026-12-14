@@ -307,10 +307,6 @@
     <string name="station_of">%1$s rádió</string>
     <string name="station_with">%1$s és mások</string>
     <string name="mode_music">Zene</string>
-    <string name="mode_video">Videó</string>
-    <string name="video_fullscreen">Teljes képernyő</string>
-    <string name="video_exit_fullscreen">Kilépés</string>
-    <string name="video_unavailable">Ehhez a számhoz nem érhető el videó</string>
     <string name="home_quick_grid">Folytasd ott, ahol abbahagytad</string>
     <string name="home_featured_eyebrow">Mai kiemelt</string>
     <string name="home_customize">Kezdőlap testreszabása</string>

@@ -310,10 +310,6 @@
     <string name="station_of">Radio %1$s</string>
     <string name="station_with">Cu %1$s și alții</string>
     <string name="mode_music">Muzică</string>
-    <string name="mode_video">Video</string>
-    <string name="video_fullscreen">Ecran complet</string>
-    <string name="video_exit_fullscreen">Ieșire</string>
-    <string name="video_unavailable">Videoclip indisponibil pentru această piesă</string>
     <string name="home_quick_grid">Reia rapid</string>
     <string name="home_featured_eyebrow">Recomandat azi</string>
     <string name="home_customize">Personalizează Acasă</string>

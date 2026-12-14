@@ -307,10 +307,6 @@
     <string name="station_of">%1$s Radio</string>
     <string name="station_with">Med %1$s och fler</string>
     <string name="mode_music">Musik</string>
-    <string name="mode_video">Video</string>
-    <string name="video_fullscreen">Helskärm</string>
-    <string name="video_exit_fullscreen">Avsluta</string>
-    <string name="video_unavailable">Video är inte tillgänglig för det här spåret</string>
     <string name="home_quick_grid">Hoppa rakt in</string>
     <string name="home_featured_eyebrow">Utvalt idag</string>
     <string name="home_customize">Anpassa Hem</string>

@@ -63,7 +63,6 @@ interface YouTubeMusicBackend {
     suspend fun playlist(id: String, cursor: CatalogCursor?, cookie: String?): CatalogResult<RemotePlaylist> = playlist(id, cursor)
     // [cookie] is the signed-in session (V16-11) or null for the anonymous path.
     suspend fun audioFormats(videoId: String, cookie: String? = null): List<YtmFormat>
-    suspend fun videoStreams(videoId: String, cookie: String? = null): YtmVideoStreams? = null
 }
 
 data class YtmVideoStreams(val videoUrl: String, val audioUrl: String? = null)
@@ -541,17 +540,6 @@ class YouTubeMusicProvider(private val backend: YouTubeMusicBackend, private val
         CatalogResult.Offline
     } catch (e: Exception) {
         CatalogResult.Failure(e.javaClass.simpleName)
-    }
-
-    suspend fun videoStreams(trackId: String): YtmVideoStreams? {
-        if (!trackId.startsWith(YTM_PREFIX)) return null
-        return try {
-            backend.videoStreams(trackId.removePrefix(YTM_PREFIX), session()?.takeIf(::hasYtmSession))
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            null
-        }
     }
 
     // Audio URL chosen according to the user's [AudioQuality] preference, or null on failure.
@@ -1135,24 +1123,6 @@ internal object NativeInnerTubeBackend : YouTubeMusicBackend {
             emptyList()
         }
         direct.filterNot { it.isProtected() }
-    }
-
-    private fun isAllowedVideoHost(rawUrl: String): Boolean {
-        val parsed = rawUrl.toHttpUrlOrNull() ?: return false
-        if (parsed.scheme != "https") return false
-        val host = parsed.host.lowercase(java.util.Locale.ROOT)
-        return host == "googlevideo.com" || host.endsWith(".googlevideo.com")
-    }
-
-    override suspend fun videoStreams(videoId: String, cookie: String?): YtmVideoStreams? = withContext(Dispatchers.IO) {
-        if (!SAFE_VIDEO_ID.matches(videoId)) return@withContext null
-        try {
-            visionOsVideoStreams(visionOs.player(videoId), ::isAllowedVideoHost)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            null
-        }
     }
 }
 

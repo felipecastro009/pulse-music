@@ -22,7 +22,7 @@ import kotlin.math.roundToInt
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.QueueMusic
+import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -81,7 +81,7 @@ internal fun AddToPlaylistDialog(track: Track, model: MusicModel, close: () -> U
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            Icon(Icons.Default.QueueMusic, null, Modifier.size(20.dp), LocalScreenAccent.current)
+                            Icon(Icons.AutoMirrored.Filled.QueueMusic, null, Modifier.size(20.dp), LocalScreenAccent.current)
                             Text(
                                 playlist.name,
                                 color = Neutral.ink,

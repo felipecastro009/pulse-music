@@ -304,10 +304,6 @@
     <string name="station_of">Radio %1$s</string>
     <string name="station_with">Bersama %1$s dan lain-lain</string>
     <string name="mode_music">Muzik</string>
-    <string name="mode_video">Video</string>
-    <string name="video_fullscreen">Skrin penuh</string>
-    <string name="video_exit_fullscreen">Keluar</string>
-    <string name="video_unavailable">Video tidak tersedia untuk lagu ini</string>
     <string name="home_quick_grid">Sambung semula</string>
     <string name="home_featured_eyebrow">Pilihan hari ini</string>
     <string name="home_customize">Sesuaikan utama</string>

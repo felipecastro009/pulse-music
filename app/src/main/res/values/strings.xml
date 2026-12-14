@@ -309,10 +309,6 @@
     <string name="station_of">%1$s Radio</string>
     <string name="station_with">With %1$s and more</string>
     <string name="mode_music">Music</string>
-    <string name="mode_video">Video</string>
-    <string name="video_fullscreen">Fullscreen</string>
-    <string name="video_exit_fullscreen">Exit</string>
-    <string name="video_unavailable">Video unavailable for this track</string>
     <string name="home_quick_grid">Jump back in</string>
     <string name="home_featured_eyebrow">Featured today</string>
     <string name="home_customize">Customize home</string>

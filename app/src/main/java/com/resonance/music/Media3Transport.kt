@@ -28,9 +28,6 @@ import com.google.common.util.concurrent.ListenableFuture
 internal class Media3Transport(context: Context) : AudioTransport {
     private val appContext = context.applicationContext
     private val player = PlaybackServiceBridge.player(appContext)
-    val videoPlayer: ExoPlayer get() = player
-    private var lastAudioUri: String? = null
-    private var lastTrack: Track? = null
     private var controllerFuture: ListenableFuture<MediaController>? = null
     override var onEnded: () -> Unit = {}
     override var onFailed: () -> Unit = {}
@@ -39,8 +36,6 @@ internal class Media3Transport(context: Context) : AudioTransport {
     // Seek target the user asked for until the player reaches READY at it; a failed seek keeps that position, not the stale one.
     @Volatile private var pendingSeekMs: Long? = null
     override val resumePositionMs get() = pendingSeekMs ?: player.currentPosition.coerceAtLeast(0L)
-    override var videoStreams: YtmVideoStreams? = null
-        private set
     override var failureHttpStatus: Int = 0
         private set
     override val durationMs get() = player.duration.takeIf { it != C.TIME_UNSET } ?: 0L
@@ -169,9 +164,6 @@ internal class Media3Transport(context: Context) : AudioTransport {
             onFailed()
             return
         }
-        lastAudioUri = uri
-        lastTrack = track
-        videoStreams = null
         pendingSeekMs = null
         failureHttpStatus = 0
         lastLoadedOffline = uri.startsWith("file://", ignoreCase = true)
@@ -183,64 +175,6 @@ internal class Media3Transport(context: Context) : AudioTransport {
             .build()
         player.setMediaItem(item)
         player.prepare()
-    }
-
-    /**
-     * Switches the single ExoPlayer to combined video+audio at the exact current timestamp
-     * so audio and video share one hardware clock (perfect lip-sync).
-     */
-    @OptIn(UnstableApi::class)
-    fun switchToVideo(
-        videoUrl: String,
-        audioUrl: String?,
-        track: Track?,
-        positionMs: Long? = null,
-        playWhenReady: Boolean? = null
-    ): Boolean {
-        if (!isAllowedPlaybackUri(videoUrl)) return false
-        if (audioUrl != null && !isAllowedPlaybackUri(audioUrl)) return false
-        ensureServiceBound()
-        val pos = positionMs?.coerceAtLeast(0L) ?: player.currentPosition.coerceAtLeast(0L)
-        val wasPlaying = playWhenReady ?: player.playWhenReady
-        if (positionMs != null) pendingSeekMs = pos
-        videoStreams = YtmVideoStreams(videoUrl, audioUrl)
-        failureHttpStatus = 0
-        val dsFactory = ChunkedYouTubeDataSource.Factory(appContext)
-        val progFactory = ProgressiveMediaSource.Factory(dsFactory)
-        val videoItem = MediaItem.Builder()
-            .setUri(videoUrl)
-            .setMediaMetadata(buildMetadata(track ?: lastTrack))
-            .build()
-        val videoSource = progFactory.createMediaSource(videoItem)
-        val source = if (audioUrl != null) {
-            val audioSource = progFactory.createMediaSource(MediaItem.fromUri(audioUrl))
-            MergingMediaSource(videoSource, audioSource)
-        } else {
-            videoSource
-        }
-        player.setMediaSource(source, pos)
-        player.prepare()
-        player.playWhenReady = wasPlaying
-        return true
-    }
-
-    override fun loadVideo(streams: YtmVideoStreams, track: Track?, positionMs: Long, playWhenReady: Boolean): Boolean =
-        switchToVideo(streams.videoUrl, streams.audioUrl, track, positionMs, playWhenReady)
-
-    fun switchToAudioOnly() {
-        val pos = player.currentPosition.coerceAtLeast(0L)
-        val wasPlaying = player.playWhenReady
-        player.clearVideoSurface()
-        val audioUri = lastAudioUri ?: return
-        if (!isAllowedPlaybackUri(audioUri)) return
-        videoStreams = null
-        val item = MediaItem.Builder()
-            .setUri(audioUri)
-            .setMediaMetadata(buildMetadata(lastTrack))
-            .build()
-        player.setMediaItem(item, pos)
-        player.prepare()
-        player.playWhenReady = wasPlaying
     }
 
     override fun play() {

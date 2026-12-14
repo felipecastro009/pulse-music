@@ -62,51 +62,6 @@ internal fun visionOsAudio(res: JsonObject): List<YtmFormat> {
 }
 
 /**
- * Extracts best 16:9 MP4 video-only + best audio adaptive streams (or muxed MP4 fallback) from a native player
- * response, enforcing [isAllowedHost] and skipping DRM-protected formats.
- */
-internal fun visionOsVideoStreams(res: JsonObject, isAllowedHost: (String) -> Boolean): YtmVideoStreams? {
-    if (res.str("playabilityStatus", "status") != "OK") return null
-    val adaptive = res.arr("streamingData", "adaptiveFormats").orEmpty().mapNotNull { it as? JsonObject }
-    val bestVideoOnly = adaptive
-        .filter { o ->
-            val mime = o.str("mimeType").orEmpty()
-            val url = o.str("url").orEmpty()
-            !isProtected(o) && mime.startsWith("video/mp4", ignoreCase = true) && isAllowedHost(url)
-        }
-        .maxByOrNull { o ->
-            val h = o.str("height")?.toIntOrNull() ?: 0
-            val score = if (h in 480..1080) h else h / 2
-            val avcBonus = if (o.str("mimeType").orEmpty().contains("avc1", ignoreCase = true)) 100_000_000L else 0L
-            avcBonus + score * 10_000L + ((o.str("averageBitrate") ?: o.str("bitrate"))?.toLongOrNull() ?: 0L) / 1000L
-        }
-    val bestAudio = adaptive
-        .filter { o ->
-            val mime = o.str("mimeType").orEmpty()
-            val url = o.str("url").orEmpty()
-            !isProtected(o) && mime.startsWith("audio/", ignoreCase = true) && isAllowedHost(url)
-        }
-        .maxByOrNull { o ->
-            val mp4Bonus = if (o.str("mimeType").orEmpty().startsWith("audio/mp4", ignoreCase = true)) 1_000_000 else 0
-            mp4Bonus + ((o.str("averageBitrate") ?: o.str("bitrate"))?.toIntOrNull() ?: 0)
-        }
-    if (bestVideoOnly != null && bestAudio != null) {
-        val vUrl = bestVideoOnly.str("url")
-        val aUrl = bestAudio.str("url")
-        if (vUrl != null && aUrl != null) return YtmVideoStreams(videoUrl = vUrl, audioUrl = aUrl)
-    }
-    val muxed = res.arr("streamingData", "formats").orEmpty()
-        .mapNotNull { it as? JsonObject }
-        .filter { o ->
-            val mime = o.str("mimeType").orEmpty()
-            val url = o.str("url").orEmpty()
-            !isProtected(o) && mime.startsWith("video/", ignoreCase = true) && isAllowedHost(url)
-        }
-        .maxByOrNull { o -> o.str("height")?.toIntOrNull() ?: 0 }
-    return muxed?.str("url")?.let { YtmVideoStreams(videoUrl = it, audioUrl = null) }
-}
-
-/**
  * Client identities of the native InnerTube ladder. googlevideo URLs carry the issuing client in the `c=` query
  * parameter and must be fetched with that client's User-Agent, so every UA lives here (used by [VisionOsClient]
  * and by `ChunkedYouTubeDataSource`).

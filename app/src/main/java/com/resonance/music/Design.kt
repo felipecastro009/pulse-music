@@ -289,9 +289,6 @@ internal object FloatingTokens {
     }
 
     fun orbitalSurface(music: Tones) = lerp(music.surface, music.container, .32f)
-    fun sideControl(music: Tones) =
-        if (readableOn(music.surface) == Color.White) lerp(music.surface, Color.Black, .40f)
-        else lerp(music.surface, music.ink, .08f)
     fun primaryControl(music: Tones) = music.accent
 
     fun navigationSelection(context: Tones): Color {
@@ -1074,58 +1071,6 @@ internal fun StudioSearchField(
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
         keyboardActions = KeyboardActions(onSearch = { onSearch() })
     )
-}
-
-@Composable
-internal fun StudioScreenHeader(
-    eyebrow: String,
-    title: String,
-    subtitle: String? = null,
-    modifier: Modifier = Modifier,
-    trailing: @Composable RowScope.() -> Unit = {}
-) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 20.dp)
-            .padding(top = 12.dp, bottom = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(
-                eyebrow.uppercase(),
-                Modifier.fillMaxWidth(),
-                color = LocalScreenAccent.current,
-                style = MaterialTheme.typography.labelSmall.copy(
-                    letterSpacing = 1.6.sp,
-                    fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
-                    fontFeatureSettings = "tnum"
-                ),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                title,
-                Modifier.fillMaxWidth(),
-                color = Neutral.ink,
-                style = MaterialTheme.typography.headlineMedium,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-            if (!subtitle.isNullOrBlank()) {
-                Text(
-                    subtitle,
-                    Modifier.fillMaxWidth(),
-                    color = Neutral.ink.copy(alpha = .66f),
-                    style = MaterialTheme.typography.bodySmall,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-        }
-        trailing()
-    }
 }
 
 internal fun formatTime(seconds: Int) =

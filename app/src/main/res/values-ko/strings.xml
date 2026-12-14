@@ -304,10 +304,6 @@
     <string name="station_of">%1$s 라디오</string>
     <string name="station_with">%1$s 외 다수</string>
     <string name="mode_music">음악</string>
-    <string name="mode_video">동영상</string>
-    <string name="video_fullscreen">전체 화면</string>
-    <string name="video_exit_fullscreen">나가기</string>
-    <string name="video_unavailable">이 곡의 동영상이 없습니다</string>
     <string name="home_quick_grid">다시 듣기</string>
     <string name="home_featured_eyebrow">오늘의 추천</string>
     <string name="home_customize">홈 화면 맞춤설정</string>

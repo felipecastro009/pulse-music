@@ -307,10 +307,6 @@
     <string name="station_of">رادیو %1$s</string>
     <string name="station_with">با %1$s و بیشتر</string>
     <string name="mode_music">موسیقی</string>
-    <string name="mode_video">ویدیو</string>
-    <string name="video_fullscreen">تمام‌صفحه</string>
-    <string name="video_exit_fullscreen">خروج</string>
-    <string name="video_unavailable">ویدیو برای این قطعه در دسترس نیست</string>
     <string name="home_quick_grid">ادامه از همان‌جا</string>
     <string name="home_featured_eyebrow">منتخب امروز</string>
     <string name="home_customize">شخصی‌سازی صفحه خانه</string>

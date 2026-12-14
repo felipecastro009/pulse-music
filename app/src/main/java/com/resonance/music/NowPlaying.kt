@@ -137,9 +137,6 @@ internal fun titleOrigin(progress: Float, start: Rect, cover: Rect?, gap: Float)
     return Offset(sideX + (start.left - sideX) * slide, start.top + (belowY - start.top) * descend)
 }
 
-/** Última face Orbital medida; origem da geometria compartilhada no player expandido. */
-private var orbitalFaceBounds by mutableStateOf<Rect?>(null)
-
 @Composable
 internal fun MiniPlayer(
     model: MusicModel, playback: Playback, colors: Tones, expand: () -> Unit,
@@ -278,7 +275,7 @@ internal fun MiniPlayer(
                 ) {
                     PlaybackFace(playback.playing, colors, CircleShape, 22.dp,
                         Modifier.size(FloatingTokens.orbitalFace).testTag("orbital-face")
-                            .onGloballyPositioned { it.resonanceBounds().let { r -> orbitalFaceBounds = r; primaryBounds(r) } }
+                            .onGloballyPositioned { primaryBounds(it.resonanceBounds()) }
                             .graphicsLayer { alpha = if (sharedPrimary) 0f else 1f })
                 }
                 TrackAction(Icons.Default.SkipNext, stringResource(R.string.next_track), colors.ink, model::next)
@@ -988,62 +985,6 @@ private fun MisturaPlayerControls(
     }
 }
 
-/** "Tocando de" plus the playback source on one line; tappable only when the source has a route. */
-@Composable
-private fun PlayingFromLine(source: PlayingFrom, colors: Tones, open: (String) -> Unit, modifier: Modifier = Modifier) {
-    val route = source.route
-    Row(
-        modifier.fillMaxWidth().heightIn(min = if (route != null) 48.dp else 32.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .then(if (route != null) Modifier.clickable(role = Role.Button) { open(route) } else Modifier)
-            .padding(horizontal = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp)
-    ) {
-        Text(stringResource(R.string.playing_from), color = colors.ink.copy(alpha = .64f),
-            style = MaterialTheme.typography.labelSmall, maxLines = 1)
-        Text(source.label, Modifier.weight(1f, fill = false), color = colors.ink,
-            style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold,
-            maxLines = 1, overflow = TextOverflow.Ellipsis)
-        if (route != null) Icon(Icons.Default.ChevronRight, null, Modifier.size(18.dp), colors.ink.copy(alpha = .64f))
-    }
-}
-
-@Composable
-private fun RowScope.PlaybackAction(
-    icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, tint: Color,
-    selection: String? = null, isSelected: Boolean = false, onClick: () -> Unit
-) {
-    val haptics = LocalHapticFeedback.current
-    val interaction = remember { MutableInteractionSource() }
-    val fill by animateColorAsState(if (isSelected) tint.copy(alpha = .14f) else Color.Transparent,
-        MotionSystem.tweenSpec(), label = "ação do player")
-    Column(
-        Modifier.weight(1f).padding(3.dp).heightIn(min = 52.dp)
-            .tactilePress(interaction, .93f)
-            .clip(RoundedCornerShape(16.dp))
-            .background(fill)
-            .clickable(interactionSource = interaction, indication = ripple(), role = Role.Button) {
-                haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                onClick()
-            }
-            .semantics {
-                contentDescription = label
-                if (selection != null) stateDescription = selection
-            }.padding(horizontal = 2.dp, vertical = 6.dp),
-        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically)
-    ) {
-        Icon(icon, null, Modifier.size(21.dp), tint)
-        Text(label, Modifier.clearAndSetSemantics {}, color = tint, style = MaterialTheme.typography.labelMedium,
-            maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-        Box(
-            Modifier.size(if (isSelected) 4.dp else 0.dp)
-                .clip(CircleShape)
-                .background(if (isSelected) tint else Color.Transparent)
-        )
-    }
-}
-
 @Composable
 internal fun PlaybackArtwork(
     art: ArtKey?,
@@ -1098,107 +1039,8 @@ internal fun PlaybackFace(playing: Boolean, colors: Tones, shape: androidx.compo
     }
 }
 
-@Composable
-private fun PlayerControls(model: MusicModel, playing: Boolean, colors: Tones,
-    primaryBounds: ((Rect) -> Unit)? = null, sharedPrimary: Boolean = false, progress: Float = 1f,
-    isPodcast: Boolean = false
-) {
-    val corner by animateDpAsState(if (playing) 19.dp else 34.dp, MotionSystem.spatialSpec(), label = "Sculpted")
-    var primaryTo by remember { mutableStateOf<Rect?>(null) }
-    var nextTo by remember { mutableStateOf<Rect?>(null) }
-    var area by remember { mutableStateOf<Rect?>(null) }
-    BoxWithConstraints(Modifier.fillMaxWidth().onGloballyPositioned { area = it.resonanceBounds() },
-        contentAlignment = Alignment.Center) {
-        val gap = 4.dp
-        val gapPx = with(LocalDensity.current) { gap.toPx() }
-        val width = ((maxWidth - gap * 2) / 3).coerceAtMost(112.dp)
-        val height = (width * .71f).coerceAtLeast(60.dp)
-        val side = (width * .57f).coerceAtLeast(48.dp)
-        val haptics = LocalHapticFeedback.current
-        val centerInteraction = remember { MutableInteractionSource() }
-        val toggleLabel = stringResource(if (playing) R.string.pause else R.string.play)
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(gap)) {
-            SidePlaybackButton(
-                width, side, true, colors,
-                if (isPodcast) ({ model.seekBySeconds(-10) }) else model::previous,
-                isPodcast = isPodcast
-            )
-            Box(Modifier.width(width).height(height)
-                .tactilePress(centerInteraction, .93f)
-                .clip(RoundedCornerShape(corner))
-                .clickable(interactionSource = centerInteraction, indication = ripple(), role = Role.Button) {
-                    haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                    model.toggle()
-                }
-                .semantics { contentDescription = toggleLabel },
-                contentAlignment = Alignment.Center) {
-                PlaybackFace(playing, colors, RoundedCornerShape(corner), 31.dp,
-                    Modifier.fillMaxSize().onGloballyPositioned {
-                        it.resonanceBounds().let { r -> primaryTo = r; primaryBounds?.invoke(r) }
-                    }.graphicsLayer { alpha = if (sharedPrimary) 0f else 1f })
-            }
-            SidePlaybackButton(
-                width, side, false, colors,
-                if (isPodcast) ({ model.seekBySeconds(30) }) else model::next,
-                Modifier.onGloballyPositioned { nextTo = it.resonanceBounds() }.layout { measurable, constraints ->
-                    val from = orbitalFaceBounds
-                    val to = primaryTo
-                    val natural = nextTo
-                    val bounds = area
-                    val full = width.roundToPx()
-                    // Bordas arredondadas para dentro: a área de interseção continua nula após o snap de pixel.
-                    val (dx, w) = if (progress >= 1f || from == null || to == null || natural == null || bounds == null) 0 to full else {
-                        val next = orbitalControls(progress, from, to, natural, gapPx, bounds).next
-                        val left = ceil(next.left - natural.left).toInt()
-                        left to (floor(next.right - natural.left).toInt() - left).coerceIn(0, full)
-                    }
-                    val placeable = measurable.measure(constraints.copy(minWidth = w, maxWidth = w))
-                    layout(full, placeable.height) { placeable.place(dx, 0) }
-                },
-                isPodcast = isPodcast
-            )
-        }
-    }
-}
-
-@Composable
-private fun SidePlaybackButton(width: Dp, height: Dp, previous: Boolean, colors: Tones, onClick: () -> Unit,
-    modifier: Modifier = Modifier, isPodcast: Boolean = false
-) {
-    val haptics = LocalHapticFeedback.current
-    val interaction = remember { MutableInteractionSource() }
-    val shape = CircleShape
-    val fill = colors.ink.copy(alpha = if (readableOn(colors.surface) == Color.White) .11f else .08f)
-    val icon = when {
-        isPodcast && previous -> Icons.Rounded.Replay10
-        isPodcast -> Icons.Rounded.Forward30
-        previous -> Icons.Rounded.SkipPrevious
-        else -> Icons.Rounded.SkipNext
-    }
-    val label = stringResource(
-        when {
-            isPodcast && previous -> R.string.skip_back_10
-            isPodcast -> R.string.skip_forward_30
-            previous -> R.string.previous_track
-            else -> R.string.next_track
-        }
-    )
-    Box(modifier.width(width).height(height)
-        .tactilePress(interaction, .90f)
-        .clip(shape)
-        .background(fill)
-        .border(0.75.dp, colors.ink.copy(alpha = .10f), shape)
-        .clickable(interactionSource = interaction, indication = ripple(), role = Role.Button) {
-            haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-            onClick()
-        }, contentAlignment = Alignment.Center) {
-        Icon(icon, label, Modifier.size(26.dp), tint = colors.ink)
-    }
-}
-
 internal val PLAYER_COVER_TITLE_MIN = 14.dp
 internal val PLAYER_COVER_TITLE_MAX = 48.dp
-internal val PLAYER_TOP_PADDING = 8.dp
 internal val PLAYER_BOTTOM_GAP = 24.dp
 
 internal data class PlayerGaps(val coverTitle: Dp, val top: Dp)

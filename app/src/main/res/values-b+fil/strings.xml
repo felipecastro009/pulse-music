@@ -307,10 +307,6 @@
     <string name="station_of">%1$s Radyo</string>
     <string name="station_with">Kasama sina %1$s at iba pa</string>
     <string name="mode_music">Musika</string>
-    <string name="mode_video">Video</string>
-    <string name="video_fullscreen">Buong screen</string>
-    <string name="video_exit_fullscreen">Lumabas</string>
-    <string name="video_unavailable">Walang available na video para sa kantang ito</string>
     <string name="home_quick_grid">Balikan ulit</string>
     <string name="home_featured_eyebrow">Tampok ngayon</string>
     <string name="home_customize">I-customize ang home</string>

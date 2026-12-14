@@ -293,7 +293,7 @@ internal class TransportPlaybackEngine(
 
     /** Debug-log only: client names already rejected for the current track. */
     private fun rejectedClientsFor(): Set<String> =
-        queue.playback.value.track?.id?.removePrefix(YTM_PREFIX)?.let(RejectedStreamClients::rejected).orEmpty()
+        queue.playback.value.track.id.removePrefix(YTM_PREFIX).let(RejectedStreamClients::rejected)
 
     private fun failNow() {
         fadeInPending = false

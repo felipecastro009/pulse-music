@@ -20,8 +20,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 
-internal val homeRhythms = listOf("MPB", "Samba", "Jazz", "Rock")
-
 enum class HomeModule(val key: String) {
     QuickGrid("quick_grid"),
     Stations("stations"),
@@ -270,7 +268,6 @@ class MusicModel @JvmOverloads constructor(
             failedPodcastSummaries.clear()
         }
         ytm?.clearCache()
-        synchronized(videoStreamsCache) { videoStreamsCache.clear() }
     }
 
     fun setMarket(value: String) {
@@ -525,20 +522,6 @@ class MusicModel @JvmOverloads constructor(
                         ytm?.streamFormat(track, _audioQuality.value)?.url?.takeIf { url -> url != failedUri }
                     }
                 }
-                // Same for video mode: re-resolve both the video and the audio URL, skipping the clients that failed.
-                it.recoverVideo = { track, failed ->
-                    if (!track.id.startsWith(YTM_PREFIX)) null else {
-                        val id = track.id.removePrefix(YTM_PREFIX)
-                        RejectedStreamClients.reject(id, googleVideoClient(failed.videoUrl))
-                        failed.audioUrl?.let(::googleVideoClient)?.let { c -> RejectedStreamClients.reject(id, c) }
-                        ytm?.videoStreams(track.id)?.takeIf { s -> s != failed }?.also { s -> putCachedVideoStreams(track.id, s) }
-                    }
-                }
-                it.onVideoFallback = {
-                    _videoMode.value = false
-                    _videoLoading.value = false
-                    transport?.videoPlayer?.clearVideoSurface()
-                }
             }
         } ?: queue
     }
@@ -610,123 +593,7 @@ class MusicModel @JvmOverloads constructor(
                         lastSavedMs = now
                     }
                 }
-                if (lastVideoTrackId != null && state.hasStarted && state.track.id != lastVideoTrackId) {
-                    videoSwitchJob?.cancel()
-                    resumeVideoOnForeground = false
-                    _videoMode.value = false
-                    _videoLoading.value = false
-                    _videoUnavailable.value = false
-                    lastVideoTrackId = null
-                }
                 wasPlaying = state.playing
-            }
-        }
-    }
-
-    private val _videoMode = MutableStateFlow(false)
-    val videoMode = _videoMode.asStateFlow()
-    private val _videoLoading = MutableStateFlow(false)
-    val videoLoading = _videoLoading.asStateFlow()
-    private val _videoUnavailable = MutableStateFlow(false)
-    val videoUnavailable = _videoUnavailable.asStateFlow()
-    private val _videoAvailable = MutableStateFlow<Boolean?>(null)
-    val videoAvailable = _videoAvailable.asStateFlow()
-    private data class CachedVideoStreams(val streams: YtmVideoStreams?, val cachedAtMs: Long)
-    private val videoStreamsCache = LinkedHashMap<String, CachedVideoStreams>()
-    private var videoProbeJob: kotlinx.coroutines.Job? = null
-    private var videoSwitchJob: kotlinx.coroutines.Job? = null
-    private var lastVideoTrackId: String? = null
-    private var resumeVideoOnForeground: Boolean = false
-
-    private fun getCachedVideoStreams(trackId: String): Pair<Boolean, YtmVideoStreams?> {
-        val now = System.currentTimeMillis()
-        synchronized(videoStreamsCache) {
-            val entry = videoStreamsCache[trackId] ?: return false to null
-            val ttl = if (entry.streams != null) 30L * 60_000L else 2L * 60_000L
-            if (now - entry.cachedAtMs > ttl) {
-                videoStreamsCache.remove(trackId)
-                return false to null
-            }
-            return true to entry.streams
-        }
-    }
-
-    private fun putCachedVideoStreams(trackId: String, streams: YtmVideoStreams?) {
-        synchronized(videoStreamsCache) {
-            if (videoStreamsCache.size >= 32 && !videoStreamsCache.containsKey(trackId)) {
-                val first = videoStreamsCache.keys.firstOrNull()
-                if (first != null) videoStreamsCache.remove(first)
-            }
-            videoStreamsCache[trackId] = CachedVideoStreams(streams, System.currentTimeMillis())
-        }
-    }
-
-    fun videoPlayer(): androidx.media3.exoplayer.ExoPlayer? = transport?.videoPlayer
-
-    fun checkVideoAvailability(trackId: String) {
-        if (!trackId.startsWith(YTM_PREFIX) || ytm == null) {
-            _videoAvailable.value = false
-            return
-        }
-        val (hit, cached) = getCachedVideoStreams(trackId)
-        if (hit) {
-            _videoAvailable.value = cached != null
-            return
-        }
-        _videoAvailable.value = null
-        videoProbeJob?.cancel()
-        videoProbeJob = viewModelScope.launch {
-            val streams = ytm.videoStreams(trackId)
-            putCachedVideoStreams(trackId, streams)
-            if (playback.value.track.id == trackId) {
-                _videoAvailable.value = streams != null
-            }
-        }
-    }
-
-    fun setVideoMode(enabled: Boolean) {
-        videoSwitchJob?.cancel()
-        if (!enabled) {
-            resumeVideoOnForeground = false
-            val wasVideo = _videoMode.value
-            _videoMode.value = false
-            _videoLoading.value = false
-            _videoUnavailable.value = false
-            if (wasVideo) transport?.switchToAudioOnly()
-            return
-        }
-        val state = playback.value
-        val track = state.track
-        val yt = ytm
-        val media3 = transport
-        if (!state.hasStarted || !track.id.startsWith(YTM_PREFIX) || yt == null || media3 == null) {
-            _videoMode.value = false
-            _videoUnavailable.value = true
-            return
-        }
-        if (_videoMode.value && lastVideoTrackId == track.id) return
-        _videoLoading.value = true
-        _videoUnavailable.value = false
-        lastVideoTrackId = track.id
-        videoSwitchJob = viewModelScope.launch {
-            val (hit, cached) = getCachedVideoStreams(track.id)
-            val streams = if (hit && cached != null) cached else yt.videoStreams(track.id).also { loaded ->
-                putCachedVideoStreams(track.id, loaded)
-            }
-            if (playback.value.track.id != track.id) {
-                _videoLoading.value = false
-                return@launch
-            }
-            _videoAvailable.value = streams != null
-            if (streams != null && media3.switchToVideo(streams.videoUrl, streams.audioUrl, track)) {
-                _videoMode.value = true
-                _videoLoading.value = false
-            } else {
-                _videoMode.value = false
-                _videoLoading.value = false
-                _videoUnavailable.value = true
-                kotlinx.coroutines.delay(2_500L)
-                _videoUnavailable.value = false
             }
         }
     }
@@ -791,14 +658,11 @@ class MusicModel @JvmOverloads constructor(
     fun signOut() {
         profileJob?.cancel()
         profileJob = null
-        videoProbeJob?.cancel()
-        videoSwitchJob?.cancel()
         ytmSession?.signOut()
         viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             homeFeedCache.clear()
         }
         ytm?.clearCache()
-        synchronized(videoStreamsCache) { videoStreamsCache.clear() }
         _accountProfile.value = null
         accountLibraryJob?.cancel()
         accountLibraryLoaded = false
@@ -810,8 +674,6 @@ class MusicModel @JvmOverloads constructor(
 
     override fun onCleared() {
         profileJob?.cancel()
-        videoProbeJob?.cancel()
-        videoSwitchJob?.cancel()
         sleepTimerJob?.cancel()
         resumeSeekJob?.cancel()
         transport?.release()
@@ -821,22 +683,9 @@ class MusicModel @JvmOverloads constructor(
     override fun foreground(active: Boolean) {
         engine.foreground(active)
         if (!active) {
-            videoProbeJob?.cancel()
-            videoSwitchJob?.cancel()
-            if (_videoMode.value || _videoLoading.value) {
-                resumeVideoOnForeground = true
-                val wasVideo = _videoMode.value
-                _videoMode.value = false
-                _videoLoading.value = false
-                if (wasVideo) transport?.switchToAudioOnly()
-            }
             trendingJob?.cancel()
             trendingJob = null
         } else {
-            if (resumeVideoOnForeground) {
-                resumeVideoOnForeground = false
-                setVideoMode(true)
-            }
             if (_trending.value == null) refreshTrending()
         }
     }

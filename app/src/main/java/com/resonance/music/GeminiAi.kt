@@ -466,7 +466,7 @@ internal object GeminiClient {
                 add("Chapters:\n${context.chapters.joinToString("\n")}")
             }
             if (hasTranscript) {
-                add("Full episode transcript:\n${context!!.transcript}")
+                add("Full episode transcript:\n${context.transcript}")
             }
             if (isEmpty()) {
                 add("No transcript or notes available. Stick strictly to what is clear from the title and show name — never invent guests, quotes, or facts.")

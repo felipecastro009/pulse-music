@@ -336,10 +336,6 @@
     <string name="station_of">Rádio de %1$s</string>
     <string name="station_with">Com %1$s e mais</string>
     <string name="mode_music">Música</string>
-    <string name="mode_video">Vídeo</string>
-    <string name="video_fullscreen">Ecrã inteiro</string>
-    <string name="video_exit_fullscreen">Sair</string>
-    <string name="video_unavailable">Vídeo indisponível para esta faixa</string>
     <plurals name="selected_count">
         <item quantity="one">%d selecionada</item>
         <item quantity="many">%d selecionadas</item>

@@ -313,10 +313,6 @@
     <string name="station_of">Радио %1$s</string>
     <string name="station_with">%1$s и другие</string>
     <string name="mode_music">Музыка</string>
-    <string name="mode_video">Видео</string>
-    <string name="video_fullscreen">На весь экран</string>
-    <string name="video_exit_fullscreen">Выход</string>
-    <string name="video_unavailable">Видео недоступно для этого трека</string>
     <string name="home_quick_grid">Вернуться к прослушиванию</string>
     <string name="home_featured_eyebrow">Выбор дня</string>
     <string name="home_customize">Настроить Главную</string>

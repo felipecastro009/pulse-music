@@ -307,10 +307,6 @@
     <string name="station_of">%1$s ریڈیو</string>
     <string name="station_with">%1$s اور مزید کے ساتھ</string>
     <string name="mode_music">موسیقی</string>
-    <string name="mode_video">ویڈیو</string>
-    <string name="video_fullscreen">فل اسکرین</string>
-    <string name="video_exit_fullscreen">باہر نکلیں</string>
-    <string name="video_unavailable">اس ٹریک کے لیے ویڈیو دستیاب نہیں</string>
     <string name="home_quick_grid">وہیں سے شروع کریں</string>
     <string name="home_featured_eyebrow">آج کا انتخاب</string>
     <string name="home_customize">ہوم کی تخصیص کریں</string>

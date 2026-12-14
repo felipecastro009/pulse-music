@@ -175,7 +175,6 @@ internal fun Home(open: (String) -> Unit, play: (Record) -> Unit,
     }
     val activeTheme = selectedTheme
     val loadingTheme = themeLoading
-    val lastListenedTrack = quickGridTracks.firstOrNull()
     val effectiveAmbient = ambientAccent
     val feedBody: @Composable () -> Unit = {
         LazyColumn(
@@ -1354,129 +1353,6 @@ private fun normalizedTrackKey(track: Track): String {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun BitChordQuickGrid(
-    tracks: List<Track>,
-    activeTrackId: String?,
-    isPlaying: Boolean,
-    onPlay: (Track) -> Unit,
-    onLongPress: ((Track) -> Unit)?
-) {
-    val haptics = LocalHapticFeedback.current
-    val accent = LocalScreenAccent.current
-    val columns = remember(tracks) { tracks.take(8).chunked(2) }
-    val rowState = rememberLazyListState()
-    val fling = rememberSnapFlingBehavior(lazyListState = rowState)
-    val cardWidth = 264.dp
-    LazyRow(
-        state = rowState,
-        flingBehavior = fling,
-        contentPadding = PaddingValues(horizontal = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        itemsIndexed(columns, key = { idx, col -> "quick-horiz-$idx-${col.first().id}" }) { colIndex, pair ->
-            Column(
-                Modifier.width(cardWidth),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                pair.forEachIndexed { rowIndex, track ->
-                    val interaction = remember { MutableInteractionSource() }
-                    val active = track.id == activeTrackId
-                    val shape = RoundedCornerShape(RadiusTokens.card)
-                    Row(
-                        Modifier.fillMaxWidth()
-                            .heightIn(min = 84.dp)
-                            .tactilePress(interaction, .97f)
-                            .clip(shape)
-                            .background(Neutral.container)
-                            .border(
-                                width = 0.75.dp,
-                                color = Neutral.ink.copy(alpha = .08f),
-                                shape = shape
-                            )
-                            .combinedClickable(
-                                interactionSource = interaction,
-                                indication = ripple(),
-                                onClick = {
-                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    onPlay(track)
-                                },
-                                onLongClick = onLongPress?.let { cb ->
-                                    {
-                                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                        cb(track)
-                                    }
-                                }
-                            )
-                            .padding(10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Box(
-                            Modifier.size(64.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .border(0.75.dp, Neutral.ink.copy(alpha = .08f), RoundedCornerShape(12.dp))
-                        ) {
-                            PlaybackArtwork(
-                                track.artwork,
-                                Modifier.fillMaxSize().clearAndSetSemantics {},
-                                0.dp,
-                                FloatingTokens.missingArtwork,
-                                track.record.artworkUrl
-                            )
-                            if (active) {
-                                Box(
-                                    Modifier.fillMaxSize()
-                                        .background(Color.Black.copy(alpha = .46f)),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Equalizer(isPlaying, Color.White)
-                                }
-                            }
-                        }
-                        Column(
-                            Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(2.dp)
-                        ) {
-                            val trackNum = (colIndex * 2 + rowIndex + 1).toString().padStart(2, '0')
-                            val badgeLabel = if (colIndex == 0 && rowIndex == 0) {
-                                "$trackNum · ${stringResource(R.string.recent_badge)}"
-                            } else {
-                                trackNum
-                            }
-                            Text(
-                                badgeLabel,
-                                color = if (active || (colIndex == 0 && rowIndex == 0)) accent else NeutralMuted,
-                                style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = 0.8.sp,
-                                maxLines = 1
-                            )
-                            Text(
-                                track.title,
-                                color = if (active) accent else Neutral.ink,
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                track.artistLabel.ifBlank { stringResource(R.string.unknown_artist) },
-                                color = NeutralMuted,
-                                style = MaterialTheme.typography.bodySmall,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
 private fun BitChordFeaturedHero(
     track: Track,
     isActive: Boolean,
@@ -1793,71 +1669,6 @@ internal fun StationHeroArtwork(
                 .fillMaxWidth()
                 .height(5.dp)
                 .background(palette.accent)
-        )
-    }
-}
-
-@Composable
-private fun SpotifyStationCard(
-    paletteIndex: Int,
-    artistName: String,
-    centerArtworkUrl: String?,
-    leftArtworkUrl: String?,
-    rightArtworkUrl: String?,
-    subtitle: String,
-    isActive: Boolean,
-    isPlaying: Boolean,
-    onClick: () -> Unit
-) {
-    val interaction = remember { MutableInteractionSource() }
-    val shape = RoundedCornerShape(16.dp)
-    val accent = LocalScreenAccent.current
-    Column(
-        Modifier.width(152.dp)
-            .tactilePress(interaction, .97f)
-            .clickable(interactionSource = interaction, indication = ripple(), onClick = onClick)
-    ) {
-        Box(
-            Modifier.fillMaxWidth().aspectRatio(1f)
-                .clip(shape)
-        ) {
-            // Unified custom Radio collage/poster — identical to RadioStationScreen hero for 100% visual continuity.
-            val palettes = if (isAppLightTheme) STATION_PALETTES_LIGHT else STATION_PALETTES_DARK
-            StationHeroArtwork(
-                palette = palettes[paletteIndex % palettes.size],
-                artistName = artistName,
-                centerArtworkUrl = centerArtworkUrl,
-                leftArtworkUrl = leftArtworkUrl,
-                rightArtworkUrl = rightArtworkUrl,
-                modifier = Modifier.fillMaxSize(),
-                cornerRadius = 16.dp
-            )
-            if (isActive) {
-                Box(
-                    Modifier.align(Alignment.TopEnd).padding(8.dp)
-                        .clip(CircleShape)
-                        .background(accent)
-                        .padding(horizontal = 6.dp, vertical = 4.dp)
-                ) {
-                    Equalizer(isPlaying, readableOn(accent))
-                }
-            }
-        }
-        Text(
-            stringResource(R.string.station_of, artistName),
-            Modifier.padding(top = 7.dp),
-            color = if (isActive) accent else Neutral.ink,
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-        Text(
-            subtitle,
-            color = NeutralMuted,
-            style = MaterialTheme.typography.bodySmall,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis
         )
     }
 }
@@ -3352,54 +3163,6 @@ private fun MisturaLibraryRow(
                 overflow = TextOverflow.Ellipsis
             )
         }
-    }
-}
-
-@Composable
-private fun LibraryPlaylist(playlist: LocalPlaylist, model: MusicModel, grid: Boolean, open: (String) -> Unit) {
-    val entries by remember(playlist.id) { model.playlistEntries(playlist.id) }
-        .collectAsStateWithLifecycle(initialValue = emptyList())
-    val covers = remember(entries) {
-        entries.asSequence().map { libraryTrack(it.snapshot) }
-            .filter { it.record.artworkUrl != null }
-            .distinctBy { it.record.artworkUrl }
-            .take(4).toList()
-    }
-    val artwork = covers.firstOrNull()
-    val colors = tones(artwork?.record)
-    val count = pluralStringResource(R.plurals.track_count, entries.size, entries.size)
-    val select = { open("local-playlist/${playlist.id}") }
-    val sharedKey = "local-playlist-${playlist.id}"
-    val artSlot: @Composable (Modifier, Dp) -> Unit = { mod, radius ->
-        if (covers.size >= 4) {
-            Column(mod.clip(RoundedCornerShape(radius))) {
-                Row(Modifier.weight(1f).fillMaxWidth()) {
-                    PlaybackArtwork(covers[0].artwork, Modifier.weight(1f).fillMaxHeight(), 0.dp, colors, covers[0].record.artworkUrl)
-                    PlaybackArtwork(covers[1].artwork, Modifier.weight(1f).fillMaxHeight(), 0.dp, colors, covers[1].record.artworkUrl)
-                }
-                Row(Modifier.weight(1f).fillMaxWidth()) {
-                    PlaybackArtwork(covers[2].artwork, Modifier.weight(1f).fillMaxHeight(), 0.dp, colors, covers[2].record.artworkUrl)
-                    PlaybackArtwork(covers[3].artwork, Modifier.weight(1f).fillMaxHeight(), 0.dp, colors, covers[3].record.artworkUrl)
-                }
-            }
-        } else {
-            PlaybackArtwork(artwork?.artwork, mod, radius, colors, artwork?.record?.artworkUrl, sharedKey = sharedKey)
-        }
-    }
-    if (grid) {
-        Column(Modifier.fillMaxWidth().clickable(onClick = select)) {
-            artSlot(Modifier.fillMaxWidth().aspectRatio(1f), 14.dp)
-            Text(playlist.name, Modifier.padding(top = 4.dp), style = MaterialTheme.typography.titleMedium,
-                maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(count, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    } else {
-        ListItem(
-            leadingContent = { artSlot(Modifier.size(52.dp), 9.dp) },
-            supportingContent = { Text(stringResource(R.string.playlist_with, count), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) },
-            modifier = Modifier.clickable(onClick = select).heightIn(min = 48.dp),
-            colors = ListItemDefaults.colors(containerColor = Color.Transparent)
-        ) { Text(playlist.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis) }
     }
 }
 

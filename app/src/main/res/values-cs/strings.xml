@@ -313,10 +313,6 @@
     <string name="station_of">Rádio %1$s</string>
     <string name="station_with">%1$s a další</string>
     <string name="mode_music">Hudba</string>
-    <string name="mode_video">Video</string>
-    <string name="video_fullscreen">Celá obrazovka</string>
-    <string name="video_exit_fullscreen">Zavřít</string>
-    <string name="video_unavailable">Video není pro tuto skladbu dostupné</string>
     <string name="home_quick_grid">Poslouchejte dál</string>
     <string name="home_featured_eyebrow">Dnešní výběr</string>
     <string name="home_customize">Přizpůsobit domovskou obrazovku</string>

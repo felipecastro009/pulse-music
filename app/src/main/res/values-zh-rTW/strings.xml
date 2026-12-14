@@ -304,10 +304,6 @@
     <string name="station_of">%1$s 電台</string>
     <string name="station_with">包含 %1$s 等藝人</string>
     <string name="mode_music">音樂</string>
-    <string name="mode_video">影片</string>
-    <string name="video_fullscreen">全螢幕</string>
-    <string name="video_exit_fullscreen">離開</string>
-    <string name="video_unavailable">此歌曲沒有影片</string>
     <string name="home_quick_grid">快速接續</string>
     <string name="home_featured_eyebrow">今日精選</string>
     <string name="home_customize">自訂首頁</string>

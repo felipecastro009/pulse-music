@@ -304,10 +304,6 @@
     <string name="station_of">%1$s ラジオ</string>
     <string name="station_with">%1$s ほか</string>
     <string name="mode_music">音楽</string>
-    <string name="mode_video">動画</string>
-    <string name="video_fullscreen">全画面</string>
-    <string name="video_exit_fullscreen">終了</string>
-    <string name="video_unavailable">この曲の動画はありません</string>
     <string name="home_quick_grid">もう一度聴く</string>
     <string name="home_featured_eyebrow">今日のピックアップ</string>
     <string name="home_customize">ホームをカスタマイズ</string>

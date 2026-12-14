@@ -310,10 +310,6 @@
     <string name="station_of">Rádio de %1$s</string>
     <string name="station_with">Com %1$s e mais</string>
     <string name="mode_music">Música</string>
-    <string name="mode_video">Vídeo</string>
-    <string name="video_fullscreen">Tela cheia</string>
-    <string name="video_exit_fullscreen">Sair</string>
-    <string name="video_unavailable">Vídeo indisponível para esta faixa</string>
     <string name="home_quick_grid">Voltar a ouvir</string>
     <string name="home_featured_eyebrow">Destaque do dia</string>
     <string name="home_customize">Personalizar início</string>
