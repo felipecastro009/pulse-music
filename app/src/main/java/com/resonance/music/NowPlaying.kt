@@ -304,27 +304,10 @@ internal fun Player(
     var menu by remember { mutableStateOf(false) }
     var showQueue by remember { mutableStateOf(false) }
     var scrubbing by remember { mutableStateOf(false) }
-    var fullscreenVideo by remember(track.id) { mutableStateOf(false) }
-    val videoMode by model.videoMode.collectAsStateWithLifecycle()
-    val videoLoading by model.videoLoading.collectAsStateWithLifecycle()
-    val videoUnavailable by model.videoUnavailable.collectAsStateWithLifecycle()
-    val videoAvailable by model.videoAvailable.collectAsStateWithLifecycle()
-    val canPlayVideo = model.realPlayback && track.id.startsWith(YTM_PREFIX)
-    val videoEnabled = canPlayVideo && videoAvailable == true
-    val context = LocalContext.current
     val headerHaptics = LocalHapticFeedback.current
-    LaunchedEffect(track.id, canPlayVideo) {
-        if (canPlayVideo) model.checkVideoAvailability(track.id)
-    }
     val collapsed = progress < .25f
     LaunchedEffect(collapsed) {
-        if (collapsed) {
-            if (showQueue) showQueue = false
-            if (videoMode || fullscreenVideo) {
-                fullscreenVideo = false
-                model.setVideoMode(false)
-            }
-        }
+        if (collapsed && showQueue) showQueue = false
     }
     // M-Transicao choreography: player content enters after ~180ms/520ms (p = 0.35) with 24dp upward settle + fade.
     val chromeProgress = ((progress - .35f) / .65f).coerceIn(0f, 1f)
@@ -396,8 +379,7 @@ internal fun Player(
                     alpha = queueDepthAlpha
                 }
                 .clipToBounds()
-                .pointerInput(videoMode) {
-                    if (videoMode) return@pointerInput
+                .pointerInput(Unit) {
                     var artSettleJob: kotlinx.coroutines.Job? = null
                     var artArmed = false
                     val artVelocity = androidx.compose.ui.input.pointer.util.VelocityTracker()
@@ -475,8 +457,7 @@ internal fun Player(
                 .then(modifier)
                 .onGloballyPositioned { coverBounds(it.resonanceBounds()) }
         ) {
-            val peekNeighbor = if (videoMode) null
-                else swipeCommit?.neighbor ?: if (dragTowardNext) nextNeighbor else previousNeighbor
+            val peekNeighbor = swipeCommit?.neighbor ?: if (dragTowardNext) nextNeighbor else previousNeighbor
             if (peekNeighbor != null) {
                 Box(
                     Modifier.fillMaxSize()
@@ -500,76 +481,13 @@ internal fun Player(
                         alpha = if (reducedMotion) 1f else (1f - abs(swipeFraction) * .45f).coerceIn(.25f, 1f)
                     }
             ) {
-                if (!sharedArtwork && !videoMode) {
+                if (!sharedArtwork) {
                     Crossfade(
                         track.artwork to track.record.artworkUrl,
                         animationSpec = if (reducedMotion) snap() else tween(MotionSystem.color),
                         label = "player-art"
                     ) { (art, url) ->
                         PlaybackArtwork(art, Modifier.fillMaxSize(), 0.dp, colors, url)
-                    }
-                }
-                androidx.compose.animation.AnimatedVisibility(
-                    visible = videoMode && !fullscreenVideo,
-                    enter = if (reducedMotion) androidx.compose.animation.EnterTransition.None else fadeIn(tween(240, easing = FastOutSlowInEasing)),
-                    exit = if (fullscreenVideo || reducedMotion) androidx.compose.animation.ExitTransition.None else fadeOut(tween(180, easing = FastOutSlowInEasing)),
-                    modifier = Modifier.fillMaxSize()
-                ) {
-                    Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
-                        ExoVideoSurface(
-                            player = model.videoPlayer(),
-                            modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f)
-                        )
-                        Box(
-                            Modifier.align(Alignment.BottomEnd)
-                                .padding(horizontal = 16.dp, vertical = 40.dp)
-                                .size(48.dp)
-                                .clip(CircleShape)
-                                .background(Color.Black.copy(alpha = .58f))
-                                .clickable(onClickLabel = stringResource(R.string.video_fullscreen)) {
-                                    artHaptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    fullscreenVideo = true
-                                },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(Icons.Default.Fullscreen, stringResource(R.string.video_fullscreen), Modifier.size(22.dp), Color.White)
-                        }
-                    }
-                }
-                androidx.compose.animation.AnimatedVisibility(
-                    visible = videoLoading,
-                    enter = if (reducedMotion) androidx.compose.animation.EnterTransition.None else fadeIn(tween(MotionSystem.state)),
-                    exit = if (reducedMotion) androidx.compose.animation.ExitTransition.None else fadeOut(tween(MotionSystem.feedback)),
-                    modifier = Modifier.fillMaxSize()
-                ) {
-                    Box(
-                        Modifier.fillMaxSize().background(Color.Black.copy(alpha = .38f)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(34.dp),
-                            color = ink,
-                            strokeWidth = 3.dp
-                        )
-                    }
-                }
-                androidx.compose.animation.AnimatedVisibility(
-                    visible = videoUnavailable && !videoMode,
-                    enter = if (reducedMotion) androidx.compose.animation.EnterTransition.None else fadeIn(tween(MotionSystem.state)),
-                    exit = if (reducedMotion) androidx.compose.animation.ExitTransition.None else fadeOut(tween(MotionSystem.feedback)),
-                    modifier = Modifier.align(Alignment.Center)
-                ) {
-                    Box(
-                        Modifier.padding(12.dp)
-                            .clip(RoundedCornerShape(RadiusTokens.pill))
-                            .background(Color.Black.copy(alpha = .72f))
-                            .padding(horizontal = 14.dp, vertical = 7.dp)
-                    ) {
-                        Text(
-                            stringResource(R.string.video_unavailable),
-                            color = Color.White,
-                            style = MaterialTheme.typography.labelSmall
-                        )
                     }
                 }
             }
@@ -616,7 +534,7 @@ internal fun Player(
                     else Modifier.navigationBarsPadding()
                 )
         ) {
-            // Top overlay bar: Close on left, optional Video toggle in center, More options on right.
+            // Top overlay bar: Close on left, More options (+ excerpt search for podcasts) on right.
             // Always white glyphs on dark translucent scrim over the top edge of the artwork.
             Row(
                 Modifier.fillMaxWidth()
@@ -635,61 +553,6 @@ internal fun Player(
                     iconSize = 22.dp,
                     onClick = back
                 )
-                if (canPlayVideo) {
-                    Row(
-                        Modifier.clip(CircleShape).background(topCircleBg).padding(3.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(2.dp)
-                    ) {
-                        val musicActive = !videoMode
-                        Box(
-                            Modifier.heightIn(min = 42.dp)
-                                .clip(CircleShape)
-                                .background(if (musicActive) Color.White else Color.Transparent)
-                                .clickable(onClickLabel = stringResource(R.string.mode_music)) {
-                                    headerHaptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                                    fullscreenVideo = false
-                                    model.setVideoMode(false)
-                                }
-                                .padding(horizontal = 14.dp, vertical = 8.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                Icons.Default.MusicNote,
-                                stringResource(R.string.mode_music),
-                                Modifier.size(18.dp),
-                                tint = if (musicActive) Color(0xFF141418) else Color.White.copy(alpha = .78f)
-                            )
-                        }
-                        Box(
-                            Modifier.heightIn(min = 42.dp)
-                                .clip(CircleShape)
-                                .background(if (videoMode) Color.White else Color.Transparent)
-                                .clickable(
-                                    enabled = videoEnabled,
-                                    onClickLabel = stringResource(R.string.mode_video)
-                                ) {
-                                    headerHaptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                                    model.setVideoMode(true)
-                                }
-                                .padding(horizontal = 14.dp, vertical = 8.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                Icons.Default.SmartDisplay,
-                                stringResource(R.string.mode_video),
-                                Modifier.size(18.dp),
-                                tint = when {
-                                    videoMode -> Color(0xFF141418)
-                                    videoEnabled -> Color.White.copy(alpha = .78f)
-                                    else -> Color.White.copy(alpha = .28f)
-                                }
-                            )
-                        }
-                    }
-                } else {
-                    Spacer(Modifier.size(48.dp))
-                }
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     if (track.isPodcast) {
                         MisturaCircleButton(
@@ -742,7 +605,7 @@ internal fun Player(
                                 },
                                 label = "player-track-meta"
                             ) { (_, _, meta) ->
-                                val animateTitle = MotionSystem.decorative(progress >= .95f && !showQueue && !fullscreenVideo && !scrubbing)
+                                val animateTitle = MotionSystem.decorative(progress >= .95f && !showQueue && !scrubbing)
                                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                     Text(
                                         meta.first,
@@ -853,12 +716,13 @@ internal fun Player(
 
                 Spacer(Modifier.height(14.dp))
 
-                // Straight 6dp progress bar with elapsed/remaining times and subtle audio quality badge.
+                // Expressive wavy progress bar unified with the mini player and collapsed cookie bubble.
                 Column(Modifier.fillMaxWidth()) {
-                    MisturaPlayerProgress(
+                    ExpressiveProgress(
                         model = model,
                         playback = playback,
                         colors = colors,
+                        motionVisible = progress > .28f && !showQueue,
                         onScrubbing = { scrubbing = it }
                     )
                     Spacer(Modifier.height(10.dp))
@@ -980,14 +844,6 @@ internal fun Player(
             }
         }
 
-        if (fullscreenVideo && videoMode) {
-            FullscreenVideoDialog(
-                model = model,
-                playback = playback,
-                colors = colors,
-                onDismiss = { fullscreenVideo = false }
-            )
-        }
         if (menu) {
             TrackActionsSheet(
                 track = track,
@@ -1129,118 +985,6 @@ private fun MisturaPlayerControls(
         ) {
             Icon(nextIcon, null, Modifier.size(34.dp), tint = colors.ink)
         }
-    }
-}
-
-@Composable
-private fun MisturaPlayerProgress(
-    model: MusicModel,
-    playback: Playback,
-    colors: Tones,
-    onScrubbing: (Boolean) -> Unit = {}
-) {
-    val fraction = model.progress.collectAsStateWithLifecycle()
-    val realSeconds by model.realDurationSeconds.collectAsStateWithLifecycle()
-    val effectiveSeconds = if (realSeconds > 0) realSeconds else playback.track.seconds
-    val slider = remember { SliderState() }
-    var dragging by remember { mutableStateOf(false) }
-    val displayFraction = remember(slider, fraction) {
-        derivedStateOf { if (dragging) slider.value else fraction.value }
-    }
-    val progressLabel = stringResource(R.string.track_progress)
-    val progressStateFormat = stringResource(R.string.player_progress_state)
-    val hapticView = LocalView.current
-    val seekHaptics = remember { SeekHapticTracker() }
-    val isPodcast = playback.track.isPodcast
-    val seekStep = accessibilitySeekStep(isPodcast)
-    val seekBackLabel = stringResource(if (isPodcast) R.string.skip_back_30 else R.string.skip_back_10)
-    val seekForwardLabel = stringResource(if (isPodcast) R.string.skip_forward_30 else R.string.skip_forward_10)
-    val reducedMotion = MotionSystem.reducedMotion()
-    val thumbScale by animateFloatAsState(
-        targetValue = if (dragging) 1f else 0.7f,
-        animationSpec = if (reducedMotion) snap() else tween(140, easing = CubicBezierEasing(0.23f, 1f, 0.32f, 1f)),
-        label = "player-thumb-scale"
-    )
-    val thumbAlpha by animateFloatAsState(
-        targetValue = if (dragging) 1f else 0f,
-        animationSpec = if (reducedMotion) snap() else tween(140, easing = CubicBezierEasing(0.23f, 1f, 0.32f, 1f)),
-        label = "player-thumb-alpha"
-    )
-    LaunchedEffect(slider, fraction) {
-        snapshotFlow { fraction.value }.collect { if (!dragging) slider.value = it }
-    }
-    Column(Modifier.fillMaxWidth()) {
-        Slider(
-            state = slider,
-            onValueChange = {
-                val now = android.os.SystemClock.uptimeMillis()
-                if (!dragging) onScrubbing(true)
-                if (!dragging) seekHaptics.begin(hapticView, it, effectiveSeconds.toFloat(), now)
-                else seekHaptics.move(hapticView, it, effectiveSeconds.toFloat(), now)
-                dragging = true
-                slider.value = it
-            },
-            onValueChangeFinished = {
-                dragging = false
-                onScrubbing(false)
-                seekHaptics.end(hapticView)
-                model.seek(slider.value)
-            },
-            modifier = Modifier.fillMaxWidth().requiredHeight(48.dp)
-                .semantics {
-                    contentDescription = progressLabel
-                    progressBarRangeInfo = ProgressBarRangeInfo(displayFraction.value.coerceIn(0f, 1f), 0f..1f)
-                    progressStateDescription(displayFraction.value, effectiveSeconds) { elapsed, total ->
-                        String.format(progressStateFormat, elapsed, total)
-                    }?.let { stateDescription = it }
-                    customActions = listOf(
-                        CustomAccessibilityAction(seekBackLabel) { model.seekBySeconds(-seekStep); true },
-                        CustomAccessibilityAction(seekForwardLabel) { model.seekBySeconds(seekStep); true }
-                    )
-                },
-            thumb = {
-                Box(
-                    Modifier.size(14.dp)
-                        .graphicsLayer {
-                            scaleX = thumbScale
-                            scaleY = thumbScale
-                            alpha = thumbAlpha
-                        }
-                        .background(colors.ink, CircleShape)
-                )
-            },
-            track = { state ->
-                Canvas(Modifier.fillMaxWidth().height(48.dp)) {
-                    val trackHeight = 6.dp.toPx()
-                    val top = (size.height - trackHeight) / 2f
-                    val radius = CornerRadius(trackHeight / 2f, trackHeight / 2f)
-                    val rtl = layoutDirection == androidx.compose.ui.unit.LayoutDirection.Rtl
-                    val playedWidth = (size.width * state.value.coerceIn(0f, 1f)).coerceAtMost(size.width)
-                    drawRoundRect(
-                        color = colors.ink.copy(alpha = .20f),
-                        topLeft = Offset(0f, top),
-                        size = Size(size.width, trackHeight),
-                        cornerRadius = radius
-                    )
-                    if (playedWidth > 0f) {
-                        val playedLeft = if (rtl) size.width - playedWidth else 0f
-                        drawRoundRect(
-                            color = colors.ink,
-                            topLeft = Offset(playedLeft, top),
-                            size = Size(playedWidth, trackHeight),
-                            cornerRadius = radius
-                        )
-                    }
-                }
-            }
-        )
-        val audioInfo by model.currentAudioInfo.collectAsStateWithLifecycle()
-        val statusBadge = when {
-            playback.phase == PlaybackPhase.Failed -> stringResource(R.string.state_unavailable).uppercase()
-            !model.realPlayback -> stringResource(R.string.simulation).uppercase()
-            else -> audioInfo?.label
-        }
-        PlaybackTimeLabels(displayFraction, effectiveSeconds, colors.ink, colors.accent, statusBadge)
     }
 }
 
@@ -2890,94 +2634,11 @@ internal fun LyricsScreen(model: MusicModel, playback: Playback, back: () -> Uni
                     style = MaterialTheme.typography.labelSmall
                 )
             }
-            MisturaCompactProgress(model, playback, colors)
+            ExpressiveProgress(model, playback, colors, motionVisible = true, queue = true)
             Spacer(Modifier.height(6.dp))
             MisturaCompactControls(model, playback.playing, colors, isPodcast = track.isPodcast)
         }
     }
-}
-
-@Composable
-private fun MisturaCompactProgress(
-    model: MusicModel,
-    playback: Playback,
-    colors: Tones
-) {
-    val fraction = model.progress.collectAsStateWithLifecycle()
-    val realSeconds by model.realDurationSeconds.collectAsStateWithLifecycle()
-    val effectiveSeconds = if (realSeconds > 0) realSeconds else playback.track.seconds
-    val slider = remember { SliderState() }
-    var dragging by remember { mutableStateOf(false) }
-    val displayFraction = remember(slider, fraction) {
-        derivedStateOf { if (dragging) slider.value else fraction.value }
-    }
-    val progressLabel = stringResource(R.string.track_progress)
-    val progressStateFormat = stringResource(R.string.player_progress_state)
-    val hapticView = LocalView.current
-    val seekHaptics = remember { SeekHapticTracker() }
-    val reducedMotion = MotionSystem.reducedMotion()
-    val thumbAlpha by animateFloatAsState(
-        targetValue = if (dragging) 1f else 0f,
-        animationSpec = if (reducedMotion) snap() else tween(140, easing = MotionSystem.easeOut),
-        label = "lyrics-thumb-alpha"
-    )
-    LaunchedEffect(slider, fraction) {
-        snapshotFlow { fraction.value }.collect { if (!dragging) slider.value = it }
-    }
-    Slider(
-        state = slider,
-        onValueChange = {
-            val now = android.os.SystemClock.uptimeMillis()
-            if (!dragging) seekHaptics.begin(hapticView, it, effectiveSeconds.toFloat(), now)
-            else seekHaptics.move(hapticView, it, effectiveSeconds.toFloat(), now)
-            dragging = true
-            slider.value = it
-        },
-        onValueChangeFinished = {
-            dragging = false
-            seekHaptics.end(hapticView)
-            model.seek(slider.value)
-        },
-        modifier = Modifier.fillMaxWidth().requiredHeight(48.dp)
-            .semantics {
-                contentDescription = progressLabel
-                progressBarRangeInfo = ProgressBarRangeInfo(displayFraction.value.coerceIn(0f, 1f), 0f..1f)
-                progressStateDescription(displayFraction.value, effectiveSeconds) { elapsed, total ->
-                    String.format(progressStateFormat, elapsed, total)
-                }?.let { stateDescription = it }
-            },
-        thumb = {
-            Box(
-                Modifier.size(12.dp)
-                    .graphicsLayer { alpha = thumbAlpha }
-                    .background(colors.ink, CircleShape)
-            )
-        },
-        track = { state ->
-            Canvas(Modifier.fillMaxWidth().height(48.dp)) {
-                val trackHeight = 5.dp.toPx()
-                val top = (size.height - trackHeight) / 2f
-                val radius = CornerRadius(trackHeight / 2f, trackHeight / 2f)
-                val rtl = layoutDirection == androidx.compose.ui.unit.LayoutDirection.Rtl
-                val playedWidth = (size.width * state.value.coerceIn(0f, 1f)).coerceAtMost(size.width)
-                drawRoundRect(
-                    color = colors.ink.copy(alpha = .20f),
-                    topLeft = Offset(0f, top),
-                    size = Size(size.width, trackHeight),
-                    cornerRadius = radius
-                )
-                if (playedWidth > 0f) {
-                    val playedLeft = if (rtl) size.width - playedWidth else 0f
-                    drawRoundRect(
-                        color = colors.ink,
-                        topLeft = Offset(playedLeft, top),
-                        size = Size(playedWidth, trackHeight),
-                        cornerRadius = radius
-                    )
-                }
-            }
-        }
-    )
 }
 
 @Composable
@@ -3055,232 +2716,3 @@ private fun MisturaCompactControls(
     }
 }
 
-@Composable
-private fun ExoVideoSurface(
-    player: androidx.media3.exoplayer.ExoPlayer?,
-    modifier: Modifier = Modifier
-) {
-    if (player == null) return
-    var aspectRatio by remember(player) { mutableFloatStateOf(16f / 9f) }
-
-    DisposableEffect(player) {
-        val listener = object : androidx.media3.common.Player.Listener {
-            override fun onVideoSizeChanged(videoSize: androidx.media3.common.VideoSize) {
-                if (videoSize.width > 0 && videoSize.height > 0) {
-                    aspectRatio = (videoSize.width.toFloat() * videoSize.pixelWidthHeightRatio) / videoSize.height.toFloat()
-                }
-            }
-        }
-        val currentSize = player.videoSize
-        if (currentSize.width > 0 && currentSize.height > 0) {
-            aspectRatio = (currentSize.width.toFloat() * currentSize.pixelWidthHeightRatio) / currentSize.height.toFloat()
-        }
-        player.addListener(listener)
-        onDispose {
-            player.removeListener(listener)
-        }
-    }
-
-    BoxWithConstraints(modifier.background(Color.Black), contentAlignment = Alignment.Center) {
-        val ratio = aspectRatio.coerceIn(0.5f, 2.6f)
-        val availW = maxWidth
-        val availH = maxHeight
-        val fitW = minOf(availW, availH * ratio)
-        val fitH = fitW / ratio
-        key(player) {
-            androidx.compose.ui.viewinterop.AndroidView(
-                factory = { ctx ->
-                    android.view.TextureView(ctx).apply {
-                        layoutParams = android.view.ViewGroup.LayoutParams(
-                            android.view.ViewGroup.LayoutParams.MATCH_PARENT,
-                            android.view.ViewGroup.LayoutParams.MATCH_PARENT
-                        )
-                    }
-                },
-                update = { tv ->
-                    player.setVideoTextureView(tv)
-                },
-                onRelease = { tv ->
-                    player.clearVideoTextureView(tv)
-                },
-                modifier = Modifier.align(Alignment.Center).width(fitW).height(fitH)
-            )
-        }
-    }
-}
-
-@Composable
-private fun FullscreenVideoDialog(
-    model: MusicModel,
-    playback: Playback,
-    colors: Tones,
-    onDismiss: () -> Unit
-) {
-    val context = LocalContext.current
-    val activity = context as? android.app.Activity
-    var showControls by remember { mutableStateOf(true) }
-    val haptics = LocalHapticFeedback.current
-
-    LaunchedEffect(showControls, playback.playing) {
-        if (showControls && playback.playing) {
-            kotlinx.coroutines.delay(3_500L)
-            showControls = false
-        }
-    }
-
-    DisposableEffect(activity) {
-        val prevOrientation = activity?.requestedOrientation ?: android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
-        activity?.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-        val window = activity?.window
-        val controller = if (window != null) androidx.core.view.WindowInsetsControllerCompat(window, window.decorView) else null
-        controller?.systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-        controller?.hide(androidx.core.view.WindowInsetsCompat.Type.systemBars())
-        onDispose {
-            activity?.requestedOrientation = prevOrientation
-            controller?.show(androidx.core.view.WindowInsetsCompat.Type.systemBars())
-        }
-    }
-
-    androidx.compose.ui.window.Dialog(
-        onDismissRequest = onDismiss,
-        properties = androidx.compose.ui.window.DialogProperties(
-            usePlatformDefaultWidth = false,
-            decorFitsSystemWindows = false
-        )
-    ) {
-        val dialogView = androidx.compose.ui.platform.LocalView.current
-        val reducedMotion = MotionSystem.reducedMotion()
-        DisposableEffect(dialogView) {
-            val dialogWindow = (dialogView.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window
-            val dialogController = if (dialogWindow != null) {
-                androidx.core.view.WindowInsetsControllerCompat(dialogWindow, dialogWindow.decorView)
-            } else null
-            dialogController?.systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            dialogController?.hide(androidx.core.view.WindowInsetsCompat.Type.systemBars())
-            onDispose {
-                dialogController?.show(androidx.core.view.WindowInsetsCompat.Type.systemBars())
-            }
-        }
-        val cinemaAccent = if (contrast(colors.accent, Color.Black) >= 4.5f) colors.accent else NeutralDark.accent
-        val cinemaTones = Tones(
-            surface = Color.Black,
-            container = Color(0xFF14181E),
-            ink = Color.White,
-            accent = cinemaAccent,
-            onAccent = readableOn(cinemaAccent)
-        )
-        Box(
-            Modifier.fillMaxSize()
-                .background(Color.Black)
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null
-                ) { showControls = !showControls }
-        ) {
-            ExoVideoSurface(
-                player = model.videoPlayer(),
-                modifier = Modifier.fillMaxSize()
-            )
-            androidx.compose.animation.AnimatedVisibility(
-                visible = showControls,
-                enter = if (reducedMotion) androidx.compose.animation.EnterTransition.None else fadeIn(tween(180)),
-                exit = if (reducedMotion) androidx.compose.animation.ExitTransition.None else fadeOut(tween(220)),
-                modifier = Modifier.fillMaxSize()
-            ) {
-                Box(
-                    Modifier.fillMaxSize()
-                        .background(Color.Black.copy(alpha = .45f))
-                        .windowInsetsPadding(WindowInsets.safeDrawing)
-                        .padding(horizontal = 24.dp, vertical = 16.dp)
-                ) {
-                    // Top bar
-                    Row(
-                        Modifier.align(Alignment.TopStart).fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                playback.track.title,
-                                color = Color.White,
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                displayArtist(playback.track),
-                                color = Color.White.copy(alpha = .75f),
-                                style = MaterialTheme.typography.bodySmall,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                        Box(
-                            Modifier.heightIn(min = 48.dp)
-                                .clip(CircleShape)
-                                .background(Color.White.copy(alpha = .16f))
-                                .clickable {
-                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    onDismiss()
-                                }
-                                .padding(horizontal = 14.dp, vertical = 10.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                Icon(Icons.Default.FullscreenExit, null, Modifier.size(18.dp), Color.White)
-                                Text(
-                                    stringResource(R.string.video_exit_fullscreen),
-                                    color = Color.White,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                            }
-                        }
-                    }
-
-                    // Center transport
-                    Row(
-                        Modifier.align(Alignment.Center),
-                        horizontalArrangement = Arrangement.spacedBy(32.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        IconButton(onClick = { model.seekBySeconds(-10) }, modifier = Modifier.size(52.dp)) {
-                            Icon(Icons.Default.Replay10, stringResource(R.string.skip_back_10), Modifier.size(32.dp), Color.White)
-                        }
-                        Box(
-                            Modifier.size(64.dp)
-                                .clip(CircleShape)
-                                .background(colors.accent)
-                                .clickable {
-                                    haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                                    model.toggle()
-                                },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                if (playback.playing) Icons.Default.Pause else Icons.Default.PlayArrow,
-                                stringResource(if (playback.playing) R.string.pause else R.string.play),
-                                Modifier.size(34.dp),
-                                colors.onAccent
-                            )
-                        }
-                        val forwardDelta = if (playback.track.isPodcast) 30 else 10
-                        IconButton(onClick = { model.seekBySeconds(forwardDelta) }, modifier = Modifier.size(52.dp)) {
-                            Icon(
-                                if (playback.track.isPodcast) Icons.Default.Forward30 else Icons.Default.Forward10,
-                                stringResource(if (playback.track.isPodcast) R.string.skip_forward_30 else R.string.skip_forward_10),
-                                Modifier.size(32.dp),
-                                Color.White
-                            )
-                        }
-                    }
-
-                    // Bottom progress bar
-                    Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
-                        ExpressiveProgress(model, playback, cinemaTones)
-                    }
-                }
-            }
-        }
-    }
-}
