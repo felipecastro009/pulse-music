@@ -32,7 +32,7 @@ enum class HomeModule(val key: String) {
 
     companion object {
         val defaultOrder: List<HomeModule> = listOf(
-            QuickGrid, Stations, EditorialHero, Releases, Discovery, MusicVideos, DailyDiscover, Community
+            QuickGrid, EditorialHero, Stations, Releases, Discovery, MusicVideos, DailyDiscover, Community
         )
         fun fromKey(key: String): HomeModule? = entries.firstOrNull { it.key == key }
     }
@@ -828,7 +828,56 @@ class MusicModel @JvmOverloads constructor(
         }
     }
 
+    private val playbackStatePrefs = application.getSharedPreferences("playback_state", 0)
+
+    private fun savePlaybackSnapshot(state: Playback, fraction: Float) {
+        if (!state.hasStarted || state.queue.isEmpty() || simulatedFixture) return
+        val windowStart = (state.index - 5).coerceAtLeast(0)
+        val windowEnd = (state.index + 20).coerceAtMost(state.queue.size)
+        val slice = state.queue.subList(windowStart, windowEnd)
+        val arr = org.json.JSONArray()
+        slice.forEach { t ->
+            arr.put(org.json.JSONObject(t.librarySnapshot()).put("isPodcast", t.isPodcast))
+        }
+        val payload = org.json.JSONObject()
+            .put("index", state.index - windowStart)
+            .put("fraction", fraction.coerceIn(0f, 0.99f).toDouble())
+            .put("queue", arr)
+        _playingFrom.value?.let { src ->
+            payload.put("fromLabel", src.label)
+            if (src.route != null) payload.put("fromRoute", src.route)
+        }
+        playbackStatePrefs.edit().putString("last", payload.toString()).apply()
+    }
+
+    private fun restoreLastPlayback() {
+        if (!realPlayback || simulatedFixture) return
+        val raw = playbackStatePrefs.getString("last", null) ?: return
+        runCatching {
+            val obj = org.json.JSONObject(raw)
+            val arr = obj.optJSONArray("queue") ?: return
+            val tracks = buildList {
+                for (i in 0 until arr.length()) {
+                    val item = arr.optJSONObject(i) ?: continue
+                    val isPod = item.optBoolean("isPodcast", false)
+                    add(libraryTrack(item.toString()).copy(isPodcast = isPod))
+                }
+            }
+            if (tracks.isEmpty()) return
+            val idx = obj.optInt("index", 0).coerceIn(0, tracks.lastIndex)
+            val frac = obj.optDouble("fraction", 0.0).toFloat().coerceIn(0f, 0.99f)
+            val fromLabel = obj.optString("fromLabel", "").takeIf(String::isNotBlank)
+            val fromRoute = obj.optString("fromRoute", "").takeIf(String::isNotBlank)
+            if (fromLabel != null) _playingFrom.value = PlayingFrom.of(fromLabel, fromRoute)
+            when (val eng = engine) {
+                is TransportPlaybackEngine -> eng.restorePaused(tracks, idx, frac)
+                is SimulatedPlaybackEngine -> eng.restorePaused(tracks, idx, frac)
+            }
+        }
+    }
+
     init {
+        restoreLastPlayback()
         viewModelScope.launch {
             playback.collect { state ->
                 val active = state.hasStarted
@@ -838,6 +887,20 @@ class MusicModel @JvmOverloads constructor(
                     artist = if (active) state.track.artistLabel else null,
                     playing = active && state.playing
                 )
+            }
+        }
+        if (realPlayback && !simulatedFixture) viewModelScope.launch {
+            var lastSavedTrackId: String? = null
+            var lastSavedAtMs = 0L
+            playback.combine(progress) { state, fraction -> state to fraction }.collect { (state, fraction) ->
+                if (!state.hasStarted || state.queue.isEmpty()) return@collect
+                val now = System.currentTimeMillis()
+                val trackChanged = state.track.id != lastSavedTrackId
+                if (trackChanged || !state.playing || now - lastSavedAtMs >= 5_000L) {
+                    lastSavedTrackId = state.track.id
+                    lastSavedAtMs = now
+                    savePlaybackSnapshot(state, fraction)
+                }
             }
         }
         if (transport != null && !simulatedFixture) viewModelScope.launch {

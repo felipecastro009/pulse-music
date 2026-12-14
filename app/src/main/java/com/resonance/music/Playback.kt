@@ -117,6 +117,21 @@ internal class SimulatedPlaybackEngine(
         if (track == null || chosen != null) playEntries(entries, chosen?.id)
     }
 
+    fun restorePaused(tracks: List<Track>, index: Int, fraction: Float) {
+        val playable = tracks.filter { it.available }
+        if (playable.isEmpty()) return
+        val safeIdx = index.coerceIn(0, playable.lastIndex)
+        val entries = playable.mapIndexed { i, value -> TrackEntry("restore:$i", value) }
+        originalOrder = entries.map { it.id }
+        _playback.value = _playback.value.copy(
+            queue = playable,
+            entryIds = entries.map { it.id },
+            index = safeIdx,
+            phase = PlaybackPhase.Paused
+        )
+        seek(fraction.coerceIn(0f, 0.99f))
+    }
+
     override fun playEntries(entries: List<TrackEntry>, entryId: String?) {
         val playable = entries.filter { it.track.available }
         val selected = if (entryId == null) playable.firstOrNull() else playable.find { it.id == entryId }
@@ -418,11 +433,23 @@ internal class TransportPlaybackEngine(
         restart()
     }
 
+    private var pendingRestoreFraction: Float? = null
+
+    fun restorePaused(tracks: List<Track>, index: Int, fraction: Float) {
+        resolving?.cancel()
+        loaded = null
+        fadeInPending = false
+        val clamped = fraction.coerceIn(0f, 0.99f)
+        pendingRestoreFraction = clamped.takeIf { it > 0.005f }
+        queue.restorePaused(tracks, index, clamped)
+        _progress.value = clamped
+    }
+
     override fun toggle() {
         if (_progress.value >= 1f) transport.seekTo(0)
-        val retry = queue.playback.value.phase == PlaybackPhase.Failed
+        val needsLoad = loaded == null || queue.playback.value.phase == PlaybackPhase.Failed
         queue.toggle()
-        if (retry) restart() else apply()
+        if (needsLoad && queue.playback.value.playing) restart() else apply()
     }
 
     override fun seek(fraction: Float) {
@@ -448,9 +475,15 @@ internal class TransportPlaybackEngine(
         transport.pause()
         resolving = scope.launch {
             val uri = uriFor(current.track)
+            val restoreFrac = pendingRestoreFraction
+            pendingRestoreFraction = null
             if (uri != null && uri == loaded) transport.seekTo(0) else {
                 loaded = uri
                 if (uri == null) queue.fail() else transport.load(uri, current.track)
+            }
+            if (restoreFrac != null && uri != null) {
+                val estDurationMs = current.track.seconds.coerceAtLeast(1) * 1_000L
+                transport.seekTo((restoreFrac * estDurationMs).toLong())
             }
             apply()
         }

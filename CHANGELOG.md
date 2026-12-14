@@ -5,26 +5,29 @@ This project adheres to [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
 ## [v1.0.0-beta.6] — 2026-12-14
 
-### Redesign ("Mistura") & Visual Polish
-- **Theme-Adaptive Artwork-Driven Player & Mini Player:** edge-to-edge top artwork with smooth gradient fade, 30sp bold title + Like action, unified wavy `ExpressiveProgress` across the collapsed bubble, mini player, expanded player, and lyrics, and adaptive palettes derived from the current cover art (light palette in Light mode, dark palette in Dark mode). Video mode was removed from the player for a 100% audio-focused top bar.
-- **Choreographed Mini → Player Transition:** shared-cover expansion with floating navigation dropping smoothly (`cubic-bezier(0.23, 1, 0.32, 1)`), interruptible drag-to-dismiss (40% settle threshold), and full `reducedMotion()` support.
+### Redesign ("Mistura"), Dark Mode & Floating Dock
+- **Warm Obsidian Dark Mode (`#0F0E0D`):** replaced cold slate-navy dark surfaces (`#111318`/`#252932`) with warm obsidian graphite (`#0F0E0D` / `#1C1A18` / `#2B2825` / `#F2EFE9`) across app surfaces, floating dock, and window background so dynamic album artwork shines without clashing.
+- **Compact Icon-Only Floating Navigation & Centered Mini Bubble:** sleek `240 dp` floating pill with `24 dp` icons, `52 dp` concentric circular active indicator, spring-settled 1:1 horizontal drag scrubbing + threshold haptics, and symmetric centering with the Cider-style `56 dp` cookie bubble (`12 dp` gap).
+- **Theme-Adaptive Artwork-Driven Player & Mini Player:** edge-to-edge top artwork with smooth gradient fade, 30sp bold title + Like action, unified wavy `ExpressiveProgress` across the collapsed bubble, mini player, expanded player, and lyrics, and adaptive palettes derived from the current cover art (light palette in Light mode, dark palette in Dark mode). Video mode was removed for a 100% audio-focused top bar.
+- **Choreographed Mini → Player Transition:** shared-cover expansion (`cubic-bezier(0.23, 1, 0.32, 1)`), interruptible drag-to-dismiss (40% settle threshold), animated collapsed footer padding, and full `reducedMotion()` support.
 - **Fullscreen Editorial Lyrics & Queue:** redesigned fullscreen lyrics (34–36sp bold active line) and fullscreen *"Up Next"* queue with 48dp covers and drag handles.
-- **Line A Navigation Surfaces (Home, Podcasts, Search, Library):**
-  - **Home:** clean uppercase eyebrow + 34sp SemiBold greeting, borderless *"01 Listen again"* rows, and 128dp rounded *"02 Stations for you"* carousel.
-  - **Podcasts:** highlighted *"01 Continue listening"* tonal block with `HorizontalPager`, separate *"Your shows"* (followed + account shows) and *"Featured shows"* (deduplicated 3-column grid), combined *"New episodes"* from shelves + quick picks, and regional podcast shelves from YouTube Music.
-  - **Search:** pill search bar, recent searches with Clear action, and real YouTube Music Explore categories (`44dp` `FlowRow`).
-  - **Library:** inline search, `+` menu for *Create playlist* and *Import from Spotify*, 4 filter chips, and Liked Songs / Downloads as clean list rows.
-- **Detail Screen Consistency:** unified track row typography (`17sp Medium` / `14sp`), artist section headers (`22sp SemiBold`), and consistent neutral floating navigation on album, playlist, and artist screens.
+- **Line A Navigation Surfaces (Home, Podcasts, Search, Library) & Detail Consistency:** borderless *"01 Listen again"* rows, `128 dp` *"02 Stations for you"* carousel, real YouTube Music Explore categories in Search, inline Library search + `+` menu, and unified detail typography.
 
-### Motion, Haptics & Playback
-- **Cider-Inspired Collapsed Mini Player Bubble:** measured keyframes, cookie-contour wavy progress ring, smooth bottom-padding animation when collapsing/expanding, and threshold haptics on cover swipe and progress scrubbing.
-- **Artwork Swipe Crossfade:** dragging the player artwork reveals the adjacent cover and crossfades title and artist.
-- **Regional Catalog (`gl`):** catalog region is applied to YouTube Music requests and selectable during onboarding.
-- **External Play/Pause Sync:** `Media3Transport` now syncs external play/pause events (notification, headset, Android Auto) cleanly via `onPlayWhenReadyChanged` without interfering with automatic playback when tapping a track.
+### Podcasts Experience Upgrade
+- **Inbox-Style Podcasts Home:** *"01 Continue listening"* tonal card with **`Resume · X min`** remaining pill and **`AI Summary`** shortcut, *"02 Your shows"* horizontal row, and *"03 New episodes"* promoted above discovery with interactive counter filter chips (*All*, *In progress*, *Downloads*).
+- **Editorial Episode Detail Screen (`PodcastEpisodeDetailScreen`):** artwork-tinted header, clickable show link, full show notes (`episodeContext`), chapters, Gemini AI Summary, and timed transcript excerpt search in one screen.
+- **Fixed-Size Podcast Player Footer & Transcript Search Fix:** consolidated podcast player controls (`✦`, `1x`, `🌙`/`15m`, `☰`) into fixed-size buttons that never resize when tapped, and migrated transcript excerpt search to a fullscreen `Dialog` with `imePadding()` so opening the keyboard never dismisses the sheet.
 
-### Quality & Localization
-- **Zero Lint Errors:** resolved all 9 pre-existing `lintDebug` issues (added `MEDIA_PLAY_FROM_SEARCH` intent filter for Android Auto, gated `PulseSummary` debug logs with `BuildConfig.DEBUG`, and completed missing podcast transcript & show translations across all 32 locales).
-- **Removed Temporary Region Debug Logs:** cleaned up temporary `gl` and `googlevideo` diagnostic logs.
+### Music Intelligence (Phase 0) & Playback Continuity
+- **Persist & Restore Last Playback State:** Pulse now remembers your last played track, queue window, and progress across app restarts, restoring the Mini Player paused and ready to resume immediately.
+- **YouTube Music Related Tab (`MPTRt*`):** activated `relatedBrowseId` parsing and LRU caching to enrich recommendations and radio pools beyond standard `RDAMVM` watch lists.
+- **Room `v1 → v2` Behavioral Telemetry & Feedback:** non-destructive migration adding `play_events` (completion ratio, early skips `< 30 s`, repeats, time-of-day buckets) and `track_feedback`, plus **"Don’t recommend"** in the track menu and **"Private session"** toggle in Settings (all 32 locales).
+- **`DiversityEngine` v1:** canonical clone deduplication (`Ao Vivo`, `Acústico`, `Remaster`, `part.`, `Karaoke`, `Slowed`), 4-track artist cooldown, disliked/early-skipped filtering, and 2-track *Frozen Horizon* in `Autoplay`.
+- **External Play/Pause Sync & Regional Catalog (`gl`):** `Media3Transport` syncs notification/headset/Android Auto play/pause via `onPlayWhenReadyChanged`, and catalog region applies directly to YouTube Music requests.
+
+### Quality, Performance & Cleanup
+- **Zero Lint Errors (`lintDebug` = 0):** resolved all 9 pre-existing lint errors (Android Auto `MEDIA_PLAY_FROM_SEARCH`, `BuildConfig.DEBUG` log guards, and 100% translation coverage across all 32 locales).
+- **Performance & Dead Code Removal:** removed 1,250+ lines of dead video-mode & pre-Mistura code, fixed `AudioEffectsController` and `PlaybackServiceBridge` release leaks, throttled download progress updates to 120 ms, and hoisted `StateFlow` collectors out of `LazyColumn` items.
 
 ## [v1.0.0-beta.4] — 2026-12-10
 

@@ -154,4 +154,21 @@ class TransportPlaybackEngineTest {
         assertEquals(PlaybackPhase.Failed, silent.playback.value.phase)
         assertEquals(false, transport.playing)
     }
+
+    @Test fun restorePausedRestoresStateAndLoadsOnToggle() {
+        val scope = CoroutineScope(Dispatchers.Unconfined)
+        val engine = TransportPlaybackEngine(scope, SimulatedPlaybackEngine(scope, Catalog, { 0L }, { false }, startEmpty = true), transport) {
+            "file:/audio/${it.id}"
+        }
+        engine.restorePaused(listOf(tracks[0], tracks[1]), index = 1, fraction = 0.5f)
+        assertEquals(PlaybackPhase.Paused, engine.playback.value.phase)
+        assertEquals(tracks[1].id, engine.playback.value.track.id)
+        assertEquals(0.5f, engine.progress.value, 0.01f)
+        assertEquals(0, transport.loads.size)
+
+        engine.toggle()
+        assertEquals(PlaybackPhase.Playing, engine.playback.value.phase)
+        assertEquals(1, transport.loads.size)
+        assertEquals("file:/audio/${tracks[1].id}", transport.loads.single())
+    }
 }
