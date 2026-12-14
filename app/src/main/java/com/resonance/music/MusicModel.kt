@@ -777,6 +777,51 @@ class MusicModel @JvmOverloads constructor(
     internal val playlists = library.playlists().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val listeningHistory = library.history().map { entries -> entries.map { libraryTrack(it.snapshot) } }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val dislikedTrackIds = library.dislikedTrackIds().map { it.toSet() }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
+    private val _sessionEarlySkippedIds = MutableStateFlow<Set<String>>(emptySet())
+    val sessionEarlySkippedIds = _sessionEarlySkippedIds.asStateFlow()
+    private val _privateSession = MutableStateFlow(false)
+    val privateSession = _privateSession.asStateFlow()
+
+    fun setPrivateSession(enabled: Boolean) {
+        _privateSession.value = enabled
+    }
+
+    fun toggleDislikeTrack(track: Track) {
+        if (simulatedFixture) return
+        val currentlyDisliked = track.id in dislikedTrackIds.value
+        val artistKey = (track.artists.firstOrNull()?.ifBlank { track.artistLabel } ?: track.artistLabel).trim().lowercase()
+        viewModelScope.launch {
+            if (currentlyDisliked) {
+                library.removeFeedback(track.id)
+            } else {
+                library.upsertFeedback(TrackFeedbackRow(track.id, artistKey, "DISLIKED", System.currentTimeMillis()))
+            }
+        }
+        if (!currentlyDisliked && playback.value.hasStarted && playback.value.track.id == track.id) {
+            next()
+        }
+    }
+
+    private fun currentHourBucket(nowMs: Long = System.currentTimeMillis()): Int {
+        val cal = java.util.Calendar.getInstance().apply { timeInMillis = nowMs }
+        val period = cal.get(java.util.Calendar.HOUR_OF_DAY) / 6 // 0..3
+        val dow = cal.get(java.util.Calendar.DAY_OF_WEEK)
+        val weekend = dow == java.util.Calendar.SATURDAY || dow == java.util.Calendar.SUNDAY
+        return period + if (weekend) 4 else 0
+    }
+
+    private fun currentSourceType(): String {
+        val route = _playingFrom.value?.route.orEmpty()
+        return when {
+            route.startsWith("station/") || route.startsWith("genre/") -> "RADIO"
+            route.startsWith("search") -> "SEARCH"
+            route.startsWith("playlist/") || route.startsWith("ytm-playlist/") || route.startsWith("ytm-album/") -> "LIBRARY"
+            route.isBlank() -> "AUTOPLAY"
+            else -> "HOME"
+        }
+    }
 
     init {
         viewModelScope.launch {
@@ -791,11 +836,69 @@ class MusicModel @JvmOverloads constructor(
             }
         }
         if (transport != null && !simulatedFixture) viewModelScope.launch {
-            playback.combine(progress) { state, fraction -> state.takeIf { it.playing && fraction > 0f && !it.track.isPodcast } }
-                .filter { it != null }.map { checkNotNull(it) }
-                .distinctUntilChangedBy { it.entryId to it.track.id }.collect {
-                library.recordPlayback(LibraryHistory(it.track.id, it.track.librarySnapshot(), System.currentTimeMillis()))
-                playStats.recordPlay(it.track.id)
+            var activeEntryId: String? = null
+            var activeTrack: Track? = null
+            var activeStartedMs = 0L
+            var activeMaxFraction = 0f
+            var activeFlushed = false
+            var lastEndedTrackId: String? = null
+            var eventsSincePrune = 0
+
+            suspend fun flushActiveSession(nowMs: Long) {
+                val track = activeTrack ?: return
+                if (activeFlushed || track.isPodcast) return
+                activeFlushed = true
+                val durationMs = (track.seconds.coerceAtLeast(1) * 1_000L)
+                val playedMs = (durationMs * activeMaxFraction).toLong().coerceAtLeast(0L)
+                val skippedEarly = playedMs in 1_000L until 30_000L && activeMaxFraction < 0.50f
+                if (skippedEarly) {
+                    _sessionEarlySkippedIds.value = (_sessionEarlySkippedIds.value + track.id).toList().takeLast(64).toSet()
+                }
+                if (_privateSession.value) return
+                if (playedMs < 1_000L && activeMaxFraction < 0.02f) return
+                val artistKey = (track.artists.firstOrNull()?.ifBlank { track.artistLabel } ?: track.artistLabel).trim().lowercase()
+                library.insertPlayEvent(
+                    PlayEventRow(
+                        trackId = track.id,
+                        artistKey = artistKey,
+                        startedAtMs = activeStartedMs,
+                        playedMs = playedMs,
+                        durationMs = durationMs,
+                        completionRatio = activeMaxFraction.coerceIn(0f, 1f),
+                        skippedEarly = skippedEarly,
+                        repeated = lastEndedTrackId == track.id,
+                        hourBucket = currentHourBucket(activeStartedMs),
+                        sourceType = currentSourceType()
+                    )
+                )
+                lastEndedTrackId = track.id
+                if (++eventsSincePrune >= 25) {
+                    eventsSincePrune = 0
+                    library.prunePlayEvents()
+                }
+            }
+
+            playback.combine(progress) { state, fraction -> state to fraction }.collect { (state, fraction) ->
+                if (!state.hasStarted || state.track.isPodcast) return@collect
+                val now = System.currentTimeMillis()
+                if (state.entryId != activeEntryId) {
+                    flushActiveSession(now)
+                    activeEntryId = state.entryId
+                    activeTrack = state.track
+                    activeStartedMs = now
+                    activeMaxFraction = 0f
+                    activeFlushed = false
+                }
+                if (state.playing && fraction > 0f) {
+                    if (activeMaxFraction == 0f && !_privateSession.value) {
+                        library.recordPlayback(LibraryHistory(state.track.id, state.track.librarySnapshot(), now))
+                        playStats.recordPlay(state.track.id)
+                    }
+                    if (fraction > activeMaxFraction) activeMaxFraction = fraction
+                    if (activeMaxFraction >= 0.85f && !activeFlushed) {
+                        flushActiveSession(now)
+                    }
+                }
             }
         }
     }

@@ -13,6 +13,7 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.Transaction
 import androidx.room.Upsert
+import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 import org.json.JSONArray
@@ -37,6 +38,32 @@ internal data class LocalPlaylistEntry(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val playlistId: Long,
     val snapshot: String
+)
+
+@Entity(
+    tableName = "play_events",
+    indices = [Index("trackId"), Index("startedAtMs")]
+)
+internal data class PlayEventRow(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val trackId: String,
+    val artistKey: String,
+    val startedAtMs: Long,
+    val playedMs: Long,
+    val durationMs: Long,
+    val completionRatio: Float,
+    val skippedEarly: Boolean,
+    val repeated: Boolean,
+    val hourBucket: Int,
+    val sourceType: String
+)
+
+@Entity(tableName = "track_feedback")
+internal data class TrackFeedbackRow(
+    @PrimaryKey val trackId: String,
+    val artistKey: String,
+    val state: String,
+    val updatedAtMs: Long
 )
 
 @Dao
@@ -91,11 +118,36 @@ internal abstract class LibraryDao {
         val id = insertPlaylist(LocalPlaylist(name = name))
         addEntry(LocalPlaylistEntry(playlistId = id, snapshot = snapshot))
     }
+
+    @Insert
+    abstract suspend fun insertPlayEvent(event: PlayEventRow)
+
+    @Query("DELETE FROM play_events WHERE id NOT IN (SELECT id FROM play_events ORDER BY startedAtMs DESC, id DESC LIMIT :maxRows)")
+    abstract suspend fun prunePlayEvents(maxRows: Int = 10_000)
+
+    @Query("SELECT * FROM play_events ORDER BY startedAtMs DESC, id DESC LIMIT :limit")
+    abstract suspend fun recentPlayEvents(limit: Int = 200): List<PlayEventRow>
+
+    @Upsert
+    abstract suspend fun upsertFeedback(row: TrackFeedbackRow)
+
+    @Query("DELETE FROM track_feedback WHERE trackId = :trackId")
+    abstract suspend fun removeFeedback(trackId: String)
+
+    @Query("SELECT trackId FROM track_feedback WHERE state = 'DISLIKED'")
+    abstract fun dislikedTrackIds(): Flow<List<String>>
 }
 
 @Database(
-    entities = [LibraryFavorite::class, LibraryHistory::class, LocalPlaylist::class, LocalPlaylistEntry::class],
-    version = 1, exportSchema = false
+    entities = [
+        LibraryFavorite::class,
+        LibraryHistory::class,
+        LocalPlaylist::class,
+        LocalPlaylistEntry::class,
+        PlayEventRow::class,
+        TrackFeedbackRow::class
+    ],
+    version = 2, exportSchema = false
 )
 internal abstract class LocalLibrary : RoomDatabase() {
     abstract fun dao(): LibraryDao
@@ -103,8 +155,44 @@ internal abstract class LocalLibrary : RoomDatabase() {
     companion object {
         private var instance: LocalLibrary? = null
 
+        internal val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `play_events` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `trackId` TEXT NOT NULL,
+                        `artistKey` TEXT NOT NULL,
+                        `startedAtMs` INTEGER NOT NULL,
+                        `playedMs` INTEGER NOT NULL,
+                        `durationMs` INTEGER NOT NULL,
+                        `completionRatio` REAL NOT NULL,
+                        `skippedEarly` INTEGER NOT NULL,
+                        `repeated` INTEGER NOT NULL,
+                        `hourBucket` INTEGER NOT NULL,
+                        `sourceType` TEXT NOT NULL
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_play_events_trackId` ON `play_events` (`trackId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_play_events_startedAtMs` ON `play_events` (`startedAtMs`)")
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `track_feedback` (
+                        `trackId` TEXT NOT NULL,
+                        `artistKey` TEXT NOT NULL,
+                        `state` TEXT NOT NULL,
+                        `updatedAtMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`trackId`)
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
         @Synchronized fun get(context: Context, legacyFavorites: Set<String>): LocalLibrary =
             instance ?: Room.databaseBuilder(context.applicationContext, LocalLibrary::class.java, "resonance-library.db")
+                .addMigrations(MIGRATION_1_2)
                 .addCallback(object : Callback() {
                     override fun onCreate(db: SupportSQLiteDatabase) {
                         for (id in legacyFavorites) db.execSQL("INSERT INTO favorites (id) VALUES (?)", arrayOf(id))
