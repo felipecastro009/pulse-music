@@ -1185,9 +1185,11 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                     }
                     if (floating.miniPlayer) {
                         val ringFraction = model.progress.collectAsStateWithLifecycle()
+                        val navWidthPx = with(LocalDensity.current) { 240.dp.roundToPx() }
                         MiniPlayerMorph(
                             progress = miniProgress.asState(), collapsed = miniCollapsed, beside = bubbleBeside,
                             navigationHeight = navigationHeightPx.asIntState(), miniHeight = miniHeightPx,
+                            navigationWidthPx = navWidthPx,
                             shell = { interactive ->
                                 MiniPlayerShell(miniProgress.asState(), playback, playerTones, ringFraction, openFromBubble, interactive)
                             },

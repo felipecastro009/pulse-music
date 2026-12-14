@@ -180,6 +180,7 @@ internal fun MiniMorphCover(playback: Playback, colors: Tones) {
 internal fun MiniPlayerMorph(
     progress: State<Float>, collapsed: Boolean, beside: Boolean, navigationHeight: State<Int>,
     miniHeight: MutableIntState, modifier: Modifier = Modifier,
+    navigationWidthPx: Int = 0,
     shell: @Composable (interactive: Boolean) -> Unit, cover: @Composable () -> Unit,
     ring: @Composable () -> Unit, mini: @Composable (coverHidden: Boolean) -> Unit
 ) {
@@ -206,12 +207,19 @@ internal fun MiniPlayerMorph(
         val bubbleSize = MiniBubbleSize.roundToPx()
         val coverSize = FloatingTokens.miniArtworkSize.roundToPx()
         fun find(id: String) = measurables.firstOrNull { it.layoutId == id }
+        val collapsedRight = if (beside && navigationWidthPx > 0) {
+            val pairWidth = navigationWidthPx + MiniBubbleGap.toPx() + bubbleSize
+            ((availableWidth + pairWidth) / 2f).coerceIn(bubbleSize.toFloat(), availableWidth.toFloat())
+        } else {
+            availableWidth.toFloat()
+        }
         val frame = miniMorphFrame(
             progress.value, availableWidth.toFloat(), miniWidth.toFloat(), miniHeight.intValue.toFloat(),
             bubbleSize.toFloat(), MiniSlotGap.toPx(), MiniBubbleGap.toPx(),
             beside, navigationHeight.value.toFloat(), FloatingTokens.miniRadius.toPx(),
             miniCover = coverSize.toFloat(), miniCoverInset = MiniCoverInset.toPx(),
-            bubbleCoverInset = 0f, miniCoverRadius = FloatingTokens.miniArtworkRadius.toPx()
+            bubbleCoverInset = 0f, miniCoverRadius = FloatingTokens.miniArtworkRadius.toPx(),
+            collapsedRightEdge = collapsedRight
         )
         val width = frame.width.roundToInt().coerceAtLeast(1)
         val height = frame.height.roundToInt().coerceAtLeast(1)

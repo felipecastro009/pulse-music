@@ -152,13 +152,14 @@ internal fun miniSlotHeight(progress: Float, miniHeight: Float, gap: Float, bubb
 internal fun miniMorphFrame(
     progress: Float, availableWidth: Float, miniWidth: Float, miniHeight: Float, bubble: Float,
     gap: Float, bubbleGap: Float, beside: Boolean, navigationHeight: Float, miniRadius: Float,
-    miniCover: Float = 48f, miniCoverInset: Float = 10f, bubbleCoverInset: Float = 0f, miniCoverRadius: Float = 12f
+    miniCover: Float = 48f, miniCoverInset: Float = 10f, bubbleCoverInset: Float = 0f, miniCoverRadius: Float = 12f,
+    collapsedRightEdge: Float = availableWidth
 ): MiniMorphFrame {
     val c = progress.coerceIn(0f, 1f)
     val shrink = miniShrinkProgress(c)
     val width = mix(miniWidth, bubble, shrink)
     val height = mix(miniHeight, bubble, shrink)
-    val rightEdge = mix((availableWidth + miniWidth) / 2f, availableWidth, shrink)
+    val rightEdge = mix((availableWidth + miniWidth) / 2f, collapsedRightEdge.coerceIn(bubble, availableWidth), shrink)
     val coverSize = mix(miniCover, bubble - bubbleCoverInset * 2f, shrink)
     val centerY = if (beside) mix(miniHeight / 2f, miniHeight + gap + navigationHeight / 2f, miniDescentProgress(c))
         else height / 2f
