@@ -103,7 +103,7 @@ Esta seção é o roteiro completo para qualquer agente continuar.
   - Conflito 1 resolvido (atualizado): player e mini player acompanham o tema do app sempre derivados da capa — paleta clara derivada da capa no modo claro, paleta escura derivada da capa no modo escuro (mantendo a preferência de 04/12 sem transição claro → escuro).
   - Conflito 2 resolvido: trocar os chips genéricos de humor do `M-Buscar.html` por categorias/descobertas reais vindas do catálogo do YouTube Music.
   - Paleta dinâmica preservada: acento e fundo do player vêm sempre da paleta da arte da faixa (fallback grafite neutro `NeutralDark`).
-- **Progresso:** Telas 1 a 5 aprovadas por Felipe. Tela 6 (Podcasts na linha A, `M-Podcasts.html`) implementada em `Podcasts.kt`, testada (`testDebugUnitTest`, `lintDebug` na linha de base de 9 erros) e instalada no aparelho para validação antes da Tela 7 (Buscar).
+- **Progresso:** Telas 1 a 6 aprovadas por Felipe (com tarefa futura anotada para refatorar o conteúdo da tela de Podcasts). Tela 7 (Buscar na linha A, `M-Buscar.html`, com categorias reais do YouTube Music) implementada em `Browse.kt`, testada (`testDebugUnitTest`, `lintDebug` na linha de base de 9 erros) e instalada no aparelho para validação antes da Tela 8 (Início).
 
 ### Mockups (`docs/design/mistura/`)
 
@@ -146,14 +146,15 @@ Uma tela por commit, com este documento atualizado no mesmo commit. Localizar os
 3. [Aprovado em 2026-12-13] Letra em tela cheia no novo estilo (`a656b21`).
 4. [Aprovado em 2026-12-13] Fila em tela cheia no novo estilo (`91146b9`) + remoção do modo vídeo do player e barra com onda unificada (`2a9c396`).
 5. [Aprovado em 2026-12-13] Biblioteca (`79ae38d`).
-6. [Feito — aguardando validação no aparelho] Podcasts (`M-Podcasts.html`) -> cabeçalho 34 sp SemiBold + busca em pílula de 52 dp; "01 Continuar ouvindo" destacado em bloco tonal derivado da capa do episódio (capa 72 dp raio 14 dp, título 17 sp SemiBold em até 2 linhas, barra de 5 dp, botão circular Retomar de 52 dp e `HorizontalPager` quando houver múltiplos episódios; resumo com IA mantido no episódio/player); "02 Programas em destaque" em grade de 3 colunas (capas quadradas raio 16 dp + nome); "03 Novos episódios" em linhas sem cards (56 dp raio 12 dp). Verificado `assembleDebug`, `testDebugUnitTest`, `lintDebug` (9 erros pré-existentes) e instalado no OPPO.
-7. Buscar -> verificar: sem recentes, resultados.
+6. [Aprovado em 2026-12-13] Podcasts (`981fda0`, destaque de Continuar ouvindo `c0ea320`; refatoração de conteúdo de Podcasts anotada para depois em "Outras pendências").
+7. [Feito — aguardando validação no aparelho] Buscar (`M-Buscar.html`) -> cabeçalho 34 sp SemiBold sem eyebrow + campo de busca em pílula de 52 dp; "Recentes" com ação "Limpar" e linhas limpas sem cards; "Explorar" em chips limpos de 44 dp (`FlowRow`) populados apenas pelas categorias reais vindas do YouTube Music (`moodsAndGenres()`), sem chips genéricos de humor. Verificado `assembleDebug`, `testDebugUnitTest`, `lintDebug` (9 erros pré-existentes) e instalado no OPPO.
 8. Início -> verificar: carga, erro e offline.
 
 Felipe valida cada tela no próprio celular antes da próxima. Se ele rejeitar, `git revert` do commit e registrar a rejeição em "Preferências de Felipe".
 
 ### Outras pendências
 
+- Refatorar o conteúdo da tela de Podcasts (curadoria/organização de programas, episódios e fontes — anotado por Felipe em 2026-12-13 para fazer depois do redesign visual).
 - `Media3Transport` deve escutar `onIsPlayingChanged` (pausa vinda de fora do app não reflete na interface).
 - Limpar o logging só de debug do trabalho de região (googlevideo e `gl`).
 - Release: flags do piloto e assinatura debug, decisão adiada por Felipe.

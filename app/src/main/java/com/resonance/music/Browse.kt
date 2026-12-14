@@ -2446,120 +2446,169 @@ internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, o
                 }
             } else {
                 val list = rememberLazyListState()
-                val defaultSearchGenres = listOf(
-                    RemoteMoodGenre("MPB", 0xFF34D399),
-                    RemoteMoodGenre(stringResource(R.string.search_genre_rock), 0xFFF87171),
-                    RemoteMoodGenre(stringResource(R.string.search_genre_pop), 0xFFF472B6),
-                    RemoteMoodGenre(stringResource(R.string.search_genre_electronic), 0xFF60A5FA),
-                    RemoteMoodGenre(stringResource(R.string.search_genre_hiphop), 0xFFFB923C),
-                    RemoteMoodGenre(stringResource(R.string.search_genre_jazz), 0xFFA78BFA),
-                    RemoteMoodGenre(stringResource(R.string.search_genre_indie), 0xFF2DD4BF),
-                    RemoteMoodGenre(stringResource(R.string.search_genre_samba), 0xFFFBBF24)
-                )
-                val genrePairs = remember(remoteGenres, defaultSearchGenres) {
-                    (if (remoteGenres.isNotEmpty()) remoteGenres.take(18) else defaultSearchGenres)
-                        .distinctBy { it.title }
-                        .chunked(2)
+                val realExploreCategories = remember(remoteGenres) {
+                    remoteGenres.distinctBy { it.title }.take(18)
                 }
-                LazyColumn(Modifier.fillMaxSize().scrollAwareContinuity(list, elevatedHeader = header),
-                    state = list, contentPadding = edge.padding(top = edge.top + header + 4.dp, bottom = edge.bottom + 28.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                val searchHaptics = LocalHapticFeedback.current
+                LazyColumn(
+                    Modifier.fillMaxSize().scrollAwareContinuity(list, elevatedHeader = header),
+                    state = list,
+                    contentPadding = edge.padding(top = edge.top + header + 6.dp, bottom = edge.bottom + 28.dp)
+                ) {
                     if (recent.isNotEmpty()) {
-                        item {
-                            Row(Modifier.fillMaxWidth().padding(end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Box(Modifier.weight(1f)) { SectionTitle(stringResource(R.string.recent_searches), maxLines = 2) }
-                                TextButton(onClick = model::clearSearches, colors = ButtonDefaults.textButtonColors(contentColor = accent)) { Text(stringResource(R.string.clear)) }
+                        item("search-recent-header") {
+                            Row(
+                                Modifier.fillMaxWidth().padding(start = 24.dp, end = 16.dp, top = 12.dp, bottom = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    stringResource(R.string.recent_searches),
+                                    color = Neutral.ink,
+                                    style = MaterialTheme.typography.titleLarge.copy(fontSize = 22.sp, fontWeight = FontWeight.SemiBold),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                TextButton(
+                                    onClick = model::clearSearches,
+                                    colors = ButtonDefaults.textButtonColors(contentColor = accent),
+                                    modifier = Modifier.heightIn(min = 44.dp)
+                                ) {
+                                    Text(
+                                        stringResource(R.string.clear),
+                                        style = MaterialTheme.typography.labelLarge.copy(fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                                    )
+                                }
                             }
                         }
-                        items(recent, key = { it }) { value ->
+                        items(recent, key = { "recent-$it" }) { value ->
                             val track = if (model.realPlayback) null else model.catalog.search(value).firstOrNull()
-                            ListItem(
-                                leadingContent = {
-                                    if (track != null) TrackArtwork(track, Neutral, 36.dp)
-                                    else Icon(Icons.Default.History, null, Modifier.size(20.dp), NeutralMuted)
-                                },
-                                supportingContent = track?.let { { Text(displayArtist(it), maxLines = 1, overflow = TextOverflow.Ellipsis) } },
-                                trailingContent = { Icon(historyArrow, null, Modifier.size(20.dp), NeutralMuted) },
-                                modifier = Modifier.heightIn(min = 56.dp).clickable { input = value },
-                                colors = ListItemDefaults.colors(containerColor = Color.Transparent)
-                            ) { Text(value, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                            val rowInteraction = remember { MutableInteractionSource() }
+                            Row(
+                                Modifier.fillMaxWidth()
+                                    .heightIn(min = 56.dp)
+                                    .tactilePress(rowInteraction, .98f)
+                                    .clickable(interactionSource = rowInteraction, indication = ripple()) { input = value }
+                                    .padding(horizontal = 24.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(14.dp)
+                            ) {
+                                if (track != null) {
+                                    TrackArtwork(track, Neutral, 44.dp)
+                                } else {
+                                    Box(
+                                        Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(Neutral.container),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(Icons.Default.History, null, Modifier.size(20.dp), NeutralMuted)
+                                    }
+                                }
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(
+                                        value,
+                                        color = Neutral.ink,
+                                        style = MaterialTheme.typography.titleMedium.copy(fontSize = 17.sp, fontWeight = FontWeight.Medium),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    if (track != null) {
+                                        Text(
+                                            displayArtist(track),
+                                            color = NeutralMuted,
+                                            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                                Icon(historyArrow, null, Modifier.size(20.dp), NeutralMuted)
+                            }
                         }
                     }
-                    item { SectionTitle(stringResource(R.string.explore_genres_moods), maxLines = 2) }
-                    if (model.realPlayback) {
-                        items(genrePairs, key = { "genre-pair-${it.first().title}" }) { pair ->
-                            Row(
-                                Modifier.fillMaxWidth().height(IntrinsicSize.Min).padding(horizontal = 16.dp),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    if (model.realPlayback && realExploreCategories.isNotEmpty()) {
+                        item("search-explore-header") {
+                            Text(
+                                stringResource(R.string.explore_genres_moods),
+                                color = Neutral.ink,
+                                style = MaterialTheme.typography.titleLarge.copy(fontSize = 22.sp, fontWeight = FontWeight.SemiBold),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 22.dp, bottom = 12.dp)
+                            )
+                        }
+                        item("search-explore-chips") {
+                            androidx.compose.foundation.layout.FlowRow(
+                                Modifier.fillMaxWidth().padding(horizontal = 24.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                pair.forEach { genre ->
-                                    val (tileColor, tileInk) = genreTileColors(genre.colorArgb, isAppLightTheme, Neutral.surface)
-                                    val tileInteraction = remember { MutableInteractionSource() }
-                                    val tileShape = RoundedCornerShape(20.dp)
+                                realExploreCategories.forEach { genre ->
+                                    val chipInteraction = remember { MutableInteractionSource() }
                                     Box(
-                                        Modifier.weight(1f).fillMaxHeight().heightIn(min = 88.dp)
-                                            .tactilePress(tileInteraction, .97f)
-                                            .clip(tileShape)
-                                            .background(tileColor)
-                                            .clickable(interactionSource = tileInteraction, indication = ripple()) {
+                                        Modifier.heightIn(min = 44.dp)
+                                            .tactilePress(chipInteraction, .95f)
+                                            .clip(RoundedCornerShape(22.dp))
+                                            .background(Neutral.container)
+                                            .clickable(interactionSource = chipInteraction, indication = ripple()) {
+                                                searchHaptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                                                 focusManager.clearFocus()
                                                 val key = "g-${genre.title.hashCode().toUInt()}"
                                                 model.genreSpecs[key] = GenreSpec(key, genre.title, genre.colorArgb, genre.params)
                                                 open("genre/$key")
                                             }
+                                            .padding(horizontal = 16.dp, vertical = 10.dp),
+                                        contentAlignment = Alignment.Center
                                     ) {
                                         Text(
                                             genre.title,
-                                            Modifier.align(Alignment.CenterStart).padding(horizontal = 16.dp, vertical = 12.dp),
-                                            color = tileInk,
-                                            style = MaterialTheme.typography.titleMedium,
-                                            fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
-                                            maxLines = 2,
+                                            color = Neutral.ink,
+                                            style = MaterialTheme.typography.labelLarge.copy(
+                                                fontSize = 15.sp,
+                                                fontWeight = FontWeight.Medium
+                                            ),
+                                            maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
                                     }
                                 }
-                                if (pair.size == 1) Spacer(Modifier.weight(1f))
                             }
                         }
-                    }
-                    val picks = if (model.realPlayback) emptyList() else listOf(3, 1, 0, 4, 2, 5)
-                    items(picks.chunked(2), key = { it.first() }) { pair ->
-                        Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            pair.forEach { index ->
-                                val record = model.catalog.records[when (index) { 4 -> 0; 5 -> 3; else -> index }]
-                                val colors = tones(record)
-                                val label = when (index) {
-                                    4 -> stringResource(R.string.mood_focus); 5 -> stringResource(R.string.mood_energy); else -> record.genre
-                                }
-                                val subtitle = stringResource(when (index) {
-                                    0 -> R.string.genre_hint_indie
-                                    1 -> R.string.genre_hint_classics
-                                    2 -> R.string.genre_hint_acoustic
-                                    3 -> R.string.genre_hint_club
-                                    4 -> R.string.genre_hint_instrumental
-                                    else -> R.string.genre_hint_rhythm
-                                })
-                                val tile = when (index) {
-                                    1 -> colors.surface
-                                    4 -> Color(0xFFBCD7E9)
-                                    5 -> Color(0xFF3C304D)
-                                    else -> colors.accent
-                                }
-                                Box(
-                                    Modifier.weight(1f).heightIn(min = 100.dp).clip(RoundedCornerShape(14.dp))
-                                        .background(tile)
-                                        .clickable { input = record.genre }
+                    } else if (!model.realPlayback) {
+                        val catalogGenres = model.catalog.records.map { it.genre }.distinct()
+                        if (catalogGenres.isNotEmpty()) {
+                            item("search-explore-local-header") {
+                                Text(
+                                    stringResource(R.string.explore_genres_moods),
+                                    color = Neutral.ink,
+                                    style = MaterialTheme.typography.titleLarge.copy(fontSize = 22.sp, fontWeight = FontWeight.SemiBold),
+                                    modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 22.dp, bottom = 12.dp)
+                                )
+                            }
+                            item("search-explore-local-chips") {
+                                androidx.compose.foundation.layout.FlowRow(
+                                    Modifier.fillMaxWidth().padding(horizontal = 24.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    val ink = readableOn(tile)
-                                    if (index >= 4) {
-                                        Image(painterResource(if (index == 4) R.drawable.destaque_foco else R.drawable.destaque_noite),
-                                            null, Modifier.align(Alignment.BottomEnd).padding(5.dp).size(48.dp)
-                                                .clip(RoundedCornerShape(8.dp)), contentScale = ContentScale.Crop)
-                                    } else Cover(record, Modifier.align(Alignment.BottomEnd).padding(5.dp).size(48.dp), 8)
-                                    Column(Modifier.padding(12.dp).padding(end = 56.dp)) {
-                                        Text(label, color = ink, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                        Text(subtitle, color = ink, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                    catalogGenres.forEach { genre ->
+                                        val chipInteraction = remember { MutableInteractionSource() }
+                                        Box(
+                                            Modifier.heightIn(min = 44.dp)
+                                                .tactilePress(chipInteraction, .95f)
+                                                .clip(RoundedCornerShape(22.dp))
+                                                .background(Neutral.container)
+                                                .clickable(interactionSource = chipInteraction, indication = ripple()) { input = genre }
+                                                .padding(horizontal = 16.dp, vertical = 10.dp),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(
+                                                genre,
+                                                color = Neutral.ink,
+                                                style = MaterialTheme.typography.labelLarge.copy(fontSize = 15.sp, fontWeight = FontWeight.Medium),
+                                                maxLines = 1
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -2568,26 +2617,40 @@ internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, o
                 }
             }
         }
-        Column(Modifier.fillMaxWidth().padding(top = edge.top)
-            .onSizeChanged { headerHeight = it.height }
-            .background(Brush.verticalGradient(listOf(edge.upper.copy(alpha = .94f),
-                edge.upper.copy(alpha = .84f), Color.Transparent)))) {
-            StudioScreenHeader(
-                eyebrow = stringResource(R.string.studio_eyebrow_search),
-                title = stringResource(R.string.nav_search)
+        Column(
+            Modifier.fillMaxWidth()
+                .padding(top = edge.top)
+                .onSizeChanged { headerHeight = it.height }
+                .background(Brush.verticalGradient(listOf(edge.upper.copy(alpha = .96f), edge.upper.copy(alpha = .88f), Color.Transparent)))
+        ) {
+            Text(
+                stringResource(R.string.nav_search),
+                color = Neutral.ink,
+                style = MaterialTheme.typography.headlineLarge.copy(
+                    fontSize = 34.sp,
+                    lineHeight = 38.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = (-0.6).sp
+                ),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 16.dp)
             )
-            StudioSearchField(
-                value = input,
-                onValueChange = { input = it },
-                hint = stringResource(R.string.search_hint),
-                onSearch = {
-                    query = input.trim()
-                    model.rememberSearch(query)
-                    focusManager.clearFocus()
-                },
-                modifier = Modifier.testTag("campo-busca"),
-                onFocusChange = { focus = it }
-            )
+            Spacer(Modifier.height(14.dp))
+            Box(Modifier.padding(horizontal = 8.dp)) {
+                StudioSearchField(
+                    value = input,
+                    onValueChange = { input = it },
+                    hint = stringResource(R.string.search_hint),
+                    onSearch = {
+                        query = input.trim()
+                        model.rememberSearch(query)
+                        focusManager.clearFocus()
+                    },
+                    modifier = Modifier.testTag("campo-busca"),
+                    onFocusChange = { focus = it }
+                )
+            }
         }
 
     }
