@@ -2423,30 +2423,59 @@ internal fun LyricsScreen(model: MusicModel, playback: Playback, back: () -> Uni
     LaunchedEffect(list) {
         list.interactionSource.interactions.collect { if (it is DragInteraction.Start) sync = false }
     }
-    Column(Modifier.fillMaxSize().background(colors.depth)) {
-        Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 14.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Box(Modifier.background(colors.elevated, CircleShape)) {
-                Glyph(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back), colors.ink, back)
+    val reducedMotion = MotionSystem.reducedMotion()
+    val haptics = LocalHapticFeedback.current
+    val lyricsBg = Brush.verticalGradient(
+        0f to colors.container,
+        0.72f to colors.surface,
+        1f to colors.surface
+    )
+    Column(
+        Modifier.fillMaxSize()
+            .background(lyricsBg)
+    ) {
+        // B-Letra header: 44dp artwork (r=10), title 15sp SemiBold + artist 13sp, circular close button on right.
+        Row(
+            Modifier.fillMaxWidth()
+                .padding(start = 24.dp, end = 20.dp, top = 12.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Crossfade(
+                playback.track.artwork to playback.track.record.artworkUrl,
+                animationSpec = if (reducedMotion) snap() else tween(MotionSystem.color),
+                label = "lyrics-art"
+            ) { (art, url) ->
+                PlaybackArtwork(art, Modifier.size(44.dp), 10.dp, colors, url)
             }
-            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                Row(
-                    Modifier.clip(CircleShape).background(colors.elevated).padding(horizontal = 10.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Crossfade(
-                        playback.track.artwork to playback.track.record.artworkUrl,
-                        animationSpec = tween(MotionSystem.color),
-                        label = "lyrics-art"
-                    ) { (art, url) ->
-                        PlaybackArtwork(art, Modifier.size(21.dp), 10.dp, colors, url)
-                    }
-                    Text("${playback.track.title} · ${displayArtist(playback.track)}",
-                        color = colors.ink, style = MaterialTheme.typography.labelMedium,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
+            Column(Modifier.weight(1f)) {
+                Text(
+                    playback.track.title,
+                    color = colors.ink,
+                    style = MaterialTheme.typography.titleSmall.copy(
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold
+                    ),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    displayArtist(playback.track),
+                    color = colors.ink.copy(alpha = .70f),
+                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
-            Spacer(Modifier.width(48.dp))
+            MisturaCircleButton(
+                icon = Icons.Default.Close,
+                label = stringResource(R.string.back),
+                background = colors.ink.copy(alpha = .12f),
+                tint = colors.ink,
+                circleSize = 44.dp,
+                iconSize = 20.dp,
+                onClick = back
+            )
         }
         if (geminiConfigured && !lyricsLoading) {
             val rawLines = when (val l = lyrics) {
@@ -2456,8 +2485,8 @@ internal fun LyricsScreen(model: MusicModel, playback: Playback, back: () -> Uni
             }
             if (rawLines.isNotEmpty()) {
                 Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-                    horizontalArrangement = Arrangement.Center,
+                    Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 2.dp),
+                    horizontalArrangement = Arrangement.Start,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     FilterChip(
@@ -2497,40 +2526,40 @@ internal fun LyricsScreen(model: MusicModel, playback: Playback, back: () -> Uni
                             )
                         },
                         shape = RoundedCornerShape(RadiusTokens.pill),
+                        border = null,
                         colors = FilterChipDefaults.filterChipColors(
-                            containerColor = colors.elevated,
+                            containerColor = colors.ink.copy(alpha = .10f),
                             labelColor = colors.ink,
-                            iconColor = colors.accent,
-                            selectedContainerColor = colors.selected,
-                            selectedLabelColor = colors.accent,
-                            selectedLeadingIconColor = colors.accent
+                            iconColor = colors.ink,
+                            selectedContainerColor = colors.ink.copy(alpha = .22f),
+                            selectedLabelColor = colors.ink,
+                            selectedLeadingIconColor = colors.ink
                         )
                     )
                 }
                 translateError?.let {
                     Text(
                         stringResource(R.string.ai_error_generic),
-                        Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 2.dp),
+                        Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 2.dp),
                         color = colors.ink.copy(alpha = .72f),
-                        style = MaterialTheme.typography.bodySmall,
-                        textAlign = TextAlign.Center
+                        style = MaterialTheme.typography.bodySmall
                     )
                 }
             }
         }
         if (lyricsLoading) {
             Column(
-                Modifier.weight(1f).fillMaxWidth().padding(horizontal = 24.dp, vertical = 32.dp),
-                verticalArrangement = Arrangement.spacedBy(18.dp)
+                Modifier.weight(1f).fillMaxWidth().padding(horizontal = 24.dp, vertical = 36.dp),
+                verticalArrangement = Arrangement.spacedBy(22.dp)
             ) {
-                listOf(.72f, .88f, .64f, .82f, .54f).forEach { w ->
-                    ShimmerBox(Modifier.fillMaxWidth(w).height(26.dp), colors, RoundedCornerShape(8.dp))
+                listOf(.74f, .90f, .62f, .84f, .52f).forEach { w ->
+                    ShimmerBox(Modifier.fillMaxWidth(w).height(30.dp), colors, RoundedCornerShape(10.dp))
                 }
             }
         } else if (lyrics == Lyrics.Unavailable) {
-            Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Icon(Icons.Default.Lyrics, null, Modifier.size(36.dp), colors.ink.copy(alpha = .55f))
+            Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 24.dp), contentAlignment = Alignment.Center) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Icon(Icons.Default.Lyrics, null, Modifier.size(40.dp), colors.ink.copy(alpha = .45f))
                     ContentNotice(
                         stringResource(R.string.lyrics_unavailable),
                         stringResource(R.string.lyrics_unavailable_hint),
@@ -2539,30 +2568,58 @@ internal fun LyricsScreen(model: MusicModel, playback: Playback, back: () -> Uni
                 }
             }
         } else if (lyrics is Lyrics.Plain) {
-            LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 22.dp, vertical = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                item { Text(stringResource(R.string.lyrics_unsynced), color = colors.accent, style = MaterialTheme.typography.labelLarge) }
-                itemsIndexed(lyrics.lines, key = { index, _ -> "${track.id}-plain-$index" }) { index, line ->
-                    val translated = if (showTranslation) translatedLines?.getOrNull(index)?.takeIf(String::isNotBlank) else null
-                    Column(Modifier.fillMaxWidth()) {
-                        Text(line, color = colors.ink, style = MaterialTheme.typography.titleLarge)
-                        androidx.compose.animation.AnimatedVisibility(
-                            visible = translated != null,
-                            enter = if (MotionSystem.reducedMotion()) fadeIn(snap()) else fadeIn(tween(MotionSystem.state)),
-                            exit = if (MotionSystem.reducedMotion()) fadeOut(snap()) else fadeOut(tween(MotionSystem.feedback))
-                        ) {
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                LazyColumn(
+                    Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(horizontal = 24.dp, vertical = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    item {
+                        Text(
+                            stringResource(R.string.lyrics_unsynced),
+                            color = colors.ink.copy(alpha = .60f),
+                            style = MaterialTheme.typography.labelLarge
+                        )
+                    }
+                    itemsIndexed(lyrics.lines, key = { index, _ -> "${track.id}-plain-$index" }) { index, line ->
+                        val translated = if (showTranslation) translatedLines?.getOrNull(index)?.takeIf(String::isNotBlank) else null
+                        Column(Modifier.fillMaxWidth()) {
                             Text(
-                                translated.orEmpty(),
-                                Modifier.padding(top = 2.dp),
-                                color = colors.ink.copy(alpha = .72f),
-                                style = MaterialTheme.typography.bodyMedium
+                                line,
+                                color = colors.ink,
+                                style = MaterialTheme.typography.headlineSmall.copy(
+                                    fontSize = 26.sp,
+                                    lineHeight = 32.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = (-0.4).sp
+                                )
                             )
+                            androidx.compose.animation.AnimatedVisibility(
+                                visible = translated != null,
+                                enter = if (reducedMotion) fadeIn(snap()) else fadeIn(tween(MotionSystem.state)),
+                                exit = if (reducedMotion) fadeOut(snap()) else fadeOut(tween(MotionSystem.feedback))
+                            ) {
+                                Text(
+                                    translated.orEmpty(),
+                                    Modifier.padding(top = 4.dp),
+                                    color = colors.ink.copy(alpha = .68f),
+                                    style = MaterialTheme.typography.bodyMedium
+                                )
+                            }
                         }
                     }
                 }
+                Box(
+                    Modifier.align(Alignment.TopCenter).fillMaxWidth().height(20.dp)
+                        .background(Brush.verticalGradient(listOf(colors.container, Color.Transparent)))
+                )
+                Box(
+                    Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(24.dp)
+                        .background(Brush.verticalGradient(listOf(Color.Transparent, colors.surface)))
+                )
             }
         } else BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-            val readingSpace = (maxHeight * .27f).coerceIn(24.dp, 152.dp)
+            val readingSpace = (maxHeight * .22f).coerceIn(28.dp, 136.dp)
             val offset = with(LocalDensity.current) { readingSpace.roundToPx() }
             LaunchedEffect(active, sync, offset) {
                 if (sync) {
@@ -2571,36 +2628,35 @@ internal fun LyricsScreen(model: MusicModel, playback: Playback, back: () -> Uni
                 }
             }
             LazyColumn(
-                Modifier.fillMaxSize().scrollAwareContinuity(list, lowerControls = 8.dp), state = list,
-                contentPadding = PaddingValues(start = 22.dp, end = 22.dp, top = readingSpace, bottom = readingSpace * 1.7f),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                Modifier.fillMaxSize().scrollAwareContinuity(list, lowerControls = 8.dp),
+                state = list,
+                contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = readingSpace, bottom = readingSpace * 1.6f),
+                verticalArrangement = Arrangement.spacedBy(18.dp)
             ) {
                 itemsIndexed(lines, key = { index, line -> "${track.id}-$index-${line.atMs}" }) { index, line ->
-                    val distance = abs(index - active)
-                    val current = distance == 0
-                    val targetScale = when (distance) { 0 -> 1.0f; 1 -> .94f; 2 -> .90f; else -> .87f }
-                    val verseScale by animateFloatAsState(
-                        targetValue = targetScale,
-                        animationSpec = MotionSystem.spatialSpec(),
-                        label = "verso-escala"
-                    )
-                    val lowestContrast = minOf(.48f, distance * .14f)
-                    val muted = lerp(colors.ink, colors.container, lowestContrast)
-                    val tint by animateColorAsState(
-                        if (current) colors.accent
-                        else if (contrast(muted, colors.container) >= 4.5f) muted else colors.ink,
-                        if (MotionSystem.reducedMotion()) snap() else tween(MotionSystem.state), label = "verso ativo"
+                    val delta = index - active
+                    val current = delta == 0
+                    val targetAlpha = when {
+                        current -> 1f
+                        delta == 1 -> .45f
+                        delta == -1 -> .30f
+                        abs(delta) == 2 -> .25f
+                        else -> .18f
+                    }
+                    val verseAlpha by animateFloatAsState(
+                        targetValue = targetAlpha,
+                        animationSpec = if (reducedMotion) snap() else tween(MotionSystem.state, easing = MotionSystem.easeOut),
+                        label = "verso-opacidade"
                     )
                     val translated = if (showTranslation) translatedLines?.getOrNull(index)?.takeIf(String::isNotBlank) else null
                     Column(
-                        Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                            .graphicsLayer {
-                                scaleX = verseScale
-                                scaleY = verseScale
-                                transformOrigin = TransformOrigin(0f, .5f)
-                            }
+                        Modifier.fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .graphicsLayer { alpha = verseAlpha }
                             .clickable(onClickLabel = stringResource(R.string.seek_to_verse), role = Role.Button) {
-                                model.seek(line.atMs / durationMs.toFloat()); sync = true
+                                haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                                model.seek(line.atMs / durationMs.toFloat())
+                                sync = true
                             }
                             .semantics { selected = current }
                             .padding(vertical = 2.dp),
@@ -2608,56 +2664,227 @@ internal fun LyricsScreen(model: MusicModel, playback: Playback, back: () -> Uni
                     ) {
                         Text(
                             line.text,
-                            color = tint,
-                            style = MaterialTheme.typography.headlineSmall.copy(
-                                fontWeight = if (current) FontWeight.Bold else FontWeight.Medium,
-                                fontSize = 24.sp,
-                                lineHeight = 30.sp
+                            color = colors.ink,
+                            style = MaterialTheme.typography.headlineMedium.copy(
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 32.sp,
+                                lineHeight = 37.sp,
+                                letterSpacing = (-0.6).sp
                             )
                         )
                         androidx.compose.animation.AnimatedVisibility(
                             visible = translated != null,
-                            enter = if (MotionSystem.reducedMotion()) fadeIn(snap()) else fadeIn(tween(MotionSystem.state)),
-                            exit = if (MotionSystem.reducedMotion()) fadeOut(snap()) else fadeOut(tween(MotionSystem.feedback))
+                            enter = if (reducedMotion) fadeIn(snap()) else fadeIn(tween(MotionSystem.state)),
+                            exit = if (reducedMotion) fadeOut(snap()) else fadeOut(tween(MotionSystem.feedback))
                         ) {
                             Text(
                                 translated.orEmpty(),
-                                Modifier.padding(top = 2.dp),
-                                color = tint.copy(alpha = .74f),
+                                Modifier.padding(top = 4.dp),
+                                color = colors.ink.copy(alpha = .74f),
                                 style = MaterialTheme.typography.bodyMedium
                             )
                         }
                     }
                 }
             }
-            if (!LocalSurfaceContinuity.current.enabled) {
-                Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(18.dp).background(
-                    Brush.verticalGradient(listOf(colors.container.copy(alpha = .50f), Color.Transparent))
-                ))
-                Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(20.dp).background(
-                    Brush.verticalGradient(listOf(Color.Transparent, colors.surface.copy(alpha = .65f)))
-                ))
-            }
+            Box(
+                Modifier.align(Alignment.TopCenter).fillMaxWidth().height(24.dp)
+                    .background(Brush.verticalGradient(listOf(colors.container, Color.Transparent)))
+            )
+            Box(
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(28.dp)
+                    .background(Brush.verticalGradient(listOf(Color.Transparent, colors.surface)))
+            )
             androidx.compose.animation.AnimatedVisibility(
                 visible = !sync && lyrics is Lyrics.Synced,
-                enter = if (MotionSystem.reducedMotion()) fadeIn(snap()) else fadeIn(tween(MotionSystem.state)),
-                exit = if (MotionSystem.reducedMotion()) fadeOut(snap()) else fadeOut(tween(MotionSystem.feedback)),
+                enter = if (reducedMotion) fadeIn(snap()) else fadeIn(tween(MotionSystem.state, easing = MotionSystem.easeOut)),
+                exit = if (reducedMotion) fadeOut(snap()) else fadeOut(tween(MotionSystem.feedback, easing = MotionSystem.easeOut)),
                 modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp)
             ) {
                 FilledTonalButton(
                     onClick = { sync = true },
-                    colors = ButtonDefaults.filledTonalButtonColors(containerColor = colors.selected, contentColor = colors.ink)
+                    colors = ButtonDefaults.filledTonalButtonColors(
+                        containerColor = colors.ink.copy(alpha = .16f),
+                        contentColor = colors.ink
+                    )
                 ) { Text(stringResource(R.string.resume_sync)) }
             }
         }
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-            .clip(RoundedCornerShape(22.dp)).background(Brush.verticalGradient(
-                listOf(colors.container.copy(alpha = .66f), colors.elevated)
-            )).padding(horizontal = 10.dp, vertical = 7.dp)) {
-            if (!model.realPlayback && lyrics != Lyrics.Unavailable) Text(stringResource(R.string.lyrics_simulation), Modifier.padding(start = 8.dp),
-                color = colors.ink.copy(alpha = .80f), style = MaterialTheme.typography.labelSmall)
-            ExpressiveProgress(model, playback, colors)
-            PlayerControls(model, playback.playing, colors, isPodcast = track.isPodcast)
+        // B-Letra footer: slim 5dp straight progress bar + centered minimal transport (prev 48dp, play 64dp, next 48dp).
+        Column(
+            Modifier.fillMaxWidth()
+                .padding(start = 24.dp, end = 24.dp, top = 4.dp, bottom = 20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            if (!model.realPlayback && lyrics != Lyrics.Unavailable) {
+                Text(
+                    stringResource(R.string.lyrics_simulation),
+                    Modifier.padding(bottom = 4.dp),
+                    color = colors.ink.copy(alpha = .58f),
+                    style = MaterialTheme.typography.labelSmall
+                )
+            }
+            MisturaCompactProgress(model, playback, colors)
+            Spacer(Modifier.height(6.dp))
+            MisturaCompactControls(model, playback.playing, colors, isPodcast = track.isPodcast)
+        }
+    }
+}
+
+@Composable
+private fun MisturaCompactProgress(
+    model: MusicModel,
+    playback: Playback,
+    colors: Tones
+) {
+    val fraction = model.progress.collectAsStateWithLifecycle()
+    val realSeconds by model.realDurationSeconds.collectAsStateWithLifecycle()
+    val effectiveSeconds = if (realSeconds > 0) realSeconds else playback.track.seconds
+    val slider = remember { SliderState() }
+    var dragging by remember { mutableStateOf(false) }
+    val displayFraction = remember(slider, fraction) {
+        derivedStateOf { if (dragging) slider.value else fraction.value }
+    }
+    val progressLabel = stringResource(R.string.track_progress)
+    val progressStateFormat = stringResource(R.string.player_progress_state)
+    val hapticView = LocalView.current
+    val seekHaptics = remember { SeekHapticTracker() }
+    val reducedMotion = MotionSystem.reducedMotion()
+    val thumbAlpha by animateFloatAsState(
+        targetValue = if (dragging) 1f else 0f,
+        animationSpec = if (reducedMotion) snap() else tween(140, easing = MotionSystem.easeOut),
+        label = "lyrics-thumb-alpha"
+    )
+    LaunchedEffect(slider, fraction) {
+        snapshotFlow { fraction.value }.collect { if (!dragging) slider.value = it }
+    }
+    Slider(
+        state = slider,
+        onValueChange = {
+            val now = android.os.SystemClock.uptimeMillis()
+            if (!dragging) seekHaptics.begin(hapticView, it, effectiveSeconds.toFloat(), now)
+            else seekHaptics.move(hapticView, it, effectiveSeconds.toFloat(), now)
+            dragging = true
+            slider.value = it
+        },
+        onValueChangeFinished = {
+            dragging = false
+            seekHaptics.end(hapticView)
+            model.seek(slider.value)
+        },
+        modifier = Modifier.fillMaxWidth().requiredHeight(48.dp)
+            .semantics {
+                contentDescription = progressLabel
+                progressBarRangeInfo = ProgressBarRangeInfo(displayFraction.value.coerceIn(0f, 1f), 0f..1f)
+                progressStateDescription(displayFraction.value, effectiveSeconds) { elapsed, total ->
+                    String.format(progressStateFormat, elapsed, total)
+                }?.let { stateDescription = it }
+            },
+        thumb = {
+            Box(
+                Modifier.size(12.dp)
+                    .graphicsLayer { alpha = thumbAlpha }
+                    .background(colors.ink, CircleShape)
+            )
+        },
+        track = { state ->
+            Canvas(Modifier.fillMaxWidth().height(48.dp)) {
+                val trackHeight = 5.dp.toPx()
+                val top = (size.height - trackHeight) / 2f
+                val radius = CornerRadius(trackHeight / 2f, trackHeight / 2f)
+                val rtl = layoutDirection == androidx.compose.ui.unit.LayoutDirection.Rtl
+                val playedWidth = (size.width * state.value.coerceIn(0f, 1f)).coerceAtMost(size.width)
+                drawRoundRect(
+                    color = colors.ink.copy(alpha = .20f),
+                    topLeft = Offset(0f, top),
+                    size = Size(size.width, trackHeight),
+                    cornerRadius = radius
+                )
+                if (playedWidth > 0f) {
+                    val playedLeft = if (rtl) size.width - playedWidth else 0f
+                    drawRoundRect(
+                        color = colors.ink,
+                        topLeft = Offset(playedLeft, top),
+                        size = Size(playedWidth, trackHeight),
+                        cornerRadius = radius
+                    )
+                }
+            }
+        }
+    )
+}
+
+@Composable
+private fun MisturaCompactControls(
+    model: MusicModel,
+    playing: Boolean,
+    colors: Tones,
+    isPodcast: Boolean
+) {
+    val haptics = LocalHapticFeedback.current
+    val prevInteraction = remember { MutableInteractionSource() }
+    val centerInteraction = remember { MutableInteractionSource() }
+    val nextInteraction = remember { MutableInteractionSource() }
+    val prevIcon = if (isPodcast) Icons.Rounded.Replay10 else Icons.Rounded.SkipPrevious
+    val nextIcon = if (isPodcast) Icons.Rounded.Forward30 else Icons.Rounded.SkipNext
+    val prevLabel = stringResource(if (isPodcast) R.string.skip_back_10 else R.string.previous_track)
+    val nextLabel = stringResource(if (isPodcast) R.string.skip_forward_30 else R.string.next_track)
+    val toggleLabel = stringResource(if (playing) R.string.pause else R.string.play)
+    val playColors = Tones(
+        surface = colors.surface,
+        container = colors.container,
+        ink = colors.ink,
+        accent = colors.ink,
+        onAccent = colors.surface
+    )
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(36.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            Modifier.size(48.dp)
+                .tactilePress(prevInteraction, .90f)
+                .clip(CircleShape)
+                .clickable(interactionSource = prevInteraction, indication = ripple(bounded = false, radius = 24.dp), role = Role.Button) {
+                    haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                    if (isPodcast) model.seekBySeconds(-10) else model.previous()
+                }
+                .semantics { contentDescription = prevLabel },
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(prevIcon, null, Modifier.size(28.dp), tint = colors.ink)
+        }
+        Box(
+            Modifier.size(64.dp)
+                .tactilePress(centerInteraction, .93f)
+                .clip(CircleShape)
+                .clickable(interactionSource = centerInteraction, indication = ripple(), role = Role.Button) {
+                    haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                    model.toggle()
+                }
+                .semantics { contentDescription = toggleLabel },
+            contentAlignment = Alignment.Center
+        ) {
+            PlaybackFace(
+                playing = playing,
+                colors = playColors,
+                shape = CircleShape,
+                iconSize = 26.dp,
+                modifier = Modifier.fillMaxSize()
+            )
+        }
+        Box(
+            Modifier.size(48.dp)
+                .tactilePress(nextInteraction, .90f)
+                .clip(CircleShape)
+                .clickable(interactionSource = nextInteraction, indication = ripple(bounded = false, radius = 24.dp), role = Role.Button) {
+                    haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                    if (isPodcast) model.seekBySeconds(30) else model.next()
+                }
+                .semantics { contentDescription = nextLabel },
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(nextIcon, null, Modifier.size(28.dp), tint = colors.ink)
         }
     }
 }

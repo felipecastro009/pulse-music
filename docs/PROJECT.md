@@ -103,7 +103,7 @@ Esta seção é o roteiro completo para qualquer agente continuar.
   - Conflito 1 resolvido (atualizado): player e mini player acompanham o tema do app sempre derivados da capa — paleta clara derivada da capa no modo claro, paleta escura derivada da capa no modo escuro (mantendo a preferência de 04/12 sem transição claro → escuro).
   - Conflito 2 resolvido: trocar os chips genéricos de humor do `M-Buscar.html` por categorias/descobertas reais vindas do catálogo do YouTube Music.
   - Paleta dinâmica preservada: acento e fundo do player vêm sempre da paleta da arte da faixa (fallback grafite neutro `NeutralDark`).
-- **Progresso:** Tela 1 (Player escuro + mini player na paleta escura da capa) aprovada por Felipe. Tela 2 (Transição mini → player coreografada conforme `M-Transicao.html` e `emilkowalski/skills`) implementada em `MainActivity.kt` e `NowPlaying.kt`, testada (`testDebugUnitTest`, `lintDebug` na linha de base de 9 erros) e instalada no aparelho para validação antes da Tela 3.
+- **Progresso:** Telas 1 (Player + mini player com paleta adaptativa da capa) e 2 (Transição mini → player) aprovadas por Felipe. Tela 3 (Letra em tela cheia no estilo `B-Letra.html`) implementada em `NowPlaying.kt`, testada (`testDebugUnitTest`, `lintDebug` na linha de base de 9 erros) e instalada no aparelho para validação antes da Tela 4.
 
 ### Mockups (`docs/design/mistura/`)
 
@@ -142,8 +142,8 @@ Diferenças conhecidas entre `M-Transicao.html` e `B-Player.html` (o protótipo 
 Uma tela por commit, com este documento atualizado no mesmo commit. Localizar os arquivos com `grep` (ponto de partida: `Browse.kt`, `Podcasts.kt`, `NowPlaying.kt`, `Lyrics.kt`, `MainActivity.kt`).
 
 1. [Aprovado em 2026-12-13] Player escuro com capa de ponta a ponta + mini player na paleta escura da capa (`47f40ae`, `c34e14d`).
-2. [Feito — aguardando validação no aparelho] Transição mini para player -> `MainActivity.kt` e `NowPlaying.kt` alinhados ao `M-Transicao.html` (navegação desce 40 dp com `cubic-bezier(0.23, 1, 0.32, 1)`, mini content some em `p <= 0.24`, capa compartilhada atrás dos degradês do player sem "pop" em `p = 1`, conteúdo do player entra após `p = 0.35` subindo 24 dp em `graphicsLayer`, mola interrompível e `reducedMotion()`). Verificado build debug, `testDebugUnitTest`, `lintDebug` (9 erros pré-existentes) e instalado no OPPO.
-3. Letra em tela cheia no novo estilo -> verificar: sincronização, rolagem, faixa sem letra.
+2. [Aprovado em 2026-12-13] Transição mini para player (`f8c2766`) + paleta adaptativa derivada da capa nos modos claro e escuro (`795f412`).
+3. [Feito — aguardando validação no aparelho] Letra em tela cheia no novo estilo (`B-Letra.html`) -> cabeçalho limpo com capa 44 dp, título/artista e fechar circular; versos sincronizados em 32 sp ExtraBold com opacidade por distância (100% atual, 45%/30%/25%/18% vizinhas) em `graphicsLayer`; rodapé minimalista sem card com barra reta de 5 dp e controles centralizados (Play 64 dp); tradução IA, retomar sincronização e estado sem letra preservados. Verificado build debug, `testDebugUnitTest`, `lintDebug` (9 erros pré-existentes) e instalado no OPPO.
 4. Fila em tela cheia no novo estilo -> verificar: reordenar, remover, fila vazia.
 5. Biblioteca -> verificar: biblioteca vazia, deslogado, nomes longos, Importar do Spotify acessível pelo "+".
 6. Podcasts -> verificar: sem episódio em andamento, resumo com IA acessível no episódio.
