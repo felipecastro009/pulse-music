@@ -86,8 +86,77 @@ Histórico completo (RAES, orçamentos, infraestrutura autônoma, versões V1 a 
 - DEC-RAES-033 (2026-12-11): chamadas de player com sessão logada removidas (retornavam HTTP 400); `VisionOsClient.player` usa só o caminho anônimo.
 - DEC-RAES-034 (2026-12-12): região do catálogo define `gl` (catálogo, depois país do sistema, depois BR); arraste da capa troca de faixa (limite de 72 dp ou fling acima de 650; 144 dp para crossfade completo); bolha do mini player (colapsa com 24 dp de rolagem, reabre com 12 dp inversos); fechar o player só acima de 40% do curso.
 - 2026-12-13: letras dentro do player e fila como sheet rejeitadas e revertidas. Releases anteriores permanecem públicas.
+- 2026-12-13: redesign "Mistura" proposto (navegação A, player B); aguarda aprovação de Felipe. Ver "Próximo trabalho".
 - Pendente de Felipe: empacotamento do release (flags do piloto e assinatura); fonte e licença das letras (LRCLIB foi a primeira opção técnica; permissão de exibição de terceiros em verificação).
 - Atribuição: dados do MusicBrainz exigem atribuição na documentação do projeto; `RESONANCE_MB_USER_AGENT` vem do ambiente e o contato nunca é versionado.
+
+## Próximo trabalho: redesign "Mistura" (proposto em 2026-12-13, aguardando aprovação)
+
+Esta seção é o roteiro completo para qualquer agente continuar. Nada dela está implementado.
+
+### Situação
+
+- Em 2026-12-13 Felipe pediu direções de design para o app inteiro ("qualquer coisa no app pode ser mudado"). Foram feitas três: A "Papel" (o Pulse de hoje, mais calmo), B "Capa" (escuro, a cor da capa pinta tudo) e C "Expressivo" (formas M3 Expressive, blocos tonais). O agente recomendou a mistura: navegação na linha A, player, letra e fila na linha B. Felipe pediu para desenhar a mistura; os mockups estão em `docs/design/mistura/`.
+- **Felipe ainda não aprovou a Mistura.** A última pergunta em aberto foi se o player do protótipo animado deve ficar idêntico ao `B-Player.html` (ver "Diferenças conhecidas"). Nenhum código começa antes da aprovação explícita (regra de `AGENTS.md`).
+- Conflitos com rejeições anteriores, a confirmar com Felipe antes de implementar:
+  1. 2026-12-04 rejeitou "transição claro para escuro". A Mistura abre o player escuro a partir da navegação clara. Pode ser exatamente o que ele não quer.
+  2. 2026-12-04 rejeitou "gêneros e humores genéricos". O mockup de Buscar tem chips "Explorar" com humores (Clima alegre, Foco, Festa...). Trocar por algo vindo do catálogo real ou remover.
+  3. Os mockups usam cores fixas. No app, o acento e o fundo do player vêm da paleta da arte da faixa (anti-padrão: cor fixa fora do sistema de paletas).
+
+### Mockups (`docs/design/mistura/`)
+
+Arquivos HTML de 390x844 px (1 px = 1 dp). Dependem de um `support.js` do editor e podem não renderizar sozinhos; servem como especificação: leia o CSS inline. Capas são gradientes abstratos e a letra é fictícia.
+
+- `A-Inicio.html`: Início na linha A.
+- `M-Transicao.html`: protótipo animado Início, mini player, player, letra e fila. A lógica de estados e tempos está na classe `Component` no fim do arquivo.
+- `M-Biblioteca.html`, `M-Podcasts.html`, `M-Buscar.html`: destinos na linha A.
+- `B-Player.html`, `B-Letra.html`: player e letra de referência na linha B.
+
+### Especificação
+
+Navegação (linha A), modo claro. O modo escuro ainda não foi desenhado: usar grafite neutro com a mesma estrutura.
+
+- Cores de referência: fundo `#F4EFE7`, texto `#1D1916`, texto secundário `#6B6159`, acento `#A4502F` (no app, da paleta da faixa), chips `#E8E0D4`, mini player `#EADFD2`, navegação `#FBF8F3`.
+- Título da tela 34 sp peso 600; seções numeradas ("01", "02") em 14 sp na cor de acento ao lado do título da seção, 22 sp peso 600.
+- Listas em linhas, sem cards: capa de 56 dp (raio 12; artista redondo), título 17 sp peso 500, subtítulo 14 sp. Alvos de 48 dp.
+- Mini player e navegação flutuante como hoje (ver Direção de design).
+- Início: saudação (eyebrow em caixa alta e título), "01 Voltar a ouvir" em linhas, "02 Estações para você" em carrossel de quadrados de 128 dp, raio 20.
+- Biblioteca: título com botões buscar e "+" à direita; chips Tudo, Playlists, Álbuns, Artistas; linha "Recentes · N itens"; "Músicas curtidas" e "Baixadas" viram linhas da lista; o card "Importar do Spotify" sai da tela e vai para o menu do "+".
+- Podcasts: campo de busca em pílula de 52 dp; "01 Continuar ouvindo" como uma linha com barra de progresso de 4 dp e botão retomar de 48 dp; "02 Programas em destaque" em grade de 3 colunas de capas quadradas (raio 16) com nome abaixo; "03 Novos episódios" em linhas. O resumo com IA sai da vitrine e vai para a tela do episódio.
+- Buscar: campo de busca em pílula; "Recentes" com ação "Limpar" e linhas; "Explorar" em chips de 44 dp (ver conflito 2).
+
+Player, letra e fila (linha B), sempre escuros nos dois temas.
+
+- Fundo: tom escuro da arte da faixa (referência `#1E0F09`), texto `#FFF6EE`.
+- Player (`B-Player.html`): capa de ponta a ponta no topo (cerca de 470 dp) que escurece em degradê até o fundo; título 30 sp peso 700 com curtir ao lado; artista 17 sp; barra de progresso reta de 6 dp com tempos; play circular de 84 dp branco, anterior e próxima soltos; "mais opções" no canto superior direito; rodapé com botões redondos de letra e fila e "Tocando de" entre eles.
+- Letra (`B-Letra.html`): tela cheia, nunca parcial; linhas em 34 a 36 sp peso 800; linha atual opaca, as outras entre 20% e 45% de opacidade.
+- Fila: tela cheia "A seguir", linhas com capa de 48 dp e alça de arraste.
+- Transição (`M-Transicao.html`): o mini player cresce até a tela toda e a capa de 48 dp vira a capa de ponta a ponta; o fundo passa do claro para o tom da capa; a navegação desce 40 dp e some; o conteúdo do mini some em 120 ms e o do player entra com 180 ms de atraso. No app, usar o progresso único 0 a 1 que já interpola mini e player e as molas do `MotionSystem`, interrompível e com `reducedMotion()`.
+
+Diferenças conhecidas entre `M-Transicao.html` e `B-Player.html` (o protótipo simplificou, sem intenção): faltam curtir e "mais opções"; "Tocando de" subiu para o topo; letra e fila viraram pílulas com texto; título 28 em vez de 30 e play 80 em vez de 84; capa de 440 dp com máscara em vez de 470 dp com degradê. Até Felipe decidir, `B-Player.html` é a referência do player.
+
+### Ordem de implementação (após aprovação)
+
+Uma tela por commit, com este documento atualizado no mesmo commit. Localizar os arquivos com `grep` (ponto de partida: `Browse.kt`, `Podcasts.kt`, `NowPlaying.kt`, `Lyrics.kt`, `MainActivity.kt`).
+
+1. Player escuro com capa de ponta a ponta -> verificar: build e testes, instalar, comparar com `B-Player.html` no aparelho em claro e escuro, títulos longos e capa ausente.
+2. Transição mini para player -> verificar: gravar o aparelho e comparar com o protótipo quadro a quadro; cancelar o gesto no meio volta à âncora; movimento reduzido.
+3. Letra em tela cheia no novo estilo -> verificar: sincronização, rolagem, faixa sem letra.
+4. Fila em tela cheia no novo estilo -> verificar: reordenar, remover, fila vazia.
+5. Biblioteca -> verificar: biblioteca vazia, deslogado, nomes longos, Importar do Spotify acessível pelo "+".
+6. Podcasts -> verificar: sem episódio em andamento, resumo com IA acessível no episódio.
+7. Buscar -> verificar: sem recentes, resultados.
+8. Início -> verificar: carga, erro e offline.
+
+Felipe valida cada tela no próprio celular antes da próxima. Se ele rejeitar, `git revert` do commit e registrar a rejeição em "Preferências de Felipe".
+
+### Outras pendências
+
+- `Media3Transport` deve escutar `onIsPlayingChanged` (pausa vinda de fora do app não reflete na interface).
+- Limpar o logging só de debug do trabalho de região (googlevideo e `gl`).
+- Release: flags do piloto e assinatura debug, decisão adiada por Felipe.
+- Visto uma vez no build com letra no player e fila em sheet (já revertidos), sem diagnóstico: a faixa trocou sem toque em pular. Observar se repete.
+- Nada foi enviado ao remoto. Push e release só com permissão explícita de Felipe.
 
 ## Como trabalhar
 
