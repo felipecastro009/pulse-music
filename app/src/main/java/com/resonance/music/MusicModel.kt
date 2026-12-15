@@ -452,7 +452,17 @@ class MusicModel @JvmOverloads constructor(
         if (queries.isEmpty()) return
         val tracks = coroutineScope {
             queries.take(8).map { q ->
-                async { (yt.searchTracks(q, limit = 1) as? CatalogResult.Success)?.items?.firstOrNull() }
+                async {
+                    val parts = q.split(" - ", limit = 2)
+                    val queryObj = if (parts.size == 2) {
+                        TrackMatchingEngine.MatchQuery(title = parts[1], artist = parts[0])
+                    } else {
+                        TrackMatchingEngine.MatchQuery(title = q, artist = "")
+                    }
+                    TrackMatchingEngine.resolveCached(queryObj) { searchStr ->
+                        (yt.searchTracks(searchStr, limit = 5) as? CatalogResult.Success)?.items.orEmpty()
+                    } ?: (yt.searchTracks(q, limit = 1) as? CatalogResult.Success)?.items?.firstOrNull()
+                }
             }.map { it.await() }.filterNotNull().distinctBy(Track::id)
         }
         if (tracks.isNotEmpty()) {
@@ -1010,6 +1020,63 @@ class MusicModel @JvmOverloads constructor(
         viewModelScope.launch { library.createPlaylistWithTrack(name.trim(), track.librarySnapshot()) }
     }
 
+    internal val listeningInsights: kotlinx.coroutines.flow.StateFlow<ListeningInsightsSnapshot> =
+        combine(library.observePlayEvents(), dislikedTrackIds) { events, disliked ->
+            val hourBucket = (java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY) / 3).coerceIn(0, 7)
+            UserTasteProfile.compute(events, dislikedTrackIds = disliked, currentHourBucket = hourBucket)
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UserTasteProfile.compute(emptyList()))
+
+    internal fun startSmartRadio(seeds: List<Track>, mode: RadioGenerator.RadioMode, sourceLabel: String) {
+        val yt = youtube ?: return
+        viewModelScope.launch {
+            val generated = RadioGenerator.generate(
+                seeds = seeds,
+                mode = mode,
+                youtube = yt,
+                insights = listeningInsights.value,
+                existingQueue = playback.value.queue,
+                dislikedIds = dislikedTrackIds.value
+            )
+            if (generated.isNotEmpty()) {
+                _playingFrom.value = PlayingFrom(sourceLabel)
+                play(generated, generated.first())
+            }
+        }
+    }
+
+    /** LGPD-compliant profile & library export (strictly excludes session cookies and API keys). */
+    internal fun exportProfileJson(): String {
+        val snap = listeningInsights.value
+        val root = org.json.JSONObject()
+            .put("exportedAtMs", System.currentTimeMillis())
+            .put("totalListeningMs", snap.totalListeningMs)
+            .put("totalPlays", snap.totalPlays)
+            .put("completedPlays", snap.completedPlays)
+            .put("uniqueArtists", snap.uniqueArtists)
+            .put("peakHourBucket", snap.peakHourBucket)
+            .put("favoritesCount", favorites.value.size)
+            .put("historyCount", listeningHistory.value.size)
+            .put("playlistsCount", playlists.value.size)
+        val artistsArr = org.json.JSONArray()
+        snap.topArtists.forEach { a: ArtistAffinity ->
+            artistsArr.put(
+                org.json.JSONObject()
+                    .put("artist", a.artistKey)
+                    .put("plays", a.playCount)
+                    .put("affinity", a.combined.toDouble())
+            )
+        }
+        root.put("topArtists", artistsArr)
+        return root.toString(2)
+    }
+
+    internal fun clearTasteProfile() {
+        viewModelScope.launch {
+            library.clearPlayEvents()
+            library.clearTrackFeedback()
+        }
+    }
+
     fun createEmptyPlaylist(name: String) {
         if (name.isBlank()) return
         viewModelScope.launch { library.insertPlaylist(LocalPlaylist(name = name.trim())) }
@@ -1027,9 +1094,14 @@ class MusicModel @JvmOverloads constructor(
         val matched = mutableListOf<Track>()
         val source = ytm
         payload.tracks.forEachIndexed { index, ref ->
-            val query = "${ref.title} ${ref.artist}".trim()
             val found = if (source != null) {
-                (source.searchTracks(query) as? CatalogResult.Success)?.items?.firstOrNull()
+                val matchQuery = TrackMatchingEngine.MatchQuery(
+                    title = ref.title,
+                    artist = ref.artist
+                )
+                TrackMatchingEngine.resolveCached(matchQuery) { searchStr ->
+                    (source.searchTracks(searchStr, limit = 6) as? CatalogResult.Success)?.items.orEmpty()
+                }
             } else {
                 catalog.tracks.firstOrNull {
                     it.title.contains(ref.title, ignoreCase = true) ||

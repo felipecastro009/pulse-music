@@ -128,6 +128,15 @@ internal abstract class LibraryDao {
     @Query("SELECT * FROM play_events ORDER BY startedAtMs DESC, id DESC LIMIT :limit")
     abstract suspend fun recentPlayEvents(limit: Int = 200): List<PlayEventRow>
 
+    @Query("SELECT * FROM play_events ORDER BY startedAtMs DESC, id DESC LIMIT :limit")
+    abstract fun observePlayEvents(limit: Int = 2_000): Flow<List<PlayEventRow>>
+
+    @Query("DELETE FROM play_events")
+    abstract suspend fun clearPlayEvents()
+
+    @Query("DELETE FROM track_feedback")
+    abstract suspend fun clearTrackFeedback()
+
     @Upsert
     abstract suspend fun upsertFeedback(row: TrackFeedbackRow)
 
