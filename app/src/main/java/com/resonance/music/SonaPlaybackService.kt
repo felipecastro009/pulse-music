@@ -53,7 +53,19 @@ internal object PlaybackServiceBridge {
         sharedPlayer?.let { return it }
         return synchronized(this) {
             val appCtx = context.applicationContext
-            sharedPlayer ?: ExoPlayer.Builder(appCtx)
+            val renderersFactory = object : androidx.media3.exoplayer.DefaultRenderersFactory(appCtx) {
+                override fun buildAudioSink(
+                    context: Context,
+                    enableFloatOutput: Boolean,
+                    enableAudioTrackPlaybackParams: Boolean
+                ): androidx.media3.exoplayer.audio.AudioSink =
+                    androidx.media3.exoplayer.audio.DefaultAudioSink.Builder(context)
+                        .setAudioProcessors(arrayOf(ParametricEqProcessor.shared))
+                        .setEnableFloatOutput(enableFloatOutput)
+                        .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
+                        .build()
+            }
+            sharedPlayer ?: ExoPlayer.Builder(appCtx, renderersFactory)
                 .setMediaSourceFactory(DefaultMediaSourceFactory(ChunkedYouTubeDataSource.Factory(appCtx)))
                 .setAudioAttributes(
                     AudioAttributes.Builder()

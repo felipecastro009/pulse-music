@@ -60,33 +60,10 @@ internal class AudioEffectsController {
     }
 
     private fun applyEqualizer(sessionId: Int, preset: EqualizerPreset) {
-        if (preset == EqualizerPreset.Off) {
-            runCatching { equalizer?.enabled = false }
-            return
-        }
-        runCatching {
-            val eq = equalizer ?: Equalizer(0, sessionId).also { equalizer = it }
-            val bands = eq.numberOfBands.toInt()
-            if (bands <= 0) return
-            val range = eq.bandLevelRange
-            val minLevel = range[0].toInt()
-            val maxLevel = range[1].toInt()
-            // Normalized 5-band curves in millibels (-1f..+1f scaled gently to +/- 450 mB for clean studio sound)
-            val curve = when (preset) {
-                EqualizerPreset.Off -> floatArrayOf(0f, 0f, 0f, 0f, 0f)
-                EqualizerPreset.Studio -> floatArrayOf(0.25f, 0.10f, 0.0f, 0.18f, 0.30f)
-                EqualizerPreset.BassBoost -> floatArrayOf(0.85f, 0.50f, 0.05f, 0.0f, 0.10f)
-                EqualizerPreset.Vocal -> floatArrayOf(-0.25f, 0.10f, 0.55f, 0.45f, 0.10f)
-                EqualizerPreset.Acoustic -> floatArrayOf(0.35f, 0.20f, 0.10f, 0.30f, 0.40f)
-            }
-            for (b in 0 until bands) {
-                val mappedIdx = ((b.toFloat() / (bands - 1).coerceAtLeast(1)) * (curve.size - 1)).toInt()
-                    .coerceIn(0, curve.lastIndex)
-                val targetMb = (curve[mappedIdx] * 450f).toInt().coerceIn(minLevel, maxLevel).toShort()
-                eq.setBandLevel(b.toShort(), targetMb)
-            }
-            eq.enabled = true
-        }
+        // Drive the pure-Kotlin 64-bit Media3 ParametricEqProcessor directly (immune to OEM HAL quirks).
+        ParametricEqProcessor.shared.setPreset(preset)
+        // Ensure legacy platform Equalizer stays disabled so presets are never double-applied.
+        runCatching { equalizer?.enabled = false }
     }
 
     private fun applyLoudness(sessionId: Int, enabled: Boolean, loudnessDb: Float?) {

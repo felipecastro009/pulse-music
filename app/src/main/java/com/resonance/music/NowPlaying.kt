@@ -2202,6 +2202,7 @@ internal fun LyricsScreen(model: MusicModel, playback: Playback, back: () -> Uni
     val track = playback.track
     val durationMs = (realSec.takeIf { it > 0 } ?: track.seconds.takeIf { it > 0 } ?: 180) * 1000L
     var remoteLyrics by remember(track.id) { mutableStateOf<Lyrics?>(null) }
+    var richLyricLines by remember(track.id) { mutableStateOf<List<RichLyricLine>>(emptyList()) }
     var lyricsLoading by remember(track.id) {
         mutableStateOf(presentation == null && model.realPlayback && track.id.startsWith(YTM_PREFIX))
     }
@@ -2209,14 +2210,10 @@ internal fun LyricsScreen(model: MusicModel, playback: Playback, back: () -> Uni
         if (presentation == null && model.realPlayback && track.id.startsWith(YTM_PREFIX)) {
             lyricsLoading = true
             remoteLyrics = null
-            val fromLrclib = LrclibClient.fetch(track)
-            remoteLyrics = if (fromLrclib !is Lyrics.Unavailable) {
-                fromLrclib
-            } else {
-                val ytmText = model.youtube?.ytmLyrics(track.id)
-                val lines = ytmText?.lines()?.map(String::trim)?.filter(String::isNotEmpty).orEmpty()
-                if (lines.isNotEmpty()) Lyrics.Plain(lines) else fromLrclib
-            }
+            richLyricLines = emptyList()
+            val fetched = MultiProviderLyrics.fetchBest(track) { model.youtube?.ytmLyrics(track.id) }
+            remoteLyrics = fetched.lyrics
+            richLyricLines = fetched.richLines
             lyricsLoading = false
         } else {
             lyricsLoading = false
@@ -2473,29 +2470,81 @@ internal fun LyricsScreen(model: MusicModel, playback: Playback, back: () -> Uni
                         label = "verso-opacidade"
                     )
                     val translated = if (showTranslation) translatedLines?.getOrNull(index)?.takeIf(String::isNotBlank) else null
+                    val richLine = richLyricLines.getOrNull(index)
+                    val romanized = richLine?.romanized
+                    val shareCtx = androidx.compose.ui.platform.LocalContext.current
                     Column(
                         Modifier.fillMaxWidth()
                             .heightIn(min = 48.dp)
                             .graphicsLayer { alpha = verseAlpha }
-                            .clickable(onClickLabel = stringResource(R.string.seek_to_verse), role = Role.Button) {
-                                haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                                model.seek(line.atMs / durationMs.toFloat())
-                                sync = true
-                            }
+                            .combinedClickable(
+                                onClickLabel = stringResource(R.string.seek_to_verse), role = Role.Button,
+                                onClick = {
+                                    haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                                    model.seek(line.atMs / durationMs.toFloat())
+                                    sync = true
+                                },
+                                onLongClick = {
+                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    LyricsCardShare.shareLyricCard(
+                                        context = shareCtx,
+                                        verse = line.text,
+                                        trackTitle = track.title,
+                                        artist = track.artistLabel.ifBlank { track.record.artist },
+                                        colors = colors
+                                    )
+                                }
+                            )
                             .semantics { selected = current }
                             .padding(vertical = 2.dp),
                         verticalArrangement = Arrangement.Center
                     ) {
-                        Text(
-                            line.text,
-                            color = colors.ink,
-                            style = MaterialTheme.typography.headlineMedium.copy(
-                                fontWeight = FontWeight.ExtraBold,
-                                fontSize = 32.sp,
-                                lineHeight = 37.sp,
-                                letterSpacing = (-0.6).sp
+                        val wordAnnotated = if (current && richLine != null && richLine.words.isNotEmpty()) {
+                            val nowPos = interpolatedMs.value
+                            androidx.compose.ui.text.buildAnnotatedString {
+                                richLine.words.forEachIndexed { wi, word ->
+                                    if (wi > 0) append(" ")
+                                    val spoken = nowPos >= word.startMs
+                                    pushStyle(
+                                        androidx.compose.ui.text.SpanStyle(
+                                            color = if (spoken) colors.ink else colors.ink.copy(alpha = 0.42f)
+                                        )
+                                    )
+                                    append(word.text)
+                                    pop()
+                                }
+                            }
+                        } else null
+                        if (wordAnnotated != null) {
+                            Text(
+                                wordAnnotated,
+                                style = MaterialTheme.typography.headlineMedium.copy(
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 32.sp,
+                                    lineHeight = 37.sp,
+                                    letterSpacing = (-0.6).sp
+                                )
                             )
-                        )
+                        } else {
+                            Text(
+                                line.text,
+                                color = colors.ink,
+                                style = MaterialTheme.typography.headlineMedium.copy(
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 32.sp,
+                                    lineHeight = 37.sp,
+                                    letterSpacing = (-0.6).sp
+                                )
+                            )
+                        }
+                        if (!romanized.isNullOrBlank()) {
+                            Text(
+                                romanized,
+                                Modifier.padding(top = 3.dp),
+                                color = colors.ink.copy(alpha = .58f),
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
                         androidx.compose.animation.AnimatedVisibility(
                             visible = translated != null,
                             enter = if (reducedMotion) fadeIn(snap()) else fadeIn(tween(MotionSystem.state)),
