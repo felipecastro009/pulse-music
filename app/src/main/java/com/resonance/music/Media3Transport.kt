@@ -25,6 +25,7 @@ import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
 
 /** Media3 output for [TransportPlaybackEngine] (DEC-RAES-015, debug only). Must be created on the main thread. */
+@OptIn(UnstableApi::class)
 internal class Media3Transport(context: Context) : AudioTransport {
     private val appContext = context.applicationContext
     private val player = PlaybackServiceBridge.player(appContext)
@@ -151,6 +152,7 @@ internal class Media3Transport(context: Context) : AudioTransport {
         val uri = runCatching { Uri.parse(raw) }.getOrNull() ?: return false
         val scheme = uri.scheme?.lowercase() ?: return false
         if (scheme == "https") return !uri.host.isNullOrBlank()
+        if (scheme == "content") return LocalAudioScanner.isAllowedLocalMediaUri(raw)
         if (scheme == "file") {
             val path = uri.path ?: return false
             val audioDir = java.io.File(appContext.filesDir, "audio").canonicalFile
