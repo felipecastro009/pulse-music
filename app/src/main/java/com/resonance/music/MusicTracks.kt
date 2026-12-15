@@ -117,10 +117,17 @@ internal fun TrackArtwork(
     track: Track, colors: Tones, size: Dp = 44.dp, description: String? = null
 ) {
     val modifier = Modifier.size(size).clip(RoundedCornerShape(10.dp))
+    val decodePx = with(androidx.compose.ui.platform.LocalDensity.current) {
+        size.roundToPx().coerceIn(120, 256)
+    }
     val artwork = track.artwork
     val unavailable = stringResource(R.string.artwork_unavailable)
-    if (artwork != null) CatalogArtwork(artDrawable(artwork),
-        if (description == null) modifier else modifier.semantics { contentDescription = description }, track.record.artworkUrl)
+    if (artwork != null) CatalogArtwork(
+        artDrawable(artwork),
+        if (description == null) modifier else modifier.semantics { contentDescription = description },
+        track.record.artworkUrl,
+        decodePx = decodePx
+    )
     else Box(modifier.background(colors.container).semantics { contentDescription = unavailable },
         contentAlignment = Alignment.Center) {
         Icon(Icons.Default.MusicNote, null, Modifier.size(21.dp), colors.trackSecondary)

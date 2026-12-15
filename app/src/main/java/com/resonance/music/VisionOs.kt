@@ -44,6 +44,27 @@ internal fun JsonElement?.arr(vararg path: Any): JsonArray? = at(*path) as? Json
 /** A format YouTube has copy-protected: it is never picked nor decrypted (mandatory filter, DEC-RAES-016). */
 internal fun isProtected(format: JsonObject): Boolean = format.arr("drmFamilies")?.isNotEmpty() == true
 
+/** Bounded in-memory cache of YouTube's server-side EBU R128 loudness measurements (`loudnessDb`) per videoId. */
+internal object TrackLoudnessCache {
+    private val byVideo = object : LinkedHashMap<String, Float>(64, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Float>?) = size > 192
+    }
+
+    @Synchronized fun put(videoId: String, loudnessDb: Float) {
+        if (videoId.isBlank() || !loudnessDb.isFinite()) return
+        byVideo[videoId] = loudnessDb.coerceIn(-24f, 18f)
+    }
+
+    @Synchronized fun get(videoId: String): Float? = byVideo[videoId]
+    @Synchronized fun clear() = byVideo.clear()
+}
+
+internal fun extractLoudnessDb(res: JsonObject): Float? {
+    val audioCfg = res.obj("playerConfig", "audioConfig") ?: return null
+    val raw = audioCfg.str("perceptualLoudnessDb") ?: audioCfg.str("loudnessDb") ?: return null
+    return raw.toFloatOrNull()?.takeIf(Float::isFinite)
+}
+
 /**
  * Audio formats with a direct URL from a player response (visionOS or ANDROID_VR). Formats with a cipher are skipped
  * (native clients return direct URLs without JS signature solving). DRM formats are kept with drm = true so the
@@ -51,6 +72,9 @@ internal fun isProtected(format: JsonObject): Boolean = format.arr("drmFamilies"
  */
 internal fun visionOsAudio(res: JsonObject): List<YtmFormat> {
     if (res.str("playabilityStatus", "status") != "OK") return emptyList()
+    val videoId = res.str("videoDetails", "videoId")
+    val loudnessDb = extractLoudnessDb(res)
+    if (videoId != null && loudnessDb != null) TrackLoudnessCache.put(videoId, loudnessDb)
     return res.arr("streamingData", "adaptiveFormats").orEmpty().mapNotNull { element ->
         val o = element as? JsonObject ?: return@mapNotNull null
         val mime = o.str("mimeType") ?: return@mapNotNull null

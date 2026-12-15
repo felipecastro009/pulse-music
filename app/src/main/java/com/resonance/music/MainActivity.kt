@@ -681,6 +681,20 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                                                         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                                                             model.homeFeedCache.save(fresh)
                                                         }
+                                                        // 2-page background continuation prefetch buffer: page 1 renders immediately,
+                                                        // then up to 2 continuation pages merge incrementally into state and disk cache.
+                                                        var merged: RemoteHomeFeed = fresh
+                                                        repeat(2) {
+                                                            val nextToken = merged.continuation ?: return@repeat
+                                                            val nextPage = model.youtube?.homeContinuation(nextToken) ?: return@repeat
+                                                            if (nextPage.shelves.isEmpty() && nextPage.continuation == null) return@repeat
+                                                            merged = merged.mergeWith(nextPage)
+                                                            homeFeed = merged
+                                                            model.lastHomeFeed = merged
+                                                            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                                                model.homeFeedCache.save(merged)
+                                                            }
+                                                        }
                                                     }
                                                     val remoteHistory = model.youtube?.accountHistory().orEmpty()
                                                     if (remoteHistory.isNotEmpty()) {

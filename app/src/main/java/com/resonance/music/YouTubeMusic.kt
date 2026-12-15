@@ -42,6 +42,7 @@ interface YouTubeMusicBackend {
     suspend fun artistPage(browseId: String): RemoteArtistPage? = null
     suspend fun artistPage(browseId: String, cookie: String?): RemoteArtistPage? = artistPage(browseId)
     suspend fun homeFeed(params: String? = null, cookie: String? = null): RemoteHomeFeed = RemoteHomeFeed()
+    suspend fun homeContinuation(token: String, cookie: String? = null): RemoteHomeFeed = RemoteHomeFeed()
     suspend fun podcastsFeed(cookie: String? = null): RemoteHomeFeed = RemoteHomeFeed()
     suspend fun accountPodcasts(cookie: String? = null): List<Record> = emptyList()
     suspend fun episodeContext(videoId: String, withTimedCues: Boolean = false): EpisodeContext? = null
@@ -156,6 +157,18 @@ class YouTubeMusicProvider(private val backend: YouTubeMusicBackend, private val
 
     fun clearCache() {
         cachedHomeFeeds.clear()
+    }
+
+    override suspend fun homeContinuation(token: String): RemoteHomeFeed {
+        if (token.isBlank()) return RemoteHomeFeed()
+        val cookie = session()?.takeIf(::hasYtmSession)
+        return try {
+            backend.homeContinuation(token, cookie)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            RemoteHomeFeed()
+        }
     }
 
     override suspend fun homeFeed(params: String?, forceRefresh: Boolean): RemoteHomeFeed {
@@ -895,8 +908,18 @@ internal object NativeInnerTubeBackend : YouTubeMusicBackend {
             .distinctBy(Record::id)
     }.getOrDefault(emptyList())
 
+    override suspend fun homeContinuation(token: String, cookie: String?): RemoteHomeFeed {
+        val page = try {
+            innerTube.browseContinuation(token, cookie = cookie)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            return RemoteHomeFeed()
+        }
+        return InnerTubeParser.parseHomeFeed(listOf(page))
+    }
+
     private suspend fun fetchHomeFeed(params: String?, cookie: String?): RemoteHomeFeed {
-        val pages = mutableListOf<kotlinx.serialization.json.JsonObject>()
         val first = try {
             innerTube.browse("FEmusic_home", params = params, cookie = cookie)
         } catch (e: CancellationException) {
@@ -904,17 +927,7 @@ internal object NativeInnerTubeBackend : YouTubeMusicBackend {
         } catch (_: Exception) {
             return RemoteHomeFeed()
         }
-        pages += first
-        val nextToken = InnerTubeParser.continuationToken(first)
-        if (nextToken != null) {
-            try {
-                pages += innerTube.browseContinuation(nextToken, cookie = cookie)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-            }
-        }
-        return InnerTubeParser.parseHomeFeed(pages)
+        return InnerTubeParser.parseHomeFeed(listOf(first))
     }
 
     override suspend fun accountHistory(cookie: String?): List<YtmSong> = runCatching {

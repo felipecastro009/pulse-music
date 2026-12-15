@@ -79,8 +79,26 @@ data class RemoteHomeFeed(
     val releases: List<Record> = emptyList(),
     val mixes: List<Record> = emptyList(),
     val artists: List<Record> = emptyList(),
-    val quickPicks: List<Track> = emptyList()
-)
+    val quickPicks: List<Track> = emptyList(),
+    val continuation: String? = null
+) {
+    fun mergeWith(next: RemoteHomeFeed): RemoteHomeFeed {
+        val mergedShelves = (shelves + next.shelves).distinctBy(RemoteHomeShelf::title)
+        val mergedReleases = (releases + next.releases).distinctBy(Record::id).take(16)
+        val mergedMixes = (mixes + next.mixes).distinctBy(Record::id).take(12)
+        val mergedArtists = (artists + next.artists).distinctBy(Record::id).take(16)
+        val mergedPicks = (quickPicks + next.quickPicks).distinctBy(Track::id).take(16)
+        return copy(
+            chips = chips.ifEmpty { next.chips },
+            shelves = mergedShelves,
+            releases = mergedReleases,
+            mixes = mergedMixes,
+            artists = mergedArtists,
+            quickPicks = mergedPicks,
+            continuation = next.continuation
+        )
+    }
+}
 
 internal fun JsonElement?.text(): String? {
     if (this !is JsonObject) return null
@@ -591,7 +609,8 @@ internal object InnerTubeParser {
         val mixes = allItems.filterIsInstance<RemoteHomeItem.Playlist>().map { it.record }.distinctBy(Record::id).take(6)
         val artists = allItems.filterIsInstance<RemoteHomeItem.Artist>().map { it.record }.distinctBy(Record::id).take(10)
         val quickPicks = allItems.filterIsInstance<RemoteHomeItem.Song>().map { it.track }.distinctBy(Track::id).take(10)
-        return RemoteHomeFeed(chips, uniqueShelves, releases, mixes, artists, quickPicks)
+        val nextContinuation = continuationToken(pages.lastOrNull())
+        return RemoteHomeFeed(chips, uniqueShelves, releases, mixes, artists, quickPicks, nextContinuation)
     }
 
     fun continuationToken(root: JsonElement?): String? {

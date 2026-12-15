@@ -151,6 +151,7 @@ interface CatalogRepository {
     suspend fun artistPage(browseId: String): CatalogResult<RemoteArtistPage> = CatalogResult.NotConfigured
     suspend fun resolveArtistPageByName(name: String): CatalogResult<RemoteArtistPage> = CatalogResult.NotConfigured
     suspend fun homeFeed(params: String? = null, forceRefresh: Boolean = false): RemoteHomeFeed = RemoteHomeFeed()
+    suspend fun homeContinuation(token: String): RemoteHomeFeed = RemoteHomeFeed()
     suspend fun podcastsFeed(forceRefresh: Boolean = false): RemoteHomeFeed = RemoteHomeFeed()
     suspend fun accountPodcasts(): List<Record> = emptyList()
     suspend fun searchPodcasts(query: String): List<Record> = emptyList()

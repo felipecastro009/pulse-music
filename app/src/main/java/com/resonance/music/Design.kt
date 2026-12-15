@@ -34,7 +34,10 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -487,7 +490,7 @@ internal fun preferredArtworkUrl(url: String, pixels: Int): String {
     }
     if (uri.rawQuery != null) return url
     if (!host.endsWith(".googleusercontent.com") && !host.endsWith(".ggpht.com") && host != "yt3.ggpht.com") return url
-    val target = pixels.coerceAtLeast(544)
+    val target = pixels.coerceAtLeast(120)
     return if (googleArtworkSize.containsMatchIn(url)) {
         url.replace(googleArtworkSize, "=w$target-h$target-l90-rj")
     } else {
@@ -495,44 +498,122 @@ internal fun preferredArtworkUrl(url: String, pixels: Int): String {
     }
 }
 
+/**
+ * Hardware-friendly vertical edge fade using conditional [CompositingStrategy.Offscreen]
+ * and cached [BlendMode.DstIn] gradient so scrolling content dissolves transparently into
+ * any dynamic artwork gradient or Warm Obsidian backdrop without color banding.
+ */
+internal fun Modifier.verticalEdgeFade(
+    topFade: Dp = 18.dp,
+    bottomFade: Dp = 28.dp,
+    enabledProvider: () -> Boolean = { true }
+): Modifier = this
+    .graphicsLayer {
+        compositingStrategy = if (enabledProvider()) CompositingStrategy.Offscreen else CompositingStrategy.Auto
+    }
+    .drawWithCache {
+        val topPx = topFade.toPx()
+        val bottomPx = bottomFade.toPx()
+        val h = size.height
+        val topStop = if (h > 0f && topPx > 0f) (topPx / h).coerceIn(0f, 0.45f) else 0f
+        val bottomStop = if (h > 0f && bottomPx > 0f) (1f - bottomPx / h).coerceIn(0.55f, 1f) else 1f
+        val fadeBrush = Brush.verticalGradient(
+            0f to if (topStop > 0f) Color.Transparent else Color.Black,
+            topStop to Color.Black,
+            bottomStop to Color.Black,
+            1f to if (bottomStop < 1f) Color.Transparent else Color.Black
+        )
+        onDrawWithContent {
+            drawContent()
+            if (enabledProvider() && (topStop > 0f || bottomStop < 1f)) {
+                drawRect(brush = fadeBrush, blendMode = BlendMode.DstIn)
+            }
+        }
+    }
+
 @Composable
-internal fun CatalogArtwork(drawable: Int, modifier: Modifier = Modifier, url: String? = null) {
+internal fun CatalogArtwork(
+    drawable: Int,
+    modifier: Modifier = Modifier,
+    url: String? = null,
+    decodePx: Int? = null
+) {
     val bitmap = artworkCache[drawable]
     if (url != null) {
         val context = LocalContext.current
         val fadeMs = if (MotionSystem.reducedMotion()) 0 else MotionSystem.state
-        BoxWithConstraints(modifier) {
-            val pixels = with(LocalDensity.current) { maxWidth.toPx() }
-            val requestedSize = when {
-                pixels <= 544 -> 544
-                pixels <= 960 -> 960
-                else -> 1080
-            }
-            val preferred = remember(url, requestedSize) { preferredArtworkUrl(url, requestedSize) }
+        if (decodePx != null) {
+            val capped = decodePx.coerceIn(120, 1080)
+            val preferred = remember(url, capped) { preferredArtworkUrl(url, capped) }
             var useFallback by remember(url, preferred) { mutableStateOf(false) }
             val activeUrl = if (useFallback) url else preferred
-            val request = remember(context, activeUrl, fadeMs) {
-                ImageRequest.Builder(context).data(activeUrl).crossfade(fadeMs).build()
+            val request = remember(context, activeUrl, capped, fadeMs) {
+                ImageRequest.Builder(context)
+                    .data(activeUrl)
+                    .size(capped)
+                    .allowHardware(true)
+                    .crossfade(fadeMs)
+                    .build()
             }
-            val iconSize = (maxWidth * .28f).coerceIn(18.dp, 40.dp)
-            Box(
-                Modifier.matchParentSize().background(FloatingTokens.missingArtwork.container),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    Icons.Default.MusicNote,
-                    null,
-                    Modifier.size(iconSize),
-                    FloatingTokens.missingArtwork.ink.copy(alpha = .55f)
+            Box(modifier) {
+                Box(
+                    Modifier.matchParentSize().background(FloatingTokens.missingArtwork.container),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        Icons.Default.MusicNote,
+                        null,
+                        Modifier.size(20.dp),
+                        FloatingTokens.missingArtwork.ink.copy(alpha = .55f)
+                    )
+                }
+                AsyncImage(
+                    model = request,
+                    contentDescription = null,
+                    modifier = Modifier.matchParentSize(),
+                    contentScale = ContentScale.Crop,
+                    onError = { if (!useFallback && preferred != url) useFallback = true }
                 )
             }
-            AsyncImage(
-                model = request,
-                contentDescription = null,
-                modifier = Modifier.matchParentSize(),
-                contentScale = ContentScale.Crop,
-                onError = { if (!useFallback && preferred != url) useFallback = true }
-            )
+        } else {
+            BoxWithConstraints(modifier) {
+                val pixels = with(LocalDensity.current) { maxWidth.toPx() }
+                val requestedSize = when {
+                    pixels <= 544 -> 544
+                    pixels <= 960 -> 960
+                    else -> 1080
+                }
+                val preferred = remember(url, requestedSize) { preferredArtworkUrl(url, requestedSize) }
+                var useFallback by remember(url, preferred) { mutableStateOf(false) }
+                val activeUrl = if (useFallback) url else preferred
+                val request = remember(context, activeUrl, requestedSize, fadeMs) {
+                    ImageRequest.Builder(context)
+                        .data(activeUrl)
+                        .size(requestedSize)
+                        .allowHardware(true)
+                        .crossfade(fadeMs)
+                        .build()
+                }
+                val iconSize = (maxWidth * .28f).coerceIn(18.dp, 40.dp)
+                Box(
+                    Modifier.matchParentSize().background(FloatingTokens.missingArtwork.container),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        Icons.Default.MusicNote,
+                        null,
+                        Modifier.size(iconSize),
+                        FloatingTokens.missingArtwork.ink.copy(alpha = .55f)
+                    )
+                }
+                AsyncImage(
+                    model = request,
+                    contentDescription = null,
+                    modifier = Modifier.matchParentSize(),
+                    contentScale = ContentScale.Crop,
+                    onError = { if (!useFallback && preferred != url) useFallback = true }
+                )
+            }
         }
     } else if (bitmap == null) {
         Image(painterResource(drawable), null, modifier, contentScale = ContentScale.Crop)

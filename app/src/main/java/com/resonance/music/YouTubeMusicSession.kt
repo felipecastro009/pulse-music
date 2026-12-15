@@ -126,7 +126,12 @@ class KeystoreSessionStore(dir: File) : SessionStore {
             }
             val cipher = Cipher.getInstance(TRANSFORMATION)
             cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, bytes, 0, IV))
-            String(cipher.doFinal(bytes, IV, bytes.size - IV))
+            val clear = cipher.doFinal(bytes, IV, bytes.size - IV)
+            try {
+                String(clear)
+            } finally {
+                clear.fill(0)
+            }
         }.getOrElse {
             file.delete()
             null
@@ -136,7 +141,12 @@ class KeystoreSessionStore(dir: File) : SessionStore {
     @Synchronized
     override fun write(cookie: String) {
         val cipher = Cipher.getInstance(TRANSFORMATION).apply { init(Cipher.ENCRYPT_MODE, key()) }
-        val payload = cipher.iv + cipher.doFinal(cookie.toByteArray())
+        val raw = cookie.toByteArray()
+        val payload = try {
+            cipher.iv + cipher.doFinal(raw)
+        } finally {
+            raw.fill(0)
+        }
         val tmp = File(file.parentFile, "${file.name}.tmp")
         try {
             tmp.writeBytes(payload)

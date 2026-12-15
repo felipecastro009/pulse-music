@@ -98,7 +98,12 @@ internal class GeminiKeyStore(dir: File) {
             }
             val cipher = Cipher.getInstance(TRANSFORMATION)
             cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, bytes, 0, IV))
-            String(cipher.doFinal(bytes, IV, bytes.size - IV)).trim().takeIf(String::isNotBlank)
+            val clear = cipher.doFinal(bytes, IV, bytes.size - IV)
+            try {
+                String(clear).trim().takeIf(String::isNotBlank)
+            } finally {
+                clear.fill(0)
+            }
         }.getOrElse {
             file.delete()
             null
@@ -110,7 +115,12 @@ internal class GeminiKeyStore(dir: File) {
         val clean = apiKey.trim()
         if (!SAFE_API_KEY.matches(clean)) return false
         val cipher = Cipher.getInstance(TRANSFORMATION).apply { init(Cipher.ENCRYPT_MODE, key()) }
-        val payload = cipher.iv + cipher.doFinal(clean.toByteArray())
+        val raw = clean.toByteArray()
+        val payload = try {
+            cipher.iv + cipher.doFinal(raw)
+        } finally {
+            raw.fill(0)
+        }
         val tmp = File(file.parentFile, "${file.name}.tmp")
         try {
             tmp.writeBytes(payload)

@@ -270,6 +270,10 @@ internal class TransportPlaybackEngine(
     private var loaded: String? = null
     private var clock: Job? = null
     private var resolving: Job? = null
+    private var prefetchJob: Job? = null
+    private val prefetchedUris = object : LinkedHashMap<String, Pair<String, Long>>(8, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Pair<String, Long>>?) = size > 8
+    }
     // Set by the app to re-resolve a remote track's stream after the loaded one was rejected (HTTP 403/410):
     // receives the track and the failed URL and returns a fresh URL that avoids the client behind the failed one.
     var recoverUri: (suspend (Track, String) -> String?)? = null
@@ -468,13 +472,19 @@ internal class TransportPlaybackEngine(
     // Resolution may hit the network, so a newer restart cancels a pending one.
     private fun restart() {
         resolving?.cancel()
+        prefetchJob?.cancel()
         recoveryUsed = false
         recoveredVideo = null
         val current = queue.playback.value
         if (current.queue.isEmpty() || current.phase == PlaybackPhase.Ended) return apply()
         transport.pause()
         resolving = scope.launch {
-            val uri = uriFor(current.track)
+            val cachedUri = synchronized(prefetchedUris) {
+                prefetchedUris[current.track.id]?.takeIf { (_, expiresAt) ->
+                    System.currentTimeMillis() < expiresAt
+                }?.first
+            }
+            val uri = cachedUri ?: uriFor(current.track)
             val restoreFrac = pendingRestoreFraction
             pendingRestoreFraction = null
             if (uri != null && uri == loaded) transport.seekTo(0) else {
@@ -486,7 +496,30 @@ internal class TransportPlaybackEngine(
                 transport.seekTo((restoreFrac * estDurationMs).toLong())
             }
             apply()
+            if (uri != null) scheduleNextPrefetch(current)
         }
+    }
+
+    private fun scheduleNextPrefetch(current: Playback) {
+        if (current.repeat == RepeatMode.One) return
+        val nextTrack = current.queue.getOrNull(current.index + 1) ?: return
+        if (nextTrack.id == current.track.id) return
+        val alreadyFresh = synchronized(prefetchedUris) {
+            prefetchedUris[nextTrack.id]?.let { (_, exp) -> System.currentTimeMillis() < exp } == true
+        }
+        if (alreadyFresh) return
+        prefetchJob?.cancel()
+        prefetchJob = scope.launch {
+            delay(650)
+            val resolved = runCatching { uriFor(nextTrack) }.getOrNull() ?: return@launch
+            synchronized(prefetchedUris) {
+                prefetchedUris[nextTrack.id] = resolved to (System.currentTimeMillis() + PREFETCH_URI_TTL_MS)
+            }
+        }
+    }
+
+    private companion object {
+        const val PREFETCH_URI_TTL_MS = 10L * 60L * 1_000L
     }
 
     private fun apply() {

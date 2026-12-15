@@ -52,6 +52,7 @@ import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -222,7 +223,7 @@ internal fun MiniPlayer(
                                 SwipeThresholdEvent.Reverted -> performSwipeDeactivateHaptic(miniView, miniHaptics)
                                 SwipeThresholdEvent.None -> Unit
                             }
-                            miniScope.launch { miniSwipe.snapTo(next) }
+                            miniScope.launch(start = CoroutineStart.UNDISPATCHED) { miniSwipe.snapTo(next) }
                         }
                     )
                 }
@@ -1032,7 +1033,8 @@ internal fun PlaybackArtwork(
     radius: Dp,
     colors: Tones,
     url: String? = null,
-    sharedKey: String? = null
+    sharedKey: String? = null,
+    decodePx: Int? = null
 ) {
     val transition = LocalArtworkTransition.current
     val shared = if (transition != null && sharedKey != null) with(transition.shared) {
@@ -1045,7 +1047,7 @@ internal fun PlaybackArtwork(
     } else modifier
     val clipped = shared.clip(RoundedCornerShape(radius))
     val unavailable = stringResource(R.string.artwork_unavailable)
-    if (art != null) CatalogArtwork(artDrawable(art), clipped, url)
+    if (art != null) CatalogArtwork(artDrawable(art), clipped, url, decodePx = decodePx)
     else Box(clipped.background(colors.container).semantics { contentDescription = unavailable },
         contentAlignment = Alignment.Center) {
         Icon(Icons.Default.MusicNote, null, Modifier.size(24.dp), colors.ink)
@@ -1440,8 +1442,20 @@ internal fun QueueScreen(model: MusicModel, playback: Playback, back: () -> Unit
             label = "queue-tabs-content"
         ) { activeTab ->
         val queueScroll = rememberLazyListState()
+        val queueSpatialSpec = remember { MotionSystem.spatialSpec<Float>() }
+        val queuePlacementSpec = remember { MotionSystem.spatialSpec<IntOffset>() }
+        val baseTitleStyle = MaterialTheme.typography.titleSmall
+        val baseBodyStyle = MaterialTheme.typography.bodySmall
+        val queueTitleStyle = remember(baseTitleStyle) {
+            baseTitleStyle.copy(fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+        }
+        val queueSubtitleStyle = remember(baseBodyStyle) {
+            baseBodyStyle.copy(fontSize = 13.sp)
+        }
         LazyColumn(
-            Modifier.fillMaxSize().scrollAwareContinuity(queueScroll, lowerControls = 8.dp),
+            Modifier.fillMaxSize()
+                .verticalEdgeFade(topFade = 16.dp, bottomFade = 32.dp)
+                .scrollAwareContinuity(queueScroll, lowerControls = 8.dp),
             state = queueScroll,
             contentPadding = PaddingValues(top = 12.dp, bottom = 16.dp)
         ) {
@@ -1501,7 +1515,7 @@ internal fun QueueScreen(model: MusicModel, playback: Playback, back: () -> Unit
                         }
                     }
                 }
-                items(upcoming, key = { it.first }) { (entryId, index) ->
+                items(upcoming, key = { it.first }, contentType = { "queue_item" }) { (entryId, index) ->
                     val track = playback.queue[index]
                     val currentIndex by rememberUpdatedState(index)
                     val firstUpcoming by rememberUpdatedState(playback.index + 1)
@@ -1512,9 +1526,9 @@ internal fun QueueScreen(model: MusicModel, playback: Playback, back: () -> Unit
                     val reorderLabel = stringResource(R.string.reorder_item, track.title)
                     val moveUpLabel = stringResource(R.string.move_up)
                     val moveDownLabel = stringResource(R.string.move_down)
-                    val settle by animateFloatAsState(distance, MotionSystem.spatialSpec(), label = "fila")
+                    val settle by animateFloatAsState(distance, queueSpatialSpec, label = "fila")
                     Box(
-                        Modifier.animateItem(placementSpec = if (raised) null else MotionSystem.spatialSpec())
+                        Modifier.animateItem(placementSpec = if (raised) null else queuePlacementSpec)
                             .zIndex(if (raised) 1f else 0f)
                             .offset { IntOffset(0, (if (raised) distance else settle).roundToInt()) }
                             .fillMaxWidth().heightIn(min = 64.dp).onSizeChanged { rowHeight = it.height }
@@ -1536,22 +1550,26 @@ internal fun QueueScreen(model: MusicModel, playback: Playback, back: () -> Unit
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(14.dp)
                         ) {
-                            PlaybackArtwork(track.artwork, Modifier.size(48.dp), 10.dp, currentColors, track.record.artworkUrl)
+                            PlaybackArtwork(
+                                track.artwork,
+                                Modifier.size(48.dp),
+                                10.dp,
+                                currentColors,
+                                track.record.artworkUrl,
+                                decodePx = 144
+                            )
                             Column(Modifier.weight(1f)) {
                                 Text(
                                     track.title,
                                     color = ink,
-                                    style = MaterialTheme.typography.titleSmall.copy(
-                                        fontSize = 16.sp,
-                                        fontWeight = FontWeight.SemiBold
-                                    ),
+                                    style = queueTitleStyle,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
                                     displayArtist(track),
                                     color = mutedInk,
-                                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
+                                    style = queueSubtitleStyle,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -2214,8 +2232,14 @@ internal fun LyricsScreen(model: MusicModel, playback: Playback, back: () -> Uni
         }
     }
     val lines = (lyrics as? Lyrics.Synced)?.lines.orEmpty()
-    val active by remember(lines, durationMs) {
-        derivedStateOf { activeLyricLine(lines, (fraction.value * durationMs).toLong()) }
+    val interpolatedMs = rememberInterpolatedLyricsMs(
+        trackId = track.id,
+        playing = playback.playing,
+        reportedMsProvider = { (fraction.value * durationMs).toLong() },
+        durationMs = durationMs
+    )
+    val active by remember(lines) {
+        derivedStateOf { activeLyricLine(lines, interpolatedMs.value) }
     }
     var sync by rememberSaveable(playback.track.id) { mutableStateOf(true) }
     val geminiConfigured by model.geminiConfigured.collectAsStateWithLifecycle()
@@ -2252,7 +2276,7 @@ internal fun LyricsScreen(model: MusicModel, playback: Playback, back: () -> Uni
                 animationSpec = if (reducedMotion) snap() else tween(MotionSystem.color),
                 label = "lyrics-art"
             ) { (art, url) ->
-                PlaybackArtwork(art, Modifier.size(44.dp), 10.dp, colors, url)
+                PlaybackArtwork(art, Modifier.size(44.dp), 10.dp, colors, url, decodePx = 144)
             }
             Column(Modifier.weight(1f)) {
                 Text(
@@ -2376,7 +2400,7 @@ internal fun LyricsScreen(model: MusicModel, playback: Playback, back: () -> Uni
         } else if (lyrics is Lyrics.Plain) {
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 LazyColumn(
-                    Modifier.fillMaxSize(),
+                    Modifier.fillMaxSize().verticalEdgeFade(topFade = 20.dp, bottomFade = 28.dp),
                     contentPadding = PaddingValues(horizontal = 24.dp, vertical = 24.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
@@ -2415,14 +2439,6 @@ internal fun LyricsScreen(model: MusicModel, playback: Playback, back: () -> Uni
                         }
                     }
                 }
-                Box(
-                    Modifier.align(Alignment.TopCenter).fillMaxWidth().height(20.dp)
-                        .background(Brush.verticalGradient(listOf(colors.container, Color.Transparent)))
-                )
-                Box(
-                    Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(24.dp)
-                        .background(Brush.verticalGradient(listOf(Color.Transparent, colors.surface)))
-                )
             }
         } else BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             val readingSpace = (maxHeight * .22f).coerceIn(28.dp, 136.dp)
@@ -2434,7 +2450,9 @@ internal fun LyricsScreen(model: MusicModel, playback: Playback, back: () -> Uni
                 }
             }
             LazyColumn(
-                Modifier.fillMaxSize().scrollAwareContinuity(list, lowerControls = 8.dp),
+                Modifier.fillMaxSize()
+                    .verticalEdgeFade(topFade = 24.dp, bottomFade = 36.dp)
+                    .scrollAwareContinuity(list, lowerControls = 8.dp),
                 state = list,
                 contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = readingSpace, bottom = readingSpace * 1.6f),
                 verticalArrangement = Arrangement.spacedBy(18.dp)
@@ -2493,14 +2511,6 @@ internal fun LyricsScreen(model: MusicModel, playback: Playback, back: () -> Uni
                     }
                 }
             }
-            Box(
-                Modifier.align(Alignment.TopCenter).fillMaxWidth().height(24.dp)
-                    .background(Brush.verticalGradient(listOf(colors.container, Color.Transparent)))
-            )
-            Box(
-                Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(28.dp)
-                    .background(Brush.verticalGradient(listOf(Color.Transparent, colors.surface)))
-            )
             androidx.compose.animation.AnimatedVisibility(
                 visible = !sync && lyrics is Lyrics.Synced,
                 enter = if (reducedMotion) fadeIn(snap()) else fadeIn(tween(MotionSystem.state, easing = MotionSystem.easeOut)),
@@ -2611,4 +2621,55 @@ private fun MisturaCompactControls(
         }
     }
 }
+
+/**
+ * 60/120Hz interpolated playback clock for lyrics sync.
+ * Advances smoothly via [withFrameNanos] while playing and applies gentle drift correction
+ * against ExoPlayer's coarse progress updates (snapping immediately on seeks > 450ms).
+ */
+@Composable
+internal fun rememberInterpolatedLyricsMs(
+    trackId: String,
+    playing: Boolean,
+    reportedMsProvider: () -> Long,
+    durationMs: Long,
+    playbackSpeed: Float = 1f
+): State<Long> {
+    val state = remember(trackId) { mutableLongStateOf(reportedMsProvider().coerceIn(0L, durationMs)) }
+    val latestReported by rememberUpdatedState(reportedMsProvider)
+    val latestSpeed by rememberUpdatedState(playbackSpeed)
+    LaunchedEffect(trackId, playing, durationMs) {
+        state.longValue = latestReported().coerceIn(0L, durationMs)
+        if (!playing) {
+            while (true) {
+                withFrameNanos {
+                    val target = latestReported().coerceIn(0L, durationMs)
+                    if (state.longValue != target) state.longValue = target
+                }
+            }
+        }
+        var lastFrameNs = 0L
+        while (true) {
+            withFrameNanos { frameNs ->
+                val reported = latestReported().coerceIn(0L, durationMs)
+                if (lastFrameNs == 0L) {
+                    lastFrameNs = frameNs
+                    state.longValue = reported
+                    return@withFrameNanos
+                }
+                val dtMs = ((frameNs - lastFrameNs) / 1_000_000f).coerceIn(0f, 120f)
+                lastFrameNs = frameNs
+                val predicted = (state.longValue + (dtMs * latestSpeed)).toLong().coerceIn(0L, durationMs)
+                val drift = reported - predicted
+                state.longValue = when {
+                    abs(drift) > 450L -> reported
+                    abs(drift) > 40L -> (predicted + (drift * 0.25f).toLong()).coerceIn(0L, durationMs)
+                    else -> predicted
+                }
+            }
+        }
+    }
+    return state
+}
+
 

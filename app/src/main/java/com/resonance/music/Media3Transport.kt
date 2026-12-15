@@ -44,8 +44,17 @@ internal class Media3Transport(context: Context) : AudioTransport {
     var onAudioFormatChanged: ((AudioStreamInfo?) -> Unit)? = null
     private var currentEqPreset: EqualizerPreset = EqualizerPreset.Off
     private var currentNormalize: Boolean = false
+    private var currentLoudnessDb: Float? = null
+    private var baseVolume: Float = 1f
     private var lastLoadedOffline: Boolean = false
     private var expectedPlayWhenReady: Boolean = false
+    private val stallReviver = NetworkStallReviver(
+        context = appContext,
+        player = player,
+        evictMediaConnectionPools = { ChunkedYouTubeDataSource.evictConnectionPool() },
+        isOfflineUri = { lastLoadedOffline },
+        onReviveFailed = { onFailed() }
+    )
 
     private val listener = object : Player.Listener {
         override fun onPlaybackStateChanged(state: Int) {
@@ -74,13 +83,20 @@ internal class Media3Transport(context: Context) : AudioTransport {
             failureHttpStatus = generateSequence<Throwable>(error) { it.cause }
                 .filterIsInstance<HttpDataSource.InvalidResponseCodeException>().firstOrNull()?.responseCode ?: 0
             debugLog { "onPlayerError code=${error.errorCodeName} httpStatus=$failureHttpStatus" }
+            if (stallReviver.onPlaybackError(failureHttpStatus)) return
             onFailed()
         }
     }
 
     @OptIn(UnstableApi::class)
     private fun applyEffectsNow() {
-        effects.apply(player.audioSessionId, currentEqPreset, currentNormalize)
+        effects.apply(player.audioSessionId, currentEqPreset, currentNormalize, currentLoudnessDb)
+        applyEffectiveVolume()
+    }
+
+    private fun applyEffectiveVolume() {
+        val norm = effects.volumeFactorForLoudness(currentNormalize, currentLoudnessDb)
+        player.volume = (baseVolume * norm).coerceIn(0f, 1f)
     }
 
     @OptIn(UnstableApi::class)
@@ -117,6 +133,7 @@ internal class Media3Transport(context: Context) : AudioTransport {
 
     init {
         player.addListener(listener)
+        stallReviver.start()
         ensureServiceBound()
     }
 
@@ -167,8 +184,11 @@ internal class Media3Transport(context: Context) : AudioTransport {
         pendingSeekMs = null
         failureHttpStatus = 0
         lastLoadedOffline = uri.startsWith("file://", ignoreCase = true)
+        currentLoudnessDb = track?.id?.removePrefix(YTM_PREFIX)?.let { TrackLoudnessCache.get(it) }
+        stallReviver.onMediaLoaded()
         ensureServiceBound()
         player.setAudioAttributes(playbackAudioAttributes(track?.isPodcast == true), true)
+        applyEffectiveVolume()
         val item = MediaItem.Builder()
             .setUri(uri)
             .setMediaMetadata(buildMetadata(track))
@@ -192,9 +212,13 @@ internal class Media3Transport(context: Context) : AudioTransport {
         player.seekTo(ms)
     }
     override fun setSpeed(speed: Float) { player.setPlaybackSpeed(speed.coerceIn(0.5f, 3f)) }
-    override fun setVolume(volume: Float) { player.volume = volume.coerceIn(0f, 1f) }
+    override fun setVolume(volume: Float) {
+        baseVolume = volume.coerceIn(0f, 1f)
+        applyEffectiveVolume()
+    }
 
     override fun release() {
+        stallReviver.release()
         player.removeListener(listener)
         PlaybackServiceBridge.onSkipNext = null
         PlaybackServiceBridge.onSkipPrevious = null
@@ -354,13 +378,18 @@ internal class ChunkedYouTubeDataSource(
         chunked = false
     }
 
-    private companion object {
+    internal companion object {
         const val CHUNK_SIZE = 512L * 1024L
 
         // No factory-level User-Agent: it would override the per-request one chosen from the URL's client.
         // Same Dns as the InnerTube client so the connection family matches the `ip=` the URL was issued for.
-        val YOUTUBE_HTTP_FACTORY: HttpDataSource.Factory = OkHttpDataSource.Factory(
+        private val YOUTUBE_HTTP_CLIENT: okhttp3.OkHttpClient =
             okhttp3.OkHttpClient.Builder().dns(Ipv4FirstDns).followSslRedirects(false).debugConnectionListener().build()
-        )
+
+        val YOUTUBE_HTTP_FACTORY: HttpDataSource.Factory = OkHttpDataSource.Factory(YOUTUBE_HTTP_CLIENT)
+
+        fun evictConnectionPool() {
+            runCatching { YOUTUBE_HTTP_CLIENT.connectionPool.evictAll() }
+        }
     }
 }
