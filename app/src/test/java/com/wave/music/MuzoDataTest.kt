@@ -1,5 +1,8 @@
 package com.wave.music
 
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -9,7 +12,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MuzoDataTest {
-    private class FakeTransport(private val handler: (String, Map<String, String>) -> MuzoHttpResponse) : MuzoTransport {
+    private class FakeTransport(private val handler: suspend (String, Map<String, String>) -> MuzoHttpResponse) : MuzoTransport {
         val requests = mutableListOf<Pair<String, Map<String, String>>>()
         override suspend fun get(url: String, headers: Map<String, String>): MuzoHttpResponse {
             requests += url to headers
@@ -17,11 +20,14 @@ class MuzoDataTest {
         }
     }
 
-    private class MemoryCredentialStore(var value: String? = null) : MuzoCredentialStore {
+    private class MemoryCredentialStore(var value: String? = null, var consent: Boolean = false) : MuzoCredentialStore {
         var writes = 0
         override suspend fun read(): String? = value
-        override suspend fun write(key: String): Boolean { writes++; value = key; return true }
-        override suspend fun clear() { value = null }
+        override suspend fun readCreditConsent(key: String): Boolean = value == key && consent
+        override suspend fun write(key: String, creditConsent: Boolean): Boolean {
+            writes++; value = key; consent = creditConsent; return true
+        }
+        override suspend fun clear() { value = null; consent = false }
     }
 
     private val key = "test-api-key-123456"
@@ -101,6 +107,7 @@ class MuzoDataTest {
         assertTrue(ok is MuzoResult.Success)
         assertEquals(key, store.value)
         assertTrue(manager.state.value.connected)
+        assertFalse(manager.state.value.creditConsent)
         assertEquals(100, manager.state.value.usage?.dailyLimit)
         manager.disconnect()
         assertNull(store.value)
@@ -115,21 +122,205 @@ class MuzoDataTest {
         val manager = MuzoDataManager(store, MuzoClient(transport = transport), now = { now })
         manager.initialize()
         assertEquals(0, transport.requests.size)
+        assertFalse(manager.state.value.creditConsent)
+        assertTrue(manager.setCreditConsent(true))
+        assertTrue(manager.state.value.creditConsent)
 
-        val first = manager.resolveStream("ytm:dQw4w9WgXcQ", true, true, null) as MuzoResult.Success
+        val first = manager.resolveStream("ytm:dQw4w9WgXcQ", true, true, null, allowNetwork = true) as MuzoResult.Success
         assertEquals(1, transport.requests.size)
-        val second = manager.resolveStream("ytm:dQw4w9WgXcQ", true, true, first.value.url) as MuzoResult.Success
+        val second = manager.resolveStream("ytm:dQw4w9WgXcQ", true, true, first.value.url, allowNetwork = false) as MuzoResult.Success
         assertEquals(1, transport.requests.size)
         assertTrue(second.value.url != first.value.url)
-        val third = manager.resolveStream("ytm:dQw4w9WgXcQ", true, true, second.value.url) as MuzoResult.Success
+        val third = manager.resolveStream("ytm:dQw4w9WgXcQ", true, true, second.value.url, allowNetwork = false) as MuzoResult.Success
         assertEquals(1, transport.requests.size)
         assertTrue(third.value.url != first.value.url && third.value.url != second.value.url)
-        val exhausted = manager.resolveStream("ytm:dQw4w9WgXcQ", true, true, third.value.url)
+        val exhausted = manager.resolveStream("ytm:dQw4w9WgXcQ", true, true, third.value.url, allowNetwork = false)
         assertEquals(MuzoResult.Failure(MuzoFailureReason.Unavailable), exhausted)
         assertEquals(1, transport.requests.size)
 
         now += 31 * 60_000L
-        manager.resolveStream("ytm:dQw4w9WgXcQ", true, true, null)
+        manager.resolveStream("ytm:dQw4w9WgXcQ", true, true, null, allowNetwork = true)
+        assertEquals(2, transport.requests.size)
+    }
+
+    @Test fun consentIsOffByDefaultAndIsNotImpliedByKeyOrRefresh() = runBlocking {
+        val store = MemoryCredentialStore()
+        val transport = FakeTransport { url, _ ->
+            if (url.contains("/api/v1/stream")) MuzoHttpResponse(200, streamBody) else MuzoHttpResponse(200, usageBody)
+        }
+        val manager = MuzoDataManager(store, MuzoClient(transport = transport))
+        manager.initialize()
+        assertTrue(manager.validateAndSave(key) is MuzoResult.Success)
+        assertFalse(manager.state.value.creditConsent)
+        assertEquals(1, transport.requests.size)
+        val blocked = manager.resolveStream("ytm:dQw4w9WgXcQ", true, true, null, allowNetwork = true)
+        assertEquals(MuzoResult.Failure(MuzoFailureReason.ConsentRequired), blocked)
+        assertEquals(1, transport.requests.size)
+        assertTrue(manager.setCreditConsent(true))
+        assertEquals(1, transport.requests.size) // no request while toggling consent
+        val allowed = manager.resolveStream("ytm:dQw4w9WgXcQ", true, true, null, allowNetwork = true)
+        assertTrue(allowed is MuzoResult.Success)
+        assertEquals(2, transport.requests.size)
+    }
+
+    @Test fun legacyStoredKeyMigratesWithSpendingBlocked() = runBlocking {
+        val store = MemoryCredentialStore(key, consent = false)
+        val transport = FakeTransport { _, _ -> MuzoHttpResponse(200, streamBody) }
+        val manager = MuzoDataManager(store, MuzoClient(transport = transport))
+        manager.initialize()
+        assertTrue(manager.isConfigured())
+        assertTrue(manager.isConnected())
+        assertFalse(manager.isCreditConsentGranted())
+        assertEquals(
+            MuzoResult.Failure(MuzoFailureReason.ConsentRequired),
+            manager.resolveStream("ytm:dQw4w9WgXcQ", true, true, null, allowNetwork = true)
+        )
+        assertEquals(0, transport.requests.size)
+    }
+
+    @Test fun replacingTheKeyRevokesConsentAndPersistsBlockedState() = runBlocking {
+        val store = MemoryCredentialStore(key, consent = true)
+        val transport = FakeTransport { url, _ ->
+            if (url.contains("/api/v1/stream")) MuzoHttpResponse(200, streamBody) else MuzoHttpResponse(200, usageBody)
+        }
+        val manager = MuzoDataManager(store, MuzoClient(transport = transport))
+        manager.initialize()
+        assertTrue(manager.isCreditConsentGranted())
+        val replacement = "replacement-api-key-456789"
+        assertTrue(manager.validateAndSave(replacement) is MuzoResult.Success)
+        assertEquals(replacement, store.value)
+        assertFalse(manager.state.value.creditConsent)
+        assertFalse(store.consent)
+        assertTrue(manager.isConfigured())
+        assertEquals(
+            MuzoResult.Failure(MuzoFailureReason.ConsentRequired),
+            manager.resolveStream("ytm:dQw4w9WgXcQ", true, true, null, allowNetwork = true)
+        )
+        assertEquals(1, transport.requests.size) // only the usage validation request
+    }
+
+    @Test fun revokingConsentBlocksCachedSelectionWithoutAnotherApiCall() = runBlocking {
+        val store = MemoryCredentialStore(key, consent = true)
+        val transport = FakeTransport { _, _ -> MuzoHttpResponse(200, streamBody) }
+        val manager = MuzoDataManager(store, MuzoClient(transport = transport))
+        manager.initialize()
+        assertTrue(manager.resolveStream("ytm:dQw4w9WgXcQ", true, true, null, allowNetwork = true) is MuzoResult.Success)
+        assertEquals(1, transport.requests.size)
+        assertTrue(manager.setCreditConsent(false))
+        assertEquals(
+            MuzoResult.Failure(MuzoFailureReason.ConsentRequired),
+            manager.resolveStream("ytm:dQw4w9WgXcQ", true, true, null, allowNetwork = true)
+        )
+        assertEquals(1, transport.requests.size)
+        assertTrue(manager.setCreditConsent(true))
+        assertTrue(manager.resolveStream("ytm:dQw4w9WgXcQ", true, true, null, allowNetwork = true) is MuzoResult.Success)
+        assertEquals(1, transport.requests.size)
+    }
+
+    @Test fun staleInFlightResponseAfterRevocationIsDiscarded() = runBlocking {
+        val store = MemoryCredentialStore(key, consent = true)
+        val started = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        val transport = FakeTransport { _, _ ->
+            started.complete(Unit)
+            release.await()
+            MuzoHttpResponse(200, streamBody)
+        }
+        val manager = MuzoDataManager(store, MuzoClient(transport = transport))
+        manager.initialize()
+        val job = async(Dispatchers.Default) {
+            manager.resolveStream("ytm:dQw4w9WgXcQ", true, true, null, allowNetwork = true)
+        }
+        started.await()
+        assertTrue(manager.setCreditConsent(false))
+        release.complete(Unit)
+        assertEquals(MuzoResult.Failure(MuzoFailureReason.ConsentRequired), job.await())
+        assertTrue(manager.setCreditConsent(true))
+        val after = manager.resolveStream("ytm:dQw4w9WgXcQ", true, true, null, allowNetwork = true)
+        assertTrue(after is MuzoResult.Success)
+        assertEquals(2, transport.requests.size)
+    }
+
+    @Test fun streamCacheSeparatesQualityPreferenceKeys() = runBlocking {
+        val store = MemoryCredentialStore(key, consent = true)
+        val both = """{"id":"dQw4w9WgXcQ","losslessUrl":"https://cdn-a.example.test/muzo/cdn/flac/lossless/dQw4w9WgXcQ","m4aUrl":"https://cdn-a.example.test/muzo/cdn/m4a/stream/dQw4w9WgXcQ","cdnInstances":["https://cdn-a.example.test"]}"""
+        val transport = FakeTransport { _, _ -> MuzoHttpResponse(200, both) }
+        val manager = MuzoDataManager(store, MuzoClient(transport = transport))
+        manager.initialize()
+        val lossless = manager.resolveStream("ytm:dQw4w9WgXcQ", true, true, null, allowNetwork = true) as MuzoResult.Success
+        assertEquals(AudioFileFormat.FLAC, lossless.value.format)
+        val compressed = manager.resolveStream("ytm:dQw4w9WgXcQ", false, true, null, allowNetwork = true) as MuzoResult.Success
+        assertEquals(AudioFileFormat.AAC, compressed.value.format)
+        assertEquals(2, transport.requests.size)
+        assertTrue(manager.resolveStream("ytm:dQw4w9WgXcQ", true, true, null, allowNetwork = true) is MuzoResult.Success)
+        assertTrue(manager.resolveStream("ytm:dQw4w9WgXcQ", false, true, null, allowNetwork = true) is MuzoResult.Success)
+        assertEquals(2, transport.requests.size)
+    }
+
+    @Test fun recoveryAndPrefetchCannotCreatePaidNetworkCall() = runBlocking {
+        val store = MemoryCredentialStore(key, consent = true)
+        val transport = FakeTransport { _, _ -> MuzoHttpResponse(200, streamBody) }
+        val manager = MuzoDataManager(store, MuzoClient(transport = transport))
+        manager.initialize()
+        assertEquals(
+            MuzoResult.Failure(MuzoFailureReason.Unavailable),
+            manager.resolveStream("ytm:dQw4w9WgXcQ", true, true, null, allowNetwork = false)
+        )
+        assertEquals(0, transport.requests.size)
+        val success = manager.resolveStream("ytm:dQw4w9WgXcQ", true, true, null, allowNetwork = true)
+        assertTrue(success is MuzoResult.Success)
+        assertEquals(1, transport.requests.size)
+        val rotated = manager.resolveStream("ytm:dQw4w9WgXcQ", true, true, (success as MuzoResult.Success).value.url, allowNetwork = false)
+        assertTrue(rotated is MuzoResult.Success)
+        assertEquals(1, transport.requests.size)
+    }
+
+    @Test fun timeoutIsClassifiedAsNetworkAndDoesNotRetryPaidRequest() = runBlocking {
+        val store = MemoryCredentialStore(key, consent = true)
+        val transport = FakeTransport { _, _ -> MuzoHttpResponse(0, "", error = java.io.IOException("timeout")) }
+        val manager = MuzoDataManager(store, MuzoClient(transport = transport))
+        manager.initialize()
+        assertEquals(
+            MuzoResult.Failure(MuzoFailureReason.Network),
+            manager.resolveStream("ytm:dQw4w9WgXcQ", true, true, null, allowNetwork = true)
+        )
+        assertEquals(1, transport.requests.size)
+    }
+
+    @Test fun muzoSourceRequiresConsentAndNeverUsesPaidCallForPrefetchOrRecovery() = runBlocking {
+        val store = MemoryCredentialStore(key, consent = true)
+        val both = """{"id":"dQw4w9WgXcQ","losslessUrl":"https://cdn-a.example.test/muzo/cdn/flac/lossless/dQw4w9WgXcQ","m4aUrl":"https://cdn-a.example.test/muzo/cdn/m4a/stream/dQw4w9WgXcQ","cdnInstances":["https://cdn-a.example.test"]}"""
+        val transport = FakeTransport { _, _ -> MuzoHttpResponse(200, both) }
+        val manager = MuzoDataManager(store, MuzoClient(transport = transport))
+        manager.initialize()
+        val source = MuzoDataAudioSource(manager)
+        val track = Track(
+            id = "ytm:dQw4w9WgXcQ",
+            title = "Test",
+            record = Record("r", "Album", "Artist", "Pop", ArtKey.Night),
+            seconds = 180,
+            artists = listOf("Artist")
+        )
+        fun request(quality: PlaybackQualityPreference, wifi: Boolean, paidNetwork: Boolean) = AudioSourceRequest(
+            track = track,
+            qualityPreference = quality,
+            youtubeQuality = AudioQuality.High,
+            allowNetwork = true,
+            onWifi = wifi,
+            allowFallback = true,
+            losslessOnlyOnWifi = true,
+            allowPaidNetworkCall = paidNetwork
+        )
+        assertNull(source.resolve(request(PlaybackQualityPreference.High, true, paidNetwork = false)))
+        assertEquals(0, transport.requests.size)
+        val mobile = source.resolve(request(PlaybackQualityPreference.High, wifi = false, paidNetwork = true))
+        assertEquals(AudioFileFormat.AAC, mobile?.format)
+        assertEquals(1, transport.requests.size)
+        val wifi = source.resolve(request(PlaybackQualityPreference.High, wifi = true, paidNetwork = true))
+        assertEquals(AudioFileFormat.FLAC, wifi?.format)
+        assertEquals(2, transport.requests.size)
+        manager.setCreditConsent(false)
+        assertNull(source.resolve(request(PlaybackQualityPreference.High, wifi = true, paidNetwork = true)))
         assertEquals(2, transport.requests.size)
     }
 }

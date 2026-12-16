@@ -805,13 +805,17 @@ class MusicModel @JvmOverloads constructor(
             capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
     }.getOrDefault(false)
 
-    private fun audioResolveContext(allowPaidSources: Boolean = true): AudioSourceResolveContext = AudioSourceResolveContext(
+    private fun audioResolveContext(
+        allowPaidSources: Boolean = false,
+        allowPaidNetworkCalls: Boolean = allowPaidSources
+    ): AudioSourceResolveContext = AudioSourceResolveContext(
         settings = audioSourceSettings.settings.value,
         offlineOnly = _offlineOnlyMode.value,
         onWifi = isOnWifi(),
         youtubeQuality = _audioQuality.value,
-        cacheScope = "${currentRemoteScope()}|${if (ytmSession?.signedIn?.value == true) "signed" else "anon"}",
-        allowPaidSources = allowPaidSources
+        cacheScope = "${currentRemoteScope()}|${if (ytmSession?.signedIn?.value == true) "signed" else "anon"}|${muzoData.cacheTag()}",
+        allowPaidSources = allowPaidSources,
+        allowPaidNetworkCalls = allowPaidNetworkCalls
     )
 
     private fun publishResolvedAudioInfo(track: Track, resolved: ResolvedAudioSource) {
@@ -828,8 +832,8 @@ class MusicModel @JvmOverloads constructor(
         )
     }
 
-    private suspend fun resolvePlaybackSource(track: Track, allowPaidSources: Boolean = true): ResolvedAudioSource? {
-        val resolved = audioSourceResolver.resolve(track, audioResolveContext(allowPaidSources))
+    private suspend fun resolvePlaybackSource(track: Track, allowPaidSources: Boolean = false): ResolvedAudioSource? {
+        val resolved = audioSourceResolver.resolve(track, audioResolveContext(allowPaidSources, allowPaidSources))
         if (resolved != null) rememberResolvedAudio(track.id, resolved)
         return resolved
     }
@@ -889,6 +893,12 @@ class MusicModel @JvmOverloads constructor(
     }
 
     internal fun onMuzoConnectionChanged() = audioResolutionChanged()
+
+    internal suspend fun setMuzoCreditConsent(granted: Boolean): Boolean {
+        val changed = muzoData.setCreditConsent(granted)
+        if (changed) onMuzoConnectionChanged()
+        return changed
+    }
 
     private val downloadAudioSource = YouTubeMusicAudioSource(ytm)
     private suspend fun resolveDownloadSource(track: Track): ResolvedAudioSource? =
@@ -965,7 +975,7 @@ class MusicModel @JvmOverloads constructor(
                 engine.prefetchUriFor = { track -> resolvePlaybackUri(track, publishInfo = false, forPrefetch = true) }
                 engine.prefetchIdentity = {
                     "${audioSourceSettings.settings.value.cacheIdentity()}|${localAudioIndex.lastIndexedAtMs.value}|" +
-                        "${muzoData.isConfigured()}|${_audioQuality.value.name}|${remoteSessionScope.value}|${_market.value}|${_offlineOnlyMode.value}"
+                        "${muzoData.cacheTag()}|${_audioQuality.value.name}|${remoteSessionScope.value}|${_market.value}|${_offlineOnlyMode.value}"
                 }
                 engine.canReusePrefetched = { true }
                 engine.onCurrentUriLoaded = { track, uri -> onCurrentAudioUriLoaded(track, uri) }
@@ -978,7 +988,13 @@ class MusicModel @JvmOverloads constructor(
                             RejectedStreamClients.reject(track.id.removePrefix(YTM_PREFIX), client)
                         }
                     }
-                    val recovered = audioSourceResolver.resolve(track, audioResolveContext(), excludeUri = failedUri)
+                    // Recovery/URL rotation may use a cached Muzo URL, but must never create a new
+                    // paid network lookup (seek, timeout, retry or transport URL swap).
+                    val recovered = audioSourceResolver.resolve(
+                        track,
+                        audioResolveContext(allowPaidSources = true, allowPaidNetworkCalls = false),
+                        excludeUri = failedUri
+                    )
                     if (recovered != null) {
                         rememberResolvedAudio(track.id, recovered)
                         publishResolvedAudioInfo(track, recovered)

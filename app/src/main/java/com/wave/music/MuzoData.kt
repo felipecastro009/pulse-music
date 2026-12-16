@@ -29,7 +29,7 @@ import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
-internal enum class MuzoFailureReason { InvalidInput, InvalidKey, PlanRequired, QuotaExhausted, RateLimited, Unavailable, Network, Unknown }
+internal enum class MuzoFailureReason { InvalidInput, InvalidKey, PlanRequired, QuotaExhausted, RateLimited, ConsentRequired, Unavailable, Network, Unknown }
 
 internal data class MuzoUsage(
     val usedToday: Int = 0,
@@ -41,6 +41,8 @@ internal data class MuzoAccountState(
     val configured: Boolean = false,
     val connected: Boolean = false,
     val testing: Boolean = false,
+    /** Explicit permission for the next eligible paid stream lookup; never implied by the key or source switch. */
+    val creditConsent: Boolean = false,
     val usage: MuzoUsage? = null,
     val failure: MuzoFailureReason? = null
 )
@@ -257,7 +259,8 @@ internal object MuzoStreamAuth {
 /** Encrypted Muzo credential store. The file lives in noBackupFilesDir and never contains plaintext keys. */
 internal interface MuzoCredentialStore {
     suspend fun read(): String?
-    suspend fun write(key: String): Boolean
+    suspend fun readCreditConsent(key: String): Boolean
+    suspend fun write(key: String, creditConsent: Boolean = false): Boolean
     suspend fun clear()
 }
 
@@ -276,7 +279,8 @@ internal class AndroidMuzoCredentialStore(dir: File) : MuzoCredentialStore {
             .apply { init(spec) }.generateKey()
     }
 
-    override suspend fun read(): String? = withContext(Dispatchers.IO) {
+    /** Encrypted payload is either the legacy raw key or "v2\n<key>\n<consent 0|1>". */
+    private suspend fun readPayload(): String? = withContext(Dispatchers.IO) {
         if (!file.isFile) return@withContext null
         runCatching {
             val bytes = file.readBytes()
@@ -285,18 +289,34 @@ internal class AndroidMuzoCredentialStore(dir: File) : MuzoCredentialStore {
             cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, bytes, 0, IV))
             val clear = cipher.doFinal(bytes, IV, bytes.size - IV)
             try {
-                String(clear).takeIf(::isValidKey)
+                String(clear)
             } finally {
                 clear.fill(0)
             }
         }.getOrElse { file.delete(); null }
     }
 
-    override suspend fun write(key: String): Boolean = withContext(Dispatchers.IO) {
+    override suspend fun read(): String? {
+        val payload = readPayload() ?: return null
+        return if (payload.startsWith("v2\n")) {
+            payload.split("\n").getOrNull(1)?.takeIf(::isValidKey)
+        } else {
+            payload.takeIf(::isValidKey)
+        }
+    }
+
+    override suspend fun readCreditConsent(key: String): Boolean {
+        val payload = readPayload() ?: return false
+        if (!payload.startsWith("v2\n")) return false
+        val parts = payload.split("\n")
+        return parts.getOrNull(1) == key && parts.getOrNull(2) == "1"
+    }
+
+    override suspend fun write(key: String, creditConsent: Boolean): Boolean = withContext(Dispatchers.IO) {
         runCatching {
             if (!isValidKey(key)) return@runCatching false
             val cipher = Cipher.getInstance(TRANSFORMATION).apply { init(Cipher.ENCRYPT_MODE, key()) }
-            val raw = key.toByteArray()
+            val raw = "v2\n$key\n${if (creditConsent) "1" else "0"}".toByteArray()
             val payload = try {
                 cipher.iv + cipher.doFinal(raw)
             } finally {
@@ -335,24 +355,35 @@ internal class MuzoDataManager(
     private val _state = MutableStateFlow(MuzoAccountState())
     val state = _state.asStateFlow()
     @Volatile private var key: String? = null
+    private val generation = java.util.concurrent.atomic.AtomicLong(0)
     private data class CachedStream(val selection: MuzoStreamSelection, val expiresAtMs: Long, var nextIndex: Int = 0)
     private val streamCache = object : LinkedHashMap<String, CachedStream>(8, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, CachedStream>?): Boolean = size > 16
     }
 
-    /** Reads the encrypted key only; it never performs a network request. */
+    /** Reads the encrypted key/consent only; it never performs a network request. */
     suspend fun initialize() {
         val stored = runCatching { store.read() }.getOrNull()
+        val consent = stored?.let { runCatching { store.readCreditConsent(it) }.getOrDefault(false) } == true
         key = stored
+        generation.incrementAndGet()
         MuzoStreamAuth.setKey(stored)
-        _state.update {
-            it.copy(configured = stored != null, connected = stored != null, testing = false)
-        }
+        synchronized(streamCache) { streamCache.clear() }
+        _state.value = MuzoAccountState(
+            configured = stored != null,
+            connected = stored != null,
+            creditConsent = stored != null && consent
+        )
     }
 
     fun isConfigured(): Boolean = !key.isNullOrBlank()
     fun isConnected(): Boolean = _state.value.connected
+    fun isCreditConsentGranted(): Boolean = _state.value.creditConsent
     fun currentKeyForDisplay(): String? = key
+
+    /** Non-secret identity for resolver caches; includes credential/consent generation. */
+    fun cacheTag(): String = "muzo:${if (isConfigured()) 1 else 0}${if (isConnected()) 1 else 0}" +
+        "${if (isCreditConsentGranted()) 1 else 0}:${generation.get()}"
 
     suspend fun validateAndSave(candidate: String): MuzoResult<MuzoUsage> {
         val clean = candidate.trim()
@@ -363,15 +394,25 @@ internal class MuzoDataManager(
         _state.update { it.copy(testing = true, failure = null) }
         return when (val result = client.fetchUsage(clean)) {
             is MuzoResult.Success -> {
-                val saved = store.write(clean)
+                // Replacing the credential revokes any prior spending permission. Re-saving
+                // the same key keeps an explicit consent only; a new key always starts off.
+                val sameKey = clean == key
+                val keepConsent = sameKey && _state.value.creditConsent
+                val saved = store.write(clean, keepConsent)
                 if (!saved) {
                     _state.update { it.copy(testing = false, failure = MuzoFailureReason.Unknown) }
                     MuzoResult.Failure(MuzoFailureReason.Unknown)
                 } else {
                     key = clean
+                    generation.incrementAndGet()
                     MuzoStreamAuth.setKey(clean)
                     synchronized(streamCache) { streamCache.clear() }
-                    _state.value = MuzoAccountState(configured = true, connected = true, usage = result.value)
+                    _state.value = MuzoAccountState(
+                        configured = true,
+                        connected = true,
+                        creditConsent = keepConsent,
+                        usage = result.value
+                    )
                     result
                 }
             }
@@ -391,6 +432,10 @@ internal class MuzoDataManager(
                 result
             }
             is MuzoResult.Failure -> {
+                if (result.reason == MuzoFailureReason.InvalidKey) {
+                    generation.incrementAndGet()
+                    synchronized(streamCache) { streamCache.clear() }
+                }
                 _state.update {
                     it.copy(testing = false, failure = result.reason, connected = if (result.reason == MuzoFailureReason.InvalidKey) false else it.connected)
                 }
@@ -401,26 +446,51 @@ internal class MuzoDataManager(
 
     suspend fun testConnection(): MuzoResult<MuzoUsage> = refreshUsage()
 
+    suspend fun setCreditConsent(granted: Boolean): Boolean {
+        val apiKey = key ?: return false
+        if (!_state.value.connected) return false
+        if (_state.value.creditConsent == granted) return true
+        val saved = runCatching { store.write(apiKey, granted) }.getOrDefault(false)
+        if (!saved) {
+            _state.update { it.copy(failure = MuzoFailureReason.Unknown) }
+            return false
+        }
+        generation.incrementAndGet()
+        _state.update { it.copy(creditConsent = granted) }
+        return true
+    }
+
     suspend fun disconnect() {
         runCatching { store.clear() }
         key = null
+        generation.incrementAndGet()
         MuzoStreamAuth.clear()
         synchronized(streamCache) { streamCache.clear() }
         _state.value = MuzoAccountState()
     }
 
+    /**
+     * @param allowNetwork false is used by prefetch and transport recovery; it may only rotate
+     * an already-resolved cached URL and can never send a paid API request.
+     */
     suspend fun resolveStream(
         trackId: String,
         preferLossless: Boolean,
         allowFallback: Boolean,
-        excludeUri: String?
+        excludeUri: String?,
+        allowNetwork: Boolean = false
     ): MuzoResult<MuzoStreamSelection> {
         val apiKey = key ?: return MuzoResult.Failure(MuzoFailureReason.InvalidKey)
+        if (!_state.value.connected) return MuzoResult.Failure(MuzoFailureReason.Unavailable)
+        if (!_state.value.creditConsent) return MuzoResult.Failure(MuzoFailureReason.ConsentRequired)
         val videoId = trackId.removePrefix(YTM_PREFIX)
+        val cacheKey = "$videoId|${if (preferLossless) "lossless" else "m4a"}|${if (allowFallback) "fallback" else "strict"}"
+        val startGeneration = generation.get()
         val nowMs = now()
         synchronized(streamCache) {
-            val cached = streamCache[videoId]
+            val cached = streamCache[cacheKey]
             if (cached != null && cached.expiresAtMs > nowMs) {
+                if (generation.get() != startGeneration) return MuzoResult.Failure(MuzoFailureReason.ConsentRequired)
                 if (excludeUri == null) {
                     MuzoStreamAuth.setKey(apiKey)
                     return MuzoResult.Success(cached.selection)
@@ -428,22 +498,28 @@ internal class MuzoDataManager(
                 val remaining = cached.selection.urls.filter { it != excludeUri }
                 if (remaining.isEmpty()) return MuzoResult.Failure(MuzoFailureReason.Unavailable)
                 val rotated = cached.selection.copy(url = remaining.first(), urls = remaining)
-                streamCache[videoId] = cached.copy(selection = rotated)
+                streamCache[cacheKey] = cached.copy(selection = rotated)
                 return MuzoResult.Success(rotated)
             }
         }
+        if (!allowNetwork) return MuzoResult.Failure(MuzoFailureReason.Unavailable)
         MuzoStreamAuth.setKey(apiKey)
         return when (val result = client.resolveStream(videoId, preferLossless, allowFallback)) {
             is MuzoResult.Success -> {
+                if (generation.get() != startGeneration || key != apiKey || !_state.value.connected || !_state.value.creditConsent) {
+                    return MuzoResult.Failure(MuzoFailureReason.ConsentRequired)
+                }
                 MuzoStreamAuth.setKey(apiKey)
                 MuzoStreamAuth.rememberHosts(result.value.allowedHosts)
                 synchronized(streamCache) {
-                    streamCache[videoId] = CachedStream(result.value, nowMs + STREAM_CACHE_MS)
+                    streamCache[cacheKey] = CachedStream(result.value, nowMs + STREAM_CACHE_MS)
                 }
                 result
             }
             is MuzoResult.Failure -> {
                 if (result.reason == MuzoFailureReason.InvalidKey) {
+                    generation.incrementAndGet()
+                    synchronized(streamCache) { streamCache.clear() }
                     _state.update { it.copy(connected = false, failure = result.reason) }
                 }
                 result

@@ -55,7 +55,9 @@ internal data class AudioSourceRequest(
     val onWifi: Boolean,
     val allowFallback: Boolean,
     val losslessOnlyOnWifi: Boolean,
-    val excludeUri: String? = null
+    val excludeUri: String? = null,
+    /** True only for a real track start; prefetch, transport recovery and URL rotation must be false. */
+    val allowPaidNetworkCall: Boolean = false
 )
 
 internal data class ResolvedAudioSource(
@@ -101,7 +103,10 @@ internal data class AudioSourceResolveContext(
     val onWifi: Boolean,
     val youtubeQuality: AudioQuality,
     val cacheScope: String,
-    val allowPaidSources: Boolean = true
+    /** Paid sources may only be considered when the caller is resolving real playback. */
+    val allowPaidSources: Boolean = false,
+    /** Even on real playback, recovery/rotation must not create a new paid network resolution. */
+    val allowPaidNetworkCalls: Boolean = false
 )
 
 internal data class AudioSourceCacheStats(
@@ -302,19 +307,15 @@ internal class AudioSourceResolver(
             // network sources (including paid Muzo and free YouTube Music) is preserved.
             order = order.sortedBy { id -> if (registry.source(id)?.requiresNetwork == true) 1 else 0 }
         }
-        if (settings.quality == PlaybackQualityPreference.Lossless) {
-            order = order.sortedByDescending { registry.source(it)?.capabilities?.supportsLossless == true }
-        }
+        // Manual priority is the contract for High and Lossless. Never silently reorder a
+        // paid source ahead of a free source; only Automatic fast start may move local sources up.
+        val allowLosslessStream = !(settings.losslessOnlyOnWifi && !context.onWifi)
         for (id in order) {
             val source = registry.source(id) ?: continue
             val losslessOnly = settings.quality == PlaybackQualityPreference.Lossless
             if (source.requiresNetwork && context.offlineOnly) continue
-            if (source.requiresNetwork && losslessOnly && settings.losslessOnlyOnWifi && !context.onWifi) {
-                // On mobile data, never request a remote lossless stream. A compressed fallback
-                // remains eligible only when the user allows alternative sources.
-                if (source.capabilities.supportsLossless || !settings.allowFallback) continue
-            }
             if (losslessOnly && !settings.allowFallback && !source.capabilities.supportsLossless) continue
+            if (losslessOnly && !settings.allowFallback && source.requiresNetwork && !allowLosslessStream) continue
             if (source.costsCredits && !context.allowPaidSources) continue
             val nowMs = now()
             if (!health.isAvailable(id, nowMs)) continue
@@ -326,7 +327,8 @@ internal class AudioSourceResolver(
                 onWifi = context.onWifi,
                 allowFallback = settings.allowFallback,
                 losslessOnlyOnWifi = settings.losslessOnlyOnWifi,
-                excludeUri = excludeUri
+                excludeUri = excludeUri,
+                allowPaidNetworkCall = context.allowPaidNetworkCalls
             )
             val result = try {
                 source.resolve(request)
@@ -342,6 +344,10 @@ internal class AudioSourceResolver(
             if (result.uri.isBlank() || result.uri == excludeUri) continue
             if (result.expiresAtMs != null && result.expiresAtMs <= now()) continue
             if (!AudioQualityVerifier.valid(result)) continue
+            if (source.requiresNetwork && !allowLosslessStream) {
+                val tier = AudioQualityVerifier.classify(result)
+                if (tier == AudioQualityClass.Lossless || tier == AudioQualityClass.HiRes) continue
+            }
             if (!AudioQualityVerifier.acceptable(result, settings.quality, settings.allowFallback)) continue
             health.recordSuccess(id)
             return result
@@ -351,7 +357,7 @@ internal class AudioSourceResolver(
 
     private fun cacheKey(track: Track, context: AudioSourceResolveContext): String =
         "${context.cacheScope}|${track.id}|${track.seconds}|${context.settings.cacheIdentity()}|" +
-            "${context.offlineOnly}|${context.onWifi}|${context.allowPaidSources}"
+            "${context.offlineOnly}|${context.onWifi}|${context.allowPaidSources}|${context.allowPaidNetworkCalls}"
 
     private companion object {
         const val LOCAL_TTL_MS = 30L * 60L * 1_000L

@@ -169,10 +169,19 @@ internal class MuzoDataAudioSource(private val manager: MuzoDataManager) : Audio
     )
 
     override suspend fun resolve(request: AudioSourceRequest): ResolvedAudioSource? {
-        if (!manager.isConfigured() || !manager.isConnected() || !request.allowNetwork) return null
+        if (!manager.isConfigured() || !manager.isConnected() || !manager.isCreditConsentGranted() || !request.allowNetwork) return null
         if (!request.track.id.startsWith(YTM_PREFIX)) return null
-        val preferLossless = request.qualityPreference != PlaybackQualityPreference.Automatic
-        return when (val result = manager.resolveStream(request.track.id, preferLossless, request.allowFallback, request.excludeUri)) {
+        // Lossless-capable Muzo is a mixed source. Outside Wi-Fi, when lossless is restricted,
+        // ask for its compressed representation instead of requesting FLAC and discarding it.
+        val allowLosslessStream = !(request.losslessOnlyOnWifi && !request.onWifi)
+        val preferLossless = request.qualityPreference != PlaybackQualityPreference.Automatic && allowLosslessStream
+        return when (val result = manager.resolveStream(
+            trackId = request.track.id,
+            preferLossless = preferLossless,
+            allowFallback = request.allowFallback,
+            excludeUri = request.excludeUri,
+            allowNetwork = request.allowNetwork && request.allowPaidNetworkCall
+        )) {
             is MuzoResult.Success -> {
                 val selected = result.value
                 ResolvedAudioSource(
@@ -188,7 +197,12 @@ internal class MuzoDataAudioSource(private val manager: MuzoDataManager) : Audio
                     matchKind = "CATALOG"
                 )
             }
-            is MuzoResult.Failure -> throw MuzoApiException(result.reason, result.retryAfterMs)
+            is MuzoResult.Failure -> {
+                // Prefetch and transport recovery must not turn a cache miss into a paid call
+                // or a health penalty. They simply have no Muzo candidate.
+                if (!request.allowPaidNetworkCall) return null
+                throw MuzoApiException(result.reason, result.retryAfterMs)
+            }
         }
     }
 }
