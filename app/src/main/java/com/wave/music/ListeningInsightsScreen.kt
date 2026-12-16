@@ -3,7 +3,9 @@ package com.wave.music
 import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -35,6 +37,7 @@ internal fun ListeningInsightsScreen(
     back: () -> Unit
 ) {
     val insights by model.listeningInsights.collectAsStateWithLifecycle()
+    val period by model.insightPeriod.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val surface = Neutral.surface
     val cardBg = Neutral.container
@@ -73,6 +76,33 @@ internal fun ListeningInsightsScreen(
                     color = ink,
                     style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold)
                 )
+            }
+        }
+
+        item {
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                listOf(
+                    InsightPeriod.Week to R.string.insights_period_week,
+                    InsightPeriod.Month to R.string.insights_period_month,
+                    InsightPeriod.HalfYear to R.string.insights_period_half_year,
+                    InsightPeriod.Year to R.string.insights_period_year,
+                    InsightPeriod.All to R.string.insights_period_all
+                ).forEach { (candidate, label) ->
+                    FilterChip(
+                        selected = period == candidate,
+                        onClick = { model.setInsightPeriod(candidate) },
+                        label = { Text(stringResource(label)) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            containerColor = Neutral.container,
+                            labelColor = Neutral.ink,
+                            selectedContainerColor = Neutral.accent,
+                            selectedLabelColor = Neutral.onAccent
+                        )
+                    )
+                }
             }
         }
 

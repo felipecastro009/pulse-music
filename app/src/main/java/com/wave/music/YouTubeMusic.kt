@@ -1025,14 +1025,14 @@ internal object NativeInnerTubeBackend : YouTubeMusicBackend {
 
     override suspend fun accountHistory(cookie: String?): List<YtmSong> = runCatching {
         if (cookie == null || !hasYtmSession(cookie)) return@runCatching emptyList()
-        innerTube.browse("FEmusic_history", cookie = cookie)
+        kotlinx.serialization.json.JsonArray(innerTube.accountPages("FEmusic_history", cookie))
             .findAll("musicResponsiveListItemRenderer")
             .mapNotNull { InnerTubeParser.parseSong(it) }
     }.getOrDefault(emptyList())
 
     override suspend fun accountPlaylists(cookie: String?): List<Record> {
         if (cookie == null || !hasYtmSession(cookie)) return emptyList()
-        return innerTube.browse("FEmusic_liked_playlists", cookie = cookie)
+        return kotlinx.serialization.json.JsonArray(innerTube.accountPages("FEmusic_liked_playlists", cookie))
             .findAll("musicTwoRowItemRenderer")
             .mapNotNull { InnerTubeParser.parseTwoRow(it) }
             .filter { it.first == "playlist" && it.second.id != "LM" && it.second.id != "SE" }
@@ -1041,7 +1041,7 @@ internal object NativeInnerTubeBackend : YouTubeMusicBackend {
 
     override suspend fun accountAlbums(cookie: String?): List<Record> {
         if (cookie == null || !hasYtmSession(cookie)) return emptyList()
-        return innerTube.browse("FEmusic_liked_albums", cookie = cookie)
+        return kotlinx.serialization.json.JsonArray(innerTube.accountPages("FEmusic_liked_albums", cookie))
             .findAll("musicTwoRowItemRenderer")
             .mapNotNull { InnerTubeParser.parseTwoRow(it) }
             .filter { it.first == "album" }
@@ -1056,8 +1056,8 @@ internal object NativeInnerTubeBackend : YouTubeMusicBackend {
                 .filter { it.first == "artist" }.map { it.second }
             return (rows + cards).distinctBy(Record::id)
         }
-        return parseArtists(innerTube.browse("FEmusic_library_corpus_artists", cookie = cookie))
-            .ifEmpty { parseArtists(innerTube.browse("FEmusic_library_subscriptions", cookie = cookie)) }
+        return innerTube.accountPages("FEmusic_library_corpus_artists", cookie).flatMap(::parseArtists)
+            .ifEmpty { innerTube.accountPages("FEmusic_library_subscriptions", cookie).flatMap(::parseArtists) }
     }
 
     override suspend fun accountLikedSongs(cookie: String?): List<YtmSong> {
@@ -1295,7 +1295,7 @@ private val HTTP = okhttp3.OkHttpClient.Builder()
     .build()
 
 // Dedicated client for authenticated YouTube/InnerTube calls: blocks redirects so Cookie headers never leak cross-host.
-private val AUTH_HTTP = HTTP.newBuilder()
+internal val AUTH_HTTP = HTTP.newBuilder()
     .followRedirects(false)
     .followSslRedirects(false)
     .debugConnectionListener()

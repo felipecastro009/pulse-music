@@ -162,6 +162,7 @@ internal fun LocalPlaylistScreen(
                 PlaybackArtwork(artwork?.artwork, mod, radius.dp, colors, artwork?.record?.artworkUrl, sharedKey = "local-playlist-$id")
             }
         }) {
+            item("playlist-sync") { LocalPlaylistSyncBar(model, id, title, back) }
             if (entries.isNotEmpty()) item { CollectionActions(model, entries, colors, playback, source = source) }
             else item { ContentNotice(stringResource(R.string.playlist_empty_title), stringResource(R.string.playlist_empty_hint), colors = colors) }
             itemsIndexed(entries, key = { _, entry -> entry.id }) { index, entry ->
@@ -521,7 +522,7 @@ internal fun RemotePlaylistScreen(
                     colors = colors,
                     playback = playback,
                     isSaved = saveKey in saved,
-                    onSave = { model.save(saveKey) },
+                    onSave = { model.save(saveKey, remoteId = id.takeIf { it.startsWith("MPRE") || it.startsWith("OLAK5uy_") }) },
                     source = source,
                     loadAll = if (cursor != null) loadAllEntries else null
                 )

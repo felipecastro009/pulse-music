@@ -29,6 +29,10 @@ internal data class TrackAffinity(
     val lastPlayedAtMs: Long
 )
 
+internal enum class InsightPeriod(val days: Long?) {
+    Week(7), Month(30), HalfYear(182), Year(365), All(null)
+}
+
 internal data class ListeningInsightsSnapshot(
     val totalListeningMs: Long,
     val totalPlays: Int,

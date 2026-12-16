@@ -128,7 +128,7 @@ internal fun RemoteArtistScreen(
             item("actions") {
                 val toggleFollow = {
                     haptics.performHapticFeedback(if (following) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn)
-                    model.save(followKey)
+                    model.save(followKey, remoteId = id)
                 }
                 val radio: (@Composable () -> Unit)? = if (hasSongs) {
                     {
@@ -441,7 +441,11 @@ internal fun TrackDetails(
                     colors = colors,
                     playback = playback,
                     isSaved = saveKey in saved,
-                    onSave = { model.save(saveKey) }
+                    onSave = {
+                        model.save(saveKey, remoteId = track.record.id.takeIf {
+                            it.startsWith("MPRE") || it.startsWith("OLAK5uy_")
+                        })
+                    }
                 )
             }
         }

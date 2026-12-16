@@ -3565,7 +3565,7 @@ internal fun Detail(
                 item {
                     Box(Modifier.padding(vertical = 8.dp)) {
                         val save = {
-                            model.save(saveId)
+                            model.save(saveId, remoteId = record.id)
                             haptics.performHapticFeedback(
                                 if (saveId in saved) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn
                             )

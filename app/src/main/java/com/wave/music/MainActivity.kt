@@ -279,6 +279,7 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
     val nav = rememberNavController()
     val playback by model.playback.collectAsStateWithLifecycle()
     val saved by model.saved.collectAsStateWithLifecycle()
+    SyncPreviewHost(model)
     val entry by nav.currentBackStackEntryAsState()
     val selected = entry?.destination?.hierarchy?.firstNotNullOfOrNull { destination ->
         destination.route?.takeIf { it.startsWith("catalog/") && it.count { c -> c == '/' } == 1 }
@@ -1185,7 +1186,8 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                                         if (k == null) false to "No key saved" else GeminiClient.testKeyDetailed(k)
                                     },
                                     accountProfile = model.accountProfile.collectAsStateWithLifecycle().value,
-                                    openOnboarding = { open("onboarding") }
+                                    openOnboarding = { open("onboarding") },
+                                    syncPanel = { index -> SyncSettingsCard(model, index) }
                                 )
                             }
                             composable("onboarding") {

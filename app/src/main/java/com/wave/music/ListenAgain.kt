@@ -19,7 +19,7 @@ internal fun buildListenAgain(
     fun add(source: List<Track>) {
         for (track in source) {
             if (result.size >= limit) return
-            if (track.isPodcast || track.id.isBlank() || track.title.isBlank()) continue
+            if (!track.available || track.isPodcast || track.id.isBlank() || track.title.isBlank()) continue
             if (identity.add(track)) result += track
         }
     }

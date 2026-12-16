@@ -10,7 +10,11 @@ import okhttp3.Response
 import java.io.IOException
 import kotlin.coroutines.resumeWithException
 
-internal data class HttpTextResult(val code: Int, val text: String)
+internal data class HttpTextResult(
+    val code: Int,
+    val text: String,
+    val retryAfterMs: Long? = null
+)
 
 /**
  * Executes a read-only request with a real cancellation link: cancelling the coroutine cancels the
@@ -30,7 +34,8 @@ internal suspend fun OkHttpClient.executeTextCancellable(request: Request): Http
                 try {
                     response.use { resp ->
                         val text = resp.body.string()
-                        if (continuation.isActive) continuation.resume(HttpTextResult(resp.code, text), null)
+                        val retryAfter = SponsorBlockClient.retryAfterMs(resp.header("Retry-After"), System.currentTimeMillis())
+                        if (continuation.isActive) continuation.resume(HttpTextResult(resp.code, text, retryAfter), null)
                     }
                 } catch (e: Exception) {
                     if (continuation.isActive) continuation.resumeWithException(e)

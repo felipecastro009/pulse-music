@@ -41,7 +41,8 @@ internal data class LocalPlaylist(@PrimaryKey(autoGenerate = true) val id: Long 
 internal data class LocalPlaylistEntry(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val playlistId: Long,
-    val snapshot: String
+    val snapshot: String,
+    val position: Int = 0
 )
 
 @Entity(
@@ -102,14 +103,41 @@ internal abstract class LibraryDao {
     @Query("SELECT * FROM playlists ORDER BY id DESC")
     abstract fun playlists(): Flow<List<LocalPlaylist>>
 
-    @Query("SELECT * FROM playlist_entries WHERE playlistId = :playlistId ORDER BY id")
+    @Query("SELECT * FROM playlist_entries WHERE playlistId = :playlistId ORDER BY position, id")
     abstract fun entries(playlistId: Long): Flow<List<LocalPlaylistEntry>>
+
+    @Query("SELECT COALESCE(MAX(position), -1) + 1 FROM playlist_entries WHERE playlistId = :playlistId")
+    abstract suspend fun nextEntryPosition(playlistId: Long): Int
+
+    @Query("UPDATE playlists SET name = :name WHERE id = :id")
+    abstract suspend fun renamePlaylist(id: Long, name: String)
+
+    @Query("DELETE FROM playlists WHERE id = :id")
+    abstract suspend fun deletePlaylist(id: Long)
+
+    @Transaction
+    open suspend fun restoreBackup(data: BackupData) = WaveBackup.restore(this, data)
+
+    @Transaction
+    open suspend fun replaceIfUnchanged(id: Long, expected: List<LocalPlaylistEntry>, tracks: List<String>) {
+        check(readEntries(id) == expected)
+        clearEntries(id)
+        tracks.forEach { addEntry(LocalPlaylistEntry(playlistId = id, snapshot = it)) }
+    }
+
+    @Query("SELECT * FROM playlist_entries WHERE playlistId = :id ORDER BY position, id")
+    abstract suspend fun readEntries(id: Long): List<LocalPlaylistEntry>
 
     @Insert
     abstract suspend fun insertPlaylist(playlist: LocalPlaylist): Long
 
     @Insert
-    abstract suspend fun addEntry(entry: LocalPlaylistEntry)
+    abstract suspend fun insertEntry(entry: LocalPlaylistEntry): Long
+
+    /** New rows always append; existing positions stay stable for remote playlist identity. */
+    open suspend fun addEntry(entry: LocalPlaylistEntry) {
+        insertEntry(entry.copy(position = nextEntryPosition(entry.playlistId)))
+    }
 
     /** Undo keeps the occurrence id so ORDER BY id restores its original slot; a taken id is ignored. */
     @Insert(onConflict = OnConflictStrategy.IGNORE)
@@ -121,11 +149,13 @@ internal abstract class LibraryDao {
     @Query("DELETE FROM playlist_entries WHERE playlistId = :playlistId")
     abstract suspend fun clearEntries(playlistId: Long)
 
-    /** Persists a new order: the entries are re-inserted so the `ORDER BY id` of [entries] follows [ordered]. */
+    /** Persists a new order without replacing the occurrence ids used by remote playlist mappings. */
+    @Query("UPDATE playlist_entries SET position = :position WHERE id = :entryId AND playlistId = :playlistId")
+    abstract suspend fun setEntryPosition(entryId: Long, playlistId: Long, position: Int)
+
     @Transaction
     open suspend fun reorderEntries(playlistId: Long, ordered: List<LocalPlaylistEntry>) {
-        clearEntries(playlistId)
-        ordered.forEach { addEntry(it.copy(id = 0, playlistId = playlistId)) }
+        ordered.forEachIndexed { index, entry -> setEntryPosition(entry.id, playlistId, index) }
     }
 
     @Transaction
@@ -177,12 +207,18 @@ internal abstract class LibraryDao {
         LocalPlaylist::class,
         LocalPlaylistEntry::class,
         PlayEventRow::class,
-        TrackFeedbackRow::class
+        TrackFeedbackRow::class,
+        SyncOutboxRow::class,
+        PlaylistSyncRow::class,
+        PlaylistEntrySyncRow::class,
+        SpotifySyncRow::class,
+        SyncMetaRow::class
     ],
-    version = 3, exportSchema = false
+    version = 4, exportSchema = false
 )
 internal abstract class LocalLibrary : RoomDatabase() {
     abstract fun dao(): LibraryDao
+    abstract fun syncDao(): SyncDao
 
     companion object {
         private var instance: LocalLibrary? = null
@@ -231,9 +267,94 @@ internal abstract class LocalLibrary : RoomDatabase() {
             }
         }
 
+        internal val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `playlist_entries` ADD COLUMN `position` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `sync_outbox` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `accountScope` TEXT NOT NULL,
+                        `kind` TEXT NOT NULL,
+                        `targetId` TEXT NOT NULL,
+                        `localPlaylistId` INTEGER NOT NULL,
+                        `remotePlaylistId` TEXT,
+                        `value` TEXT,
+                        `createdAtMs` INTEGER NOT NULL,
+                        `attempt` INTEGER NOT NULL,
+                        `nextAttemptAtMs` INTEGER NOT NULL,
+                        `state` TEXT NOT NULL,
+                        `lastError` TEXT
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_sync_outbox_accountScope_state_nextAttemptAtMs` ON `sync_outbox` (`accountScope`, `state`, `nextAttemptAtMs`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_sync_outbox_localPlaylistId` ON `sync_outbox` (`localPlaylistId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_sync_outbox_accountScope_kind_targetId` ON `sync_outbox` (`accountScope`, `kind`, `targetId`)")
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `playlist_sync` (
+                        `localPlaylistId` INTEGER NOT NULL,
+                        `remotePlaylistId` TEXT,
+                        `accountScope` TEXT NOT NULL,
+                        `ownership` TEXT NOT NULL,
+                        `baseName` TEXT,
+                        `baseLocal` TEXT NOT NULL,
+                        `baseRemote` TEXT NOT NULL,
+                        `lastSyncedAtMs` INTEGER NOT NULL,
+                        `syncEnabled` INTEGER NOT NULL,
+                        `lastError` TEXT,
+                        PRIMARY KEY(`localPlaylistId`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_playlist_sync_accountScope` ON `playlist_sync` (`accountScope`)")
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `playlist_entry_sync` (
+                        `entryId` INTEGER NOT NULL,
+                        `playlistId` INTEGER NOT NULL,
+                        `remoteSetVideoId` TEXT,
+                        `videoId` TEXT,
+                        `position` INTEGER NOT NULL,
+                        `syncState` TEXT NOT NULL,
+                        PRIMARY KEY(`entryId`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_playlist_entry_sync_playlistId` ON `playlist_entry_sync` (`playlistId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_playlist_entry_sync_remoteSetVideoId` ON `playlist_entry_sync` (`remoteSetVideoId`)")
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `spotify_sync` (
+                        `localPlaylistId` INTEGER NOT NULL,
+                        `spotifyId` TEXT NOT NULL,
+                        `accountScope` TEXT NOT NULL,
+                        `baseEntries` TEXT NOT NULL,
+                        `lastSyncedAtMs` INTEGER NOT NULL,
+                        `syncEnabled` INTEGER NOT NULL,
+                        `autoUpdate` INTEGER NOT NULL,
+                        PRIMARY KEY(`localPlaylistId`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_spotify_sync_spotifyId` ON `spotify_sync` (`spotifyId`)")
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `sync_meta` (
+                        `accountScope` TEXT NOT NULL,
+                        `lastSuccessAtMs` INTEGER NOT NULL,
+                        `lastError` TEXT,
+                        PRIMARY KEY(`accountScope`)
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
         @Synchronized fun get(context: Context, legacyFavorites: Set<String>): LocalLibrary =
             instance ?: Room.databaseBuilder(context.applicationContext, LocalLibrary::class.java, "wave-library.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                 .addCallback(object : Callback() {
                     override fun onCreate(db: SupportSQLiteDatabase) {
                         for (id in legacyFavorites) db.execSQL("INSERT INTO favorites (id) VALUES (?)", arrayOf(id))

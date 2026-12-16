@@ -567,6 +567,21 @@ class MusicModel @JvmOverloads constructor(
         viewModelScope.launch { likedManager.ensureRemoteComplete() }
     }
 
+    internal fun markSyncPreviewSeen() {
+        val scope = ytmSession?.cacheScope ?: return
+        homePreferences.edit().putBoolean("sync_preview_seen_$scope", true).apply()
+        _syncPreviewSeen.value = true
+    }
+
+    /** Retries failed/pending outbox work and refreshes the account library on demand. */
+    internal fun syncNow() {
+        viewModelScope.launch {
+            syncController.retryFailed()
+            syncController.wake()
+            ensureAccountLibraryLoaded(forceRefresh = true)
+        }
+    }
+
     fun ensureAccountLibraryLoaded(forceRefresh: Boolean = false) {
         if (!realPlayback || ytmSession?.signedIn?.value != true) {
             accountLibraryJob?.cancel()
@@ -1095,9 +1110,36 @@ class MusicModel @JvmOverloads constructor(
     private val legacyFavorites = preferences
         .getStringSet("saved", if (BuildConfig.YTM_PILOT) emptySet() else setOf("horizonte", "mostarda", "artist-acustico", "neon-0"))
         .orEmpty().map { typedLibraryKey(it, catalog.records) }.toSet()
-    private val library = LocalLibrary.get(application, legacyFavorites).dao()
+    private val _syncHistoryEnabled = MutableStateFlow(homePreferences.getBoolean("sync_history_enabled", false))
+    val syncHistoryEnabled = _syncHistoryEnabled.asStateFlow()
+
+    fun setSyncHistoryEnabled(enabled: Boolean) {
+        if (enabled == _syncHistoryEnabled.value) return
+        homePreferences.edit().putBoolean("sync_history_enabled", enabled).apply()
+        _syncHistoryEnabled.value = enabled
+        if (!enabled) viewModelScope.launch { syncController.cancelPendingHistory() }
+    }
+
+    private val libraryDb = LocalLibrary.get(application, legacyFavorites)
+    private val library = libraryDb.dao()
+    private val syncDao = libraryDb.syncDao()
+    private val syncController = SyncController(
+        scope = viewModelScope,
+        dao = syncDao,
+        accountScope = ytmSession?.cacheScopeFlow ?: MutableStateFlow("anonymous"),
+        signedIn = ytmSession?.signedIn ?: MutableStateFlow(false),
+        cookie = { ytmSession?.cookie() },
+        historyEnabled = { _syncHistoryEnabled.value },
+        onRemoteLibraryChanged = { viewModelScope.launch { ensureAccountLibraryLoaded(forceRefresh = true) } }
+    )
+    internal val syncStatus = syncController.status
+    internal val syncPendingCount = syncController.pendingCount
+    internal val syncConflicts = syncController.conflicts
+    internal val syncLinks = syncController.links
+    private val _syncPreviewSeen = MutableStateFlow(false)
+    internal val syncPreviewSeen = _syncPreviewSeen.asStateFlow()
     private val favorites = library.favorites()
-    private val localFavoriteIds = library.favoriteIds().map { ids -> ids.toSet() }
+    internal val localFavoriteIds = library.favoriteIds().map { ids -> ids.toSet() }
         .stateIn(viewModelScope, SharingStarted.Eagerly, legacyFavorites)
     private val likedManager = TrackLikesManager(
         scope = viewModelScope,
@@ -1106,7 +1148,7 @@ class MusicModel @JvmOverloads constructor(
             if (liked) library.putFavorite(LibraryFavorite(key, track?.librarySnapshot()))
             else library.removeFavorite(key)
         },
-        rateRemote = { track, liked -> ytm?.rateSong(track.id, liked) == true },
+        rateRemote = { track, liked -> syncController.enqueueLike(track, liked) },
         fetchRemotePage = { cursor -> ytm?.accountLikedSongsPage(cursor) ?: CatalogResult.Empty },
         accountActive = { realPlayback && ytmSession?.signedIn?.value == true },
         accountGeneration = { remoteGeneration },
@@ -1131,6 +1173,17 @@ class MusicModel @JvmOverloads constructor(
     }.stateIn(viewModelScope, SharingStarted.Eagerly, legacyFavorites)
 
     init {
+        syncController.start()
+        viewModelScope.launch {
+            ytmSession?.cacheScopeFlow?.collect { scope ->
+                _syncPreviewSeen.value = homePreferences.getBoolean("sync_preview_seen_$scope", false)
+            }
+        }
+        viewModelScope.launch {
+            ytmSession?.signedIn?.collect { signed ->
+                if (signed) ensureAccountLibraryLoaded()
+            }
+        }
         // Declared after `saved` so the flow is not null while the class initialises.
         if (transport != null) {
             viewModelScope.launch {
@@ -1152,6 +1205,8 @@ class MusicModel @JvmOverloads constructor(
     private val _privateSession = MutableStateFlow(false)
     val privateSession = _privateSession.asStateFlow()
     private val listeningSession = ListeningSessionTracker()
+    private var listeningAccountScope: String? = null
+    private var listeningHistoryEnabledAtStart = false
 
     fun setPrivateSession(enabled: Boolean) {
         _privateSession.value = enabled
@@ -1369,6 +1424,10 @@ class MusicModel @JvmOverloads constructor(
                         library.prunePlayEvents()
                     }
                 }
+                if (listeningHistoryEnabledAtStart && ytmSession?.signedIn?.value == true &&
+                    listeningAccountScope == ytmSession?.cacheScope) {
+                    syncController.enqueueHistory(outcome)
+                }
             }
 
             playback.combine(progress) { state, fraction -> state to fraction }.collect { (state, fraction) ->
@@ -1383,6 +1442,8 @@ class MusicModel @JvmOverloads constructor(
                 if (key != listeningSession.entryId) {
                     flushActiveSession(now)
                     listeningSession.begin(key, state.track, now, _privateSession.value)
+                    listeningAccountScope = ytmSession?.cacheScope
+                    listeningHistoryEnabledAtStart = _syncHistoryEnabled.value
                 }
                 listeningSession.onProgress(fraction, state.playing, now)
                 if (listeningSession.reachedThreshold()) flushActiveSession(now)
@@ -1412,7 +1473,7 @@ class MusicModel @JvmOverloads constructor(
     val offlineTracks = offlineDownloads.tracks
     val offlineBytes = offlineDownloads.totalBytes
     val recent = _recent.asStateFlow()
-    fun save(id: String, track: Track? = null) {
+    fun save(id: String, track: Track? = null, remoteId: String? = null) {
         if (simulatedFixture) return
         if (id.startsWith("track:")) {
             val resolved = track
@@ -1432,11 +1493,15 @@ class MusicModel @JvmOverloads constructor(
             library.toggleFavorite(LibraryFavorite(id, track?.librarySnapshot()))
             if (realPlayback && ytmSession?.signedIn?.value == true) {
                 when {
-                    id.startsWith("track:$YTM_PREFIX") -> {
-                        ytm?.rateSong(id.removePrefix("track:"), willSave)
+                    id.startsWith("album:") -> {
+                        val remote = remoteId ?: id.removePrefix("album:").takeIf {
+                            it.startsWith("MPRE") || it.startsWith("OLAK5uy_")
+                        }
+                        if (remote != null) syncController.enqueueAlbum(remote, willSave)
                     }
-                    id.startsWith("artist:UC") -> {
-                        ytm?.setSubscription(id.removePrefix("artist:"), willSave)
+                    id.startsWith("artist:") -> {
+                        val remote = remoteId ?: id.removePrefix("artist:").takeIf { it.startsWith("UC") }
+                        if (remote != null) syncController.enqueueArtist(remote, willSave)
                     }
                 }
             }
@@ -1444,8 +1509,37 @@ class MusicModel @JvmOverloads constructor(
     }
 
     internal fun playlistEntries(id: Long) = library.entries(id)
+    internal fun playlistLink(id: Long) = syncDao.observeLink(id)
+    internal fun unlinkLocalPlaylist(id: Long) {
+        viewModelScope.launch { syncController.unlinkPlaylist(id) }
+    }
+
+    internal suspend fun exportBackup(uri: android.net.Uri): Boolean =
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching {
+                val bytes = WaveBackup.export(library)
+                val out = getApplication<android.app.Application>().contentResolver.openOutputStream(uri) ?: error("output unavailable")
+                out.use { it.write(bytes) }
+            }.isSuccess
+        }
+
+    internal suspend fun previewBackup(uri: android.net.Uri): Result<BackupData> =
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching {
+                val input = getApplication<android.app.Application>().contentResolver.openInputStream(uri) ?: error("input unavailable")
+                input.use { WaveBackup.preview(WaveBackup.readLimited(it)) }
+            }
+        }
+
+    internal suspend fun restoreBackup(data: BackupData): Boolean =
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching { library.restoreBackup(data) }.isSuccess
+        }
     fun addToPlaylist(id: Long, track: Track) {
-        viewModelScope.launch { library.addEntry(LocalPlaylistEntry(playlistId = id, snapshot = track.librarySnapshot())) }
+        viewModelScope.launch {
+            library.addEntry(LocalPlaylistEntry(playlistId = id, snapshot = track.librarySnapshot()))
+            syncController.localPlaylistChanged(id)
+        }
     }
 
     fun createPlaylist(name: String, track: Track) {
@@ -1467,10 +1561,19 @@ class MusicModel @JvmOverloads constructor(
         }
     }
 
+    private val _insightPeriod = MutableStateFlow(InsightPeriod.All)
+    internal val insightPeriod = _insightPeriod.asStateFlow()
+
+    internal fun setInsightPeriod(period: InsightPeriod) {
+        _insightPeriod.value = period
+    }
+
     internal val listeningInsights: kotlinx.coroutines.flow.StateFlow<ListeningInsightsSnapshot> =
-        combine(library.observePlayEvents(), dislikedTrackIds) { events, disliked ->
+        combine(_insightPeriod, library.observePlayEvents(10_000), dislikedTrackIds) { period, events, disliked ->
+            val cutoff = period.days?.let { System.currentTimeMillis() - it * 86_400_000L }
+            val filtered = if (cutoff == null) events else events.filter { it.startedAtMs >= cutoff }
             val hourBucket = hourBucketAt(System.currentTimeMillis()).coerceIn(0, 7)
-            UserTasteProfile.compute(events, dislikedTrackIds = disliked, currentHourBucket = hourBucket)
+            UserTasteProfile.compute(filtered, dislikedTrackIds = disliked, currentHourBucket = hourBucket)
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UserTasteProfile.compute(emptyList()))
 
     internal fun startSmartRadio(seeds: List<Track>, mode: RadioGenerator.RadioMode, sourceLabel: String) {
@@ -1532,20 +1635,44 @@ class MusicModel @JvmOverloads constructor(
     internal suspend fun importSpotifyPlaylist(
         url: String,
         saveToYouTubeMusic: Boolean = false,
+        keepSpotifySynced: Boolean = true,
         onProgress: (done: Int, total: Int, playlistName: String) -> Unit = { _, _, _ -> }
     ): SpotifyImportResult {
         val (payload, err) = SpotifyPlaylistImporter.fetchPlaylist(url)
         if (err != null || payload == null) return SpotifyImportResult(error = err ?: SpotifyImportError.FetchFailed)
         val total = payload.tracks.size
         onProgress(0, total, payload.name)
+        val matched = matchSpotifyTracks(payload, onProgress)
+        if (matched.isEmpty()) {
+            return SpotifyImportResult(playlistName = payload.name, matchedCount = 0, totalCount = total, error = SpotifyImportError.NoMatches)
+        }
+        val snapshots = matched.map { it.librarySnapshot() }
+        val localId = library.createPlaylistWithTracks(payload.name, snapshots)
+        syncDao.putSpotify(SpotifySyncRow(
+            localPlaylistId = localId,
+            spotifyId = payload.id,
+            accountScope = ytmSession?.cacheScope ?: "anonymous",
+            baseEntries = matched.joinToString("\n") { it.id },
+            lastSyncedAtMs = System.currentTimeMillis(),
+            syncEnabled = keepSpotifySynced
+        ))
+        if (saveToYouTubeMusic && realPlayback && ytmSession?.signedIn?.value == true) {
+            val remoteId = ytm?.createRemotePlaylist(payload.name, matched.map(Track::id))
+            if (remoteId != null) ensureAccountLibraryLoaded(forceRefresh = true)
+        }
+        return SpotifyImportResult(playlistName = payload.name, matchedCount = matched.size, totalCount = total)
+    }
+
+    private suspend fun matchSpotifyTracks(
+        payload: SpotifyPlaylistPayload,
+        onProgress: (done: Int, total: Int, playlistName: String) -> Unit
+    ): List<Track> {
+        val total = payload.tracks.size
         val matched = mutableListOf<Track>()
         val source = ytm
         payload.tracks.forEachIndexed { index, ref ->
             val found = if (source != null) {
-                val matchQuery = TrackMatchingEngine.MatchQuery(
-                    title = ref.title,
-                    artist = ref.artist
-                )
+                val matchQuery = TrackMatchingEngine.MatchQuery(title = ref.title, artist = ref.artist)
                 TrackMatchingEngine.resolveCached(matchQuery) { searchStr ->
                     (source.searchTracks(searchStr, limit = 6) as? CatalogResult.Success)?.items.orEmpty()
                 }
@@ -1558,28 +1685,78 @@ class MusicModel @JvmOverloads constructor(
             if (found != null) matched += found
             onProgress(index + 1, total, payload.name)
         }
-        if (matched.isEmpty()) {
-            return SpotifyImportResult(playlistName = payload.name, matchedCount = 0, totalCount = total, error = SpotifyImportError.NoMatches)
+        return matched
+    }
+
+    internal fun spotifySync(id: Long) = syncDao.observeSpotify(id)
+
+    internal fun setSpotifySyncEnabled(id: Long, enabled: Boolean) {
+        viewModelScope.launch {
+            val row = syncDao.spotify(id) ?: return@launch
+            syncDao.putSpotify(row.copy(syncEnabled = enabled))
         }
-        val snapshots = matched.map { it.librarySnapshot() }
-        library.createPlaylistWithTracks(payload.name, snapshots)
-        if (saveToYouTubeMusic && realPlayback && ytmSession?.signedIn?.value == true) {
-            val remoteId = ytm?.createRemotePlaylist(payload.name, matched.map(Track::id))
-            if (remoteId != null) ensureAccountLibraryLoaded(forceRefresh = true)
+    }
+
+    /** Adds only newly matched Spotify tracks; local edits and unmatched existing rows are untouched. */
+    internal suspend fun refreshSpotifyPlaylist(id: Long): Int {
+        val row = syncDao.spotify(id) ?: return -1
+        val (payload, err) = SpotifyPlaylistImporter.fetchPlaylist("https://open.spotify.com/playlist/${row.spotifyId}")
+        if (err != null || payload == null) return -1
+        val matched = matchSpotifyTracks(payload) { _, _, _ -> }
+        val existing = library.readEntries(id).mapNotNull { runCatching { libraryTrack(it.snapshot).id }.getOrNull() }.toMutableSet()
+        var added = 0
+        for (track in matched) {
+            if (!existing.add(track.id)) continue
+            library.addEntry(LocalPlaylistEntry(playlistId = id, snapshot = track.librarySnapshot()))
+            added++
         }
-        return SpotifyImportResult(playlistName = payload.name, matchedCount = matched.size, totalCount = total)
+        syncDao.putSpotify(row.copy(baseEntries = matched.joinToString("\n") { it.id }, lastSyncedAtMs = System.currentTimeMillis()))
+        return added
+    }
+
+    internal fun updateSpotifyPlaylist(id: Long) {
+        viewModelScope.launch { refreshSpotifyPlaylist(id) }
     }
 
     internal fun reorderPlaylist(playlistId: Long, ordered: List<LocalPlaylistEntry>) {
-        viewModelScope.launch { library.reorderEntries(playlistId, ordered) }
+        viewModelScope.launch {
+            library.reorderEntries(playlistId, ordered)
+            syncController.localPlaylistChanged(playlistId)
+        }
     }
 
     fun removePlaylistEntry(playlistId: Long, entryId: Long) {
-        viewModelScope.launch { library.removeEntry(playlistId, entryId) }
+        viewModelScope.launch {
+            library.removeEntry(playlistId, entryId)
+            syncController.localPlaylistChanged(playlistId)
+        }
     }
 
     internal fun restorePlaylistEntry(entry: LocalPlaylistEntry) {
-        viewModelScope.launch { library.restoreEntry(entry) }
+        viewModelScope.launch {
+            library.restoreEntry(entry)
+            syncController.localPlaylistChanged(entry.playlistId)
+        }
+    }
+
+    internal fun publishPlaylist(playlistId: Long) {
+        viewModelScope.launch { syncController.publishPlaylist(playlistId); ensureAccountLibraryLoaded(forceRefresh = true) }
+    }
+
+    internal fun syncPlaylistNow(playlistId: Long) {
+        viewModelScope.launch { syncController.syncPlaylist(playlistId) }
+    }
+
+    internal fun renameLocalPlaylist(playlistId: Long, name: String) {
+        viewModelScope.launch { syncController.renameLocalPlaylist(playlistId, name) }
+    }
+
+    internal fun deleteLocalPlaylist(playlistId: Long, deleteRemote: Boolean) {
+        viewModelScope.launch { syncController.deleteLocalPlaylist(playlistId, deleteRemote) }
+    }
+
+    internal fun resolvePlaylistConflict(playlistId: Long, choice: String) {
+        viewModelScope.launch { syncController.resolveConflict(playlistId, choice) }
     }
 
     fun toggleSimulatedDownload(id: String) {

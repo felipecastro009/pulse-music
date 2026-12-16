@@ -218,7 +218,8 @@ internal object AppLanguages {
         clearGeminiKey: () -> Unit = {},
         testGeminiKey: suspend (String?) -> Pair<Boolean, String?> = { false to null },
         accountProfile: AccountProfile? = null,
-        openOnboarding: () -> Unit = {}
+        openOnboarding: () -> Unit = {},
+        syncPanel: @Composable (String) -> Unit = {}
     ) {
         val activeLang = selected(activity)
         val edge = LocalSurfaceContinuity.current
@@ -334,6 +335,11 @@ internal object AppLanguages {
                             }
                         }
                     }
+                }
+
+                if (signedIn == true) {
+                    val syncIdx = nextIndex()
+                    item("sync-card") { syncPanel(syncIdx) }
                 }
 
                 val appearanceIdx = nextIndex()

@@ -23,6 +23,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
 import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -789,7 +790,8 @@ internal class InnerTubeClient(
         anonymous: Boolean,
         urlQuery: String,
         cookieOverride: String?,
-        stripVisitor: Boolean = false
+        stripVisitor: Boolean = false,
+        validate: Boolean = true
     ): JsonObject = withContext(Dispatchers.IO) {
         val cookie = if (anonymous) null else (cookieOverride ?: session())?.takeIf(::hasYtmSession)
         val auth = cookie?.let { sapisidHash(it, ORIGIN, System.currentTimeMillis() / 1000) }
@@ -816,6 +818,7 @@ internal class InnerTubeClient(
             .header("Origin", ORIGIN)
             .header("Referer", "$ORIGIN/")
             .header("X-Origin", ORIGIN)
+            .header("X-Goog-Api-Format-Version", "1")
             .header("X-YouTube-Client-Name", "67")
             .header("X-YouTube-Client-Version", clientVersion)
             .apply { if (activeVisitor.isNotBlank()) header("X-Goog-Visitor-Id", activeVisitor) }
@@ -828,8 +831,12 @@ internal class InnerTubeClient(
             }
             .build()
         val response = http.executeTextCancellable(req)
-        if (response.code !in 200..299) throw IOException("InnerTube HTTP ${response.code}")
+        if (response.code == 401) throw SyncExpired()
+        if (response.code !in 200..299) {
+            throw SyncHttpException(response.code, response.retryAfterMs, "InnerTube HTTP ${response.code}")
+        }
         val parsed = JSON.parseToJsonElement(response.text).jsonObject
+        if (validate && !anonymous && cookie != null) checkSyncResponse(parsed)
         parsed.str("responseContext", "visitorData")?.takeIf(String::isNotBlank)?.let { visitorData = it }
         parsed
     }
@@ -839,28 +846,29 @@ internal class InnerTubeClient(
         body: JsonObject,
         anonymous: Boolean = true,
         urlQuery: String = "",
-        cookieOverride: String? = null
+        cookieOverride: String? = null,
+        validate: Boolean = true
     ): JsonObject {
         // Zero-latency cold start (ytmusicapi pattern): skip blocking HTML bootstrap and let
         // responseContext.visitorData populate on the first POST; only bootstrap lazily on HTTP 400.
         return try {
-            postOnce(endpoint, body, anonymous, urlQuery, cookieOverride, stripVisitor = false)
+            postOnce(endpoint, body, anonymous, urlQuery, cookieOverride, stripVisitor = false, validate = validate)
         } catch (e: IOException) {
             if (e.message?.contains("HTTP 400") != true) throw e
             val base = baseGl
             if (gl == base && base != FALLBACK_GL) {
                 glOverride = base to FALLBACK_GL
                 try {
-                    return postOnce(endpoint, body, anonymous, urlQuery, cookieOverride, stripVisitor = false)
+                    return postOnce(endpoint, body, anonymous, urlQuery, cookieOverride, stripVisitor = false, validate = validate)
                 } catch (retry: IOException) {
                     glOverride = null
                 }
             }
             if (visitorData.isNotBlank()) {
-                postOnce(endpoint, body, anonymous, urlQuery, cookieOverride, stripVisitor = true)
+                postOnce(endpoint, body, anonymous, urlQuery, cookieOverride, stripVisitor = true, validate = validate)
             } else {
                 ensureBootstrap()
-                postOnce(endpoint, body, anonymous, urlQuery, cookieOverride, stripVisitor = false)
+                postOnce(endpoint, body, anonymous, urlQuery, cookieOverride, stripVisitor = false, validate = validate)
             }
         }
     }
@@ -893,6 +901,45 @@ internal class InnerTubeClient(
             }
         } else post("music/get_search_suggestions", body, anonymous = true)
         return InnerTubeParser.parseSearchSuggestions(res)
+    }
+
+    /** Registers one real, already-listened entry with YouTube Music's playback telemetry. */
+    suspend fun registerPlayback(videoId: String, cookie: String) {
+        if (!hasYtmSession(cookie)) throw SyncExpired()
+        val data = post("player", buildJsonObject { put("videoId", videoId) }, anonymous = false, cookieOverride = cookie)
+        checkSyncResponse(data)
+        val url = data.str("playbackTracking", "videostatsPlaybackUrl", "baseUrl")?.toHttpUrlOrNull()
+            ?: throw IOException("History unavailable")
+        val trustedHost = url.host == "youtube.com" || url.host.endsWith(".youtube.com")
+        require(
+            url.scheme == "https" && trustedHost && url.encodedPath.startsWith("/api/stats/")
+        ) { "Unexpected playback tracking URL: ${url.scheme}://${url.host}:${url.port}${url.encodedPath}" }
+        val auth = sapisidHash(cookie, ORIGIN, System.currentTimeMillis() / 1000) ?: throw SyncExpired()
+        val cpn = (1..16).joinToString("") {
+            "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_"[kotlin.random.Random.nextInt(64)].toString()
+        }
+        val requestUrl = url.newBuilder()
+            .setQueryParameter("ver", "2")
+            .setQueryParameter("c", "WEB_REMIX")
+            .setQueryParameter("cpn", cpn)
+            .setQueryParameter("prettyPrint", "false")
+            .build()
+        val request = Request.Builder().url(requestUrl)
+            .header("Cookie", cookie)
+            .header("Authorization", auth)
+            .header("Origin", ORIGIN)
+            .header("Referer", "$ORIGIN/")
+            .header("User-Agent", USER_AGENT)
+            .header("X-Goog-Visitor-Id", visitorData)
+            .header("X-Goog-Api-Format-Version", "1")
+            .header("X-YouTube-Client-Name", "67")
+            .header("X-YouTube-Client-Version", clientVersion)
+            .build()
+        val reply = http.executeTextCancellable(request)
+        if (reply.code == 401) throw SyncExpired()
+        if (reply.code !in 200..299) {
+            throw SyncHttpException(reply.code, reply.retryAfterMs, "History rejected")
+        }
     }
 
     suspend fun rateSong(videoId: String, liked: Boolean, cookie: String): Boolean {

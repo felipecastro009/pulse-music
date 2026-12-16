@@ -11,6 +11,7 @@ android {
     buildToolsVersion = "37.0.0"
     defaultConfig {
         applicationId = "com.wave.music"
+        manifestPlaceholders["waveLabel"] = "Wave"
         minSdk = 26
         targetSdk = 36
         versionCode = 16
@@ -59,6 +60,10 @@ android {
         }
         // MusicBrainz pilot (DEC-RAES-007) only in debug; the value is embedded in the debug APK and never printed.
         debug {
+            if (providers.gradleProperty("waveSyncTest").orNull == "true") {
+                applicationIdSuffix = ".synctest"
+                manifestPlaceholders["waveLabel"] = "Wave Sync"
+            }
             val agent = providers.environmentVariable("WAVE_MB_USER_AGENT").orElse("").get()
             buildConfigField("boolean", "MB_PILOT", "true")
             buildConfigField("String", "MB_USER_AGENT", "\"" + agent.replace("\\", "\\\\").replace("\"", "\\\"") + "\"")
