@@ -1290,9 +1290,11 @@ internal fun ExpressiveProgress(
         )
         if (!compact && !queue) {
             val audioInfo by model.currentAudioInfo.collectAsStateWithLifecycle()
+            val audioSourceSettings by model.audioSourceSettings.settings.collectAsStateWithLifecycle()
             val statusBadge = when {
                 playback.phase == PlaybackPhase.Failed -> stringResource(R.string.state_unavailable).uppercase()
                 !model.realPlayback -> stringResource(R.string.simulation).uppercase()
+                !audioSourceSettings.showQualityInfo -> null
                 else -> audioInfo?.label
             }
             PlaybackTimeLabels(displayFraction, effectiveSeconds, colors.ink, colors.accent, statusBadge)
@@ -1964,7 +1966,10 @@ internal fun TrackActionsSheet(
     var choosePlaylist by remember { mutableStateOf(false) }
     var showSleepOptions by remember { mutableStateOf(false) }
     var showEpisodeSummary by remember { mutableStateOf(false) }
+    var showAudioInfo by remember { mutableStateOf(false) }
     val sleepRemaining by model.sleepTimerSeconds.collectAsStateWithLifecycle()
+    val currentAudioInfo by model.currentAudioInfo.collectAsStateWithLifecycle()
+    val audioSourceSettings by model.audioSourceSettings.settings.collectAsStateWithLifecycle()
     if (showEpisodeSummary) {
         EpisodeAiSummarySheet(
             track = track,
@@ -1981,6 +1986,14 @@ internal fun TrackActionsSheet(
     if (choosePlaylist) AddToPlaylistDialog(track, model) {
         choosePlaylist = false
         onDismiss()
+    }
+    if (showAudioInfo) {
+        val info = currentAudioInfo?.takeIf { it.trackId == track.id }
+        if (info != null) {
+            AudioInfoDialog(info, onDismiss = { showAudioInfo = false })
+        } else {
+            showAudioInfo = false
+        }
     }
     val sheetColor = lerp(colors.surface, colors.container, .42f)
     val favoriteKey = libraryKey(LibraryKind.Track, track.id)
@@ -2155,6 +2168,20 @@ internal fun TrackActionsSheet(
                         onDismiss()
                     }
                     HorizontalDivider(Modifier.padding(horizontal = 16.dp), thickness = Dp.Hairline, color = colors.ink.copy(alpha = .10f))
+                }
+                if (audioSourceSettings.showQualityInfo && currentAudioInfo?.trackId == track.id) {
+                    val info = currentAudioInfo
+                    if (info != null) {
+                        HorizontalDivider(Modifier.padding(horizontal = 16.dp), thickness = Dp.Hairline, color = colors.ink.copy(alpha = .10f))
+                        SheetActionRow(
+                            icon = Icons.Default.HighQuality,
+                            label = stringResource(R.string.settings_audio_quality),
+                            subtitle = info.label.takeIf(String::isNotBlank),
+                            colors = colors
+                        ) {
+                            showAudioInfo = true
+                        }
+                    }
                 }
                 SheetActionRow(
                     icon = Icons.Default.Bedtime,

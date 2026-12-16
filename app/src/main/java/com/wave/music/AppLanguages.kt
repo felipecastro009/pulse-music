@@ -208,6 +208,7 @@ internal object AppLanguages {
         setSponsorBlockEnabled: (Boolean) -> Unit = {},
         openListeningInsights: () -> Unit = {},
         openLocalFiles: () -> Unit = {},
+        openAudioSources: () -> Unit = {},
         openScrobbling: () -> Unit = {},
         clearCache: () -> Unit = {},
         offlineCount: Int = 0,
@@ -416,7 +417,7 @@ internal object AppLanguages {
                         Column {
                             SettingsRowHeader(
                                 icon = Icons.Default.HighQuality,
-                                title = stringResource(R.string.settings_audio_quality),
+                                title = stringResource(R.string.settings_ytm_quality),
                                 subtitle = null
                             )
                             Row(
@@ -436,6 +437,33 @@ internal object AppLanguages {
                                         onClick = { setAudioQuality(q) }
                                     )
                                 }
+                            }
+                            SettingsDivider()
+                            Row(
+                                Modifier.fillMaxWidth()
+                                    .clickable(role = Role.Button) {
+                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        openAudioSources()
+                                    }
+                                    .padding(16.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(14.dp)
+                            ) {
+                                SettingsIconBadge(Icons.Default.Tune)
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(
+                                        stringResource(R.string.settings_audio_sources),
+                                        color = Neutral.ink,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Medium
+                                    )
+                                    Text(
+                                        stringResource(R.string.settings_audio_sources_desc),
+                                        color = NeutralMuted,
+                                        style = MaterialTheme.typography.bodySmall
+                                    )
+                                }
+                                Icon(Icons.Default.ChevronRight, null, tint = NeutralMuted)
                             }
                             SettingsDivider()
                             SettingsRowHeader(
