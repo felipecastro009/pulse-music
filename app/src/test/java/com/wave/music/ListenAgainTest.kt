@@ -12,9 +12,10 @@ class ListenAgainTest {
         artist: String = "Artista",
         seconds: Int = 200,
         podcast: Boolean = false,
-        artwork: ArtKey? = ArtKey.Night
+        artwork: ArtKey? = ArtKey.Night,
+        available: Boolean = true
     ) = Track(id, title, record.copy(artist = artist), seconds, listOf(artist),
-        artwork = artwork, isPodcast = podcast)
+        artwork = artwork, available = available, isPodcast = podcast)
 
     @Test fun emptyAndPartialSourcesNeverInventRows() {
         assertTrue(buildListenAgain(emptyList(), emptyList()).isEmpty())
@@ -78,5 +79,12 @@ class ListenAgainTest {
         val second = buildListenAgain(local, listOf(track("account-b", "B")))
         assertEquals(listOf("local", "account-a"), first.map(Track::id))
         assertEquals(listOf("local", "account-b"), second.map(Track::id))
+    }
+
+    @Test fun unavailableTracksAreNeverSuggestedAsRecentlyPlayed() {
+        val available = track("available")
+        val unavailable = track("unavailable", available = false)
+        val result = buildListenAgain(listOf(unavailable, available), emptyList())
+        assertEquals(listOf("available"), result.map(Track::id))
     }
 }
