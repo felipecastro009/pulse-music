@@ -58,6 +58,16 @@ android {
             signingConfig = signingConfigs.getByName("debug")
             matchingFallbacks += listOf("release")
         }
+        // Isolated non-debug evaluation build for motion measurements. Uses the debug key so it
+        // can be installed alongside the isolated debug QA app without touching com.wave.music.
+        create("motion") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".motiontest"
+            manifestPlaceholders["waveLabel"] = "Wave Motion"
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += listOf("release")
+            isProfileable = true
+        }
         // MusicBrainz pilot (DEC-RAES-007) only in debug; the value is embedded in the debug APK and never printed.
         debug {
             if (providers.gradleProperty("waveSyncTest").orNull == "true") {
