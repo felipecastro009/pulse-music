@@ -14,30 +14,6 @@
   &nbsp; · &nbsp; <a href="https://github.com/felipecastro009/pulse-music/issues">Report a bug</a>
 </p>
 
-## A little more room for the music
-
-Scroll down Home and the mini player folds into a tiny record sleeve beside the navigation bar. The ring around the artwork keeps time with the song. Scroll back up and the controls return.
-
-Tap the artwork to open the full player. Swipe across the cover to change tracks, follow the lyrics line by line when synced lyrics are available, or open the queue to see what’s next.
-
-<p align="center">
-  <a href="docs/assets/screen-home.png"><img src="docs/assets/screen-home.png" width="30%" alt="Home with recently played tracks and the floating mini player" /></a>
-  <a href="docs/assets/screen-search.png"><img src="docs/assets/screen-search.png" width="30%" alt="Search with recent queries and genre and mood filters" /></a>
-  <a href="docs/assets/screen-podcasts.png"><img src="docs/assets/screen-podcasts.png" width="30%" alt="Podcasts with an episode ready to resume and a list of new episodes" /></a>
-</p>
-
-### The version you played last night
-
-The studio recording and the live take can have the same title. **Listen again** keeps distinct versions in your recent history and puts the last one you heard first. Start a radio station from a track you like, or add the exact song you want to hear next. Wave filters repeated suggestions and leaves your own queue choices alone.
-
-### The part of the interview you want to hear again
-
-Remember a phrase but forgot when the guest said it? Open an episode with a timed transcript, search for a word, and tap a result to play from its timestamp. You can also resume a long episode, change the speed, or set a sleep timer.
-
-### The files you’ve kept for years
-
-Open **Settings → Integrations → Local files** to play music stored on your phone. Listening Insights shows your listening time, favorite artists, and busiest hours on the device. If you already keep a listening diary, you can connect Last.fm or ListenBrainz.
-
 ## Install Wave
 
 Wave runs on **Android 8.0 and later** and supports **32 interface languages**, including right-to-left layouts.
