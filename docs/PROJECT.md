@@ -183,6 +183,92 @@ Percentuais são estimativas de escopo auditado, não somam entre si; uma fase c
 
 **Próxima beta:** manter Muzo/Palv desligados por padrão; obter autorização explícita para uma única resolução Muzo e para testes de falha 429/401; validar WorkManager após encerramento forçado prolongado; executar conflitos/sessão expirada/troca de conta em perfis controlados; revisar traduções humanas; validar TalkBack/contraste/movimento reduzido; só depois considerar release. Nenhum push, tag ou publicação foi feito.
 
+### Reorganização de Configurações, Reprodução e Fontes de áudio (2026-12-16)
+
+#### Revisão breve de design e antes/depois
+
+A captura anterior de **Configurações → Reprodução** mostrava um único card com cerca de 12 controles, dois seletores de qualidade e ações destrutivas misturadas a preferências. Fontes de áudio tinha alças/ switches com apenas 4 dp de padding interno, linhas de ação soltas (“Atualizar índice local”, “Configurar Muzo Data”), textos repetidos de formatos/disponibilidade, rolagem horizontal para três chips de qualidade, ações de arquivos locais e Listening Insights dentro de Integrações, e nenhuma distinção clara entre autenticação e ativação do Muzo. A revisão seguiu a skill `design-audit`: hierarquia, densidade, ritmo de espaçamento, tipografia, alinhamento, estados, acessibilidade e RTL foram tratados sem tocar no player, mini player, Home ou navegação global. Nenhuma cor, tipografia, raio ou componente novo de identidade foi criado.
+
+Capturas sem dados pessoais (registradas em `outputs/wave-settings-2026-12-16/`):
+
+- Antes: `before-settings-playback.png`, `before-sources.png`.
+- Depois: `after-settings-top.png`, `after-settings-playback.png`, `after-settings-lower.png`, `after-sources.png`, `after-sound.png`, `after-sources-ar-1.5x.png`.
+
+#### Estrutura final do menu
+
+**Configurações**
+
+1. **Conta e sincronização** — conta/conexão, encerrar/entrar, **Sessão privada** em bloco próprio de privacidade (sempre acessível, mesmo sem login), status de sincronização, sincronização automática, histórico e exportar/importar backup. Os switches de privacidade, sincronização e histórico continuam independentes; consentimentos não foram acoplados.
+2. **Aparência** — tema e opções existentes, sem mudança.
+3. **Reprodução** — exatamente quatro linhas:
+   - **Qualidade e fontes** → abre diretamente a tela de fontes renomeada; resumo dinâmico (ex.: “Lossless · 3 fontes ativas”); em modo offline mostra o estado offline; sem fonte utilizável mostra “Nenhuma fonte disponível”.
+   - **Som e transições** → equalizador, normalizar volume, crossfade e pular silêncio; resumo curto (ex.: “Equalizador: Desligado · Crossfade: Desligado”).
+   - **Velocidade dos podcasts** → valor atual (ex.: “Normal (1x)”) e diálogo compacto com 1x, 1,25x, 1,5x e 2x.
+   - **Temporizador para dormir** → “Desligado” ou tempo restante e diálogo com Desligado/15/30/45/60 min. O texto do temporizador é um composable isolado; a lista não é recomposta a cada segundo.
+4. **Downloads e armazenamento** — Arquivos locais (abre os detalhes existentes com permissão, escuta e ação de atualizar índice no topo), Modo offline com switch e estado visível, Downloads com contagem/tamanho reais e botão de remoção com confirmação, e Limpar cache temporário com texto explícito de que downloads e arquivos locais são preservados. Nada é apagado ao abrir a tela.
+5. **Idioma e região** — preservado.
+6. **IA** — Gemini e funções existentes preservados.
+7. **Sua atividade** — Listening Insights separado das integrações externas.
+8. **Integrações** — SponsorBlock e Last.fm/ListenBrainz; Arquivos locais e Listening Insights não são mais duplicados aqui.
+9. **Sobre** — versão, assinatura, onboarding, atualizações; preservado.
+
+#### Tabela “controle anterior → novo destino”
+
+| Controle anterior | Novo destino |
+|---|---|
+| Conta, entrar/sair, perfil | Conta e sincronização |
+| Sessão privada | Conta e sincronização → Privacidade |
+| Sincronização automática / histórico / status / backup | Conta e sincronização |
+| Tema do aplicativo | Aparência (inalterado) |
+| Qualidade do YouTube Music (Alta/Normal/Economia) | YouTube Music → detalhes da fonte (mantém chaves e valores) |
+| Fontes de áudio | Reprodução → Qualidade e fontes |
+| Equalizador | Reprodução → Som e transições |
+| Pular silêncio | Reprodução → Som e transições |
+| Normalizar volume | Reprodução → Som e transições |
+| Crossfade | Reprodução → Som e transições |
+| Velocidade de podcasts | Reprodução → diálogo de velocidade |
+| Temporizador para dormir | Reprodução → diálogo do temporizador |
+| Modo offline | Downloads e armazenamento |
+| Downloads/uso/limpeza | Downloads e armazenamento (remoção com confirmação) |
+| Limpar cache | Downloads e armazenamento → Limpar cache temporário |
+| Arquivos locais | Downloads e armazenamento (removido de Integrações) |
+| Listening Insights | Sua atividade (separado de Integrações) |
+| SponsorBlock / Last.fm-ListenBrainz | Integrações |
+| Idioma e região | Idioma e região (inalterado) |
+| Gemini/IA | IA (inalterado) |
+| Sobre / onboarding / verificar atualizações | Sobre (inalterado) |
+| Atualizar índice local / Configurar Muzo Data na pilha | Detalhes da fonte ao tocar título/texto (Local Files / Muzo Data / YouTube Music) |
+
+#### Fontes de áudio
+
+- Tela renomeada para **Qualidade e fontes**.
+- Chips de qualidade preferida distribuídos na largura útil em três colunas iguais quando cabem; o rótulo pode quebrar em até duas linhas e não há rolagem horizontal invisível para as três opções. Legenda dinâmica:
+  - Automática: usa a ordem e, com início rápido, prioriza downloads e arquivos locais.
+  - Alta: prioriza a maior qualidade dentro de cada fonte e segue a ordem escolhida.
+  - Lossless: prefere áudio sem perdas; com fallback desligado, a legenda explica que a faixa pode ficar indisponível.
+- Ordem das fontes com orientação única, item como unidade (alça 48×48 dp, texto com eventual chevron, switch) e padding interno de 16 dp lateral/12 dp vertical; primeira/última linha sem padding dobrado; divisórias recuadas; borda final dos switches alinhada à seção de preferências.
+- Linhas de ação soltas eliminadas. Downloads não exibe chevron; Arquivos locais, YouTube Music e Muzo Data abrem seus detalhes pelo bloco de texto. O switch e a alça são independentes.
+- Status reais: Downloads usa “Nenhuma música baixada no Wave” ou plural “N músicas baixadas no Wave”; Arquivos locais usa “Buscando arquivos…”, “Permitir acesso”, “Nenhum arquivo encontrado” ou plural “N arquivos encontrados”; YouTube Music usa apenas “Conta conectada”/“Sem conta conectada” (sem “Premium” estático nem codecs prometidos); Muzo Data distingue “Configure a chave para ativar”, “Reconecte nos detalhes”, “Conectado · Desativado” e “Conectado · Ativado”. Nenhuma linha consulta a API para montar o estado.
+- Reordenação por arraste: o item inteiro (não apenas a Row) acompanha o dedo; o cruzamento usa as alturas reais dos itens; ordem transitória permanece durante o gesto; persiste ao soltar; cancela e reverte sem persistir; o feedback tátil ocorre somente ao cruzar uma posição; ações acessíveis mover acima/baixo continuam disponíveis; movimento reduzido não adiciona animação. O switch de Muzo sem chave fica desabilitado com explicação e o bloco de texto abre o cadastro.
+- Preferências: Lossless apenas no Wi-Fi, Permitir fonte alternativa, Priorizar início rápido e Mostrar qualidade do áudio preservadas. A última linha permanece rolável acima da barra do sistema.
+- `LocalFilesScreen` ganhou ação de atualizar índice no topo; o carregamento inicial e a atualização do índice são distinguidos por `localIndexLoaded`.
+
+#### Correções funcionais reproduzidas e testadas
+
+- **Fallback em dados móveis/Lossless:** em `AudioSourceResolver`, com Lossless apenas no Wi-Fi e sem Wi-Fi, fontes remotas lossless são puladas (não se pede FLAC remoto para descartá-lo), mas uma fonte comprimida elegível continua funcionando quando “Permitir fonte alternativa” está ligado. Com fallback desligado, a restrição é respeitada e nada remoto é consultado. Arquivos lossless locais continuam elegíveis sem rede. Testes novos em `AudioSourceResolverTest`.
+- **Prioridade e custo:** o início rápido em Automática agora só promove fontes sem rede; a ordem relativa entre fontes de rede (YouTube Music e Muzo pago) é preservada. Muzo pago não é promovido acima do YouTube por início rápido; testes novos cobrem essa regressão. Prefetch pago continua desligado.
+- **Botão Voltar do Muzo:** as rotas utilitárias usam fallback de navegação quando não há pilha (ex.: abertura direta por `wave.route`), e o botão do topo do Muzo volta para Qualidade e fontes; validado no OPPO pelo botão superior e pela navegação normal. O fallback também foi aplicado às rotas de fontes, YouTube Music e Som e transições.
+- **Qualidade do YouTube:** o seletor foi retirado do menu principal e vive em YouTube Music → detalhes; Alta/Normal/Economia de dados preservam a chave `audio_quality`, com explicação curta de cada opção e do escopo (apenas YouTube Music). Nenhum valor é sobrescrito ao abrir a tela.
+- **Semântica de controles:** linhas de navegação usam bloco textual + chevron espelhável em RTL; ações usam botão; alternâncias usam switch; não há chevron e switch para a mesma ação. O switch de Muzo sem chave tem explicação textual. O chevron RTL foi implementado com `ChevronLeft`/`ChevronRight` conforme `LocalLayoutDirection`.
+- **Pular silêncio:** continua aplicado ao `skipSilenceEnabled` do Media3 (podcasts e faixas, quando o formato permite); a descrição existente foi preservada. A velocidade de podcasts continua restrita a podcasts (o modelo volta a 1x em faixa não-podcast).
+
+#### Validação
+
+- `./gradlew -PwaveSyncTest=true :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest`: **555 testes JVM, 0 falhas**, lint **0 erros / 247 avisos** (o aumento de avisos é majoritariamente dívida existente e recursos/estilos novos; nenhum erro).
+- Testes novos desta etapa: `AudioSourceResolverTest` (fallback móvel, fallback desligado, Muzo em Wi-Fi/4G, prioridade estável), `AudioSourceSummaryTest` (mesma regra de disponibilidade do resumo) e `MuzoDataTest`/demais suites anteriores preservadas.
+- **OPPO (build instalada em `com.wave.music.synctest`, sessão e chave Muzo preservadas):** antes/depois em pt-BR; card Conta e sincronização com privacidade separada; Reprodução com quatro linhas e diálogos de velocidade/temporizador; Downloads e armazenamento; Sua atividade e Integrações separadas; Qualidade e fontes com chips distribuídos, legenda dinâmica, linhas sem ações soltas, contagem “1 arquivo encontrado”, Muzo “Conectado · Ativado”, YouTube “Conta conectada”; navegação para Local Files, YouTube Music e Muzo com Voltar; fallback de Voltar do Muzo também testado por rota direta; Som e transições; arraste de Muzo/Downloads persistiu após reiniciar e a ordem foi restaurada para `downloads,muzo_data,local_files,youtube_music`. RTL/fonte 1,5× foi validado em árabe na tela de fontes; o chevron espelhável foi corrigido depois dessa captura e não foi recapturado porque o aparelho ficou bloqueado durante a checagem final de tema escuro.
+- **Não validado nesta rodada:** tema escuro visualmente no OPPO (tentativa interrompida pelo bloqueio do aparelho), TalkBack real (semântica Compose revisada por código), contagem real de requisições por tela/sessão (sem telemetria permanente; nenhum playback foi iniciado nesta etapa), exclusão de downloads (não havia downloads para confirmar visualmente), Muzo real com 401/429 (respostas sintéticas preservadas) e Palv (bloqueado). Nenhum crédito Muzo foi consumido nesta etapa e nenhuma reprodução real adicional foi iniciada.
+
 ### Limitações e pendências conhecidas
 
 - O worker de fila usa Room + WorkManager, mas a execução real após matar o processo por longo período não foi observada nesta rodada; o `WorkSpec` periódico (intervalo 900000 ms) e o one-shot foram registrados no banco do WorkManager e o drainer foi compilado/testado indiretamente. A execução em segundo plano de longa duração ainda precisa de observação no aparelho.
