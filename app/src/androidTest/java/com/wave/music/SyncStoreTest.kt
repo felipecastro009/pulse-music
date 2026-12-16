@@ -5,6 +5,9 @@ import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SyncStoreTest {
@@ -59,6 +62,29 @@ class SyncStoreTest {
             assertEquals(listOf("C", "A", "B", "A"), after.map { it.snapshot })
         } finally {
             db.close()
+        }
+    }
+
+    @Test fun perAccountSyncPreferencesAreIsolatedAndLegacyHistoryIsFallback() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val name = "sync-prefs-test-${System.nanoTime()}"
+        val prefs = context.getSharedPreferences(name, 0)
+        try {
+            assertNull(SyncPreferences.autoDecision(prefs, "scope-a"))
+            SyncPreferences.setAuto(prefs, "scope-a", true)
+            assertTrue(SyncPreferences.autoDecision(prefs, "scope-a") == true)
+            assertNull(SyncPreferences.autoDecision(prefs, "scope-b"))
+            assertFalse(SyncPreferences.historyEnabled(prefs, "scope-a"))
+            prefs.edit().putBoolean("sync_history_enabled", true).commit()
+            assertTrue(SyncPreferences.historyEnabled(prefs, "scope-a"))
+            SyncPreferences.setHistory(prefs, "scope-a", false)
+            assertFalse(SyncPreferences.historyEnabled(prefs, "scope-a"))
+            assertTrue(SyncPreferences.historyEnabled(prefs, "scope-b"))
+            SyncPreferences.markPreviewSeen(prefs, "scope-a")
+            assertTrue(SyncPreferences.previewSeen(prefs, "scope-a"))
+            assertFalse(SyncPreferences.previewSeen(prefs, "scope-b"))
+        } finally {
+            context.deleteSharedPreferences(name)
         }
     }
 }

@@ -58,4 +58,33 @@ class UserTasteProfileTest {
         assertTrue("ytm:old" in snap.forgottenTrackIds)
         assertTrue("ytm:new" !in snap.forgottenTrackIds)
     }
+
+    @Test
+    fun discoveredArtistsCountFirstPlayInsideTheSelectedPeriod() {
+        val now = 1_750_000_000_000L
+        val events = listOf(
+            event("ytm:old", "classic", daysAgo = 100, nowMs = now),
+            event("ytm:new1", "recent", daysAgo = 2, nowMs = now),
+            event("ytm:new2", "recent", daysAgo = 1, nowMs = now),
+            event("ytm:new3", "fresh", daysAgo = 1, nowMs = now)
+        )
+        assertEquals(2, InsightMetrics.discoveredArtists(events, now, days = 7))
+        assertEquals(3, InsightMetrics.discoveredArtists(events, now, days = null))
+        assertEquals(0, InsightMetrics.discoveredArtists(events, now, days = 0))
+    }
+
+    @Test
+    fun currentStreakCountsConsecutiveDaysEndingTodayOrYesterday() {
+        val now = java.time.Instant.parse("2026-12-16T12:00:00Z").toEpochMilli()
+        fun dayEvent(daysAgo: Long): PlayEventRow = PlayEventRow(
+            trackId = "ytm:s", artistKey = "a", startedAtMs = now - daysAgo * dayMs,
+            playedMs = 100_000L, durationMs = 120_000L, completionRatio = 1f,
+            skippedEarly = false, repeated = false, hourBucket = 4, sourceType = "queue"
+        )
+        val zone = java.time.ZoneOffset.UTC
+        assertEquals(3, InsightMetrics.currentStreakDays(listOf(dayEvent(0), dayEvent(1), dayEvent(2), dayEvent(5)), now, zone))
+        assertEquals(2, InsightMetrics.currentStreakDays(listOf(dayEvent(1), dayEvent(2)), now, zone))
+        assertEquals(0, InsightMetrics.currentStreakDays(listOf(dayEvent(3), dayEvent(4)), now, zone))
+        assertEquals(0, InsightMetrics.currentStreakDays(emptyList(), now, zone))
+    }
 }
