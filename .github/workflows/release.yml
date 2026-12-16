@@ -11,6 +11,10 @@ concurrency:
   group: wave-release-${{ github.ref }}
   cancel-in-progress: false
 
+env:
+  ANDROID_HOME: /usr/local/lib/android/sdk
+  ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+
 jobs:
   build:
     if: github.event.created && !github.event.deleted
@@ -36,8 +40,16 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - name: Install Android SDK
-        run: sdkmanager 'platforms;android-37' 'build-tools;37.0.0'
+      - name: Ensure Android SDK 37
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -d "$SDK_ROOT/platforms/android-37.0" ] || [ ! -x "$SDK_ROOT/build-tools/37.0.0/apksigner" ]; then
+            yes | "$SDKMANAGER" --licenses >/dev/null || true
+            "$SDKMANAGER" 'platforms;android-37.0' 'build-tools;37.0.0'
+          fi
+          test -d "$SDK_ROOT/platforms/android-37.0"
+          test -x "$SDK_ROOT/build-tools/37.0.0/apksigner"
       - name: Test, lint and build optimized unsigned APK
         env:
           WAVE_REAL_PLAYBACK: '1'
@@ -77,7 +89,17 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - run: sdkmanager 'build-tools;37.0.0'
+      - name: Ensure Android SDK build-tools
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDK_ROOT/build-tools/37.0.0/apksigner" ] || [ ! -x "$SDK_ROOT/build-tools/37.0.0/aapt" ] || [ ! -x "$SDK_ROOT/build-tools/37.0.0/zipalign" ]; then
+            yes | "$SDKMANAGER" --licenses >/dev/null || true
+            "$SDKMANAGER" 'build-tools;37.0.0'
+          fi
+          test -x "$SDK_ROOT/build-tools/37.0.0/apksigner"
+          test -x "$SDK_ROOT/build-tools/37.0.0/aapt"
+          test -x "$SDK_ROOT/build-tools/37.0.0/zipalign"
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: unsigned-${{ github.run_id }}
