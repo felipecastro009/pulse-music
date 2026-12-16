@@ -87,4 +87,22 @@ class SyncStoreTest {
             context.deleteSharedPreferences(name)
         }
     }
+
+    @Test fun outboxQueriesAndCancellationAreIsolatedPerAccount() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val db = Room.inMemoryDatabaseBuilder(context, LocalLibrary::class.java).build()
+        try {
+            val dao = db.syncDao()
+            dao.insertOutbox(SyncOutboxRow(accountScope = "account-a", kind = SyncKind.LIKE, targetId = "v1", value = "true", createdAtMs = 1_000L))
+            dao.insertOutbox(SyncOutboxRow(accountScope = "account-b", kind = SyncKind.LIKE, targetId = "v2", value = "true", createdAtMs = 1_000L))
+            assertEquals("v1", dao.nextDue("account-a", 2_000L)?.targetId)
+            assertEquals("v2", dao.nextDue("account-b", 2_000L)?.targetId)
+            dao.cancelPendingKind("account-a", SyncKind.LIKE)
+            assertEquals(0, dao.countPending("account-a"))
+            assertEquals(1, dao.countPending("account-b"))
+            assertEquals("v2", dao.nextDue("account-b", 2_000L)?.targetId)
+        } finally {
+            db.close()
+        }
+    }
 }
