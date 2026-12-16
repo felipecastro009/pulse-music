@@ -5,7 +5,7 @@ This project adheres to [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
 ## [Unreleased]
 
-## [v1.0.0-beta.7] - 2026-12-16
+## [v1.0.0-beta.8] - 2026-12-16
 
 ### Home and library
 - **Listen again:** finds up to five recent tracks, keeping local history first and filling the remaining slots from the connected account. Studio, live, acoustic, remastered, and remixed versions stay distinct, with the last played version first.

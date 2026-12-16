@@ -25,6 +25,10 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - name: Restore annotated tag after checkout
+        # actions/checkout rewrites tag events as a lightweight ref for the peeled commit.
+        # Fetch the annotated tag object again so prepare-release.py can verify its type.
+        run: git fetch --force --no-tags origin "refs/tags/$GITHUB_REF_NAME:refs/tags/$GITHUB_REF_NAME"
       - name: Validate annotated tag, main ancestry, version and changelog
         id: prepare
         run: python3 .github/scripts/prepare-release.py prepare "$GITHUB_REF_NAME" "$RUNNER_TEMP"
