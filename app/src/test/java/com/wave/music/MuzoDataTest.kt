@@ -24,7 +24,7 @@ class MuzoDataTest {
         override suspend fun clear() { value = null }
     }
 
-    private val key = "muzo_live_test_key_123456"
+    private val key = "test-api-key-123456"
     private val usageBody = """{"status":"ok","usageToday":12,"dailyLimit":100,"remainingToday":88}"""
     private val streamBody = """{"id":"dQw4w9WgXcQ","format":"flac","url":"https://cdn-a.example.test/muzo/cdn/flac/lossless/dQw4w9WgXcQ","urls":["https://cdn-a.example.test/muzo/cdn/flac/lossless/dQw4w9WgXcQ","https://cdn-b.example.test/muzo/cdn/flac/lossless/dQw4w9WgXcQ","https://cdn-c.example.test/muzo/cdn/flac/lossless/dQw4w9WgXcQ"],"cdnInstances":["https://cdn-a.example.test","https://cdn-b.example.test","https://cdn-c.example.test"],"quality":"lossless_24bit"}"""
 

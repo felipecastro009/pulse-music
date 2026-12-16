@@ -12,7 +12,7 @@ class MuzoCredentialStoreTest {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val testDir = java.io.File(context.noBackupFilesDir, "muzo-store-test-${System.nanoTime()}").apply { mkdirs() }
         val store = AndroidMuzoCredentialStore(testDir)
-        val key = "muzo_live_device_test_123456"
+        val key = "test-api-key-device-123456"
         try {
             store.clear()
             assertEquals(true, store.write(key))
