@@ -8,8 +8,8 @@ Felipe quer uma experiência premium, com "acabamento próximo a aplicativos de 
 
 ## Estado atual
 
-- Versão: `1.0.0-beta.6` (versionCode 15), branch `release/v1.0.0-beta.6`. A consulta de 2026-12-16 ao GitHub encontrou a pré-release Pulse Music v1.0.0-beta.6. A tag v1.0.0-beta.6 também existe localmente.
-- Branches locais: a release atual, `fix/googlevideo-403` (erro 403 nos links do googlevideo) e a branch de trabalho `feat/wave-next` (rebrand + integrações de 2026-12-15, ainda sem push). As antigas viraram tags locais `archive/*` em 2026-12-13. No remoto, `main` é a base publicada.
+- Versão em preparação: `1.0.0-beta.7` (versionCode 16), branch de preparação `release/v1.0.0-beta.7`, integrada sobre `origin/main` 9137ded. A última distribuição pública continua sendo a pré-release `v1.0.0-beta.6` (versionCode 15). A tag e a release da beta.7 ainda não existem; dependem da configuração segura do ambiente `wave-release`.
+- Branches locais: `release/v1.0.0-beta.7` (preparação), `fix/googlevideo-403` e `feat/wave-next` (histórico). As antigas viraram tags locais `archive/*` em 2026-12-13. No remoto, `main` contém a implementação Wave e o workflow de release; o README remoto foi preservado na integração.
 - Stack: Kotlin, Compose, Material 3 Expressive, Media3 (ExoPlayer e MediaSessionService), Room, Coil, InnerTube próprio (`InnerTube.kt`), minSdk 26, targetSdk 36, retrato fixo no manifesto. Catálogo e busca via YouTube Music; MusicBrainz para lançamentos regionais; Gemini opcional (chave do próprio usuário). Sem WebView na interface; a única WebView é o login Google. A resolução de stream usa uma escada de clientes InnerTube (`VisionOs.kt`), só no caminho anônimo.
 
 ### Conteúdo da beta.6 (commits desde a beta.4, mais recente primeiro)
@@ -28,9 +28,9 @@ Felipe quer uma experiência premium, com "acabamento próximo a aplicativos de 
 
 ### Problemas abertos
 
-- O build release deixou de usar a chave debug como fallback: sem as variáveis `WAVE_RELEASE_*` o APK sai **unsigned**; a variante `internal` usa a chave debug para QA local. As flags de piloto/reprodução e a publicação continuam dependendo de decisão de Felipe; a trilha de upgrade de chave ainda não foi aprovada.
+- O build release deixou de usar a chave debug como fallback: sem as variáveis `WAVE_RELEASE_STORE_FILE`, `WAVE_RELEASE_STORE_PASSWORD`, `WAVE_RELEASE_KEY_ALIAS` e `WAVE_RELEASE_KEY_PASSWORD` o APK sai **unsigned**; a variante `internal` usa a chave debug para QA local. No release, `REAL_PLAYBACK=true` e `YTM_PILOT=true`; a assinatura de distribuição ocorre no workflow com o ambiente `wave-release`. A trilha de upgrade de chave ainda não foi aprovada.
 - Lint zerado (`./gradlew :app:lintDebug` passa com 0 erros).
-- O repositório remoto e os links de release ainda usam o nome antigo do projeto no GitHub; renomear o remoto e republicar os links é uma ação externa pendente. O `UpdateChecker` segue apontando para o remoto atual.
+- README, `UpdateChecker` e `ListenBrainzClient` apontam para `https://github.com/felipecastro009/wave`. O `UpdateChecker` mantém HTTPS e restringe host e caminho do verificador; o fallback é a página de releases do repositório.
 - Áudio anônimo fica em cerca de 130 kbps; formatos de 258 e 269 kbps do Premium exigem assinatura ou token, o que é contorno e fica fora do escopo (DEC-RAES-033).
 
 ## Preferências de Felipe
@@ -257,13 +257,20 @@ Criar o ambiente `wave-release` no GitHub, restringir a tags `v*` e exigir revis
 4. Conferir testes, lint e build otimizada com catálogo e reprodução reais no Actions. Aprovar a assinatura após verificar o commit. O rascunho inclui o APK assinado e o arquivo `.apk.sha256`. Versões de teste recebem a marca de pré-release.
 5. Baixar os anexos e executar `shasum -a 256 -c wave-1.0.0-beta.7.apk.sha256`, ajustando a versão. Validar o APK no OPPO, incluindo login, reprodução, avanço, fila e atualização sobre versão anterior com a mesma assinatura. Revisar as notas e publicar manualmente após aprovação.
 
+### Preparação v1.0.0-beta.7 (2026-12-16)
+
+- `versionCode` 16 e `versionName` 1.0.0-beta.7 em `app/build.gradle.kts`; `[Unreleased]` mantido e criada uma única seção `## [v1.0.0-beta.7] - 2026-12-16` no CHANGELOG, em inglês, com instalação, Android 8+ e limitações. O corpo dessa seção é a fonte das notas do workflow.
+- Implementação Wave e automação integradas sobre `origin/main` 9137ded, preservando o README remoto e os commits de Felipe. `.github/workflows/release.yml` e os dois scripts de `.github/scripts` permanecem idênticos ao remoto. Application ID confirmado: `com.wave.music`.
+- Verificação local com JDK 17 e Android SDK 37, sem segredos de assinatura: 493 testes JVM em 107 classes, 0 falhas; lint debug com 0 erros (161 avisos); `assembleRelease` com catálogo e reprodução reais gerou `app-release-unsigned.apk`; `prepare-release.py verify v1.0.0-beta.7 16` passou; BuildConfig com `DEBUG=false`, `REAL_PLAYBACK=true` e `YTM_PILOT=true`. O APK release local está unsigned, como esperado; `git diff --check` limpo. `actionlint` não estava instalado neste ambiente.
+- O ambiente `wave-release` existe com revisão obrigatória de Felipe e política de branch/tag `v*`. Em 2026-12-16 a API do GitHub não retornou secrets nem variáveis nesse ambiente; ficam pendentes `WAVE_RELEASE_KEYSTORE_BASE64`, `WAVE_RELEASE_STORE_PASSWORD`, `WAVE_RELEASE_KEY_ALIAS`, `WAVE_RELEASE_KEY_PASSWORD` e `WAVE_RELEASE_CERT_SHA256`. Nenhuma tag foi criada; aguardar a configuração segura e o backup verificado da chave de distribuição. Não gerar identidade nova, não assinar com debug e não remover a aprovação do ambiente.
+
 ### Remoção da preferência obsoleta de estilo da capa (2026-12-16)
 
 Confirmado que `PlayerCoverStyle` era apenas uma preferência local da tela de Configurações: nenhum consumidor em `NowPlaying`, mini player, navegação, renderização de capas ou reprodução lia `playerCoverStyle`.
 
 - Removidos o enum `PlayerCoverStyle`, o `MutableStateFlow`/`StateFlow`, `setPlayerCoverStyle`, a coleta e os parâmetros `playerCoverStyle`/`selectPlayerCoverStyle`, além da leitura/gravação de `player_cover_style`. O valor antigo pode permanecer inerte no armazenamento; não foi criada migração para apagá-lo.
 - Removidos da tela de Configurações o título "Estilo da capa no Player", os botões Estúdio/Imersivo, o divisor e o container exclusivos, os imports `CropSquare`/`Wallpaper` e as três strings exclusivas nos 32 arquivos de recursos (`settings_player_cover_style`, `settings_cover_studio`, `settings_cover_immersive`). O cartão Aparência ficou somente com Tema do aplicativo; Reprodução continua em seguida com o espaçamento existente da LazyColumn.
-- Nenhuma mudança no player, mini player, barra flutuante, capas, cores, equalizador, qualidade, filas ou reprodução. `versionCode` e `versionName` permanecem 15 / 1.0.0-beta.6.
+- Nenhuma mudança no player, mini player, barra flutuante, capas, cores, equalizador, qualidade, filas ou reprodução. Naquela alteração, `versionCode` e `versionName` permaneciam 15 / 1.0.0-beta.6; a preparação da beta.7 avança para 16 / 1.0.0-beta.7.
 - Adicionado `PlayerCoverStyleRemovalTest`: ausência de referências no código e nos 32 arquivos de strings, cartão Aparência sem divisor/container obsoleto e Reprodução preservada. Verificação completa: 493 testes JVM em 107 classes, 0 falhas; lint debug com 0 erros; `assembleDebug` com `applicationId` `com.wave.music`, `REAL_PLAYBACK=true` e `YTM_PILOT=true`; APK debug assinado pelo certificado Android Debug; `git diff --check` limpo.
 - Validação no OPPO: Configurações em pt-BR, inglês e árabe, fontes 1.0× e 1.5×, temas claro e escuro; nos seis cenários (pt-BR, inglês e árabe; 1.0×/1.5×; claro/escuro) o cartão Aparência contém apenas Tema do aplicativo e a seção Reprodução aparece logo depois, sem o título ou os controles removidos. Os demais controles de reprodução (qualidade, equalizador, pular silêncio, normalizar volume, crossfade) permaneceram visíveis e com os valores preservados. Ao final, o app foi restaurado para pt-BR, fonte 1.0×, tema Sistema; as configurações temporárias de tela do aparelho usadas nas validações anteriores foram devolvidas a `screen_off_timeout=120000` e `stay_on_while_plugged_in=0`. Nenhum dado do app foi limpo e o aplicativo não foi desinstalado.
 - Limitação: a matriz física foi executada em pt-BR, inglês e árabe; os demais idiomas foram verificados pela remoção dos recursos e pelo teste de ausência de referências, não abertos um a um no aparelho. Alterações locais anteriores continuam sem commit; não houve commit, push, tag ou release.

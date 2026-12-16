@@ -5,12 +5,30 @@ This project adheres to [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
 ## [Unreleased]
 
-### Wave Identity & Integrations
-- **Wave brand rollout:** new ascending-wave icon (adaptive, monochrome, notification and in-app mark), `Theme.Wave`, Wave-named classes and resources, and the Wave package/applicationId `com.wave.music`. Wave installs as a separate app; local data and the previous Google session do not migrate.
-- **Ascending-wave cold-start animation (S1/D):** Android's system splash (adaptive Wave icon) hands off to a native Compose crest: two full-width cubic ribbons rise from 1.06H to 0.43H, return, and dissolve the paper into the already-composed Home (420 ms cap, no wordmark, no duplicated icon, touch-through). It plays only on a cold process start for returning users; first-run onboarding, warm returns, Activity recreation, fixture/debug launches and reduced motion skip it. Window and Compose paper use `#ECEADF` light / `#0F0E0D` dark.
-- **Design audit wave-design-audit (R0–R11):** fixed the podcast-episode route, queue status-bar tone, real/simulated download labels and discography empty/error scopes, shared-cover bottom melt, density-converted swipe thresholds with non-overlapping title alphas, track-scoped duration/artwork identity, lyrics contrast and weight hierarchy, search/library pending states, hidden Player motion and shimmer viewport loops, the `Sound in motion.` signature once in About, and removed the duplicate "don't recommend" sheet haptic.
-- **Settings → Integrations:** new entries for **Listening Insights**, **SponsorBlock**, **Local files** and **Last.fm / ListenBrainz**. Listening Insights reads on-device play events; SponsorBlock skips fetched segments; Local files plays FLAC/WAV/ALAC/MP3 through MediaStore; optional scrobbling credentials are stored with Android Keystore AES-GCM encryption.
-- **32 interface languages:** new and existing Wave strings are translated across all 32 locales.
+## [v1.0.0-beta.7] - 2026-12-16
+
+### Home and library
+- **Listen again:** finds up to five recent tracks, keeping local history first and filling the remaining slots from the connected account. Studio, live, acoustic, remastered, and remixed versions stay distinct, with the last played version first.
+- **Liked songs:** loads the complete liked-songs collection page by page and keeps the liked state consistent across the player, menus, and Library.
+- **Local music and insights:** play music stored on your phone and review listening time, favorite artists, and busiest hours on the device.
+- **Home polishing:** the Listen again module now uses a tonal card for the latest track, aligns its artwork and menus with the rest of Home, and hides itself when there are no recent tracks.
+
+### Playback and queue
+- **Recording-aware radio and queue:** recommendations preserve distinct versions of the same song and avoid unavailable tracks, podcasts, blocked artists, seeds, and repeats of the current batch. Autoplay checks the live queue and recent session history before adding tracks.
+- **Stream and audio reliability:** improved stream recovery and prefetching, with real loudness normalization for more consistent playback.
+- **Optional audio tools:** SponsorBlock, Listening Insights, and Last.fm / ListenBrainz remain available from Settings, with credentials stored using Android Keystore encryption.
+
+### Experience and languages
+- **Refreshed Wave presentation:** a new ascending-wave icon, adaptive and notification assets, and a cold-start launch animation that hands off to Home. The player, mini player, and navigation keep their existing artwork-driven look.
+- **Design and accessibility polish:** improved lyrics contrast and weight, clearer search and Library pending states, correct podcast episode routing, reduced-motion handling, and a more consistent floating navigation dock.
+- **Settings and setup:** the welcome guide now asks for theme, catalog region, and language in that order. The unused player cover-style selector was removed; App theme and Playback remain in their existing sections.
+- **32 interface languages:** all Wave strings and the new interface text are available across the supported locales, including right-to-left layouts.
+
+### Installation
+Wave requires Android 8.0 or later. Download the APK from the Assets section of this release and install it on your phone. If you are updating over an existing build, Android requires the same signing certificate. Back up local data before switching builds; Wave does not migrate data from other apps or from a build signed with a different certificate.
+
+### Limitations
+Wave uses an unofficial YouTube Music integration. Changes to the service can affect sign-in, catalog access, or playback. Wave is independent of Google and YouTube. Optional AI episode summaries and lyric translation require your own Gemini API key; transcript search works without a key. Some catalog and playback features depend on account availability and region.
 
 ## [v1.0.0-beta.6] — 2026-12-14
 

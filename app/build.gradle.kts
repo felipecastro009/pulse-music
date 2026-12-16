@@ -13,8 +13,8 @@ android {
         applicationId = "com.wave.music"
         minSdk = 26
         targetSdk = 36
-        versionCode = 15
-        versionName = "1.0.0-beta.6"
+        versionCode = 16
+        versionName = "1.0.0-beta.7"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("boolean", "MB_PILOT", "false")
         buildConfigField("String", "MB_USER_AGENT", "\"\"")
