@@ -1,0 +1,146 @@
+package com.wave.music
+
+import java.util.Locale
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+
+internal class DownloadsAudioSource(private val downloads: OfflineDownloadManager) : AudioSource {
+    override val id: AudioSourceId = AudioSourceId.Downloads
+    override val requiresNetwork: Boolean = false
+    override val capabilities: AudioSourceCapabilities = AudioSourceCapabilities(
+        streaming = true,
+        downloadAllowed = false,
+        formats = setOf(AudioFileFormat.AAC, AudioFileFormat.MP4),
+        supportsLossless = false
+    )
+
+    override suspend fun resolve(request: AudioSourceRequest): ResolvedAudioSource? {
+        downloads.ensureLoaded()
+        val uri = downloads.localUri(request.track.id) ?: return null
+        return ResolvedAudioSource(
+            trackId = request.track.id,
+            uri = uri,
+            provider = AudioSourceId.Downloads,
+            format = AudioFileFormat.MP4,
+            mimeType = "audio/mp4",
+            codec = "M4A",
+            isLocal = true,
+            downloadAllowed = false,
+            seekable = true
+        )
+    }
+}
+
+internal class LocalFilesAudioSource(private val index: LocalAudioIndexRepository) : AudioSource {
+    override val id: AudioSourceId = AudioSourceId.LocalFiles
+    override val requiresNetwork: Boolean = false
+    override val capabilities: AudioSourceCapabilities = AudioSourceCapabilities(
+        streaming = true,
+        downloadAllowed = true,
+        formats = setOf(
+            AudioFileFormat.FLAC,
+            AudioFileFormat.WAV,
+            AudioFileFormat.ALAC,
+            AudioFileFormat.AAC,
+            AudioFileFormat.OPUS,
+            AudioFileFormat.MP3,
+            AudioFileFormat.VORBIS
+        ),
+        supportsLossless = true,
+        supportsHiRes = false,
+        supportsIsrc = false,
+        supportsId = false,
+        supportsMetadata = true
+    )
+
+    override suspend fun resolve(request: AudioSourceRequest): ResolvedAudioSource? {
+        if (!index.hasPermission()) return null
+        if (request.track.id.startsWith(LocalAudioScanner.LOCAL_PREFIX)) {
+            val mediaId = request.track.id.removePrefix(LocalAudioScanner.LOCAL_PREFIX).toLongOrNull()
+            val entry = if (mediaId != null) {
+                index.loadEntries().firstOrNull { it.mediaId == mediaId }
+            } else null
+            val uri = entry?.uri ?: LocalAudioScanner.contentUriForTrackId(request.track.id) ?: return null
+            return ResolvedAudioSource(
+                trackId = request.track.id,
+                uri = uri,
+                provider = AudioSourceId.LocalFiles,
+                format = entry?.format?.takeIf { it != AudioFileFormat.UNKNOWN },
+                mimeType = entry?.mimeType,
+                codec = entry?.format?.takeIf { it != AudioFileFormat.UNKNOWN }?.label,
+                bitrateKbps = entry?.bitrateKbps ?: 0,
+                sampleRateHz = entry?.sampleRateHz ?: 0,
+                bitDepth = entry?.bitDepth ?: 0,
+                isLocal = true,
+                downloadAllowed = true,
+                seekable = true,
+                matchKind = if (entry != null) LocalMatchKind.RecordingIdentity.name else null
+            )
+        }
+        val match = LocalAudioMatcher.findBest(request.track, index.loadEntries(), request.qualityPreference) ?: return null
+        val entry = match.entry
+        val format = entry.format
+        return ResolvedAudioSource(
+            trackId = request.track.id,
+            uri = entry.uri,
+            provider = AudioSourceId.LocalFiles,
+            format = format.takeIf { it != AudioFileFormat.UNKNOWN },
+            mimeType = entry.mimeType,
+            codec = format.takeIf { it != AudioFileFormat.UNKNOWN }?.label,
+            bitrateKbps = entry.bitrateKbps,
+            sampleRateHz = entry.sampleRateHz,
+            bitDepth = entry.bitDepth,
+            isLocal = true,
+            downloadAllowed = true,
+            seekable = true,
+            matchKind = match.kind.name,
+            recordingId = "${recordingTitleKey(request.track)}|${recordingArtistKey(request.track)}|${recordingVersionKey(request.track)}"
+        )
+    }
+}
+
+internal class YouTubeMusicAudioSource(private val provider: YouTubeMusicProvider?) : AudioSource {
+    override val id: AudioSourceId = AudioSourceId.YouTubeMusic
+    override val requiresNetwork: Boolean = true
+    override val capabilities: AudioSourceCapabilities = AudioSourceCapabilities(
+        streaming = true,
+        downloadAllowed = true,
+        formats = setOf(AudioFileFormat.AAC, AudioFileFormat.OPUS, AudioFileFormat.MP4),
+        supportsLossless = false,
+        supportsHiRes = false,
+        supportsIsrc = false,
+        supportsId = true,
+        supportsMetadata = true
+    )
+
+    override suspend fun resolve(request: AudioSourceRequest): ResolvedAudioSource? {
+        val source = provider ?: return null
+        if (!request.track.id.startsWith(YTM_PREFIX)) return null
+        val format = source.streamFormat(request.track, request.youtubeQuality) ?: return null
+        val mime = format.mimeType.lowercase(Locale.ROOT)
+        val fileFormat = when {
+            "opus" in mime || "webm" in mime -> AudioFileFormat.OPUS
+            "mp4" in mime || "m4a" in mime || "aac" in mime -> AudioFileFormat.AAC
+            else -> AudioFileFormat.UNKNOWN
+        }
+        val codec = when (fileFormat) {
+            AudioFileFormat.OPUS -> "OPUS"
+            AudioFileFormat.AAC -> "AAC"
+            else -> "AUDIO"
+        }
+        val expires = format.url.toHttpUrlOrNull()?.queryParameter("expire")?.toLongOrNull()?.times(1_000L)
+        return ResolvedAudioSource(
+            trackId = request.track.id,
+            uri = format.url,
+            provider = AudioSourceId.YouTubeMusic,
+            format = fileFormat.takeIf { it != AudioFileFormat.UNKNOWN },
+            mimeType = format.mimeType,
+            codec = codec,
+            bitrateKbps = (format.bitrate / 1_000).coerceAtLeast(0),
+            expiresAtMs = expires,
+            isLocal = false,
+            downloadAllowed = true,
+            seekable = true,
+            matchKind = "CATALOG"
+        )
+    }
+}

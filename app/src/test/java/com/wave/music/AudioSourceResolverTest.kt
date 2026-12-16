@@ -1,0 +1,274 @@
+package com.wave.music
+
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.yield
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class AudioSourceResolverTest {
+    private val track = Track(
+        id = "ytm:test",
+        title = "Teu Toque",
+        record = Record("rec:1", "Album", "Artist", "MPB", ArtKey.entries.first()),
+        seconds = 210,
+        artists = listOf("Artist")
+    )
+
+    private fun caps(lossless: Boolean, formats: Set<AudioFileFormat> = setOf(AudioFileFormat.AAC)) =
+        AudioSourceCapabilities(
+            streaming = true,
+            downloadAllowed = true,
+            formats = formats,
+            supportsLossless = lossless
+        )
+
+    private fun result(id: AudioSourceId, uri: String, format: AudioFileFormat? = null, expiresAtMs: Long? = null) =
+        ResolvedAudioSource(
+            trackId = track.id,
+            uri = uri,
+            provider = id,
+            format = format,
+            isLocal = id != AudioSourceId.YouTubeMusic,
+            expiresAtMs = expiresAtMs
+        )
+
+    private fun context(
+        order: List<AudioSourceId> = listOf(AudioSourceId.Downloads, AudioSourceId.LocalFiles, AudioSourceId.YouTubeMusic),
+        enabled: Set<AudioSourceId> = order.toSet(),
+        quality: PlaybackQualityPreference = PlaybackQualityPreference.Automatic,
+        offline: Boolean = false,
+        onWifi: Boolean = true,
+        allowFallback: Boolean = true
+    ) = AudioSourceResolveContext(
+        settings = AudioSourceSettings(
+            order = order,
+            enabled = enabled,
+            quality = quality,
+            allowFallback = allowFallback,
+            prioritizeFastStart = true
+        ),
+        offlineOnly = offline,
+        onWifi = onWifi,
+        youtubeQuality = AudioQuality.High,
+        cacheScope = "test-account|BR|pt-BR"
+    )
+
+    private class FakeSource(
+        override val id: AudioSourceId,
+        override val requiresNetwork: Boolean,
+        override val capabilities: AudioSourceCapabilities,
+        private val block: suspend (AudioSourceRequest, Int) -> ResolvedAudioSource?
+    ) : AudioSource {
+        var calls = 0
+        override suspend fun resolve(request: AudioSourceRequest): ResolvedAudioSource? {
+            calls++
+            return block(request, calls)
+        }
+    }
+
+    @Test
+    fun followsConfiguredOrderAndSkipsDisabledSources() = runBlocking {
+        val downloads = FakeSource(AudioSourceId.Downloads, false, caps(false)) { _, _ -> null }
+        val local = FakeSource(AudioSourceId.LocalFiles, false, caps(true)) { _, _ ->
+            result(AudioSourceId.LocalFiles, "content://media/external/audio/media/1", AudioFileFormat.FLAC)
+        }
+        val youtube = FakeSource(AudioSourceId.YouTubeMusic, true, caps(false)) { _, _ ->
+            result(AudioSourceId.YouTubeMusic, "https://example.test/audio", AudioFileFormat.AAC)
+        }
+        val resolver = AudioSourceResolver(AudioSourceRegistry(listOf(downloads, local, youtube)))
+        val first = resolver.resolve(track, context())
+        assertEquals(AudioSourceId.LocalFiles, first?.provider)
+        assertEquals(1, downloads.calls)
+        assertEquals(1, local.calls)
+        assertEquals(0, youtube.calls)
+
+        val disabled = resolver.resolve(track, context(enabled = setOf(AudioSourceId.YouTubeMusic)))
+        assertEquals(AudioSourceId.YouTubeMusic, disabled?.provider)
+    }
+
+    @Test
+    fun offlineModeNeverCallsNetworkSource() = runBlocking {
+        val local = FakeSource(AudioSourceId.LocalFiles, false, caps(true)) { _, _ -> null }
+        val youtube = FakeSource(AudioSourceId.YouTubeMusic, true, caps(false)) { _, _ ->
+            result(AudioSourceId.YouTubeMusic, "https://example.test/audio")
+        }
+        val resolver = AudioSourceResolver(AudioSourceRegistry(listOf(local, youtube)))
+        val resolved = resolver.resolve(track, context(offline = true))
+        assertNull(resolved)
+        assertEquals(0, youtube.calls)
+        assertEquals(1, local.calls)
+    }
+
+    @Test
+    fun fallsBackAfterFailureAndAppliesHealthCooldown() = runBlocking {
+        var now = 1_000_000L
+        val failing = FakeSource(AudioSourceId.Downloads, false, caps(false)) { _, _ -> error("engine unavailable") }
+        val local = FakeSource(AudioSourceId.LocalFiles, false, caps(true)) { _, _ ->
+            result(AudioSourceId.LocalFiles, "content://media/external/audio/media/2", AudioFileFormat.FLAC)
+        }
+        val resolver = AudioSourceResolver(AudioSourceRegistry(listOf(failing, local)), now = { now })
+        assertEquals(AudioSourceId.LocalFiles, resolver.resolve(track, context())?.provider)
+        assertEquals(1, failing.calls)
+
+        resolver.resolve(track, context(quality = PlaybackQualityPreference.High))
+        assertEquals(1, failing.calls)
+        now += 31_000L
+        resolver.resolve(track, context(quality = PlaybackQualityPreference.High, onWifi = false))
+        assertEquals(2, failing.calls)
+    }
+
+    @Test
+    fun cachesPositiveResultAndExpiresLocalMatch() = runBlocking {
+        var now = 1_000_000L
+        val local = FakeSource(AudioSourceId.LocalFiles, false, caps(true)) { _, _ ->
+            result(AudioSourceId.LocalFiles, "content://media/external/audio/media/3", AudioFileFormat.FLAC)
+        }
+        val resolver = AudioSourceResolver(AudioSourceRegistry(listOf(local)), now = { now })
+        val first = resolver.resolve(track, context())
+        val second = resolver.resolve(track, context())
+        assertNotNull(first)
+        assertEquals(first, second)
+        assertEquals(1, local.calls)
+
+        now += 31 * 60_000L
+        resolver.resolve(track, context())
+        assertEquals(2, local.calls)
+        val stats = resolver.cacheStats()
+        assertTrue(stats.hits >= 1)
+        assertTrue(stats.misses >= 2)
+    }
+
+    @Test
+    fun negativeResultIsCachedBriefly() = runBlocking {
+        var now = 1_000_000L
+        val local = FakeSource(AudioSourceId.LocalFiles, false, caps(true)) { _, _ -> null }
+        val resolver = AudioSourceResolver(AudioSourceRegistry(listOf(local)), now = { now })
+        assertNull(resolver.resolve(track, context()))
+        assertNull(resolver.resolve(track, context()))
+        assertEquals(1, local.calls)
+        now += 61_000L
+        assertNull(resolver.resolve(track, context()))
+        assertEquals(2, local.calls)
+    }
+
+    @Test
+    fun singleFlightSharesOneResolution() = runBlocking {
+        val gate = CompletableDeferred<Unit>()
+        val started = CompletableDeferred<Unit>()
+        val local = FakeSource(AudioSourceId.LocalFiles, false, caps(true)) { _, _ ->
+            started.complete(Unit)
+            gate.await()
+            result(AudioSourceId.LocalFiles, "content://media/external/audio/media/4", AudioFileFormat.FLAC)
+        }
+        val resolver = AudioSourceResolver(AudioSourceRegistry(listOf(local)))
+        val first = async { resolver.resolve(track, context()) }
+        started.await()
+        val second = async { resolver.resolve(track, context()) }
+        yield()
+        assertEquals(1, local.calls)
+        gate.complete(Unit)
+        assertEquals(first.await(), second.await())
+    }
+
+    @Test
+    fun losslessPreferencePrefersLosslessCapableSource() = runBlocking {
+        val downloads = FakeSource(AudioSourceId.Downloads, false, caps(false, setOf(AudioFileFormat.MP4))) { _, _ ->
+            result(AudioSourceId.Downloads, "file:///audio/dl.mp4", AudioFileFormat.MP4)
+        }
+        val local = FakeSource(AudioSourceId.LocalFiles, false, caps(true, setOf(AudioFileFormat.FLAC))) { _, _ ->
+            result(AudioSourceId.LocalFiles, "content://media/external/audio/media/5", AudioFileFormat.FLAC)
+        }
+        val resolver = AudioSourceResolver(AudioSourceRegistry(listOf(downloads, local)))
+        val resolved = resolver.resolve(track, context(quality = PlaybackQualityPreference.Lossless))
+        assertEquals(AudioSourceId.LocalFiles, resolved?.provider)
+        assertEquals(0, downloads.calls)
+    }
+
+    @Test
+    fun losslessWithoutFallbackRejectsLossyOnlySource() = runBlocking {
+        val youtube = FakeSource(AudioSourceId.YouTubeMusic, true, caps(false)) { _, _ ->
+            result(AudioSourceId.YouTubeMusic, "https://example.test/audio")
+        }
+        val resolver = AudioSourceResolver(AudioSourceRegistry(listOf(youtube)))
+        val resolved = resolver.resolve(
+            track,
+            context(
+                order = listOf(AudioSourceId.YouTubeMusic),
+                quality = PlaybackQualityPreference.Lossless,
+                allowFallback = false
+            )
+        )
+        assertNull(resolved)
+        assertEquals(0, youtube.calls)
+    }
+
+    @Test
+    fun recoveryCanSkipFailedUriWithoutReturningIt() = runBlocking {
+        val source = FakeSource(AudioSourceId.YouTubeMusic, true, caps(false)) { _, call ->
+            if (call == 1) result(AudioSourceId.YouTubeMusic, "https://example.test/first")
+            else result(AudioSourceId.YouTubeMusic, "https://example.test/second")
+        }
+        val resolver = AudioSourceResolver(AudioSourceRegistry(listOf(source)))
+        val ctx = context(order = listOf(AudioSourceId.YouTubeMusic))
+        val first = resolver.resolve(track, ctx)
+        val recovered = resolver.resolve(track, ctx, excludeUri = first!!.uri)
+        assertEquals("https://example.test/second", recovered?.uri)
+        assertEquals(2, source.calls)
+    }
+
+    @Test
+    fun expiredUrlIsNotReused() = runBlocking {
+        var now = 1_000_000L
+        val youtube = FakeSource(AudioSourceId.YouTubeMusic, true, caps(false)) { _, _ ->
+            result(AudioSourceId.YouTubeMusic, "https://example.test/audio", expiresAtMs = now + 5_000L)
+        }
+        val resolver = AudioSourceResolver(AudioSourceRegistry(listOf(youtube)), now = { now })
+        val ctx = context(order = listOf(AudioSourceId.YouTubeMusic))
+        assertNotNull(resolver.resolve(track, ctx))
+        now += 6_000L
+        assertNotNull(resolver.resolve(track, ctx))
+        assertEquals(2, youtube.calls)
+    }
+
+    @Test
+    fun cacheIsLruBounded() {
+        val cache = AudioSourceCache(maxEntries = 2)
+        val a = result(AudioSourceId.LocalFiles, "content://media/external/audio/media/10")
+        val b = result(AudioSourceId.LocalFiles, "content://media/external/audio/media/11")
+        val c = result(AudioSourceId.LocalFiles, "content://media/external/audio/media/12")
+        val now = 1_000L
+        cache.put("a", a, now + 10_000)
+        cache.put("b", b, now + 10_000)
+        cache.put("c", c, now + 10_000)
+        assertTrue(!cache.lookup("a", now).hit)
+        assertTrue(cache.lookup("b", now).hit)
+        assertTrue(cache.lookup("c", now).hit)
+    }
+
+    @Test
+    fun qualityVerifierDoesNotClaimHiResWithoutMeasurements() {
+        val unknownMeasurements = ResolvedAudioSource(
+            trackId = track.id,
+            uri = "content://media/external/audio/media/20",
+            provider = AudioSourceId.LocalFiles,
+            format = AudioFileFormat.FLAC,
+            codec = "FLAC",
+            isLocal = true
+        )
+        assertEquals(AudioQualityClass.Lossless, AudioQualityVerifier.classify(unknownMeasurements))
+
+        val hiRes = unknownMeasurements.copy(sampleRateHz = 96_000, bitDepth = 24)
+        assertEquals(AudioQualityClass.HiRes, AudioQualityVerifier.classify(hiRes))
+        assertTrue(AudioQualityVerifier.acceptable(unknownMeasurements, PlaybackQualityPreference.Lossless, allowFallback = false))
+        assertTrue(!AudioQualityVerifier.acceptable(
+            unknownMeasurements.copy(format = AudioFileFormat.MP3, codec = "MP3"),
+            PlaybackQualityPreference.Lossless,
+            allowFallback = false
+        ))
+    }
+}

@@ -1,6 +1,8 @@
 package com.wave.music
 
 import android.app.Application
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Job
@@ -765,45 +767,155 @@ class MusicModel @JvmOverloads constructor(
         )
     val youtube: CatalogRepository? = ytm
     private val offlineDownloads = OfflineDownloadManager(application)
+    internal val audioSourceSettings = AudioSourceSettingsStore(application)
+    private val localAudioIndex = LocalAudioIndexRepository(application)
+    internal val localAudioIndexCount = localAudioIndex.entryCount
+    internal val localAudioIndexLastScannedAtMs = localAudioIndex.lastIndexedAtMs
+    internal val audioSourceRegistry = AudioSourceRegistry(
+        listOf(
+            DownloadsAudioSource(offlineDownloads),
+            LocalFilesAudioSource(localAudioIndex),
+            YouTubeMusicAudioSource(ytm)
+        )
+    )
+    internal val audioSourceResolver = AudioSourceResolver(audioSourceRegistry)
+    private val resolvedAudioByTrack = object : LinkedHashMap<String, ResolvedAudioSource>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, ResolvedAudioSource>?): Boolean = size > 32
+    }
     // Real Media3 engine only when the debug flag is on; it plays downloaded local files first,
     // then "ytm:" tracks from the provider, and other tracks from filesDir/audio/<track id>.
     private val transport = if (!simulatedFixture && BuildConfig.REAL_PLAYBACK) Media3Transport(application) else null
     val realPlayback = transport != null
+    private fun rememberResolvedAudio(trackId: String, resolved: ResolvedAudioSource) {
+        synchronized(resolvedAudioByTrack) { resolvedAudioByTrack[trackId] = resolved }
+    }
+
+    private fun resolvedAudioFor(trackId: String, uri: String? = null): ResolvedAudioSource? =
+        synchronized(resolvedAudioByTrack) {
+            resolvedAudioByTrack[trackId]?.takeIf { uri == null || it.uri == uri }
+        }
+
+    private fun isOnWifi(): Boolean = runCatching {
+        val manager = getApplication<Application>().getSystemService(ConnectivityManager::class.java)
+        val capabilities = manager?.getNetworkCapabilities(manager.activeNetwork) ?: return false
+        capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
+            capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
+    }.getOrDefault(false)
+
+    private fun audioResolveContext(): AudioSourceResolveContext = AudioSourceResolveContext(
+        settings = audioSourceSettings.settings.value,
+        offlineOnly = _offlineOnlyMode.value,
+        onWifi = isOnWifi(),
+        youtubeQuality = _audioQuality.value,
+        cacheScope = "${currentRemoteScope()}|${if (ytmSession?.signedIn?.value == true) "signed" else "anon"}"
+    )
+
+    private fun publishResolvedAudioInfo(track: Track, resolved: ResolvedAudioSource) {
+        _currentAudioInfo.value = AudioStreamInfo(
+            codec = resolved.codec ?: resolved.format?.label.orEmpty(),
+            bitrateKbps = resolved.bitrateKbps,
+            isOffline = resolved.isLocal,
+            trackId = track.id,
+            provider = resolved.provider.key,
+            format = resolved.format?.label ?: resolved.mimeType,
+            sampleRateHz = resolved.sampleRateHz,
+            bitDepth = resolved.bitDepth,
+            matchKind = resolved.matchKind
+        )
+    }
+
+    private suspend fun resolvePlaybackSource(track: Track): ResolvedAudioSource? {
+        val resolved = audioSourceResolver.resolve(track, audioResolveContext())
+        if (resolved != null) rememberResolvedAudio(track.id, resolved)
+        return resolved
+    }
+
     private suspend fun resolvePlaybackUri(track: Track, publishInfo: Boolean): String? {
-        offlineDownloads.ensureLoaded()
-        val local = offlineDownloads.localUri(track.id)
-        if (local != null) {
-            if (publishInfo) _currentAudioInfo.value = AudioStreamInfo("M4A", 0, isOffline = true)
-            return local
+        val resolved = resolvePlaybackSource(track)
+        if (resolved != null) {
+            if (publishInfo) publishResolvedAudioInfo(track, resolved)
+            return resolved.uri
         }
-        if (track.id.startsWith(LocalAudioScanner.LOCAL_PREFIX)) {
-            if (publishInfo) _currentAudioInfo.value = AudioStreamInfo("LOCAL", 0, isOffline = true)
-            return LocalAudioScanner.contentUriForTrackId(track.id)
-        }
-        if (_offlineOnlyMode.value) {
-            if (publishInfo) _currentAudioInfo.value = null
-            return null
-        }
-        if (track.id.startsWith(YTM_PREFIX)) {
-            val fmt = ytm?.streamFormat(track, _audioQuality.value)
-            if (publishInfo) {
-                if (fmt != null) {
-                    val mime = fmt.mimeType.lowercase()
-                    val codec = when {
-                        "opus" in mime -> "OPUS"
-                        "mp4a" in mime || "aac" in mime || "mp4" in mime -> "AAC"
-                        "webm" in mime -> "OPUS"
-                        else -> "AUDIO"
-                    }
-                    _currentAudioInfo.value = AudioStreamInfo(codec, (fmt.bitrate / 1000).coerceAtLeast(0), isOffline = false)
-                } else {
-                    _currentAudioInfo.value = null
+        // Bundled/sample local files outside MediaStore keep the pre-source behavior as a last resort.
+        if (!track.id.startsWith(YTM_PREFIX)) {
+            val fallback = resolveLocalAudioUri(getApplication<android.app.Application>().filesDir, track.id)
+            if (fallback != null) {
+                if (publishInfo) {
+                    _currentAudioInfo.value = AudioStreamInfo(
+                        codec = "LOCAL",
+                        bitrateKbps = 0,
+                        isOffline = true,
+                        trackId = track.id,
+                        provider = AudioSourceId.LocalFiles.key
+                    )
                 }
+                return fallback
             }
-            return fmt?.url
         }
-        if (publishInfo) _currentAudioInfo.value = AudioStreamInfo("LOCAL", 0, isOffline = true)
-        return resolveLocalAudioUri(getApplication<android.app.Application>().filesDir, track.id)
+        if (publishInfo) _currentAudioInfo.value = null
+        return null
+    }
+
+    private fun providerForUri(uri: String): AudioSourceId? = when {
+        uri.startsWith("https://", ignoreCase = true) -> AudioSourceId.YouTubeMusic
+        uri.startsWith("content://", ignoreCase = true) -> AudioSourceId.LocalFiles
+        uri.startsWith("file://", ignoreCase = true) -> if (uri.contains("/audio/dl_")) {
+            AudioSourceId.Downloads
+        } else {
+            AudioSourceId.LocalFiles
+        }
+        else -> null
+    }
+
+    private fun onCurrentAudioUriLoaded(track: Track, uri: String) {
+        val resolved = resolvedAudioFor(track.id, uri)
+        val provider = resolved?.provider ?: providerForUri(uri)
+        activeAudioTrackId = track.id
+        activeAudioProvider = provider
+        if (provider == null || provider != AudioSourceId.YouTubeMusic) {
+            listeningSessionUsedNonYoutubeAudio = true
+        }
+        if (resolved != null) publishResolvedAudioInfo(track, resolved)
+    }
+
+    private fun audioResolutionChanged() {
+        audioSourceResolver.invalidate()
+        prefetchInvalidator?.invoke()
+    }
+
+    internal fun setAudioSourceOrder(order: List<AudioSourceId>) {
+        audioSourceSettings.setOrder(order)
+        audioResolutionChanged()
+    }
+
+    internal fun setAudioSourceEnabled(id: AudioSourceId, enabled: Boolean): Boolean {
+        val changed = audioSourceSettings.setEnabled(id, enabled)
+        if (changed) audioResolutionChanged()
+        return changed
+    }
+
+    internal fun setPlaybackQualityPreference(quality: PlaybackQualityPreference) {
+        audioSourceSettings.setQuality(quality)
+        audioResolutionChanged()
+    }
+
+    internal fun setLosslessOnlyOnWifi(enabled: Boolean) {
+        audioSourceSettings.setLosslessOnlyOnWifi(enabled)
+        audioResolutionChanged()
+    }
+
+    internal fun setAllowAudioFallback(enabled: Boolean) {
+        audioSourceSettings.setAllowFallback(enabled)
+        audioResolutionChanged()
+    }
+
+    internal fun setPrioritizeFastStart(enabled: Boolean) {
+        audioSourceSettings.setPrioritizeFastStart(enabled)
+        audioResolutionChanged()
+    }
+
+    internal fun setShowAudioQuality(enabled: Boolean) {
+        audioSourceSettings.setShowQualityInfo(enabled)
     }
 
     private var prefetchInvalidator: (() -> Unit)? = null
@@ -817,7 +929,13 @@ class MusicModel @JvmOverloads constructor(
                     _currentAudioInfo.value = AudioStreamInfo(
                         codec = live.codec.ifBlank { prev?.codec.orEmpty() },
                         bitrateKbps = if (live.bitrateKbps > 0) live.bitrateKbps else (prev?.bitrateKbps ?: 0),
-                        isOffline = live.isOffline
+                        isOffline = live.isOffline,
+                        trackId = prev?.trackId,
+                        provider = prev?.provider,
+                        format = live.format?.takeIf { it.isNotBlank() } ?: prev?.format,
+                        sampleRateHz = if (live.sampleRateHz > 0) live.sampleRateHz else (prev?.sampleRateHz ?: 0),
+                        bitDepth = if (live.bitDepth > 0) live.bitDepth else (prev?.bitDepth ?: 0),
+                        matchKind = prev?.matchKind
                     )
                 }
             }
@@ -825,27 +943,27 @@ class MusicModel @JvmOverloads constructor(
                 engine.crossfadeSeconds = _crossfadeSeconds.value
                 engine.prefetchUriFor = { track -> resolvePlaybackUri(track, publishInfo = false) }
                 engine.prefetchIdentity = {
-                    "${_audioQuality.value.name}|${remoteSessionScope.value}|${_market.value}|${_offlineOnlyMode.value}"
+                    "${audioSourceSettings.settings.value.cacheIdentity()}|${localAudioIndex.lastIndexedAtMs.value}|" +
+                        "${_audioQuality.value.name}|${remoteSessionScope.value}|${_market.value}|${_offlineOnlyMode.value}"
                 }
-                engine.canReusePrefetched = { track ->
-                    offlineDownloads.isLoaded() &&
-                        !_offlineOnlyMode.value &&
-                        offlineDownloads.localUri(track.id) == null &&
-                        !track.id.startsWith(LocalAudioScanner.LOCAL_PREFIX)
-                }
+                engine.canReusePrefetched = { true }
+                engine.onCurrentUriLoaded = { track, uri -> onCurrentAudioUriLoaded(track, uri) }
                 // 403/410 on a remote stream (e.g. a seek rejected by the client that issued the URL): re-resolve once,
                 // skipping that client, so the ladder falls through to the seek-safe anonymous visionOS / ANDROID_VR path.
                 // Re-check local/offline first: recovery must not become a remote path in offline mode.
                 engine.recoverUri = { track, failedUri ->
-                    offlineDownloads.ensureLoaded()
-                    val local = offlineDownloads.localUri(track.id)
-                    if (local != null) {
-                        local
-                    } else if (_offlineOnlyMode.value || !track.id.startsWith(YTM_PREFIX)) {
-                        null
+                    if (failedUri.startsWith("https://", ignoreCase = true)) {
+                        googleVideoClient(failedUri)?.let { client ->
+                            RejectedStreamClients.reject(track.id.removePrefix(YTM_PREFIX), client)
+                        }
+                    }
+                    val recovered = audioSourceResolver.resolve(track, audioResolveContext(), excludeUri = failedUri)
+                    if (recovered != null) {
+                        rememberResolvedAudio(track.id, recovered)
+                        publishResolvedAudioInfo(track, recovered)
+                        recovered.uri
                     } else {
-                        RejectedStreamClients.reject(track.id.removePrefix(YTM_PREFIX), googleVideoClient(failedUri))
-                        ytm?.streamFormat(track, _audioQuality.value)?.url?.takeIf { url -> url != failedUri }
+                        null
                     }
                 }
                 prefetchInvalidator = { engine.invalidatePrefetch() }
@@ -1325,6 +1443,11 @@ class MusicModel @JvmOverloads constructor(
 
     init {
         syncController.start()
+        if (realPlayback) {
+            viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching { localAudioIndex.loadEntries() }
+            }
+        }
         viewModelScope.launch {
             ytmSession?.cacheScopeFlow?.collect { scope ->
                 _syncPreviewSeen.value = SyncPreferences.previewSeen(homePreferences, scope)
@@ -1375,6 +1498,9 @@ class MusicModel @JvmOverloads constructor(
     private val listeningSession = ListeningSessionTracker()
     private var listeningAccountScope: String? = null
     private var listeningHistoryEnabledAtStart = false
+    @Volatile private var activeAudioTrackId: String? = null
+    @Volatile private var activeAudioProvider: AudioSourceId? = null
+    private var listeningSessionUsedNonYoutubeAudio = false
 
     fun setPrivateSession(enabled: Boolean) {
         _privateSession.value = enabled
@@ -1409,8 +1535,10 @@ class MusicModel @JvmOverloads constructor(
         if (_localScanning.value) return
         _localScanning.value = true
         viewModelScope.launch {
-            _localTracks.value = runCatching { LocalAudioScanner.scan(getApplication()) }.getOrDefault(emptyList())
+            val result = runCatching { localAudioIndex.scanIncremental() }.getOrNull()
+            _localTracks.value = result?.toTracks().orEmpty()
             _localScanning.value = false
+            if (result?.permissionGranted == true) audioResolutionChanged()
         }
     }
 
@@ -1582,7 +1710,7 @@ class MusicModel @JvmOverloads constructor(
                             skippedEarly = outcome.skippedEarly,
                             repeated = outcome.repeated,
                             hourBucket = currentHourBucket(outcome.startedAtMs),
-                            sourceType = currentSourceType()
+                            sourceType = if (listeningSessionUsedNonYoutubeAudio) "local_audio" else currentSourceType()
                         )
                     )
                     lastEndedTrackId = outcome.track.id
@@ -1592,7 +1720,8 @@ class MusicModel @JvmOverloads constructor(
                         library.prunePlayEvents()
                     }
                 }
-                if (listeningHistoryEnabledAtStart && ytmSession?.signedIn?.value == true &&
+                if (listeningHistoryEnabledAtStart && !listeningSessionUsedNonYoutubeAudio &&
+                    ytmSession?.signedIn?.value == true &&
                     listeningAccountScope == ytmSession?.cacheScope) {
                     syncController.enqueueHistory(outcome)
                 }
@@ -1612,6 +1741,8 @@ class MusicModel @JvmOverloads constructor(
                     listeningSession.begin(key, state.track, now, _privateSession.value)
                     listeningAccountScope = ytmSession?.cacheScope
                     listeningHistoryEnabledAtStart = _syncHistoryEnabled.value
+                    listeningSessionUsedNonYoutubeAudio = activeAudioTrackId == state.track.id &&
+                        activeAudioProvider != null && activeAudioProvider != AudioSourceId.YouTubeMusic
                 }
                 listeningSession.onProgress(fraction, state.playing, now)
                 if (listeningSession.reachedThreshold()) flushActiveSession(now)

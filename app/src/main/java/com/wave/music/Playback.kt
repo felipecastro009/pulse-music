@@ -321,6 +321,8 @@ internal class TransportPlaybackEngine(
     // Set by the app to re-resolve a remote track's stream after the loaded one was rejected (HTTP 403/410):
     // receives the track and the failed URL and returns a fresh URL that avoids the client behind the failed one.
     var recoverUri: (suspend (Track, String) -> String?)? = null
+    // Called whenever the active track actually loads a URI (including prefetched/recovered sources).
+    var onCurrentUriLoaded: ((Track, String) -> Unit)? = null
     private var recoveryUsed = false
     // Video mode counterpart of [recoverUri]: receives the track and the failed streams, returns fresh video+audio streams.
     var recoverVideo: (suspend (Track, YtmVideoStreams) -> YtmVideoStreams?)? = null
@@ -385,6 +387,7 @@ internal class TransportPlaybackEngine(
             debugLog { "recoverStream recoveredC=${uri?.let(::googleVideoClient) ?: "null -> failNow"} rejectedNow=${rejectedClientsFor()}" }
             if (uri == null) failNow() else {
                 loaded = uri
+                onCurrentUriLoaded?.invoke(current.track, uri)
                 transport.load(uri, current.track)
                 if (resumeMs > 0L) transport.seekTo(resumeMs)
                 apply()
@@ -545,7 +548,12 @@ internal class TransportPlaybackEngine(
             val restore = pendingRestore?.takeIf { it.entryId == expectedEntry }
             if (uri != null && uri == loaded) transport.seekTo(0) else {
                 loaded = uri
-                if (uri == null) queue.fail() else transport.load(uri, current.track)
+                if (uri == null) {
+                    queue.fail()
+                } else {
+                    onCurrentUriLoaded?.invoke(current.track, uri)
+                    transport.load(uri, current.track)
+                }
             }
             if (restore != null && uri != null) {
                 val estDurationMs = current.track.seconds.coerceAtLeast(1) * 1_000L

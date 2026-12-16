@@ -118,7 +118,23 @@ internal class Media3Transport(context: Context) : AudioTransport {
             else -> 0
         }
         val kbps = (rawBitrate / 1000).coerceAtLeast(0)
-        onAudioFormatChanged?.invoke(AudioStreamInfo(codec = codec, bitrateKbps = kbps, isOffline = lastLoadedOffline))
+        val bitDepth = when (fmt.pcmEncoding) {
+            C.ENCODING_PCM_8BIT -> 8
+            C.ENCODING_PCM_16BIT -> 16
+            C.ENCODING_PCM_24BIT -> 24
+            C.ENCODING_PCM_32BIT -> 32
+            C.ENCODING_PCM_FLOAT -> 32
+            else -> 0
+        }
+        onAudioFormatChanged?.invoke(
+            AudioStreamInfo(
+                codec = codec,
+                bitrateKbps = kbps,
+                isOffline = lastLoadedOffline,
+                sampleRateHz = fmt.sampleRate.coerceAtLeast(0),
+                bitDepth = bitDepth
+            )
+        )
     }
 
     @OptIn(UnstableApi::class)

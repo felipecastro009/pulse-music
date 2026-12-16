@@ -13,7 +13,13 @@ enum class EqualizerPreset { Off, Studio, BassBoost, Vocal, Acoustic }
 internal data class AudioStreamInfo(
     val codec: String,
     val bitrateKbps: Int,
-    val isOffline: Boolean = false
+    val isOffline: Boolean = false,
+    val trackId: String? = null,
+    val provider: String? = null,
+    val format: String? = null,
+    val sampleRateHz: Int = 0,
+    val bitDepth: Int = 0,
+    val matchKind: String? = null
 ) {
     val label: String
         get() = buildList {
