@@ -175,6 +175,25 @@ Felipe valida cada tela no próprio celular antes da próxima. Se ele rejeitar, 
 - Visto uma vez no build com letra no player e fila em sheet (já revertidos), sem diagnóstico: a faixa trocou sem toque em pular. Observar se repete.
 - Nada foi enviado ao remoto. Push e release só com permissão explícita de Felipe.
 
+## Releases do Wave
+
+O workflow `.github/workflows/release.yml` cria um rascunho no GitHub. A publicação é manual.
+
+### Configuração inicial
+
+Criar o ambiente `wave-release` no GitHub, restringir a tags `v*` e exigir revisão de Felipe antes da assinatura. Proteger também a criação dessas tags. Usar a mesma chave de distribuição para todas as atualizações e manter uma cópia segura fora do Git.
+
+- Registrar como segredos do ambiente `WAVE_RELEASE_KEYSTORE_BASE64` (keystore em Base64 numa linha), `WAVE_RELEASE_STORE_PASSWORD`, `WAVE_RELEASE_KEY_ALIAS` e `WAVE_RELEASE_KEY_PASSWORD`.
+- Definir a variável de ambiente do GitHub `WAVE_RELEASE_CERT_SHA256` com o SHA-256 do certificado de distribuição em hexadecimal minúsculo, sem separadores. Conferir a impressão digital por uma fonte independente do APK gerado.
+
+### Cada versão
+
+1. Revisar os commits convencionais (`feat`, `fix`, `perf` etc.) e escolher a versão SemVer. Usar `vX.Y.Z` ou os sufixos `-alpha.N`, `-beta.N` e `-rc.N`. Para continuar a sequência atual, o exemplo é `v1.0.0-beta.7`, `versionName = "1.0.0-beta.7"` e `versionCode = 16`. Incrementar o código a cada distribuição.
+2. Mover as mudanças aprovadas de `[Unreleased]` para uma seção própria do CHANGELOG.md, por exemplo `## [v1.0.0-beta.7] - AAAA-MM-DD`. O corpo dessa seção vira as notas do GitHub. Incluir mudanças verificadas e limitações conhecidas.
+3. Integrar em `main` e conferir o commit aprovado. Somente com autorização para iniciar a release, criar uma tag anotada nesse commit com `git tag -a v1.0.0-beta.7 -m "Wave 1.0.0-beta.7"` e enviar apenas essa tag com `git push origin refs/tags/v1.0.0-beta.7`. Nunca reutilizar uma tag publicada.
+4. Conferir testes, lint e build otimizada com catálogo e reprodução reais no Actions. Aprovar a assinatura após verificar o commit. O rascunho inclui o APK assinado e o arquivo `.apk.sha256`. Versões de teste recebem a marca de pré-release.
+5. Baixar os anexos e executar `shasum -a 256 -c wave-1.0.0-beta.7.apk.sha256`, ajustando a versão. Validar o APK no OPPO, incluindo login, reprodução, avanço, fila e atualização sobre versão anterior com a mesma assinatura. Revisar as notas e publicar manualmente após aprovação.
+
 ## Como trabalhar
 
 - Verificação de motion e de layout: gravar o vídeo de referência (por exemplo o Cider no aparelho) e o app no aparelho, e comparar quadro a quadro em timestamps equivalentes. Não aprovar por leitura de código nem por descrição.

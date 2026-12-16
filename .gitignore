@@ -14,3 +14,7 @@ __pycache__/
 *.mp4
 *.pftrace
 *.zip
+*.jks
+*.keystore
+*.p12
+*.idsig

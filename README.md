@@ -8,17 +8,17 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/felipecastro009/pulse-music/releases"><strong>Browse Android releases</strong></a>
+  <a href="https://github.com/felipecastro009/wave/releases"><strong>Browse Android releases</strong></a>
   &nbsp; · &nbsp; <a href="#install-wave">Installation</a>
   &nbsp; · &nbsp; <a href="#build-from-source">Build from source</a>
-  &nbsp; · &nbsp; <a href="https://github.com/felipecastro009/pulse-music/issues">Report a bug</a>
+  &nbsp; · &nbsp; <a href="https://github.com/felipecastro009/wave/issues">Report a bug</a>
 </p>
 
 ## Install Wave
 
 Wave runs on **Android 8.0 and later** and supports **32 interface languages**, including right-to-left layouts.
 
-1. Open [GitHub Releases](https://github.com/felipecastro009/pulse-music/releases) and download the latest Wave `.apk` from **Assets**. If no Wave APK is listed, the next build is still in development.
+1. Open [GitHub Releases](https://github.com/felipecastro009/wave/releases) and download the latest Wave `.apk` from **Assets**. If no Wave APK is listed, the next build is still in development.
 2. Open the APK on your phone. If prompted, allow the app you used to open the file to install it.
 3. Choose **Continue without account** to explore, or **Connect Google account** to bring in your YouTube Music playlists, liked songs, and listening history.
 
@@ -60,6 +60,6 @@ Release builds require a signing key to produce an installable APK. See the [And
 
 ## Found a rough edge?
 
-[Open an issue](https://github.com/felipecastro009/pulse-music/issues) with your phone model, Android version, Wave version, and the steps that led to the problem. For playback issues, mention whether you were streaming, listening offline, or playing a local file. Remove account details, cookies, and API keys from screenshots and logs.
+[Open an issue](https://github.com/felipecastro009/wave/issues) with your phone model, Android version, Wave version, and the steps that led to the problem. For playback issues, mention whether you were streaming, listening offline, or playing a local file. Remove account details, cookies, and API keys from screenshots and logs.
 
 [Changelog](CHANGELOG.md) · [GNU General Public License v3.0](LICENSE)
