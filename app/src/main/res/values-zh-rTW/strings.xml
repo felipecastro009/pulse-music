@@ -489,4 +489,21 @@
     <string name="insights_period_all">所有時間</string>
     <string name="spotify_sync_keep"></string>
     <string name="spotify_sync_now">來自 Spotify 的更新</string>
+    <string name="insights_discovered_artists">發現藝術家</string>
+    <string name="insights_streak_days">連續日數</string>
+    <string name="insights_top_tracks">播放次數最多的曲目</string>
+    <string name="insights_top_albums">播放次數最多的專輯</string>
+    <string name="sync_playlist_save_copy"></string>
+    <string name="sync_preview_ready_title">您的圖書館已準備好同步</string>
+    <string name="sync_preview_activate">啟用同步</string>
+    <string name="sync_preview_keep_local">保持圖書館本地化</string>
+    <string name="onboarding_eyebrow_sync">04 · 庫同步</string>
+    <string name="onboarding_sync_title">同步您的資料庫</string>
+    <string name="onboarding_sync_body"></string>
+    <string name="onboarding_sync_auto">自動同步</string>
+    <string name="onboarding_sync_auto_desc"></string>
+    <string name="onboarding_sync_private"></string>
+    <string name="onboarding_configure_later">稍後設定</string>
+    <string name="sync_status_paused">同步已暫停</string>
+    <string name="sync_retry">再試一次</string>
 </resources>

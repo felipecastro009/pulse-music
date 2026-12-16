@@ -15,6 +15,7 @@ import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -38,6 +39,21 @@ internal fun ListeningInsightsScreen(
 ) {
     val insights by model.listeningInsights.collectAsStateWithLifecycle()
     val period by model.insightPeriod.collectAsStateWithLifecycle()
+    val history by model.listeningHistory.collectAsStateWithLifecycle()
+    val savedTracks by model.savedTracks.collectAsStateWithLifecycle()
+    val remoteLiked by model.accountLikedSongs.collectAsStateWithLifecycle()
+    val trackLookup = remember(history, savedTracks, remoteLiked) {
+        (history + savedTracks + remoteLiked).associateBy { it.id }
+    }
+    val topAlbums = remember(insights.topTracks, trackLookup) {
+        val totals = HashMap<String, Pair<Record, Int>>()
+        insights.topTracks.forEach { affinity ->
+            val track = trackLookup[affinity.trackId] ?: return@forEach
+            val current = totals[track.record.id]
+            totals[track.record.id] = track.record to ((current?.second ?: 0) + affinity.playCount)
+        }
+        totals.values.sortedByDescending { it.second }.take(10)
+    }
     val context = LocalContext.current
     val surface = Neutral.surface
     val cardBg = Neutral.container
@@ -149,6 +165,27 @@ internal fun ListeningInsightsScreen(
             }
         }
 
+        item {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                InsightMetricCard(
+                    label = stringResource(R.string.insights_discovered_artists),
+                    value = insights.discoveredArtists.toString(),
+                    cardBg = cardBg,
+                    ink = ink,
+                    muted = muted,
+                    modifier = Modifier.weight(1f)
+                )
+                InsightMetricCard(
+                    label = stringResource(R.string.insights_streak_days),
+                    value = insights.listeningStreakDays.toString(),
+                    cardBg = cardBg,
+                    ink = ink,
+                    muted = muted,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+
         // 24h activity bar chart (8 buckets of 3h)
         item {
             Column(
@@ -250,6 +287,53 @@ internal fun ListeningInsightsScreen(
             }
         }
 
+        if (insights.topTracks.isNotEmpty()) {
+            item {
+                Text(
+                    stringResource(R.string.insights_top_tracks),
+                    color = ink,
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                    modifier = Modifier.padding(top = 4.dp)
+                )
+            }
+            itemsIndexed(insights.topTracks.take(10), key = { _, t -> t.trackId }) { idx, affinity ->
+                val track = trackLookup[affinity.trackId]
+                InsightRankedRow(
+                    rank = idx + 1,
+                    title = track?.title ?: affinity.trackId.removePrefix("ytm:"),
+                    subtitle = track?.artistLabel ?: affinity.artistKey,
+                    count = affinity.playCount,
+                    cardBg = cardBg,
+                    ink = ink,
+                    muted = muted,
+                    accent = accent
+                )
+            }
+        }
+
+        if (topAlbums.isNotEmpty()) {
+            item {
+                Text(
+                    stringResource(R.string.insights_top_albums),
+                    color = ink,
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                    modifier = Modifier.padding(top = 4.dp)
+                )
+            }
+            itemsIndexed(topAlbums, key = { _, item -> item.first.id }) { idx, (record, count) ->
+                InsightRankedRow(
+                    rank = idx + 1,
+                    title = record.name,
+                    subtitle = record.artist,
+                    count = count,
+                    cardBg = cardBg,
+                    ink = ink,
+                    muted = muted,
+                    accent = accent
+                )
+            }
+        }
+
         // LGPD Export & Wipe controls
         item {
             Row(
@@ -313,5 +397,64 @@ private fun InsightMetricCard(
             )
         )
         Text(label, color = muted, style = MaterialTheme.typography.labelMedium)
+    }
+}
+
+
+@Composable
+private fun InsightRankedRow(
+    rank: Int,
+    title: String,
+    subtitle: String,
+    count: Int,
+    cardBg: androidx.compose.ui.graphics.Color,
+    ink: androidx.compose.ui.graphics.Color,
+    muted: androidx.compose.ui.graphics.Color,
+    accent: androidx.compose.ui.graphics.Color
+) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(cardBg)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        Text(
+            rank.toString().padStart(2, '0'),
+            color = accent,
+            style = MaterialTheme.typography.labelLarge.copy(
+                fontFamily = FontFamily.Monospace,
+                fontFeatureSettings = "tnum",
+                fontWeight = FontWeight.Bold
+            )
+        )
+        Column(Modifier.weight(1f)) {
+            Text(
+                title,
+                color = ink,
+                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (subtitle.isNotBlank()) {
+                Text(
+                    subtitle,
+                    color = muted,
+                    style = MaterialTheme.typography.bodySmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+        Text(
+            "${count}×",
+            color = muted,
+            style = MaterialTheme.typography.labelMedium.copy(
+                fontFamily = FontFamily.Monospace,
+                fontFeatureSettings = "tnum"
+            )
+        )
     }
 }

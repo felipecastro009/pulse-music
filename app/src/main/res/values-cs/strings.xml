@@ -507,4 +507,21 @@
     <string name="insights_period_all">Celou dobu</string>
     <string name="spotify_sync_keep">Udržujte tento seznam skladeb synchronizovaný se Spotify</string>
     <string name="spotify_sync_now">Aktualizace ze Spotify</string>
+    <string name="insights_discovered_artists">Objevení umělci</string>
+    <string name="insights_streak_days">Denní pruh</string>
+    <string name="insights_top_tracks">Nejhranější skladby</string>
+    <string name="insights_top_albums">Nejhranější alba</string>
+    <string name="sync_playlist_save_copy">Uložte místní kopii</string>
+    <string name="sync_preview_ready_title">Vaše knihovna je připravena k synchronizaci</string>
+    <string name="sync_preview_activate">Povolit synchronizaci</string>
+    <string name="sync_preview_keep_local">Udržujte knihovnu místní</string>
+    <string name="onboarding_eyebrow_sync">04 · SYNCHRONIZACE KNIHOVNY</string>
+    <string name="onboarding_sync_title">Synchronizujte svou knihovnu</string>
+    <string name="onboarding_sync_body">Udržujte své skladby, seznamy skladeb, alba a interprety aktualizované mezi Wave a YouTube Music.</string>
+    <string name="onboarding_sync_auto">Automatická synchronizace</string>
+    <string name="onboarding_sync_auto_desc">Změny provedené ve Wave také aktualizují váš účet YouTube Music.</string>
+    <string name="onboarding_sync_private">Nové seznamy skladeb jsou ve výchozím nastavení vytvářeny jako soukromé.</string>
+    <string name="onboarding_configure_later">Nastavit později</string>
+    <string name="sync_status_paused">Synchronizace pozastavena</string>
+    <string name="sync_retry">Zkuste to znovu</string>
 </resources>

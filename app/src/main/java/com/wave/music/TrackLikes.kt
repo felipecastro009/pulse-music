@@ -4,6 +4,7 @@ import java.util.concurrent.ConcurrentHashMap
 import kotlin.coroutines.coroutineContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -206,7 +207,7 @@ internal class TrackLikesManager(
         val generation = accountGeneration()
         if (!forceRefresh && remoteLoadedOnce && remoteGeneration == generation) return true
         if (remoteGeneration != generation) clearRemoteLocked(generation)
-        val result = try {
+        var result = try {
             fetchRemotePage(null)
         } catch (e: CancellationException) {
             throw e
@@ -214,7 +215,23 @@ internal class TrackLikesManager(
             return false
         }
         if (generation != accountGeneration()) return false
+        if (remoteLoadedOnce && _remoteTracks.value.isNotEmpty() &&
+            (result is CatalogResult.Empty || (result is CatalogResult.Success && result.items.isEmpty()))) {
+            delay(1_500L)
+            if (generation != accountGeneration()) return false
+            result = try {
+                fetchRemotePage(null)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                return false
+            }
+            if (generation != accountGeneration()) return false
+        }
         val items = (result as? CatalogResult.Success)?.items.orEmpty().distinctBy(Track::id)
+        if (remoteLoadedOnce && _remoteTracks.value.isNotEmpty() && items.isEmpty()) {
+            return false
+        }
         synchronized(stateLock) {
             when (result) {
                 is CatalogResult.Success -> {

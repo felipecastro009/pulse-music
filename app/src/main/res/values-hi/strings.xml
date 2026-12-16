@@ -495,4 +495,21 @@
     <string name="insights_period_all">पूरे समय</string>
     <string name="spotify_sync_keep">इस प्लेलिस्ट को Spotify के साथ समन्वयित रखें</string>
     <string name="spotify_sync_now">Spotify से अपडेट करें</string>
+    <string name="insights_discovered_artists">खोजे गए कलाकार</string>
+    <string name="insights_streak_days">दिन का सिलसिला</string>
+    <string name="insights_top_tracks">सर्वाधिक बजाए गए ट्रैक</string>
+    <string name="insights_top_albums">सर्वाधिक बजाए गए एल्बम</string>
+    <string name="sync_playlist_save_copy">एक स्थानीय प्रतिलिपि सहेजें</string>
+    <string name="sync_preview_ready_title">आपकी लाइब्रेरी सिंक करने के लिए तैयार है</string>
+    <string name="sync_preview_activate">समन्वयन सक्षम करें</string>
+    <string name="sync_preview_keep_local">लाइब्रेरी को स्थानीय रखें</string>
+    <string name="onboarding_eyebrow_sync">04 · लाइब्रेरी सिंक</string>
+    <string name="onboarding_sync_title">अपनी लाइब्रेरी सिंक करें</string>
+    <string name="onboarding_sync_body">वेव और यूट्यूब म्यूजिक के बीच अपने गाने, प्लेलिस्ट, एल्बम और कलाकारों को अपडेट रखें।</string>
+    <string name="onboarding_sync_auto">स्वचालित समन्वयन</string>
+    <string name="onboarding_sync_auto_desc">वेव में किए गए परिवर्तन आपके YouTube संगीत खाते को भी अपडेट कर देंगे।</string>
+    <string name="onboarding_sync_private">नई प्लेलिस्ट डिफ़ॉल्ट रूप से निजी के रूप में बनाई जाती हैं।</string>
+    <string name="onboarding_configure_later">बाद में सेट करें</string>
+    <string name="sync_status_paused">समन्वयन रुका हुआ</string>
+    <string name="sync_retry">पुनः प्रयास करें</string>
 </resources>

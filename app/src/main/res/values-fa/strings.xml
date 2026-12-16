@@ -495,4 +495,21 @@
     <string name="insights_period_all">تمام زمان</string>
     <string name="spotify_sync_keep">این لیست پخش را با Spotify همگام کنید</string>
     <string name="spotify_sync_now">به روز رسانی از Spotify</string>
+    <string name="insights_discovered_artists">هنرمندان کشف شده</string>
+    <string name="insights_streak_days">رگه روز</string>
+    <string name="insights_top_tracks">بیشترین آهنگ های پخش شده</string>
+    <string name="insights_top_albums">بیشترین آلبوم های پخش شده</string>
+    <string name="sync_playlist_save_copy">یک کپی محلی ذخیره کنید</string>
+    <string name="sync_preview_ready_title">کتابخانه شما آماده همگام سازی است</string>
+    <string name="sync_preview_activate">همگام سازی را فعال کنید</string>
+    <string name="sync_preview_keep_local">کتابخانه را محلی نگه دارید</string>
+    <string name="onboarding_eyebrow_sync">04 · همگام سازی کتابخانه</string>
+    <string name="onboarding_sync_title">کتابخانه خود را همگام کنید</string>
+    <string name="onboarding_sync_body">آهنگ‌ها، فهرست‌های پخش، آلبوم‌ها و هنرمندان خود را بین Wave و YouTube Music به‌روز نگه دارید.</string>
+    <string name="onboarding_sync_auto">همگام سازی خودکار</string>
+    <string name="onboarding_sync_auto_desc">تغییرات ایجاد شده در Wave حساب YouTube Music شما را نیز به‌روزرسانی می‌کند.</string>
+    <string name="onboarding_sync_private">لیست های پخش جدید به طور پیش فرض به عنوان خصوصی ایجاد می شوند.</string>
+    <string name="onboarding_configure_later">بعداً تنظیم کنید</string>
+    <string name="sync_status_paused">همگام سازی متوقف شد</string>
+    <string name="sync_retry">دوباره امتحان کنید</string>
 </resources>

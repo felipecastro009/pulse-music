@@ -495,4 +495,21 @@
     <string name="insights_period_all">Sa lahat ng oras</string>
     <string name="spotify_sync_keep">Panatilihing naka-sync ang playlist na ito sa Spotify</string>
     <string name="spotify_sync_now">Update mula sa Spotify</string>
+    <string name="insights_discovered_artists">Mga natuklasang artista</string>
+    <string name="insights_streak_days">Day streak</string>
+    <string name="insights_top_tracks">Karamihan sa mga na-play na track</string>
+    <string name="insights_top_albums">Karamihan sa mga pinatugtog na album</string>
+    <string name="sync_playlist_save_copy">Mag-save ng lokal na kopya</string>
+    <string name="sync_preview_ready_title">Handa nang mag-sync ang iyong library</string>
+    <string name="sync_preview_activate">Paganahin ang pag-sync</string>
+    <string name="sync_preview_keep_local">Panatilihing lokal ang library</string>
+    <string name="onboarding_eyebrow_sync">04 · LIBRARY SYNC</string>
+    <string name="onboarding_sync_title">I-sync ang iyong library</string>
+    <string name="onboarding_sync_body">Panatilihing updated ang iyong mga kanta, playlist, album at artist sa pagitan ng Wave at YouTube Music.</string>
+    <string name="onboarding_sync_auto">Awtomatikong pag-sync</string>
+    <string name="onboarding_sync_auto_desc">Ang mga pagbabagong ginawa sa Wave ay mag-a-update din sa iyong YouTube Music account.</string>
+    <string name="onboarding_sync_private">Ang mga bagong playlist ay ginawa bilang pribado bilang default.</string>
+    <string name="onboarding_configure_later">I-set up mamaya</string>
+    <string name="sync_status_paused">Naka-pause ang pag-sync</string>
+    <string name="sync_retry">Subukan muli</string>
 </resources>

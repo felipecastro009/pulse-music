@@ -489,4 +489,21 @@
     <string name="insights_period_all">ずっと</string>
     <string name="spotify_sync_keep">このプレイリストを Spotify と同期させてください</string>
     <string name="spotify_sync_now">Spotify からアップデートする</string>
+    <string name="insights_discovered_artists">発見されたアーティスト</string>
+    <string name="insights_streak_days">日連続</string>
+    <string name="insights_top_tracks">最も再生されたトラック</string>
+    <string name="insights_top_albums">最も再生されたアルバム</string>
+    <string name="sync_playlist_save_copy">ローカルコピーを保存する</string>
+    <string name="sync_preview_ready_title">ライブラリを同期する準備ができました</string>
+    <string name="sync_preview_activate">同期を有効にする</string>
+    <string name="sync_preview_keep_local">ライブラリをローカルに保つ</string>
+    <string name="onboarding_eyebrow_sync">04・ライブラリ同期</string>
+    <string name="onboarding_sync_title">ライブラリを同期する</string>
+    <string name="onboarding_sync_body">Wave と YouTube Music の間で曲、プレイリスト、アルバム、アーティストを常に最新の状態に保ちます。</string>
+    <string name="onboarding_sync_auto">自動同期</string>
+    <string name="onboarding_sync_auto_desc">Wave で変更を加えると、YouTube Music アカウントも更新されます。</string>
+    <string name="onboarding_sync_private">新しいプレイリストはデフォルトでプライベートとして作成されます。</string>
+    <string name="onboarding_configure_later">後で設定する</string>
+    <string name="sync_status_paused">同期が一時停止されました</string>
+    <string name="sync_retry">もう一度やり直してください</string>
 </resources>

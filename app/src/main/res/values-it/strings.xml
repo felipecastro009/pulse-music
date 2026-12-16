@@ -501,4 +501,21 @@
     <string name="insights_period_all">Tutto il tempo</string>
     <string name="spotify_sync_keep">Mantieni questa playlist sincronizzata con Spotify</string>
     <string name="spotify_sync_now">Aggiornamento da Spotify</string>
+    <string name="insights_discovered_artists">Artisti scoperti</string>
+    <string name="insights_streak_days">Serie di giorni</string>
+    <string name="insights_top_tracks">Tracce più ascoltate</string>
+    <string name="insights_top_albums">Gli album più ascoltati</string>
+    <string name="sync_playlist_save_copy">Salva una copia locale</string>
+    <string name="sync_preview_ready_title">La tua libreria è pronta per la sincronizzazione</string>
+    <string name="sync_preview_activate">Abilita la sincronizzazione</string>
+    <string name="sync_preview_keep_local">Mantieni la biblioteca locale</string>
+    <string name="onboarding_eyebrow_sync">04 · SINCRONIZZAZIONE LIBRERIA</string>
+    <string name="onboarding_sync_title">Sincronizza la tua libreria</string>
+    <string name="onboarding_sync_body">Mantieni aggiornati i tuoi brani, playlist, album e artisti tra Wave e YouTube Music.</string>
+    <string name="onboarding_sync_auto">Sincronizzazione automatica</string>
+    <string name="onboarding_sync_auto_desc">Le modifiche apportate in Wave aggiorneranno anche il tuo account YouTube Music.</string>
+    <string name="onboarding_sync_private">Le nuove playlist vengono create come private per impostazione predefinita.</string>
+    <string name="onboarding_configure_later">Configura più tardi</string>
+    <string name="sync_status_paused">Sincronizzazione in pausa</string>
+    <string name="sync_retry">Riprova</string>
 </resources>

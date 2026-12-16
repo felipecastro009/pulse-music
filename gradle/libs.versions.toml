@@ -4,6 +4,7 @@ kotlin = "2.3.10"
 compose = "2026.09.00"
 media3 = "1.11.1"
 room = "2.8.5"
+work = "2.10.1"
 
 [plugins]
 ksp = { id = "com.google.devtools.ksp", version = "2.3.12" }
@@ -14,6 +15,7 @@ serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref 
 [libraries]
 room-runtime = { module = "androidx.room:room-runtime", version.ref = "room" }
 room-compiler = { module = "androidx.room:room-compiler", version.ref = "room" }
+work-runtime = { module = "androidx.work:work-runtime-ktx", version.ref = "work" }
 bom = { module = "androidx.compose:compose-bom", version.ref = "compose" }
 activity = "androidx.activity:activity-compose:1.13.0"
 material = { module = "androidx.compose.material3:material3", version = "1.5.0" }

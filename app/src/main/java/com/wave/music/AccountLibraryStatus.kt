@@ -25,6 +25,18 @@ internal class AccountLibraryStatus {
         pending.remove(section)
     }
 
+    /** Marks cached sections as usable for this generation; missing sections still load. */
+    fun restore(generation: Long, sections: Set<AccountLibrarySection>) {
+        if (this.generation != generation) {
+            this.generation = generation
+            pending.clear()
+            pending.addAll(AccountLibrarySection.entries)
+        }
+        pending.removeAll(sections)
+    }
+
+    fun isComplete(section: AccountLibrarySection): Boolean = section !in pending
+
     fun clear() {
         generation = -1
         pending.clear()

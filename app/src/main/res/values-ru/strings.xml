@@ -507,4 +507,21 @@
     <string name="insights_period_all">Все время</string>
     <string name="spotify_sync_keep">Синхронизируйте этот плейлист со Spotify</string>
     <string name="spotify_sync_now">Обновление от Spotify</string>
+    <string name="insights_discovered_artists">Открытые художники</string>
+    <string name="insights_streak_days">Дневная полоса</string>
+    <string name="insights_top_tracks">Самые популярные треки</string>
+    <string name="insights_top_albums">Самые проигрываемые альбомы</string>
+    <string name="sync_playlist_save_copy">Сохраните локальную копию</string>
+    <string name="sync_preview_ready_title">Ваша библиотека готова к синхронизации</string>
+    <string name="sync_preview_activate">Включить синхронизацию</string>
+    <string name="sync_preview_keep_local">Держите библиотеку локальной</string>
+    <string name="onboarding_eyebrow_sync">04 · СИНХРОНИЗАЦИЯ БИБЛИОТЕКИ</string>
+    <string name="onboarding_sync_title">Синхронизируйте свою библиотеку</string>
+    <string name="onboarding_sync_body">Обновляйте свои песни, плейлисты, альбомы и исполнителей между Wave и YouTube Music.</string>
+    <string name="onboarding_sync_auto">Автоматическая синхронизация</string>
+    <string name="onboarding_sync_auto_desc">Изменения, внесенные в Wave, также обновят вашу учетную запись YouTube Music.</string>
+    <string name="onboarding_sync_private">Новые плейлисты по умолчанию создаются как частные.</string>
+    <string name="onboarding_configure_later">Настроить позже</string>
+    <string name="sync_status_paused">Синхронизация приостановлена</string>
+    <string name="sync_retry">Попробуйте еще раз</string>
 </resources>

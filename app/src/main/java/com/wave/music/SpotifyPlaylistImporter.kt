@@ -170,7 +170,6 @@ internal fun SpotifyImportSheet(
     var activeName by remember { mutableStateOf("") }
     var result by remember { mutableStateOf<SpotifyImportResult?>(null) }
     val signedIn = model.ytmSession?.signedIn?.collectAsStateWithLifecycle()?.value == true
-    var saveToYtm by remember(signedIn) { mutableStateOf(signedIn) }
     var keepSpotify by remember { mutableStateOf(true) }
     val scope = rememberCoroutineScope()
 
@@ -249,32 +248,6 @@ internal fun SpotifyImportSheet(
                     )
                 )
             }
-            if (signedIn) {
-                Row(
-                    Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(
-                        stringResource(R.string.spotify_import_save_ytm),
-                        color = Neutral.ink,
-                        style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Switch(
-                        checked = saveToYtm,
-                        enabled = !importing,
-                        onCheckedChange = { saveToYtm = it },
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = Neutral.onAccent,
-                            checkedTrackColor = Neutral.accent,
-                            uncheckedThumbColor = Neutral.ink.copy(alpha = .58f),
-                            uncheckedTrackColor = Neutral.surface,
-                            uncheckedBorderColor = Neutral.ink.copy(alpha = .18f)
-                        )
-                    )
-                }
-            }
             if (importing) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
@@ -343,7 +316,6 @@ internal fun SpotifyImportSheet(
                         scope.launch {
                             val res = model.importSpotifyPlaylist(
                                 urlInput,
-                                saveToYouTubeMusic = signedIn && saveToYtm,
                                 keepSpotifySynced = keepSpotify
                             ) { done, total, name ->
                                 progressDone = done

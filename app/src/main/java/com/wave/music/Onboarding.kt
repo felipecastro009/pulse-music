@@ -56,6 +56,8 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.ripple
@@ -111,11 +113,14 @@ internal fun OnboardingScreen(
     marketChosen: Boolean,
     selectMarket: (String) -> Unit,
     onConnectGoogle: () -> Unit,
-    onFinish: () -> Unit
+    onFinish: () -> Unit,
+    initialAutoSync: Boolean = false,
+    initialHistory: Boolean = false,
+    onSaveSyncPreferences: (Boolean, Boolean) -> Unit = { _, _ -> }
 ) {
     val haptics = LocalHapticFeedback.current
     var step by rememberSaveable { mutableIntStateOf(0) }
-    val totalSteps = 3
+    val totalSteps = if (signedIn == true) 4 else 3
     val progress by animateFloatAsState(
         targetValue = (step + 1) / totalSteps.toFloat(),
         animationSpec = if (MotionSystem.reducedMotion()) snap() else tween(MotionSystem.color, easing = FastOutSlowInEasing),
@@ -130,6 +135,8 @@ internal fun OnboardingScreen(
             YtRegion.suggestedMarket(java.util.Locale.getDefault().country)
         ))
     }
+    var autoSyncChoice by rememberSaveable(signedIn) { mutableStateOf(initialAutoSync) }
+    var historyChoice by rememberSaveable(signedIn) { mutableStateOf(initialHistory) }
 
     Column(
         Modifier.fillMaxSize()
@@ -212,10 +219,19 @@ internal fun OnboardingScreen(
                             selectMarket(it)
                         }
                     )
-                    else -> ConnectAccountStep(
+                    2 -> ConnectAccountStep(
                         signedIn = signedIn == true,
                         accountProfile = accountProfile,
                         onConnectGoogle = onConnectGoogle
+                    )
+                    else -> SyncStep(
+                        autoSync = autoSyncChoice,
+                        onAutoSyncChange = {
+                            autoSyncChoice = it
+                            if (!it) historyChoice = false
+                        },
+                        historyEnabled = historyChoice,
+                        onHistoryChange = { historyChoice = it }
                     )
                 }
                 Spacer(Modifier.height(12.dp))
@@ -262,8 +278,40 @@ internal fun OnboardingScreen(
                     Spacer(Modifier.width(8.dp))
                     Icon(Icons.AutoMirrored.Filled.ArrowForward, null, Modifier.size(18.dp))
                 }
+            } else if (signedIn == true) {
+                Column(
+                    Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Button(
+                        onClick = {
+                            haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                            onSaveSyncPreferences(autoSyncChoice, autoSyncChoice && historyChoice)
+                            onFinish()
+                        },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
+                        shape = RoundedCornerShape(RadiusTokens.pill),
+                        colors = ButtonDefaults.buttonColors(containerColor = Neutral.accent, contentColor = Neutral.onAccent)
+                    ) {
+                        Text(
+                            stringResource(R.string.onboarding_next),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Icon(Icons.AutoMirrored.Filled.ArrowForward, null, Modifier.size(18.dp))
+                    }
+                    TextButton(
+                        onClick = {
+                            onSaveSyncPreferences(false, false)
+                            onFinish()
+                        },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                    ) {
+                        Text(stringResource(R.string.onboarding_configure_later), color = NeutralMuted)
+                    }
+                }
             } else {
-                val isSignedIn = signedIn == true
                 Button(
                     onClick = {
                         haptics.performHapticFeedback(HapticFeedbackType.Confirm)
@@ -272,12 +320,12 @@ internal fun OnboardingScreen(
                     modifier = Modifier.weight(1f).heightIn(min = 54.dp),
                     shape = RoundedCornerShape(RadiusTokens.pill),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = if (isSignedIn) Neutral.accent else Neutral.container,
-                        contentColor = if (isSignedIn) Neutral.onAccent else Neutral.ink
+                        containerColor = Neutral.container,
+                        contentColor = Neutral.ink
                     )
                 ) {
                     Text(
-                        stringResource(if (isSignedIn) R.string.onboarding_finish else R.string.onboarding_continue_without_account),
+                        stringResource(R.string.onboarding_continue_without_account),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold
                     )
@@ -556,6 +604,111 @@ private fun SetupPreferencesStep(
 
     }
     if (showRegions) RegionPickerSheet(market, selectMarket) { showRegions = false }
+}
+
+@Composable
+private fun SyncStep(
+    autoSync: Boolean,
+    onAutoSyncChange: (Boolean) -> Unit,
+    historyEnabled: Boolean,
+    onHistoryChange: (Boolean) -> Unit
+) {
+    val switchColors = SwitchDefaults.colors(
+        checkedThumbColor = Neutral.onAccent,
+        checkedTrackColor = Neutral.accent,
+        uncheckedThumbColor = Neutral.ink.copy(alpha = .58f),
+        uncheckedTrackColor = Neutral.surface,
+        uncheckedBorderColor = Neutral.ink.copy(alpha = .18f)
+    )
+    Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            OnboardingEyebrow(stringResource(R.string.onboarding_eyebrow_sync))
+            Text(
+                stringResource(R.string.onboarding_sync_title),
+                color = Neutral.ink,
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                stringResource(R.string.onboarding_sync_body),
+                color = NeutralMuted,
+                style = MaterialTheme.typography.bodyMedium,
+                lineHeight = 22.sp
+            )
+        }
+        val cardShape = RoundedCornerShape(22.dp)
+        Column(
+            Modifier.fillMaxWidth()
+                .clip(cardShape)
+                .background(Neutral.container)
+                .border(1.dp, Neutral.ink.copy(alpha = .08f), cardShape)
+                .padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        stringResource(R.string.onboarding_sync_auto),
+                        color = Neutral.ink,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        stringResource(R.string.onboarding_sync_auto_desc),
+                        color = NeutralMuted,
+                        style = MaterialTheme.typography.bodySmall,
+                        lineHeight = 20.sp
+                    )
+                }
+                Switch(
+                    checked = autoSync,
+                    onCheckedChange = onAutoSyncChange,
+                    colors = switchColors
+                )
+            }
+            Box(Modifier.fillMaxWidth().height(1.dp).background(Neutral.ink.copy(alpha = .08f)))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        stringResource(R.string.sync_history_title),
+                        color = Neutral.ink,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        stringResource(R.string.sync_history_desc),
+                        color = NeutralMuted,
+                        style = MaterialTheme.typography.bodySmall,
+                        lineHeight = 20.sp
+                    )
+                }
+                Switch(
+                    checked = autoSync && historyEnabled,
+                    enabled = autoSync,
+                    onCheckedChange = onHistoryChange,
+                    colors = switchColors
+                )
+            }
+        }
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+            verticalAlignment = Alignment.Top,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Icon(Icons.Default.Lock, null, Modifier.size(16.dp), NeutralMuted)
+            Text(
+                stringResource(R.string.onboarding_sync_private),
+                color = NeutralMuted,
+                style = MaterialTheme.typography.bodySmall
+            )
+        }
+    }
 }
 
 @Composable

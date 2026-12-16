@@ -150,6 +150,9 @@ internal abstract class SyncDao {
     @Query("DELETE FROM sync_outbox WHERE accountScope = :scope AND localPlaylistId = :localId AND kind = 'playlist_sync'")
     abstract suspend fun clearPlaylistSync(scope: String, localId: Long)
 
+    @Query("DELETE FROM sync_outbox WHERE accountScope = :scope AND localPlaylistId = :localId AND kind = 'playlist_sync' AND state != 'INFLIGHT'")
+    abstract suspend fun cancelPlaylistSync(scope: String, localId: Long)
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     abstract suspend fun putLink(row: PlaylistSyncRow)
 
@@ -167,6 +170,9 @@ internal abstract class SyncDao {
 
     @Query("DELETE FROM playlist_sync WHERE localPlaylistId = :id")
     abstract suspend fun deleteLink(id: Long)
+
+    @Query("SELECT * FROM playlists")
+    abstract suspend fun allPlaylists(): List<LocalPlaylist>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     abstract suspend fun putEntryLink(row: PlaylistEntrySyncRow)

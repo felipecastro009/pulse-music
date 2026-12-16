@@ -489,4 +489,21 @@
     <string name="insights_period_all">모든 시간</string>
     <string name="spotify_sync_keep">이 재생목록을 Spotify와 동기화된 상태로 유지하세요</string>
     <string name="spotify_sync_now">Spotify에서 업데이트</string>
+    <string name="insights_discovered_artists">발굴된 아티스트</string>
+    <string name="insights_streak_days">하루 연속</string>
+    <string name="insights_top_tracks">가장 많이 재생된 트랙</string>
+    <string name="insights_top_albums">가장 많이 재생된 앨범</string>
+    <string name="sync_playlist_save_copy">로컬 복사본 저장</string>
+    <string name="sync_preview_ready_title">라이브러리를 동기화할 준비가 되었습니다.</string>
+    <string name="sync_preview_activate">동기화 활성화</string>
+    <string name="sync_preview_keep_local">도서관을 로컬로 유지</string>
+    <string name="onboarding_eyebrow_sync">04 · 라이브러리 동기화</string>
+    <string name="onboarding_sync_title">라이브러리 동기화</string>
+    <string name="onboarding_sync_body">Wave와 YouTube Music 간에 노래, 재생목록, 앨범, 아티스트를 최신 상태로 유지하세요.</string>
+    <string name="onboarding_sync_auto">자동 동기화</string>
+    <string name="onboarding_sync_auto_desc">Wave에서 변경한 사항은 YouTube Music 계정에도 업데이트됩니다.</string>
+    <string name="onboarding_sync_private">새 재생 목록은 기본적으로 비공개로 생성됩니다.</string>
+    <string name="onboarding_configure_later">나중에 설정하세요</string>
+    <string name="sync_status_paused">동기화가 일시중지되었습니다.</string>
+    <string name="sync_retry">다시 시도하세요</string>
 </resources>

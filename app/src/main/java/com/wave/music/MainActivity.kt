@@ -1196,6 +1196,8 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                                 val session = model.ytmSession
                                 val signedInState = session?.signedIn?.collectAsStateWithLifecycle()?.value
                                 val profile by model.accountProfile.collectAsStateWithLifecycle()
+                                val initialAutoSync by model.syncAutoEnabled.collectAsStateWithLifecycle()
+                                val initialHistory by model.syncHistoryEnabled.collectAsStateWithLifecycle()
                                 LaunchedEffect(signedInState) {
                                     model.refreshAccountProfile(signedInState == true)
                                 }
@@ -1209,6 +1211,9 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                                     marketChosen = model.marketChosen,
                                     selectMarket = model::setMarket,
                                     onConnectGoogle = { open("ytm-login") },
+                                    initialAutoSync = initialAutoSync,
+                                    initialHistory = initialHistory,
+                                    onSaveSyncPreferences = model::setSyncPreferences,
                                     onFinish = {
                                         OnboardingPrefs.markCompleted(activity)
                                         if (!nav.popBackStack()) {

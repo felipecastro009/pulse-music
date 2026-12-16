@@ -8,6 +8,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.filled.DragIndicator
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
@@ -138,6 +139,14 @@ internal fun LocalPlaylistScreen(
     val downloaded by model.downloaded.collectAsStateWithLifecycle()
     val downloading by model.downloadingProgress.collectAsStateWithLifecycle()
     val stored by remember(id) { model.playlistEntries(id) }.collectAsStateWithLifecycle(initialValue = emptyList())
+    val syncLink by remember(id) { model.playlistLink(id) }.collectAsStateWithLifecycle(initialValue = null)
+    val readOnly = syncLink?.ownership == PlaylistOwnership.SAVED || syncLink?.ownership == PlaylistOwnership.READ_ONLY
+    val linked = syncLink?.syncEnabled == true
+    var menu by remember { mutableStateOf(false) }
+    var showRename by remember { mutableStateOf(false) }
+    var showUnlink by remember { mutableStateOf(false) }
+    var showDelete by remember { mutableStateOf(false) }
+    var showConflict by remember { mutableStateOf(false) }
     // Order shown while dragging or right after a move; resets to the stored order once the store re-emits.
     var pendingOrder by remember(stored) { mutableStateOf<List<LocalPlaylistEntry>?>(null) }
     val shown = pendingOrder ?: stored
@@ -147,6 +156,7 @@ internal fun LocalPlaylistScreen(
     }
     val hapticView = LocalView.current
     val title = playlists.firstOrNull { it.id == id }?.name ?: stringResource(R.string.playlists)
+    var renameValue by remember(title) { mutableStateOf(title) }
     val source = PlayingFrom.of(title, "local-playlist/$id")
     val artwork = entries.firstOrNull { it.track.record.artworkUrl != null }?.track
     val currentId = activeEntryId(entries, playback)
@@ -162,7 +172,24 @@ internal fun LocalPlaylistScreen(
                 PlaybackArtwork(artwork?.artwork, mod, radius.dp, colors, artwork?.record?.artworkUrl, sharedKey = "local-playlist-$id")
             }
         }) {
-            item("playlist-sync") { LocalPlaylistSyncBar(model, id, title, back) }
+            if (syncLink?.lastError == "CONFLICT") item("playlist-conflict") {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        stringResource(R.string.sync_conflict_desc),
+                        color = NeutralMuted,
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.weight(1f)
+                    )
+                    TextButton(
+                        onClick = { showConflict = true },
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    ) { Text(stringResource(R.string.sync_conflict_resolve)) }
+                }
+            }
             if (entries.isNotEmpty()) item { CollectionActions(model, entries, colors, playback, source = source) }
             else item { ContentNotice(stringResource(R.string.playlist_empty_title), stringResource(R.string.playlist_empty_hint), colors = colors) }
             itemsIndexed(entries, key = { _, entry -> entry.id }) { index, entry ->
@@ -190,7 +217,7 @@ internal fun LocalPlaylistScreen(
                 PlaylistTrackItem(entry.track, index + 1, active, playback.playing, entry.track.id in downloaded, null, colors,
                     { if (active) model.toggle() else model.playEntriesFrom(source, entries, entry.id) },
                     downloadProgress = downloading[entry.track.id],
-                    handle = if (entries.size < 2) null else {
+                    handle = if (readOnly || entries.size < 2) null else {
                         {
                             Box(
                                 Modifier.size(width = 40.dp, height = 48.dp).pointerInput(entry.id) {
@@ -218,7 +245,7 @@ internal fun LocalPlaylistScreen(
                             ) { Icon(Icons.Default.DragIndicator, null, Modifier.size(20.dp), tint = colors.ink.copy(alpha = .6f)) }
                         }
                     }) {
-                    TrackMenu(entry.track, model, saved, colors, open, onRemoveFromPlaylist = {
+                    TrackMenu(entry.track, model, saved, colors, open, onRemoveFromPlaylist = if (readOnly) null else ({
                         val removedEntry = shown.getOrNull(index) ?: return@TrackMenu
                         val removedTrack = entry.track
                         model.removePlaylistEntry(id, removedEntry.id)
@@ -233,9 +260,36 @@ internal fun LocalPlaylistScreen(
                                 model.restorePlaylistEntry(removedEntry)
                             }
                         }
-                    })
+                    }))
                 }
                 }
+            }
+        }
+        Box(
+            Modifier.align(Alignment.TopEnd)
+                .statusBarsPadding()
+                .padding(top = 4.dp, end = 4.dp)
+        ) {
+            IconButton(onClick = { menu = true }) {
+                Icon(Icons.Default.MoreVert, stringResource(R.string.more_options), tint = colors.ink)
+            }
+            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                if (!readOnly) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.sync_playlist_rename)) },
+                        onClick = { showRename = true; menu = false }
+                    )
+                }
+                if (linked) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.sync_playlist_unlink)) },
+                        onClick = { showUnlink = true; menu = false }
+                    )
+                }
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.sync_playlist_delete)) },
+                    onClick = { showDelete = true; menu = false }
+                )
             }
         }
         SnackbarHost(
@@ -243,6 +297,75 @@ internal fun LocalPlaylistScreen(
             modifier = Modifier.align(Alignment.BottomCenter)
                 .padding(bottom = LocalSurfaceContinuity.current.bottom + 8.dp, start = 16.dp, end = 16.dp)
         )
+        if (showRename) {
+            AlertDialog(
+                onDismissRequest = { showRename = false },
+                title = { Text(stringResource(R.string.sync_playlist_rename)) },
+                text = {
+                    OutlinedTextField(
+                        value = renameValue,
+                        onValueChange = { renameValue = it },
+                        singleLine = true,
+                        label = { Text(stringResource(R.string.new_playlist_name)) },
+                        shape = RoundedCornerShape(14.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedContainerColor = Neutral.surface,
+                            unfocusedContainerColor = Neutral.surface,
+                            focusedBorderColor = Neutral.accent,
+                            unfocusedBorderColor = Neutral.ink.copy(alpha = .12f),
+                            focusedTextColor = Neutral.ink,
+                            unfocusedTextColor = Neutral.ink
+                        )
+                    )
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        val name = renameValue.trim()
+                        if (name.isNotBlank()) model.renameLocalPlaylist(id, name)
+                        showRename = false
+                    }) { Text(stringResource(R.string.done)) }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showRename = false }) { Text(stringResource(R.string.cancel)) }
+                }
+            )
+        }
+        if (showUnlink) {
+            AlertDialog(
+                onDismissRequest = { showUnlink = false },
+                title = { Text(stringResource(R.string.sync_playlist_unlink)) },
+                text = { Text(stringResource(R.string.sync_playlist_unlink_confirm)) },
+                confirmButton = {
+                    TextButton(onClick = {
+                        showUnlink = false
+                        model.unlinkLocalPlaylist(id)
+                    }) { Text(stringResource(R.string.sync_playlist_unlink)) }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showUnlink = false }) { Text(stringResource(R.string.cancel)) }
+                }
+            )
+        }
+        if (showDelete) {
+            AlertDialog(
+                onDismissRequest = { showDelete = false },
+                title = { Text(stringResource(R.string.sync_playlist_delete)) },
+                text = { Text(stringResource(R.string.sync_playlist_delete_confirm)) },
+                confirmButton = {
+                    TextButton(onClick = {
+                        showDelete = false
+                        model.deleteLocalPlaylist(id, deleteRemote = syncLink?.ownership == PlaylistOwnership.OWNED)
+                        back()
+                    }) { Text(stringResource(R.string.sync_playlist_delete)) }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showDelete = false }) { Text(stringResource(R.string.cancel)) }
+                }
+            )
+        }
+        if (showConflict) {
+            SyncConflictDialog(id, model) { showConflict = false }
+        }
     }
 }
 
@@ -447,6 +570,8 @@ internal fun RemotePlaylistScreen(
         failed = loaded.failed
         CollectionLoadResult(loaded.entries, loaded.complete)
     }
+    val saveScope = rememberCoroutineScope()
+    var savingCopy by remember { mutableStateOf(false) }
     LaunchedEffect(id, request) {
         if (!requesting) return@LaunchedEffect
         try {
@@ -526,6 +651,28 @@ internal fun RemotePlaylistScreen(
                     source = source,
                     loadAll = if (cursor != null) loadAllEntries else null
                 )
+            }
+            if (!album) item {
+                TextButton(
+                    enabled = !savingCopy && entries.isNotEmpty(),
+                    onClick = {
+                        if (!savingCopy) {
+                            savingCopy = true
+                            saveScope.launch {
+                                try {
+                                    val loaded = loadAllEntries()
+                                    if (loaded.complete) {
+                                        val localId = model.saveRemotePlaylistCopy(id, title, loaded.entries)
+                                        if (localId != null) open?.invoke("local-playlist/$localId")
+                                    }
+                                } finally {
+                                    savingCopy = false
+                                }
+                            }
+                        }
+                    },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) { Text(stringResource(R.string.sync_playlist_save_copy)) }
             }
             itemsIndexed(entries, key = { _, entry -> entry.id }) { index, entry ->
                 val active = entry.id == currentId

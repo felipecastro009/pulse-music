@@ -42,8 +42,39 @@ internal data class ListeningInsightsSnapshot(
     val peakHourBucket: Int,
     val topArtists: List<ArtistAffinity>,
     val topTracks: List<TrackAffinity>,
-    val forgottenTrackIds: List<String>
+    val forgottenTrackIds: List<String>,
+    val discoveredArtists: Int = 0,
+    val listeningStreakDays: Int = 0
 )
+
+internal object InsightMetrics {
+    fun discoveredArtists(events: List<PlayEventRow>, nowMs: Long, days: Long?): Int {
+        val firstPlays = HashMap<String, Long>()
+        for (event in events) {
+            if (event.artistKey.isBlank()) continue
+            val current = firstPlays[event.artistKey]
+            if (current == null || event.startedAtMs < current) firstPlays[event.artistKey] = event.startedAtMs
+        }
+        val cutoff = days?.let { nowMs - it * 86_400_000L }
+        return if (cutoff == null) firstPlays.size else firstPlays.values.count { it >= cutoff }
+    }
+
+    fun currentStreakDays(events: List<PlayEventRow>, nowMs: Long, zone: java.time.ZoneId = java.time.ZoneId.systemDefault()): Int {
+        if (events.isEmpty()) return 0
+        val days = events.mapTo(HashSet()) {
+            java.time.Instant.ofEpochMilli(it.startedAtMs).atZone(zone).toLocalDate()
+        }
+        val today = java.time.Instant.ofEpochMilli(nowMs).atZone(zone).toLocalDate()
+        var cursor = if (today in days) today else today.minusDays(1)
+        if (cursor !in days) return 0
+        var streak = 0
+        while (cursor in days) {
+            streak++
+            cursor = cursor.minusDays(1)
+        }
+        return streak
+    }
+}
 
 internal object UserTasteProfile {
     private const val DAY_MS = 24.0 * 60.0 * 60.0 * 1000.0
@@ -81,7 +112,9 @@ internal object UserTasteProfile {
                 peakHourBucket = 0,
                 topArtists = emptyList(),
                 topTracks = emptyList(),
-                forgottenTrackIds = emptyList()
+                forgottenTrackIds = emptyList(),
+                discoveredArtists = 0,
+                listeningStreakDays = 0
             )
         }
 
@@ -175,7 +208,9 @@ internal object UserTasteProfile {
             peakHourBucket = peakBucket,
             topArtists = topArtists.take(25),
             topTracks = topTracks.take(40),
-            forgottenTrackIds = forgotten
+            forgottenTrackIds = forgotten,
+            discoveredArtists = artistCount.size,
+            listeningStreakDays = InsightMetrics.currentStreakDays(events, nowMs)
         )
     }
 

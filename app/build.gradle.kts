@@ -92,6 +92,7 @@ dependencies {
     implementation(libs.coil.network.okhttp)
     implementation(libs.serialization.json)
     implementation(libs.room.runtime)
+    implementation(libs.work.runtime)
     ksp(libs.room.compiler)
     implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.10.0")
     implementation("androidx.compose.ui:ui-tooling-preview")
