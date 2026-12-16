@@ -1,7 +1,10 @@
 <resources>
-    <style name="Theme.Resonance" parent="android:style/Theme.Material.NoActionBar">
-        <item name="android:windowBackground">#0F0E0D</item>
+    <style name="Theme.Wave" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/wave_start_paper</item>
         <item name="android:windowLightStatusBar">false</item>
-        <item name="android:windowSplashScreenBackground">#111013</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:forceDarkAllowed">false</item>
+        <item name="android:windowSplashScreenBackground">@color/wave_start_paper</item>
+            <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_wave_start_symbol</item>
     </style>
 </resources>

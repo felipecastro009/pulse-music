@@ -1,4 +1,4 @@
-# Pulse Music — R8 / ProGuard rules
+# Wave — R8 / ProGuard rules
 
 # Keep Kotlin Serialization generated serializers & companion objects
 -keepattributes *Annotation*, InnerClasses
@@ -9,12 +9,12 @@
 -keepclasseswithmembers class kotlinx.serialization.json.** {
     kotlinx.serialization.KSerializer serializer(...);
 }
--keep,includedescriptorclasses class com.resonance.music.**$$serializer { *; }
--keep @kotlinx.serialization.Serializable class com.resonance.music.** { *; }
--keepclassmembers class com.resonance.music.** {
+-keep,includedescriptorclasses class com.wave.music.**$$serializer { *; }
+-keep @kotlinx.serialization.Serializable class com.wave.music.** { *; }
+-keepclassmembers class com.wave.music.** {
     *** Companion;
 }
--keepclasseswithmembers class com.resonance.music.** {
+-keepclasseswithmembers class com.wave.music.** {
     kotlinx.serialization.KSerializer serializer(...);
 }
 

@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Pulse Music é um player nativo (Kotlin, Jetpack Compose, Media3) para YouTube Music e podcasts. Felipe usa o app todos os dias no próprio celular e publica pré-releases no GitHub (repositório público). O público é quem quer um player com acabamento premium, no Android 8.0 ou superior.
+Wave é um player nativo (Kotlin, Jetpack Compose, Media3) para YouTube Music e podcasts. Felipe usa o app todos os dias no próprio celular e publica pré-releases no GitHub (repositório público). O público é quem quer um player com acabamento premium, no Android 8.0 ou superior.
 
 ## Regra central
 
@@ -25,6 +25,6 @@ Pulse Music é um player nativo (Kotlin, Jetpack Compose, Media3) para YouTube M
 
 ## Comandos
 
-- Build e testes: `RESONANCE_REAL_PLAYBACK=1 RESONANCE_YTM_PILOT=1 ./gradlew :app:assembleDebug testDebugUnitTest`
+- Build e testes: `WAVE_REAL_PLAYBACK=1 WAVE_YTM_PILOT=1 ./gradlew :app:assembleDebug testDebugUnitTest`
 - Lint: `./gradlew :app:lintDebug`
 - Linha de base do lint: 0 erros (`./gradlew :app:lintDebug` passa limpo). Qualquer erro novo é regressão.

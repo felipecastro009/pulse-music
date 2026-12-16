@@ -1,0 +1,287 @@
+package com.wave.music
+
+import android.content.Intent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material3.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+
+/**
+ * Editorial Listening Insights screen powered strictly by local Room `play_events` telemetry.
+ * Styled natively in Wave's Warm Obsidian / Mistura palette with tabular numerals (`tnum`).
+ */
+@Composable
+internal fun ListeningInsightsScreen(
+    model: MusicModel,
+    back: () -> Unit
+) {
+    val insights by model.listeningInsights.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val surface = Neutral.surface
+    val cardBg = Neutral.container
+    val ink = Neutral.ink
+    val muted = Neutral.ink.copy(alpha = 0.62f)
+    val accent = Neutral.accent
+    val exportSubject = stringResource(R.string.insights_export_subject)
+
+    val totalMinutes = (insights.totalListeningMs / 60_000L).toInt()
+    val hours = totalMinutes / 60
+    val mins = totalMinutes % 60
+    val totalFormatted = if (hours > 0) "${hours}h ${mins}m" else "${mins}m"
+    val peakHourLabel = "${(insights.peakHourBucket * 3).toString().padStart(2, '0')}h–${((insights.peakHourBucket * 3 + 3) % 24).toString().padStart(2, '0')}h"
+    val bucketLabels = listOf("00h", "03h", "06h", "09h", "12h", "15h", "18h", "21h")
+    val maxBucket = insights.playsByHourBucket.maxOrNull()?.coerceAtLeast(1) ?: 1
+
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(surface)
+            .statusBarsPadding(),
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 120.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        item {
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                IconButton(onClick = back) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back), tint = ink)
+                }
+                Text(
+                    stringResource(R.string.listening_insights_title),
+                    color = ink,
+                    style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold)
+                )
+            }
+        }
+
+        // Summary metrics grid
+        item {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                InsightMetricCard(
+                    label = stringResource(R.string.insights_total_time),
+                    value = totalFormatted,
+                    cardBg = cardBg,
+                    ink = ink,
+                    muted = muted,
+                    modifier = Modifier.weight(1f)
+                )
+                InsightMetricCard(
+                    label = stringResource(R.string.insights_tracks_played),
+                    value = insights.totalPlays.toString(),
+                    cardBg = cardBg,
+                    ink = ink,
+                    muted = muted,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+
+        item {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                InsightMetricCard(
+                    label = stringResource(R.string.insights_unique_artists),
+                    value = insights.uniqueArtists.toString(),
+                    cardBg = cardBg,
+                    ink = ink,
+                    muted = muted,
+                    modifier = Modifier.weight(1f)
+                )
+                InsightMetricCard(
+                    label = stringResource(R.string.insights_peak_hour),
+                    value = peakHourLabel,
+                    cardBg = cardBg,
+                    ink = ink,
+                    muted = muted,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+
+        // 24h activity bar chart (8 buckets of 3h)
+        item {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(cardBg)
+                    .padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Text(
+                    stringResource(R.string.insights_activity_by_hour),
+                    color = ink,
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
+                )
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(108.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.Bottom
+                ) {
+                    for (i in 0 until 8) {
+                        val count = insights.playsByHourBucket.getOrElse(i) { 0 }
+                        val ratio = (count.toFloat() / maxBucket.toFloat()).coerceIn(0.08f, 1f)
+                        val isPeak = i == insights.peakHourBucket && count > 0
+                        Column(
+                            Modifier.weight(1f),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Bottom
+                        ) {
+                            Box(
+                                Modifier
+                                    .fillMaxWidth(0.72f)
+                                    .height((78f * ratio).dp)
+                                    .clip(RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp))
+                                    .background(if (isPeak) accent else ink.copy(alpha = 0.22f))
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                bucketLabels[i],
+                                color = if (isPeak) accent else muted,
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontFamily = FontFamily.Monospace,
+                                    fontFeatureSettings = "tnum"
+                                )
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        if (insights.topArtists.isNotEmpty()) {
+            item {
+                Text(
+                    stringResource(R.string.insights_top_artists),
+                    color = ink,
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                    modifier = Modifier.padding(top = 4.dp)
+                )
+            }
+            itemsIndexed(insights.topArtists.take(10), key = { _, a -> a.artistKey }) { idx, artist ->
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(cardBg)
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Text(
+                        (idx + 1).toString().padStart(2, '0'),
+                        color = accent,
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            fontFamily = FontFamily.Monospace,
+                            fontFeatureSettings = "tnum",
+                            fontWeight = FontWeight.Bold
+                        )
+                    )
+                    Text(
+                        artist.artistKey.replaceFirstChar { it.uppercase() },
+                        color = ink,
+                        style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Text(
+                        "${artist.playCount}×",
+                        color = muted,
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontFamily = FontFamily.Monospace,
+                            fontFeatureSettings = "tnum"
+                        )
+                    )
+                }
+            }
+        }
+
+        // LGPD Export & Wipe controls
+        item {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                FilledTonalButton(
+                    onClick = {
+                        val json = model.exportProfileJson()
+                        val intent = Intent(Intent.ACTION_SEND).apply {
+                            type = "application/json"
+                            putExtra(Intent.EXTRA_SUBJECT, exportSubject)
+                            putExtra(Intent.EXTRA_TEXT, json)
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        }
+                        runCatching { context.startActivity(Intent.createChooser(intent, null)) }
+                    },
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                ) {
+                    Icon(Icons.Default.Share, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.insights_export_json))
+                }
+                OutlinedButton(
+                    onClick = { model.clearTasteProfile() },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Icon(Icons.Default.DeleteOutline, null, Modifier.size(18.dp))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun InsightMetricCard(
+    label: String,
+    value: String,
+    cardBg: androidx.compose.ui.graphics.Color,
+    ink: androidx.compose.ui.graphics.Color,
+    muted: androidx.compose.ui.graphics.Color,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier
+            .clip(RoundedCornerShape(18.dp))
+            .background(cardBg)
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Text(
+            value,
+            color = ink,
+            style = MaterialTheme.typography.headlineSmall.copy(
+                fontWeight = FontWeight.ExtraBold,
+                fontSize = 24.sp,
+                fontFamily = FontFamily.Monospace,
+                fontFeatureSettings = "tnum"
+            )
+        )
+        Text(label, color = muted, style = MaterialTheme.typography.labelMedium)
+    }
+}

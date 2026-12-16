@@ -6,11 +6,11 @@ plugins {
 }
 
 android {
-    namespace = "com.resonance.music"
+    namespace = "com.wave.music"
     compileSdk = 37
     buildToolsVersion = "37.0.0"
     defaultConfig {
-        applicationId = "com.resonance.music"
+        applicationId = "com.wave.music"
         minSdk = 26
         targetSdk = 36
         versionCode = 15
@@ -22,6 +22,24 @@ android {
         buildConfigField("boolean", "YTM_PILOT", "true")
     }
     buildFeatures { buildConfig = true }
+    // Publication credentials stay outside Git. Without all four variables the public release is
+    // intentionally unsigned; the debug-signed internal variant remains available for local QA.
+    val releaseStoreFile = providers.environmentVariable("WAVE_RELEASE_STORE_FILE").orNull
+    val releaseStorePassword = providers.environmentVariable("WAVE_RELEASE_STORE_PASSWORD").orNull
+    val releaseKeyAlias = providers.environmentVariable("WAVE_RELEASE_KEY_ALIAS").orNull
+    val releaseKeyPassword = providers.environmentVariable("WAVE_RELEASE_KEY_PASSWORD").orNull
+    signingConfigs {
+        if (!releaseStoreFile.isNullOrBlank() && !releaseStorePassword.isNullOrBlank() &&
+            !releaseKeyAlias.isNullOrBlank() && !releaseKeyPassword.isNullOrBlank()
+        ) {
+            create("publishing") {
+                storeFile = file(releaseStoreFile)
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
+        }
+    }
     buildTypes {
         release {
             isMinifyEnabled = true
@@ -30,19 +48,25 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            // Use local debug keystore for unsigned alpha builds when no release keystore env is provided
+            // Public releases use the external publication key when configured. They never fall
+            // back to the debug key; a local/alpha build uses the separate `internal` variant.
+            signingConfig = signingConfigs.findByName("publishing")
+        }
+        create("internal") {
+            initWith(getByName("release"))
             signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += listOf("release")
         }
         // MusicBrainz pilot (DEC-RAES-007) only in debug; the value is embedded in the debug APK and never printed.
         debug {
-            val agent = providers.environmentVariable("RESONANCE_MB_USER_AGENT").orElse("").get()
+            val agent = providers.environmentVariable("WAVE_MB_USER_AGENT").orElse("").get()
             buildConfigField("boolean", "MB_PILOT", "true")
             buildConfigField("String", "MB_USER_AGENT", "\"" + agent.replace("\\", "\\\\").replace("\"", "\\\"") + "\"")
             // Real Media3 engine (DEC-RAES-015), debug only and opt-in; the simulated engine stays the default.
-            val realPlayback = providers.environmentVariable("RESONANCE_REAL_PLAYBACK").orElse("").get() == "1"
+            val realPlayback = providers.environmentVariable("WAVE_REAL_PLAYBACK").orElse("").get() == "1"
             buildConfigField("boolean", "REAL_PLAYBACK", realPlayback.toString())
             // YouTube Music provider, anonymous path only (DEC-RAES-016/017): debug only and opt-in, false in release.
-            val ytmPilot = providers.environmentVariable("RESONANCE_YTM_PILOT").orElse("").get() == "1"
+            val ytmPilot = providers.environmentVariable("WAVE_YTM_PILOT").orElse("").get() == "1"
             buildConfigField("boolean", "YTM_PILOT", ytmPilot.toString())
         }
     }

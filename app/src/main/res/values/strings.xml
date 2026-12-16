@@ -208,9 +208,9 @@
     <string name="onboarding_next">Continue</string>
     <string name="onboarding_finish">Start listening</string>
     <string name="onboarding_continue_without_account">Continue without account</string>
-    <string name="onboarding_eyebrow_welcome" translatable="false">01 · PULSE MUSIC</string>
+    <string name="onboarding_eyebrow_welcome" translatable="false">01 · WAVE</string>
     <string name="onboarding_welcome_title">Music, front and center.</string>
-    <string name="onboarding_welcome_body">Pulse Music is a calm, native client for YouTube Music and Podcasts — designed to keep your listening focused, tactile, and distraction-free.</string>
+    <string name="onboarding_welcome_body">Wave is a calm, native client for YouTube Music and Podcasts — designed to keep your listening focused, tactile, and distraction-free.</string>
     <string name="onboarding_feat_playback_title">Synced audio &amp; video</string>
     <string name="onboarding_feat_playback_desc">Stream music and switch smoothly to 16:9 music videos or live synced lyrics.</string>
     <string name="onboarding_feat_home_title">A modular Home built around you</string>
@@ -228,9 +228,6 @@
     <string name="onboarding_privacy_note">Your session stays strictly on this device and is never shared with third parties.</string>
     <string name="onboarding_replay_title">Welcome guide</string>
     <string name="onboarding_replay_desc">Revisit the introduction and initial setup</string>
-    <string name="settings_player_cover_style">Player cover style</string>
-    <string name="settings_cover_studio">Studio</string>
-    <string name="settings_cover_immersive">Immersive</string>
     <string name="ai_info_label">What does the Gemini key do?</string>
     <string name="ai_info_tooltip">Today, your Gemini API key unlocks:\n• Live lyric translation in the Player\n• “Off the beaten path” recommendations on Home\n• Podcast episode summaries\n• AI-assisted search for longer queries\n\nOptional — your key stays strictly on this device.</string>
     <string name="settings_offline_downloads">Offline downloads</string>
@@ -258,7 +255,7 @@
     <string name="settings_skip_silence_desc">Trim quiet gaps during podcasts and tracks</string>
     <string name="settings_normalize_volume">Normalize volume</string>
     <string name="settings_normalize_volume_desc">Keep loudness consistent across tracks</string>
-    <string name="widget_idle_subtitle">Tap to open Pulse Music</string>
+    <string name="widget_idle_subtitle">Tap to open Wave</string>
     <string name="skip_forward_30">Forward 30 seconds</string>
     <string name="playback_speed">Speed</string>
     <string name="ai_provider_name">Gemini API</string>
@@ -327,16 +324,16 @@
     <string name="greeting_afternoon">Good afternoon</string>
     <string name="greeting_evening">Good evening</string>
     <string name="greeting_named">%1$s, %2$s</string>
-    <string name="pulse_eyebrow_morning">Morning focus</string>
-    <string name="pulse_eyebrow_afternoon">Afternoon rhythm</string>
-    <string name="pulse_eyebrow_evening">Calm evening</string>
-    <plurals name="pulse_stations_ready">
+    <string name="wave_eyebrow_morning">Morning focus</string>
+    <string name="wave_eyebrow_afternoon">Afternoon rhythm</string>
+    <string name="wave_eyebrow_evening">Calm evening</string>
+    <plurals name="wave_stations_ready">
         <item quantity="one">%1$d station</item>
         <item quantity="other">%1$d stations</item>
     </plurals>
-    <string name="pulse_mix_morning">Morning mix</string>
-    <string name="pulse_mix_afternoon">Afternoon mix</string>
-    <string name="pulse_mix_evening">Evening mix</string>
+    <string name="wave_mix_morning">Morning mix</string>
+    <string name="wave_mix_afternoon">Afternoon mix</string>
+    <string name="wave_mix_evening">Evening mix</string>
     <string name="play_short">Play</string>
     <string name="done">Done</string>
     <string name="offline_download_all">Download all offline</string>
@@ -347,8 +344,8 @@
     <string name="settings_offline_only_desc">Play only downloaded tracks without using data</string>
     <string name="library_offline_only_banner">Offline mode is on · Playing downloaded tracks only</string>
     <string name="spotify_import_title">Import from Spotify</string>
-    <string name="spotify_import_card_subtitle">Paste a public playlist link to bring it into Pulse</string>
-    <string name="spotify_import_desc">Paste any public Spotify playlist link. Pulse will match each track on YouTube Music and save it to your Library.</string>
+    <string name="spotify_import_card_subtitle">Paste a public playlist link to bring it into Wave</string>
+    <string name="spotify_import_desc">Paste any public Spotify playlist link. Wave will match each track on YouTube Music and save it to your Library.</string>
     <string name="spotify_import_hint">Spotify playlist link</string>
     <string name="spotify_import_action">Import</string>
     <string name="spotify_import_loading">Reading Spotify playlist…</string>
@@ -398,4 +395,57 @@
     <string name="podcasts_chapters">Chapters</string>
     <string name="podcasts_about_episode">About this episode</string>
     <string name="podcasts_no_description">No episode description available.</string>
+    <string name="local_files_title">Local files</string>
+    <string name="local_files_permission_title">Allow access to audio files</string>
+    <string name="local_files_permission_body">Wave reads audio stored on this device. Files stay on the device.</string>
+    <string name="local_files_allow">Allow</string>
+    <string name="local_files_empty">No supported audio files found</string>
+    <string name="local_files_scanning">Scanning local files…</string>
+    <string name="local_files_scan_again">Scan again</string>
+    <string name="listening_insights_title">Listening Insights</string>
+    <string name="settings_integrations">Integrations</string>
+    <string name="settings_listening_insights">Listening Insights</string>
+    <string name="settings_listening_insights_desc">Listening time, top artists and LGPD export</string>
+    <string name="settings_sponsorblock" translatable="false">SponsorBlock</string>
+    <string name="settings_sponsorblock_desc">Skip sponsors and non-music segments</string>
+    <string name="settings_local_files">Local files</string>
+    <string name="settings_local_files_desc">Play FLAC, WAV, ALAC, MP3 and more from this device</string>
+    <string name="settings_scrobbling" translatable="false">Last.fm / ListenBrainz</string>
+    <string name="settings_scrobbling_desc">Scrobbling and listening services</string>
+    <string name="scrobbling_listenbrainz_title" translatable="false">ListenBrainz</string>
+    <string name="scrobbling_listenbrainz_token">Personal token</string>
+    <string name="scrobbling_listenbrainz_help">Paste your ListenBrainz personal token.</string>
+    <string name="scrobbling_listenbrainz_send">Submit listens</string>
+    <string name="scrobbling_lastfm_title" translatable="false">Last.fm / Libre.fm</string>
+    <string name="scrobbling_lastfm_api_key">API key</string>
+    <string name="scrobbling_lastfm_shared_secret">Shared secret</string>
+    <string name="scrobbling_lastfm_session_key">Session key</string>
+    <string name="scrobbling_lastfm_help">Use the API key, shared secret and session key from your Last.fm API account.</string>
+    <string name="scrobbling_lastfm_send">Scrobble tracks</string>
+    <string name="scrobbling_save">Save</string>
+    <string name="scrobbling_saved">Credentials saved</string>
+    <string name="scrobbling_clear">Remove credentials</string>
+    <string name="scrobbling_configured">Configured</string>
+    <string name="scrobbling_not_configured">Not configured</string>
+    <string name="scrobbling_privacy_note">Credentials are stored encrypted on this device.</string>
+    <string name="scrobbling_save_failed">Could not save credentials</string>
+    <string name="insights_total_time">Listening time</string>
+    <string name="insights_tracks_played">Tracks played</string>
+    <string name="insights_unique_artists">Unique artists</string>
+    <string name="insights_peak_hour">Peak hour</string>
+    <string name="insights_activity_by_hour">Activity by hour</string>
+    <string name="insights_top_artists">Top artists</string>
+    <string name="insights_export_json">Export JSON</string>
+    <string name="insights_export_subject">Wave — Listening profile (LGPD)</string>
+    <string name="download_track">Download</string>
+    <string name="remove_download">Remove download</string>
+    <string name="discography_unavailable">Discography unavailable</string>
+    <string name="discography_empty">No albums found</string>
+    <string name="searching">Searching…</string>
+    <string name="wave_signature" translatable="false">Sound in motion.</string>
+    <string name="search_in_library">Search library</string>
+    <string name="close_library_search">Close library search</string>
+    <string name="create_or_import_playlist">Create or import playlist</string>
+    <string name="library_empty_downloads_real">No music downloaded on this device</string>
+    <string name="podcast_excerpt_play_hint">Playing a moment starts this episode and replaces the current playback.</string>
 </resources>

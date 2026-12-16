@@ -1,7 +1,16 @@
 # Changelog
 
-All notable changes to **Pulse Music** are documented here.
+All notable changes to **Wave** are documented here.
 This project adheres to [Semantic Versioning](https://semver.org/lang/pt-BR/).
+
+## [Unreleased]
+
+### Wave Identity & Integrations
+- **Wave brand rollout:** new ascending-wave icon (adaptive, monochrome, notification and in-app mark), `Theme.Wave`, Wave-named classes and resources, and the Wave package/applicationId `com.wave.music`. Wave installs as a separate app; local data and the previous Google session do not migrate.
+- **Ascending-wave cold-start animation (S1/D):** Android's system splash (adaptive Wave icon) hands off to a native Compose crest: two full-width cubic ribbons rise from 1.06H to 0.43H, return, and dissolve the paper into the already-composed Home (420 ms cap, no wordmark, no duplicated icon, touch-through). It plays only on a cold process start for returning users; first-run onboarding, warm returns, Activity recreation, fixture/debug launches and reduced motion skip it. Window and Compose paper use `#ECEADF` light / `#0F0E0D` dark.
+- **Design audit wave-design-audit (R0–R11):** fixed the podcast-episode route, queue status-bar tone, real/simulated download labels and discography empty/error scopes, shared-cover bottom melt, density-converted swipe thresholds with non-overlapping title alphas, track-scoped duration/artwork identity, lyrics contrast and weight hierarchy, search/library pending states, hidden Player motion and shimmer viewport loops, the `Sound in motion.` signature once in About, and removed the duplicate "don't recommend" sheet haptic.
+- **Settings → Integrations:** new entries for **Listening Insights**, **SponsorBlock**, **Local files** and **Last.fm / ListenBrainz**. Listening Insights reads on-device play events; SponsorBlock skips fetched segments; Local files plays FLAC/WAV/ALAC/MP3 through MediaStore; optional scrobbling credentials are stored with Android Keystore AES-GCM encryption.
+- **32 interface languages:** new and existing Wave strings are translated across all 32 locales.
 
 ## [v1.0.0-beta.6] — 2026-12-14
 
@@ -19,7 +28,7 @@ This project adheres to [Semantic Versioning](https://semver.org/lang/pt-BR/).
 - **Fixed-Size Podcast Player Footer & Transcript Search Fix:** consolidated podcast player controls (`✦`, `1x`, `🌙`/`15m`, `☰`) into fixed-size buttons that never resize when tapped, and migrated transcript excerpt search to a fullscreen `Dialog` with `imePadding()` so opening the keyboard never dismisses the sheet.
 
 ### Music Intelligence (Phase 0) & Playback Continuity
-- **Persist & Restore Last Playback State:** Pulse now remembers your last played track, queue window, and progress across app restarts, restoring the Mini Player paused and ready to resume immediately.
+- **Persist & Restore Last Playback State:** Wave now remembers your last played track, queue window, and progress across app restarts, restoring the Mini Player paused and ready to resume immediately.
 - **YouTube Music Related Tab (`MPTRt*`):** activated `relatedBrowseId` parsing and LRU caching to enrich recommendations and radio pools beyond standard `RDAMVM` watch lists.
 - **Room `v1 → v2` Behavioral Telemetry & Feedback:** non-destructive migration adding `play_events` (completion ratio, early skips `< 30 s`, repeats, time-of-day buckets) and `track_feedback`, plus **"Don’t recommend"** in the track menu and **"Private session"** toggle in Settings (all 32 locales).
 - **`DiversityEngine` v1:** canonical clone deduplication (`Ao Vivo`, `Acústico`, `Remaster`, `part.`, `Karaoke`, `Slowed`), 4-track artist cooldown, disliked/early-skipped filtering, and 2-track *Frozen Horizon* in `Autoplay`.
@@ -48,7 +57,7 @@ This project adheres to [Semantic Versioning](https://semver.org/lang/pt-BR/).
 ## [v1.0-beta] — 2026-12-09
 
 ### Design & Visual Craft
-- **Zero Colored Focus-Ring Borders:** stripped all `1.5dp` colored active borders and tinted accent outlines across Home shelves, AI Discovery, Editorial Feature, Station cards, Pulse strip, Search top results, and Podcasts — replaced with calm neutral hairlines so dynamic artwork colors never clash.
+- **Zero Colored Focus-Ring Borders:** stripped all `1.5dp` colored active borders and tinted accent outlines across Home shelves, AI Discovery, Editorial Feature, Station cards, Wave strip, Search top results, and Podcasts — replaced with calm neutral hairlines so dynamic artwork colors never clash.
 - **Cleaner Surfaces & Zero Redundancy:**
   - Moved *"Remove from playlist"* inside `TrackMenu` (removing the exposed destructive `X` button next to `⋮` in local playlists).
   - Removed duplicate artist label overlay on `SpotifyStationCard` so full-bleed artwork breathes cleanly.
@@ -64,10 +73,10 @@ This project adheres to [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
 ### Security Hardening
 - **Explicit `INTERNET` Permission in Main Manifest:** moved `android.permission.INTERNET` to `app/src/main/AndroidManifest.xml` so release builds never rely on transitive library manifests.
-- **Strict `UpdateChecker` URL & Body Validation:** disabled redirects, capped response reads to 256 KB, and strictly validated `html_url` against `https://github.com/felipecastro009/pulse-music/releases*`.
-- **Internal Widget Action Receiver:** moved `ACTION_TOGGLE` / `ACTION_NEXT` / `ACTION_PREV` out of exported `PulseAppWidgetProvider` into a non-exported `PulseWidgetActionReceiver` (`android:exported="false"`).
+- **Strict `UpdateChecker` URL & Body Validation:** disabled redirects, capped response reads to 256 KB, and strictly validated `html_url` against `https://github.com/felipecastro009/wave/releases*`.
+- **Internal Widget Action Receiver:** moved `ACTION_TOGGLE` / `ACTION_NEXT` / `ACTION_PREV` out of exported `WaveAppWidgetProvider` into a non-exported `WaveWidgetActionReceiver` (`android:exported="false"`).
 - **Hardened `OfflineDownloadManager` & `SpotifyPlaylistImporter`:** enforced `googlevideo.com` host allowlist, `followSslRedirects(false)`, 250 MB download cap, manifest filename validation + canonical-path checks, `.part` temp cleanup in `finally` and `init`, debug-gated logs, and 2 MB cap + `open.spotify.com` host verification on Spotify imports.
-- **Synchronized AndroidKeyStore & Safer Android Auto:** `@Synchronized` read/write/clear + `.tmp` cleanup in `KeystoreSessionStore` and `GeminiKeyStore`, and stopped `SonaPlaybackService.onAddMediaItems` from passing raw caller-supplied `MediaItem` URIs directly to ExoPlayer.
+- **Synchronized AndroidKeyStore & Safer Android Auto:** `@Synchronized` read/write/clear + `.tmp` cleanup in `KeystoreSessionStore` and `GeminiKeyStore`, and stopped `WavePlaybackService.onAddMediaItems` from passing raw caller-supplied `MediaItem` URIs directly to ExoPlayer.
 
 ### Design, Typography, Accessibility & i18n
 - **Redesigned "Voltar a ouvir" (Direction DJ):** clean `Neutral.container` surface with hairline border, crisp `64dp` square artwork (no murky gradient over cover art), elastic `heightIn(min = 84.dp)` for 1.3× font scale, and ≥ 4.5:1 contrast across Light and Dark themes.
@@ -86,7 +95,7 @@ This project adheres to [Semantic Versioning](https://semver.org/lang/pt-BR/).
   - Following/unfollowing artists syncs subscriptions (`subscription/subscribe`, `subscription/unsubscribe`).
   - **Spotify Importer → YouTube Music:** optional toggle *"Also save to my YouTube Music account"* (`playlist/create`) when signed in.
 - **Infinite Autoplay ∞ + Official YTM Lyrics Fallback:**
-  - New **Autoplay ∞** toggle in the Queue header: when the last track in the queue starts playing (with Repeat Off), Pulse automatically enqueues YouTube Music's official *Up Next* radio recommendations so music never stops.
+  - New **Autoplay ∞** toggle in the Queue header: when the last track in the queue starts playing (with Repeat Off), Wave automatically enqueues YouTube Music's official *Up Next* radio recommendations so music never stops.
   - `LyricsScreen` now falls back to official YouTube Music lyrics (`MPLYt_*` via `next` + `browse`) whenever LRCLIB has no match.
 - **Live Search Autocomplete:** real-time suggestions via `music/get_search_suggestions` as you type in **Search**.
 
@@ -118,11 +127,11 @@ This project adheres to [Semantic Versioning](https://semver.org/lang/pt-BR/).
 - **Spotify Public Playlist Importer (`SpotifyPlaylistImporter`):** paste any public Spotify playlist link in **Library → Import from Spotify** to match tracks on YouTube Music and save them directly as a local playlist — zero Spotify API keys or OAuth required.
 - **Batch Offline Downloads & Offline-Only Mode:** download entire albums and playlists with a single tap from the editorial action bar (with live progress ring and `OFFLINE` track pills), plus a new **Settings → Offline mode** switch that restricts playback strictly to local files.
 - **Audio Crossfade (`TransportPlaybackEngine`):** configurable smooth volume crossfade (`Off` / `3 s` / `5 s` / `8 s`) between consecutive tracks in **Settings → Playback & Audio**.
-- **Browsable Android Auto Library (`SonaPlaybackService`):** upgraded to `MediaLibraryService` exposing browsable *Favorites*, *Recent*, and *Downloads* folders on Android Auto head units.
+- **Browsable Android Auto Library (`WavePlaybackService`):** upgraded to `MediaLibraryService` exposing browsable *Favorites*, *Recent*, and *Downloads* folders on Android Auto head units.
 
 ### Changed
 - **Premium Visual Finish (Design Engineering Pass):**
-  - Unified `PulseChip` (`38dp` pill with high-contrast active state and tactile press) across Home, Podcasts, Library, and Settings.
+  - Unified `WaveChip` (`38dp` pill with high-contrast active state and tactile press) across Home, Podcasts, Library, and Settings.
   - Redesigned `SpotifyStationCard` to `152×152dp` full-bleed artwork with frosted `R1 · RÁDIO` badge.
   - Upgraded Album, Playlist, and Artist screens with deeper tonal backdrop washes, `-0.025em` editorial display tracking, frosted back button, hairline track cards, and `OFFLINE` monospace badges.
   - Replaced oversized empty card in Podcasts *Popular Shows*, removed duplicate Settings subtitles, themed Material 3 `Switch` controls, upgraded Bottom Nav to `Icons.Outlined`/`Icons.Rounded`, raised floating nav veil to `0.94f`, and fixed Portuguese `"0 faixas"` plural.
@@ -141,8 +150,8 @@ This project adheres to [Semantic Versioning](https://semver.org/lang/pt-BR/).
   - **Audio quality selector** (*High* / *Normal* / *Data saver*) applied directly to stream extraction.
   - **Native Equalizer presets** (*Off*, *Studio*, *Bass*, *Vocal*, *Acoustic*) via Android `Equalizer`.
   - **Skip Silence** (native ExoPlayer) and **Volume Normalization** (`LoudnessEnhancer`).
-- **Direction DJ Home Screen Widget (`PulseAppWidgetProvider`):** adaptive light/dark 4×1 player widget with Previous / Play-Pause / Next controls.
-- **Android Auto Support:** registered `automotive_app_desc.xml`, `MediaBrowserService`, and `MEDIA_PLAY_FROM_SEARCH` over `SonaPlaybackService`.
+- **Direction DJ Home Screen Widget (`WaveAppWidgetProvider`):** adaptive light/dark 4×1 player widget with Previous / Play-Pause / Next controls.
+- **Android Auto Support:** registered `automotive_app_desc.xml`, `MediaBrowserService`, and `MEDIA_PLAY_FROM_SEARCH` over `WavePlaybackService`.
 - **Real Hardware Screenshots in `README.md`** (Home, Player, Search).
 
 ## [v0.4-alpha] — 2026-12-09
@@ -168,8 +177,8 @@ This project adheres to [Semantic Versioning](https://semver.org/lang/pt-BR/).
 ## [v0.2-alpha] — 2026-12-09
 
 ### Added
-- **First-run Welcome & Setup (`OnboardingScreen`):** 3-step Direction DJ onboarding introducing Pulse Music, live-preview theme switching, instant language selection, and optional Google / YouTube Music sign-in (also replayable from **Settings → About → Welcome guide**).
-- **Animated Launch Entrance:** native Android 12+ splash matched to the Direction DJ palette (`#ECEADF` light / `#111013` dark) handing off into a tactile Resonant P pulse animation with concentric acoustic rings.
+- **First-run Welcome & Setup (`OnboardingScreen`):** 3-step Direction DJ onboarding introducing Wave, live-preview theme switching, instant language selection, and optional Google / YouTube Music sign-in (also replayable from **Settings → About → Welcome guide**).
+- **Animated Launch Entrance:** native Android 12+ splash matched to the Direction DJ palette (`#ECEADF` light / `#111013` dark) handing off into a tactile Wave mark pulse animation with concentric acoustic rings.
 - **Smart Home Shelf Fallbacks:** *Fora do óbvio*, *Vídeos de Música*, *Descobertas diárias*, and *Lançamentos* now gracefully fall back to curated InnerTube data so enabled modules stay populated even without a Gemini key or when YouTube Music’s first home page omits a shelf.
 
 ### Changed
@@ -180,7 +189,7 @@ This project adheres to [Semantic Versioning](https://semver.org/lang/pt-BR/).
 ## [v0.1-alpha] — 2026-12-09
 
 ### Added
-- First public alpha release of **Pulse Music** for Android (`minSdk 26`).
-- **Direction DJ Visual System** and **Resonant P** adaptive/monochrome app icon.
+- First public alpha release of **Wave** for Android (`minSdk 26`).
+- **Direction DJ Visual System** and **Wave mark** adaptive/monochrome app icon.
 - YouTube Music playback via Media3 `ExoPlayer` + `MediaSessionService`, synchronized `16:9` music video mode (with fullscreen), and optional YouTube Music account sync.
 - Modular Home with drag/toggle shelf customization, dynamic artwork-tinted Now Playing with depth push-back Queue, synchronized Lyrics (plus optional bring-your-own-key Gemini translation), Podcasts tab, and Room-backed local playlists.

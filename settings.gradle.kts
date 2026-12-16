@@ -7,5 +7,5 @@ dependencyResolutionManagement {
         google(); mavenCentral()
     }
 }
-rootProject.name = "ResonanceExpressive"
+rootProject.name = "Wave"
 include(":app")
