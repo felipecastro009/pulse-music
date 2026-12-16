@@ -2,7 +2,10 @@ package com.wave.music
 
 import java.text.Normalizer
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.abs
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 
 /**
  * 4-tier cross-platform track matching engine for mapping external recommendations
@@ -31,6 +34,7 @@ internal object TrackMatchingEngine {
     private val matchCache = object : LinkedHashMap<String, Track?>(128, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Track?>?) = size > 256
     }
+    private val inFlight = ConcurrentHashMap<String, CompletableDeferred<Track?>>()
 
     private val diacritics = Regex("\\p{InCombiningDiacriticalMarks}+")
     private val parensOrBrackets = Regex("[(\\[{][^)\\]}]*[)\\]}]")
@@ -148,13 +152,29 @@ internal object TrackMatchingEngine {
         synchronized(matchCache) {
             if (matchCache.containsKey(cacheKey)) return matchCache[cacheKey]
         }
-        val cleanQuery = "${query.title.trim()} ${query.artist.trim()}".trim()
-        // A failed search or a cancellation is not a verified absence: propagate it and leave
-        // no negative entry, so the next online attempt can resolve the same track.
-        val candidates = searchFn(cleanQuery)
-        val best = selectBest(query, candidates)?.track
-        if (best != null) synchronized(matchCache) { matchCache[cacheKey] = best }
-        return best
+        val existing = inFlight[cacheKey]
+        if (existing != null) return existing.await()
+        val deferred = CompletableDeferred<Track?>()
+        val previous = inFlight.putIfAbsent(cacheKey, deferred)
+        if (previous != null) return previous.await()
+        return try {
+            val cleanQuery = "${query.title.trim()} ${query.artist.trim()}".trim()
+            // A failed search or a cancellation is not a verified absence: propagate it and leave
+            // no negative entry, so the next online attempt can resolve the same track.
+            val candidates = searchFn(cleanQuery)
+            val best = selectBest(query, candidates)?.track
+            if (best != null) synchronized(matchCache) { matchCache[cacheKey] = best }
+            deferred.complete(best)
+            best
+        } catch (e: CancellationException) {
+            deferred.completeExceptionally(e)
+            throw e
+        } catch (e: Throwable) {
+            deferred.completeExceptionally(e)
+            throw e
+        } finally {
+            inFlight.remove(cacheKey, deferred)
+        }
     }
 
     fun clearCache() = synchronized(matchCache) { matchCache.clear() }
