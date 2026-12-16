@@ -512,9 +512,9 @@
     <string name="onboarding_configure_later">Ρύθμιση αργότερα</string>
     <string name="sync_status_paused">Ο συγχρονισμός τέθηκε σε παύση</string>
     <string name="sync_retry">Προσπαθήστε ξανά</string>
-    <string name="audio_sources_title">Πηγές ήχου</string>
+    <string name="audio_sources_title">Ποιότητα &amp; πηγές</string>
     <string name="audio_sources_subtitle">Επιλέξτε πού αναζητά μουσική το Wave.</string>
-    <string name="settings_audio_sources">Πηγές ήχου</string>
+    <string name="settings_audio_sources">Ποιότητα &amp; πηγές</string>
     <string name="settings_audio_sources_desc">Τοπικά αρχεία, YouTube Music και προτιμώμενη ποιότητα</string>
     <string name="settings_ytm_quality">Ποιότητα YouTube Music</string>
     <string name="audio_sources_quality">Προτιμώμενη ποιότητα</string>
@@ -587,4 +587,45 @@
     <string name="audio_sources_muzo_desc">FLAC · AAC · Lossless</string>
     <string name="audio_sources_manage_muzo">Διαμόρφωση δεδομένων Muzo</string>
     <string name="audio_sources_status_configure">Διαμόρφωση</string>
+    <string name="audio_sources_order_help">Σύρετε για αλλαγή προτεραιότητας. Στην Αυτόματη με ενεργοποιημένη τη γρήγορη εκκίνηση, οι λήψεις και τα τοπικά αρχεία παραμένουν μπροστά από τις πηγές δικτύου. στο Lossless, δοκιμάζονται πρώτα οι πηγές χωρίς απώλειες.</string>
+    <string name="audio_sources_quality_note_auto">Χρησιμοποιεί τη σειρά πηγής και, με ενεργοποιημένη τη γρήγορη εκκίνηση, προτιμά λήψεις και τοπικά αρχεία.</string>
+    <string name="audio_sources_quality_note_high">Δίνει προτεραιότητα στην υψηλότερη ποιότητα σε κάθε πηγή και ακολουθεί την επιλεγμένη σειρά.</string>
+    <string name="audio_sources_quality_note_lossless">Προτιμά ήχο χωρίς απώλειες όταν είναι διαθέσιμος.</string>
+    <string name="audio_sources_quality_note_lossless_no_fallback">Προτιμά ήχο χωρίς απώλειες. με εναλλακτική λύση, ένα κομμάτι μπορεί να μην είναι διαθέσιμο εάν δεν ταιριάζει πηγή χωρίς απώλειες.</string>
+    <string name="audio_sources_local_permission">Επιτρέψτε την πρόσβαση</string>
+    <string name="audio_sources_muzo_not_configured">Διαμορφώστε το κλειδί για ενεργοποίηση</string>
+    <string name="audio_sources_muzo_connected_off">Συνδεδεμένο · Ανενεργό</string>
+    <string name="audio_sources_muzo_connected_on">Συνδεδεμένο · Ενεργό</string>
+    <string name="audio_sources_muzo_reconnect">Επανασυνδεθείτε με λεπτομέρειες</string>
+    <string name="audio_sources_downloads_empty">Δεν έχουν ληφθεί τραγούδια στο Wave</string>
+    <string name="audio_sources_summary_none">Δεν υπάρχει διαθέσιμη πηγή</string>
+    <string name="audio_sources_youtube_signed_in">Ο λογαριασμός συνδέθηκε</string>
+    <string name="audio_sources_youtube_signed_out">Δεν υπάρχει συνδεδεμένος λογαριασμός</string>
+    <string name="settings_account_sync">Λογαριασμός και συγχρονισμός</string>
+    <string name="settings_activity">Η δραστηριότητά σας</string>
+    <string name="settings_downloads_storage">Λήψεις και αποθήκευση</string>
+    <string name="settings_sound_transitions">Ήχος &amp; μεταβάσεις</string>
+    <string name="settings_clear_temp_cache">Εκκαθάριση προσωρινής κρυφής μνήμης</string>
+    <string name="settings_clear_temp_cache_desc">Απελευθερώνει προσωρινά δεδομένα εφαρμογής. Οι λήψεις και τα τοπικά αρχεία διατηρούνται.</string>
+    <string name="settings_remove_downloads">Κατάργηση λήψεων</string>
+    <string name="settings_remove_downloads_confirm_title">Κατάργηση ληφθέντων τραγουδιών;</string>
+    <string name="settings_remove_downloads_confirm_body">Αυτό διαγράφει τον ήχο που έχει ληφθεί και ελευθερώνει χώρο. Οι λίστες αναπαραγωγής και τα τραγούδια που σας αρέσουν δεν αλλάζουν.</string>
+    <string name="settings_local_files_details_desc">Δικαιώματα, ευρετήριο και αρχεία ήχου σε αυτήν τη συσκευή</string>
+    <string name="settings_ytm_quality_help_high">Βρίσκει τον υψηλότερο διαθέσιμο ρυθμό μετάδοσης bit στον τρέχοντα λογαριασμό.</string>
+    <string name="settings_ytm_quality_help_normal">Προτιμά ροές έως περίπου 135 kbps.</string>
+    <string name="settings_ytm_quality_help_saver">Προτιμά το χαμηλότερο διαθέσιμο bitrate, από περίπου 40 kbps.</string>
+    <string name="settings_ytm_quality_scope">Ισχύει μόνο για YouTube Music. Η γενική προτιμώμενη ποιότητα διαμορφώνεται στην ενότητα Ποιότητα &amp; πηγές.</string>
+    <plurals name="audio_sources_local_count">
+        <item quantity="one">Βρέθηκε %1$d αρχείο</item>
+        <item quantity="other">Βρέθηκαν %1$d αρχεία</item>
+    </plurals>
+    <plurals name="audio_sources_downloads_count">
+        <item quantity="one">Έγινε λήψη %1$d τραγουδιού στο Wave</item>
+        <item quantity="other">%1$d τραγούδια λήφθηκαν στο Wave</item>
+    </plurals>
+    <plurals name="settings_quality_sources_summary">
+        <item quantity="one">%1$s · 1 ενεργή πηγή</item>
+        <item quantity="other">%1$s · %2$d ενεργές πηγές</item>
+    </plurals>
+    <string name="audio_sources_no_usable">Δεν υπάρχει διαθέσιμη πηγή για αναπαραγωγή. Ενεργοποιήστε μια πηγή ή επιτρέψτε την πρόσβαση στα τοπικά αρχεία.</string>
 </resources>

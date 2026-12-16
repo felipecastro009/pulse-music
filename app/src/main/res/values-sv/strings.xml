@@ -512,9 +512,9 @@
     <string name="onboarding_configure_later">Ställ in senare</string>
     <string name="sync_status_paused">Synkronisering pausad</string>
     <string name="sync_retry">Försök igen</string>
-    <string name="audio_sources_title">Ljudkällor</string>
+    <string name="audio_sources_title">Kvalitet &amp; källor</string>
     <string name="audio_sources_subtitle">Välj var Wave letar efter musik.</string>
-    <string name="settings_audio_sources">Ljudkällor</string>
+    <string name="settings_audio_sources">Kvalitet &amp; källor</string>
     <string name="settings_audio_sources_desc">Lokala filer, YouTube Music och önskad kvalitet</string>
     <string name="settings_ytm_quality">YouTube Music-kvalitet</string>
     <string name="audio_sources_quality">Föredragen kvalitet</string>
@@ -587,4 +587,45 @@
     <string name="audio_sources_muzo_desc">FLAC · AAC · Lossless</string>
     <string name="audio_sources_manage_muzo">Konfigurera Muzo Data</string>
     <string name="audio_sources_status_configure">Konfigurera</string>
+    <string name="audio_sources_order_help">Dra för att ändra prioritet. I Automatisk med snabbstart aktiverad ligger nedladdningar och lokala filer före nätverkskällor; i Lossless prövas först förlustfria källor.</string>
+    <string name="audio_sources_quality_note_auto">Använder källordningen och, med snabbstart aktiverad, föredrar nedladdningar och lokala filer.</string>
+    <string name="audio_sources_quality_note_high">Prioriterar högre kvalitet inom varje källa och följer vald ordning.</string>
+    <string name="audio_sources_quality_note_lossless">Föredrar förlustfritt ljud när det är tillgängligt.</string>
+    <string name="audio_sources_quality_note_lossless_no_fallback">Föredrar förlustfritt ljud; med fallback off kan ett spår vara otillgängligt om ingen förlustfri källa matchar.</string>
+    <string name="audio_sources_local_permission">Tillåt åtkomst</string>
+    <string name="audio_sources_muzo_not_configured">Konfigurera nyckeln för att aktivera</string>
+    <string name="audio_sources_muzo_connected_off">Ansluten · Av</string>
+    <string name="audio_sources_muzo_connected_on">Ansluten · På</string>
+    <string name="audio_sources_muzo_reconnect">Återanslut i detaljer</string>
+    <string name="audio_sources_downloads_empty">Inga låtar nedladdade i Wave</string>
+    <string name="audio_sources_summary_none">Ingen källa tillgänglig</string>
+    <string name="audio_sources_youtube_signed_in">Konto anslutet</string>
+    <string name="audio_sources_youtube_signed_out">Inget konto anslutet</string>
+    <string name="settings_account_sync">Konto &amp; synkronisering</string>
+    <string name="settings_activity">Din aktivitet</string>
+    <string name="settings_downloads_storage">Nedladdningar och lagring</string>
+    <string name="settings_sound_transitions">Ljud &amp; övergångar</string>
+    <string name="settings_clear_temp_cache">Rensa tillfälligt cache</string>
+    <string name="settings_clear_temp_cache_desc">Frigör tillfällig appdata. Nedladdningar och lokala filer bevaras.</string>
+    <string name="settings_remove_downloads">Ta bort nedladdningar</string>
+    <string name="settings_remove_downloads_confirm_title">Ta bort nedladdade låtar?</string>
+    <string name="settings_remove_downloads_confirm_body">Detta tar bort nedladdat ljud och frigör utrymme. Spellistor och gillade låtar ändras inte.</string>
+    <string name="settings_local_files_details_desc">Behörigheter, index och ljudfiler på den här enheten</string>
+    <string name="settings_ytm_quality_help_high">Hittar den högsta tillgängliga bithastigheten för det aktuella kontot.</string>
+    <string name="settings_ytm_quality_help_normal">Föredrar strömmar upp till cirka 135 kbps.</string>
+    <string name="settings_ytm_quality_help_saver">Föredrar den lägsta tillgängliga bithastigheten, från cirka 40 kbps.</string>
+    <string name="settings_ytm_quality_scope">Gäller endast YouTube Music. Den allmänna föredragna kvaliteten konfigureras i Kvalitet och källor.</string>
+    <plurals name="audio_sources_local_count">
+        <item quantity="one">%1$d fil hittades</item>
+        <item quantity="other">%1$d filer hittades</item>
+    </plurals>
+    <plurals name="audio_sources_downloads_count">
+        <item quantity="one">%1$d låt laddad ned i Wave</item>
+        <item quantity="other">%1$d låtar hämtade i Wave</item>
+    </plurals>
+    <plurals name="settings_quality_sources_summary">
+        <item quantity="one">%1$s · 1 aktiv källa</item>
+        <item quantity="other">%1$s · %2$d aktiva källor</item>
+    </plurals>
+    <string name="audio_sources_no_usable">Ingen källa tillgänglig för uppspelning. Aktivera en källa eller tillåt åtkomst i lokala filer.</string>
 </resources>

@@ -512,9 +512,9 @@
     <string name="onboarding_configure_later">পরে সেট আপ করুন</string>
     <string name="sync_status_paused">সিঙ্ক বিরাম দেওয়া হয়েছে৷</string>
     <string name="sync_retry">আবার চেষ্টা করুন</string>
-    <string name="audio_sources_title">অডিও সূত্র</string>
+    <string name="audio_sources_title">গুণমান এবং উত্স</string>
     <string name="audio_sources_subtitle">ওয়েভ কোথায় মিউজিক খুঁজবে তা বেছে নিন।</string>
-    <string name="settings_audio_sources">অডিও সূত্র</string>
+    <string name="settings_audio_sources">গুণমান এবং উত্স</string>
     <string name="settings_audio_sources_desc">স্থানীয় ফাইল, YouTube সঙ্গীত এবং পছন্দের গুণমান</string>
     <string name="settings_ytm_quality">YouTube সঙ্গীত গুণমান</string>
     <string name="audio_sources_quality">পছন্দের মানের</string>
@@ -587,4 +587,45 @@
     <string name="audio_sources_muzo_desc">FLAC · AAC · Lossless</string>
     <string name="audio_sources_manage_muzo">মুজো ডেটা কনফিগার করুন</string>
     <string name="audio_sources_status_configure">কনফিগার করুন</string>
+    <string name="audio_sources_order_help">অগ্রাধিকার পরিবর্তন করতে টেনে আনুন। দ্রুত স্টার্ট সক্ষম সহ স্বয়ংক্রিয়, ডাউনলোড এবং স্থানীয় ফাইলগুলি নেটওয়ার্ক উত্স থেকে এগিয়ে থাকে; Lossless-এ, ক্ষতিহীন-সক্ষম উত্সগুলি প্রথমে চেষ্টা করা হয়।</string>
+    <string name="audio_sources_quality_note_auto">সোর্স অর্ডার ব্যবহার করে এবং দ্রুত স্টার্ট সক্ষম করে, ডাউনলোড এবং স্থানীয় ফাইল পছন্দ করে।</string>
+    <string name="audio_sources_quality_note_high">প্রতিটি উৎসের মধ্যে উচ্চ মানের অগ্রাধিকার দেয় এবং নির্বাচিত ক্রম অনুসরণ করে।</string>
+    <string name="audio_sources_quality_note_lossless">পাওয়া গেলে ক্ষতিহীন অডিও পছন্দ করে।</string>
+    <string name="audio_sources_quality_note_lossless_no_fallback">ক্ষতিহীন অডিও পছন্দ করে; ফলব্যাক বন্ধ থাকলে, কোনো লসলেস উৎস মেলে না থাকলে একটি ট্র্যাক অনুপলব্ধ হতে পারে।</string>
+    <string name="audio_sources_local_permission">অ্যাক্সেসের অনুমতি দিন</string>
+    <string name="audio_sources_muzo_not_configured">সক্ষম করতে কী কনফিগার করুন</string>
+    <string name="audio_sources_muzo_connected_off">সংযুক্ত · বন্ধ</string>
+    <string name="audio_sources_muzo_connected_on">সংযুক্ত · চালু</string>
+    <string name="audio_sources_muzo_reconnect">বিস্তারিত পুনরায় সংযোগ করুন</string>
+    <string name="audio_sources_downloads_empty">Wave এ কোন গান ডাউনলোড করা হয়নি</string>
+    <string name="audio_sources_summary_none">কোন উৎস উপলব্ধ</string>
+    <string name="audio_sources_youtube_signed_in">অ্যাকাউন্ট সংযুক্ত</string>
+    <string name="audio_sources_youtube_signed_out">কোনো অ্যাকাউন্ট সংযুক্ত নেই</string>
+    <string name="settings_account_sync">অ্যাকাউন্ট এবং সিঙ্ক</string>
+    <string name="settings_activity">আপনার কার্যকলাপ</string>
+    <string name="settings_downloads_storage">ডাউনলোড এবং স্টোরেজ</string>
+    <string name="settings_sound_transitions">শব্দ এবং রূপান্তর</string>
+    <string name="settings_clear_temp_cache">অস্থায়ী ক্যাশে সাফ করুন</string>
+    <string name="settings_clear_temp_cache_desc">অস্থায়ী অ্যাপ ডেটা মুক্ত করে। ডাউনলোড এবং স্থানীয় ফাইল রাখা হয়.</string>
+    <string name="settings_remove_downloads">ডাউনলোডগুলি সরান</string>
+    <string name="settings_remove_downloads_confirm_title">ডাউনলোড করা গান সরাতে চান?</string>
+    <string name="settings_remove_downloads_confirm_body">এটি ডাউনলোড করা অডিও মুছে দেয় এবং স্থান খালি করে। প্লেলিস্ট এবং পছন্দ করা গান পরিবর্তন করা হয় না.</string>
+    <string name="settings_local_files_details_desc">এই ডিভাইসে অনুমতি, সূচী এবং অডিও ফাইল</string>
+    <string name="settings_ytm_quality_help_high">বর্তমান অ্যাকাউন্টে উপলব্ধ সর্বোচ্চ বিটরেট খুঁজে বের করে।</string>
+    <string name="settings_ytm_quality_help_normal">প্রায় 135 kbps পর্যন্ত স্ট্রিম পছন্দ করে।</string>
+    <string name="settings_ytm_quality_help_saver">পাওয়া সর্বনিম্ন বিটরেট পছন্দ করে, প্রায় 40 kbps থেকে।</string>
+    <string name="settings_ytm_quality_scope">শুধুমাত্র YouTube Music এ প্রযোজ্য। সাধারণ পছন্দের গুণমানটি গুণমান এবং উত্সগুলিতে কনফিগার করা হয়েছে৷</string>
+    <plurals name="audio_sources_local_count">
+        <item quantity="one">%1$dটি ফাইল পাওয়া গেছে</item>
+        <item quantity="other">%1$dটি ফাইল পাওয়া গেছে</item>
+    </plurals>
+    <plurals name="audio_sources_downloads_count">
+        <item quantity="one">Wave এ %1$dটি গান ডাউনলোড হয়েছে৷</item>
+        <item quantity="other">Wave এ %1$dটি গান ডাউনলোড করা হয়েছে</item>
+    </plurals>
+    <plurals name="settings_quality_sources_summary">
+        <item quantity="one">%1$s · 1টি সক্রিয় উৎস</item>
+        <item quantity="other">%1$s · %2$dটি সক্রিয় উৎস</item>
+    </plurals>
+    <string name="audio_sources_no_usable">প্লেব্যাক জন্য কোন উৎস উপলব্ধ. একটি উত্স সক্ষম করুন বা স্থানীয় ফাইলগুলিতে অ্যাক্সেসের অনুমতি দিন৷</string>
 </resources>

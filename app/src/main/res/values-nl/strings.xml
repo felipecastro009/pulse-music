@@ -512,9 +512,9 @@
     <string name="onboarding_configure_later">Later instellen</string>
     <string name="sync_status_paused">Synchronisatie onderbroken</string>
     <string name="sync_retry">Probeer het opnieuw</string>
-    <string name="audio_sources_title">Audiobronnen</string>
+    <string name="audio_sources_title">Kwaliteit &amp; bronnen</string>
     <string name="audio_sources_subtitle">Kies waar Wave naar muziek zoekt.</string>
-    <string name="settings_audio_sources">Audiobronnen</string>
+    <string name="settings_audio_sources">Kwaliteit &amp; bronnen</string>
     <string name="settings_audio_sources_desc">Lokale bestanden, YouTube Music en voorkeurskwaliteit</string>
     <string name="settings_ytm_quality">YouTube Muziek-kwaliteit</string>
     <string name="audio_sources_quality">Voorkeur kwaliteit</string>
@@ -587,4 +587,45 @@
     <string name="audio_sources_muzo_desc">FLAC · AAC · Lossless</string>
     <string name="audio_sources_manage_muzo">Configureer Muzo-gegevens</string>
     <string name="audio_sources_status_configure">Configureer</string>
+    <string name="audio_sources_order_help">Sleep om de prioriteit te wijzigen. In Automatisch en met snelle start ingeschakeld, blijven downloads en lokale bestanden voor op netwerkbronnen; in Lossless worden eerst bronnen zonder verlies geprobeerd.</string>
+    <string name="audio_sources_quality_note_auto">Gebruikt de bronvolgorde en geeft, als snel starten is ingeschakeld, de voorkeur aan downloads en lokale bestanden.</string>
+    <string name="audio_sources_quality_note_high">Geeft prioriteit aan een hogere kwaliteit binnen elke bron en volgt de gekozen volgorde.</string>
+    <string name="audio_sources_quality_note_lossless">Geeft de voorkeur aan verliesvrije audio, indien beschikbaar.</string>
+    <string name="audio_sources_quality_note_lossless_no_fallback">Geeft de voorkeur aan verliesvrije audio; als fallback is uitgeschakeld, is een track mogelijk niet beschikbaar als er geen verliesloze bron overeenkomt.</string>
+    <string name="audio_sources_local_permission">Toegang toestaan</string>
+    <string name="audio_sources_muzo_not_configured">Configureer de sleutel om in te schakelen</string>
+    <string name="audio_sources_muzo_connected_off">Verbonden · Uit</string>
+    <string name="audio_sources_muzo_connected_on">Verbonden · Aan</string>
+    <string name="audio_sources_muzo_reconnect">Maak opnieuw verbinding in details</string>
+    <string name="audio_sources_downloads_empty">Geen nummers gedownload in Wave</string>
+    <string name="audio_sources_summary_none">Geen bron beschikbaar</string>
+    <string name="audio_sources_youtube_signed_in">Account verbonden</string>
+    <string name="audio_sources_youtube_signed_out">Geen account gekoppeld</string>
+    <string name="settings_account_sync">Account en synchronisatie</string>
+    <string name="settings_activity">Jouw activiteit</string>
+    <string name="settings_downloads_storage">Downloads en opslag</string>
+    <string name="settings_sound_transitions">Geluid &amp; overgangen</string>
+    <string name="settings_clear_temp_cache">Tijdelijke cache wissen</string>
+    <string name="settings_clear_temp_cache_desc">Bevrijdt tijdelijke app-gegevens. Downloads en lokale bestanden blijven behouden.</string>
+    <string name="settings_remove_downloads">Verwijder downloads</string>
+    <string name="settings_remove_downloads_confirm_title">Gedownloade nummers verwijderen?</string>
+    <string name="settings_remove_downloads_confirm_body">Hierdoor wordt de gedownloade audio verwijderd en wordt er ruimte vrijgemaakt. Afspeellijsten en gelikete nummers worden niet gewijzigd.</string>
+    <string name="settings_local_files_details_desc">Machtigingen, index- en audiobestanden op dit apparaat</string>
+    <string name="settings_ytm_quality_help_high">Vindt de hoogste bitrate die beschikbaar is voor het huidige account.</string>
+    <string name="settings_ytm_quality_help_normal">Geeft de voorkeur aan streams tot ongeveer 135 kbps.</string>
+    <string name="settings_ytm_quality_help_saver">Geeft de voorkeur aan de laagst beschikbare bitsnelheid, vanaf ongeveer 40 kbps.</string>
+    <string name="settings_ytm_quality_scope">Geldt alleen voor YouTube Music. De algemene voorkeurskwaliteit wordt geconfigureerd in Kwaliteit &amp; bronnen.</string>
+    <plurals name="audio_sources_local_count">
+        <item quantity="one">%1$d bestand gevonden</item>
+        <item quantity="other">%1$d bestanden gevonden</item>
+    </plurals>
+    <plurals name="audio_sources_downloads_count">
+        <item quantity="one">%1$d nummer gedownload in Wave</item>
+        <item quantity="other">%1$d nummers gedownload in Wave</item>
+    </plurals>
+    <plurals name="settings_quality_sources_summary">
+        <item quantity="one">%1$s · 1 actieve bron</item>
+        <item quantity="other">%1$s · %2$d actieve bronnen</item>
+    </plurals>
+    <string name="audio_sources_no_usable">Geen bron beschikbaar voor weergave. Schakel een bron in of sta toegang toe in lokale bestanden.</string>
 </resources>

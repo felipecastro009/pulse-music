@@ -512,9 +512,9 @@
     <string name="onboarding_configure_later">बाद में सेट करें</string>
     <string name="sync_status_paused">समन्वयन रुका हुआ</string>
     <string name="sync_retry">पुनः प्रयास करें</string>
-    <string name="audio_sources_title">ऑडियो स्रोत</string>
+    <string name="audio_sources_title">गुणवत्ता एवं स्रोत</string>
     <string name="audio_sources_subtitle">चुनें कि वेव संगीत कहाँ ढूँढता है।</string>
-    <string name="settings_audio_sources">ऑडियो स्रोत</string>
+    <string name="settings_audio_sources">गुणवत्ता एवं स्रोत</string>
     <string name="settings_audio_sources_desc">स्थानीय फ़ाइलें, YouTube संगीत और पसंदीदा गुणवत्ता</string>
     <string name="settings_ytm_quality">यूट्यूब संगीत गुणवत्ता</string>
     <string name="audio_sources_quality">पसंदीदा गुणवत्ता</string>
@@ -587,4 +587,45 @@
     <string name="audio_sources_muzo_desc">FLAC · AAC · Lossless</string>
     <string name="audio_sources_manage_muzo">मुज़ो डेटा कॉन्फ़िगर करें</string>
     <string name="audio_sources_status_configure">कॉन्फ़िगर</string>
+    <string name="audio_sources_order_help">प्राथमिकता बदलने के लिए खींचें. तेज़ शुरुआत सक्षम होने के साथ स्वचालित में, डाउनलोड और स्थानीय फ़ाइलें नेटवर्क स्रोतों से आगे रहती हैं; [[एल]] में, दोषरहित-सक्षम स्रोतों को पहले आज़माया जाता है।</string>
+    <string name="audio_sources_quality_note_auto">स्रोत क्रम का उपयोग करता है और, तेज़ प्रारंभ सक्षम होने पर, डाउनलोड और स्थानीय फ़ाइलों को प्राथमिकता देता है।</string>
+    <string name="audio_sources_quality_note_high">प्रत्येक स्रोत के भीतर उच्च गुणवत्ता को प्राथमिकता देता है और चुने गए क्रम का पालन करता है।</string>
+    <string name="audio_sources_quality_note_lossless">उपलब्ध होने पर दोषरहित ऑडियो को प्राथमिकता देता है।</string>
+    <string name="audio_sources_quality_note_lossless_no_fallback">दोषरहित ऑडियो को प्राथमिकता देता है; फ़ॉलबैक ऑफ़ के साथ, यदि कोई दोषरहित स्रोत मेल नहीं खाता है तो ट्रैक अनुपलब्ध हो सकता है।</string>
+    <string name="audio_sources_local_permission">उपयोग की अनुमति दें</string>
+    <string name="audio_sources_muzo_not_configured">सक्षम करने के लिए कुंजी कॉन्फ़िगर करें</string>
+    <string name="audio_sources_muzo_connected_off">कनेक्टेड · बंद</string>
+    <string name="audio_sources_muzo_connected_on">कनेक्टेड · चालू</string>
+    <string name="audio_sources_muzo_reconnect">विवरण में पुनः कनेक्ट करें</string>
+    <string name="audio_sources_downloads_empty">वेव में कोई गाना डाउनलोड नहीं हुआ</string>
+    <string name="audio_sources_summary_none">कोई स्रोत उपलब्ध नहीं है</string>
+    <string name="audio_sources_youtube_signed_in">खाता जुड़ा</string>
+    <string name="audio_sources_youtube_signed_out">कोई खाता कनेक्ट नहीं है</string>
+    <string name="settings_account_sync">खाता एवं समन्वयन</string>
+    <string name="settings_activity">आपकी गतिविधि</string>
+    <string name="settings_downloads_storage">डाउनलोड एवं भंडारण</string>
+    <string name="settings_sound_transitions">ध्वनि एवं परिवर्तन</string>
+    <string name="settings_clear_temp_cache">अस्थायी कैश साफ़ करें</string>
+    <string name="settings_clear_temp_cache_desc">अस्थायी ऐप डेटा को मुक्त करता है। डाउनलोड और स्थानीय फ़ाइलें रखी जाती हैं।</string>
+    <string name="settings_remove_downloads">डाउनलोड हटाएँ</string>
+    <string name="settings_remove_downloads_confirm_title">डाउनलोड किए गए गाने हटाएं?</string>
+    <string name="settings_remove_downloads_confirm_body">इससे डाउनलोड किया गया ऑडियो हट जाता है और स्थान खाली हो जाता है। प्लेलिस्ट और पसंद किए गए गाने नहीं बदले जाते हैं।</string>
+    <string name="settings_local_files_details_desc">इस डिवाइस पर अनुमतियाँ, अनुक्रमणिका और ऑडियो फ़ाइलें</string>
+    <string name="settings_ytm_quality_help_high">चालू खाते के लिए उपलब्ध उच्चतम बिटरेट ढूँढता है।</string>
+    <string name="settings_ytm_quality_help_normal">लगभग 135 केबीपीएस तक की स्ट्रीम को प्राथमिकता देता है।</string>
+    <string name="settings_ytm_quality_help_saver">लगभग 40 केबीपीएस से उपलब्ध न्यूनतम बिटरेट को प्राथमिकता देता है।</string>
+    <string name="settings_ytm_quality_scope">केवल YouTube Music पर लागू होता है। सामान्य पसंदीदा गुणवत्ता गुणवत्ता और स्रोतों में कॉन्फ़िगर की गई है।</string>
+    <plurals name="audio_sources_local_count">
+        <item quantity="one">%1$d फ़ाइल मिली</item>
+        <item quantity="other">%1$d फ़ाइलें मिलीं</item>
+    </plurals>
+    <plurals name="audio_sources_downloads_count">
+        <item quantity="one">%1$d गाना वेव में डाउनलोड किया गया</item>
+        <item quantity="other">वेव में %1$d गाने डाउनलोड किए गए</item>
+    </plurals>
+    <plurals name="settings_quality_sources_summary">
+        <item quantity="one">%1$s · 1 सक्रिय स्रोत</item>
+        <item quantity="other">%1$s · %2$d सक्रिय स्रोत</item>
+    </plurals>
+    <string name="audio_sources_no_usable">प्लेबैक के लिए कोई स्रोत उपलब्ध नहीं है. किसी स्रोत को सक्षम करें या स्थानीय फ़ाइलों तक पहुंच की अनुमति दें।</string>
 </resources>

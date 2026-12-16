@@ -524,9 +524,9 @@
     <string name="onboarding_configure_later">Настроить позже</string>
     <string name="sync_status_paused">Синхронизация приостановлена</string>
     <string name="sync_retry">Попробуйте еще раз</string>
-    <string name="audio_sources_title">Источники звука</string>
+    <string name="audio_sources_title">Качество и источники</string>
     <string name="audio_sources_subtitle">Выберите, где Wave ищет музыку.</string>
-    <string name="settings_audio_sources">Источники звука</string>
+    <string name="settings_audio_sources">Качество и источники</string>
     <string name="settings_audio_sources_desc">Локальные файлы, YouTube Music и предпочтительное качество</string>
     <string name="settings_ytm_quality">Качество YouTube-музыки</string>
     <string name="audio_sources_quality">Предпочтительное качество</string>
@@ -599,4 +599,51 @@
     <string name="audio_sources_muzo_desc">FLAC · AAC · Lossless</string>
     <string name="audio_sources_manage_muzo">Настройка данных Музо</string>
     <string name="audio_sources_status_configure">Настроить</string>
+    <string name="audio_sources_order_help">Перетащите, чтобы изменить приоритет. В автоматическом режиме с включенным быстрым запуском загрузки и локальные файлы опережают сетевые источники; в Lossless сначала опробуются источники, поддерживающие формат без потерь.</string>
+    <string name="audio_sources_quality_note_auto">Использует порядок исходного кода и при включенном быстром запуске предпочитает загрузки и локальные файлы.</string>
+    <string name="audio_sources_quality_note_high">Отдает приоритет более высокому качеству в каждом источнике и следует выбранному порядку.</string>
+    <string name="audio_sources_quality_note_lossless">Предпочитает звук без потерь, если он доступен.</string>
+    <string name="audio_sources_quality_note_lossless_no_fallback">Предпочитает звук без потерь; при отключенном резервном режиме дорожка может быть недоступна, если ни один источник без потерь не соответствует.</string>
+    <string name="audio_sources_local_permission">Разрешить доступ</string>
+    <string name="audio_sources_muzo_not_configured">Настройте ключ для включения</string>
+    <string name="audio_sources_muzo_connected_off">Подключено · Выкл.</string>
+    <string name="audio_sources_muzo_connected_on">Подключено · Вкл.</string>
+    <string name="audio_sources_muzo_reconnect">Повторное подключение подробнее</string>
+    <string name="audio_sources_downloads_empty">В Wave нет загруженных песен.</string>
+    <string name="audio_sources_summary_none">Нет доступного источника</string>
+    <string name="audio_sources_youtube_signed_in">Аккаунт подключен</string>
+    <string name="audio_sources_youtube_signed_out">Нет подключенного аккаунта</string>
+    <string name="settings_account_sync">Аккаунт и синхронизация</string>
+    <string name="settings_activity">Ваша деятельность</string>
+    <string name="settings_downloads_storage">Загрузки и хранение</string>
+    <string name="settings_sound_transitions">Звук и переходы</string>
+    <string name="settings_clear_temp_cache">Очистить временный кеш</string>
+    <string name="settings_clear_temp_cache_desc">Освобождает временные данные приложения. Загрузки и локальные файлы сохраняются.</string>
+    <string name="settings_remove_downloads">Удалить загрузки</string>
+    <string name="settings_remove_downloads_confirm_title">Удалить скачанные песни?</string>
+    <string name="settings_remove_downloads_confirm_body">Это удалит загруженный звук и освободит место. Плейлисты и понравившиеся песни не изменяются.</string>
+    <string name="settings_local_files_details_desc">Разрешения, индексные и аудиофайлы на этом устройстве</string>
+    <string name="settings_ytm_quality_help_high">Находит самый высокий битрейт, доступный для текущего аккаунта.</string>
+    <string name="settings_ytm_quality_help_normal">Предпочитает потоки примерно до 135 кбит/с.</string>
+    <string name="settings_ytm_quality_help_saver">Предпочитает самый низкий доступный битрейт, примерно от 40 кбит/с.</string>
+    <string name="settings_ytm_quality_scope">Применяется только к YouTube Music. Общее предпочтительное качество настраивается в разделе «Качество и источники».</string>
+    <plurals name="audio_sources_local_count">
+        <item quantity="one">%1$d файл найден</item>
+        <item quantity="other">Найдено %1$d файлов</item>
+        <item quantity="few">Найдено %1$d файлов</item>
+        <item quantity="many">Найдено %1$d файлов</item>
+    </plurals>
+    <plurals name="audio_sources_downloads_count">
+        <item quantity="one">Песня %1$d загружена в Wave</item>
+        <item quantity="other">Песни %1$d загружены в Wave</item>
+        <item quantity="few">Песни %1$d загружены в Wave</item>
+        <item quantity="many">Песни %1$d загружены в Wave</item>
+    </plurals>
+    <plurals name="settings_quality_sources_summary">
+        <item quantity="one">%1$s · 1 активный источник</item>
+        <item quantity="other">%1$s · %2$d активных источников</item>
+        <item quantity="few">%1$s · %2$d активных источников</item>
+        <item quantity="many">%1$s · %2$d активных источников</item>
+    </plurals>
+    <string name="audio_sources_no_usable">Нет источника, доступного для воспроизведения. Включите источник или разрешите доступ к локальным файлам.</string>
 </resources>

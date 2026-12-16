@@ -518,9 +518,9 @@
     <string name="onboarding_configure_later">הגדר מאוחר יותר</string>
     <string name="sync_status_paused">הסנכרון מושהה</string>
     <string name="sync_retry">נסה שוב</string>
-    <string name="audio_sources_title">מקורות שמע</string>
+    <string name="audio_sources_title">איכות ומקורות</string>
     <string name="audio_sources_subtitle">בחר היכן Wave מחפש מוזיקה.</string>
-    <string name="settings_audio_sources">מקורות שמע</string>
+    <string name="settings_audio_sources">איכות ומקורות</string>
     <string name="settings_audio_sources_desc">קבצים מקומיים, YouTube Music ואיכות מועדפת</string>
     <string name="settings_ytm_quality">איכות YouTube Music</string>
     <string name="audio_sources_quality">איכות מועדפת</string>
@@ -593,4 +593,48 @@
     <string name="audio_sources_muzo_desc">FLAC · AAC · Lossless</string>
     <string name="audio_sources_manage_muzo">הגדר את Muzo Data</string>
     <string name="audio_sources_status_configure">הגדר</string>
+    <string name="audio_sources_order_help">גרור כדי לשנות עדיפות. במצב אוטומטי עם הפעלה מהירה מופעלת, הורדות וקבצים מקומיים נשארים לפני מקורות הרשת; ב-Lossless, מנסים תחילה מקורות ללא אובדן.</string>
+    <string name="audio_sources_quality_note_auto">משתמש בסדר המקור, וכאשר הפעלה מהירה מופעלת, מעדיף הורדות וקבצים מקומיים.</string>
+    <string name="audio_sources_quality_note_high">נותן עדיפות לאיכות גבוהה יותר בתוך כל מקור ועוקב אחר הסדר הנבחר.</string>
+    <string name="audio_sources_quality_note_lossless">מעדיף אודיו ללא אובדן כאשר זמין.</string>
+    <string name="audio_sources_quality_note_lossless_no_fallback">מעדיף אודיו ללא אובדן; עם fallback off, רצועה עשויה להיות לא זמינה אם שום מקור ללא אובדן תואם.</string>
+    <string name="audio_sources_local_permission">אפשר גישה</string>
+    <string name="audio_sources_muzo_not_configured">הגדר את המפתח כדי להפעיל</string>
+    <string name="audio_sources_muzo_connected_off">מחובר · כבוי</string>
+    <string name="audio_sources_muzo_connected_on">מחובר · פועל</string>
+    <string name="audio_sources_muzo_reconnect">התחבר מחדש לפרטים</string>
+    <string name="audio_sources_downloads_empty">לא הורדו שירים ב-Wave</string>
+    <string name="audio_sources_summary_none">אין מקור זמין</string>
+    <string name="audio_sources_youtube_signed_in">חשבון מחובר</string>
+    <string name="audio_sources_youtube_signed_out">אין חשבון מחובר</string>
+    <string name="settings_account_sync">חשבון וסנכרון</string>
+    <string name="settings_activity">הפעילות שלך</string>
+    <string name="settings_downloads_storage">הורדות ואחסון</string>
+    <string name="settings_sound_transitions">סאונד ומעברים</string>
+    <string name="settings_clear_temp_cache">נקה מטמון זמני</string>
+    <string name="settings_clear_temp_cache_desc">משחרר נתוני אפליקציה זמניים. הורדות וקבצים מקומיים נשמרים.</string>
+    <string name="settings_remove_downloads">הסר הורדות</string>
+    <string name="settings_remove_downloads_confirm_title">להסיר שירים שהורדת?</string>
+    <string name="settings_remove_downloads_confirm_body">זה מוחק אודיו שהורד ומפנה מקום. רשימות השמעה ושירים שאוהבים לא משתנים.</string>
+    <string name="settings_local_files_details_desc">הרשאות, אינדקס וקובצי שמע במכשיר זה</string>
+    <string name="settings_ytm_quality_help_high">מוצא את קצב הסיביות הגבוה ביותר הזמין לחשבון הנוכחי.</string>
+    <string name="settings_ytm_quality_help_normal">מעדיף זרמים עד כ-135 kbps.</string>
+    <string name="settings_ytm_quality_help_saver">מעדיף את קצב הסיביות הנמוך ביותר הזמין, החל מ-40 kbps בערך.</string>
+    <string name="settings_ytm_quality_scope">חל רק על YouTube Music. האיכות המועדפת הכללית מוגדרת ב\'איכות ומקורות\'.</string>
+    <plurals name="audio_sources_local_count">
+        <item quantity="one">נמצא קובץ %1$d</item>
+        <item quantity="other">נמצאו %1$d קבצים</item>
+        <item quantity="two">נמצאו %1$d קבצים</item>
+    </plurals>
+    <plurals name="audio_sources_downloads_count">
+        <item quantity="one">הורדת שיר %1$d ב-Wave</item>
+        <item quantity="other">הורדו %1$d שירים ב-Wave</item>
+        <item quantity="two">הורדו %1$d שירים ב-Wave</item>
+    </plurals>
+    <plurals name="settings_quality_sources_summary">
+        <item quantity="one">%1$s · מקור פעיל אחד</item>
+        <item quantity="other">%1$s · %2$d מקורות פעילים</item>
+        <item quantity="two">%1$s · %2$d מקורות פעילים</item>
+    </plurals>
+    <string name="audio_sources_no_usable">אין מקור זמין להשמעה. אפשר מקור או אפשר גישה בקבצים מקומיים.</string>
 </resources>

@@ -519,9 +519,9 @@
     <string name="onboarding_configure_later">Set up later</string>
     <string name="sync_status_paused">Sync paused</string>
     <string name="sync_retry">Try again</string>
-    <string name="audio_sources_title">Audio sources</string>
+    <string name="audio_sources_title">Quality &amp; sources</string>
     <string name="audio_sources_subtitle">Choose where Wave looks for music.</string>
-    <string name="settings_audio_sources">Audio sources</string>
+    <string name="settings_audio_sources">Quality &amp; sources</string>
     <string name="settings_audio_sources_desc">Local files, YouTube Music and preferred quality</string>
     <string name="settings_ytm_quality">YouTube Music quality</string>
     <string name="audio_sources_quality">Preferred quality</string>
@@ -594,4 +594,45 @@
     <string name="audio_sources_muzo_desc">FLAC · AAC · Lossless</string>
     <string name="audio_sources_manage_muzo">Configure Muzo Data</string>
     <string name="audio_sources_status_configure">Configure</string>
+    <string name="audio_sources_order_help">Drag to change priority. In Automatic with fast start enabled, downloads and local files stay ahead of network sources; in Lossless, lossless-capable sources are tried first.</string>
+    <string name="audio_sources_quality_note_auto">Uses the source order and, with fast start enabled, prefers downloads and local files.</string>
+    <string name="audio_sources_quality_note_high">Prioritizes higher quality within each source and follows the chosen order.</string>
+    <string name="audio_sources_quality_note_lossless">Prefers lossless audio when available.</string>
+    <string name="audio_sources_quality_note_lossless_no_fallback">Prefers lossless audio; with fallback off, a track may be unavailable if no lossless source matches.</string>
+    <string name="audio_sources_local_permission">Allow access</string>
+    <string name="audio_sources_muzo_not_configured">Configure the key to enable</string>
+    <string name="audio_sources_muzo_connected_off">Connected · Off</string>
+    <string name="audio_sources_muzo_connected_on">Connected · On</string>
+    <string name="audio_sources_muzo_reconnect">Reconnect in details</string>
+    <string name="audio_sources_downloads_empty">No songs downloaded in Wave</string>
+    <string name="audio_sources_summary_none">No source available</string>
+    <string name="audio_sources_youtube_signed_in">Account connected</string>
+    <string name="audio_sources_youtube_signed_out">No account connected</string>
+    <string name="settings_account_sync">Account &amp; sync</string>
+    <string name="settings_activity">Your activity</string>
+    <string name="settings_downloads_storage">Downloads &amp; storage</string>
+    <string name="settings_sound_transitions">Sound &amp; transitions</string>
+    <string name="settings_clear_temp_cache">Clear temporary cache</string>
+    <string name="settings_clear_temp_cache_desc">Frees temporary app data. Downloads and local files are kept.</string>
+    <string name="settings_remove_downloads">Remove downloads</string>
+    <string name="settings_remove_downloads_confirm_title">Remove downloaded songs?</string>
+    <string name="settings_remove_downloads_confirm_body">This deletes downloaded audio and frees space. Playlists and liked songs are not changed.</string>
+    <string name="settings_local_files_details_desc">Permissions, index and audio files on this device</string>
+    <string name="settings_ytm_quality_help_high">Finds the highest bitrate available to the current account.</string>
+    <string name="settings_ytm_quality_help_normal">Prefers streams up to about 135 kbps.</string>
+    <string name="settings_ytm_quality_help_saver">Prefers the lowest bitrate available, from about 40 kbps.</string>
+    <string name="settings_ytm_quality_scope">Applies only to [[YTM]]. The general preferred quality is configured in Quality &amp; sources.</string>
+    <plurals name="audio_sources_local_count">
+        <item quantity="one">%1$d file found</item>
+        <item quantity="other">%1$d files found</item>
+    </plurals>
+    <plurals name="audio_sources_downloads_count">
+        <item quantity="one">%1$d song downloaded in Wave</item>
+        <item quantity="other">%1$d songs downloaded in Wave</item>
+    </plurals>
+    <plurals name="settings_quality_sources_summary">
+        <item quantity="one">%1$s · 1 active source</item>
+        <item quantity="other">%1$s · %2$d active sources</item>
+    </plurals>
+    <string name="audio_sources_no_usable">No source available for playback. Enable a source or allow access in Local files.</string>
 </resources>

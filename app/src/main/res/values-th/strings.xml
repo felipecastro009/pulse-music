@@ -506,9 +506,9 @@
     <string name="onboarding_configure_later">ตั้งค่าในภายหลัง</string>
     <string name="sync_status_paused">การซิงค์หยุดชั่วคราว</string>
     <string name="sync_retry">ลองอีกครั้ง</string>
-    <string name="audio_sources_title">แหล่งเสียง</string>
+    <string name="audio_sources_title">คุณภาพและแหล่งที่มา</string>
     <string name="audio_sources_subtitle">เลือกตำแหน่งที่ Wave มองหาเพลง</string>
-    <string name="settings_audio_sources">แหล่งเสียง</string>
+    <string name="settings_audio_sources">คุณภาพและแหล่งที่มา</string>
     <string name="settings_audio_sources_desc">ไฟล์ในเครื่อง, YouTube Music และคุณภาพที่ต้องการ</string>
     <string name="settings_ytm_quality">คุณภาพเพลงของ YouTube</string>
     <string name="audio_sources_quality">คุณภาพที่ต้องการ</string>
@@ -581,4 +581,45 @@
     <string name="audio_sources_muzo_desc">FLAC · AAC · Lossless</string>
     <string name="audio_sources_manage_muzo">กำหนดค่าข้อมูล Muzo</string>
     <string name="audio_sources_status_configure">กำหนดค่า</string>
+    <string name="audio_sources_order_help">ลากเพื่อเปลี่ยนลำดับความสำคัญ ในโหมดอัตโนมัติที่เปิดใช้งานการเริ่มต้นอย่างรวดเร็ว การดาวน์โหลดและไฟล์ในเครื่องจะล้ำหน้าแหล่งที่มาของเครือข่าย ใน Lossless จะมีการลองใช้แหล่งข้อมูลที่ไม่สูญเสียคุณภาพก่อน</string>
+    <string name="audio_sources_quality_note_auto">ใช้ลำดับต้นทางและเมื่อเปิดใช้งานการเริ่มต้นอย่างรวดเร็ว จะต้องการดาวน์โหลดและไฟล์ในเครื่อง</string>
+    <string name="audio_sources_quality_note_high">จัดลำดับความสำคัญของคุณภาพที่สูงขึ้นภายในแต่ละแหล่งและปฏิบัติตามลำดับที่เลือก</string>
+    <string name="audio_sources_quality_note_lossless">ชอบเสียงแบบไม่สูญเสียเมื่อพร้อมใช้งาน</string>
+    <string name="audio_sources_quality_note_lossless_no_fallback">ชอบเสียงที่ไม่มีการสูญเสีย เมื่อปิดการใช้ทางเลือก แทร็กอาจไม่พร้อมใช้งานหากไม่มีแหล่งที่มาที่ตรงกันแบบ Lossless</string>
+    <string name="audio_sources_local_permission">อนุญาตให้เข้าถึง</string>
+    <string name="audio_sources_muzo_not_configured">กำหนดค่าคีย์เพื่อเปิดใช้งาน</string>
+    <string name="audio_sources_muzo_connected_off">เชื่อมต่อแล้ว · ปิด</string>
+    <string name="audio_sources_muzo_connected_on">เชื่อมต่อแล้ว · เปิดอยู่</string>
+    <string name="audio_sources_muzo_reconnect">เชื่อมต่อใหม่อีกครั้งในรายละเอียด</string>
+    <string name="audio_sources_downloads_empty">ไม่มีเพลงดาวน์โหลดใน Wave</string>
+    <string name="audio_sources_summary_none">ไม่มีแหล่งที่มา</string>
+    <string name="audio_sources_youtube_signed_in">เชื่อมต่อบัญชีแล้ว</string>
+    <string name="audio_sources_youtube_signed_out">ไม่มีบัญชีที่เชื่อมต่อ</string>
+    <string name="settings_account_sync">บัญชีและการซิงค์</string>
+    <string name="settings_activity">กิจกรรมของคุณ</string>
+    <string name="settings_downloads_storage">ดาวน์โหลดและจัดเก็บข้อมูล</string>
+    <string name="settings_sound_transitions">เสียงและการเปลี่ยนภาพ</string>
+    <string name="settings_clear_temp_cache">ล้างแคชชั่วคราว</string>
+    <string name="settings_clear_temp_cache_desc">ปล่อยข้อมูลแอปชั่วคราว การดาวน์โหลดและไฟล์ในเครื่องจะถูกเก็บไว้</string>
+    <string name="settings_remove_downloads">ลบการดาวน์โหลด</string>
+    <string name="settings_remove_downloads_confirm_title">ลบเพลงที่ดาวน์โหลดมาใช่ไหม</string>
+    <string name="settings_remove_downloads_confirm_body">การดำเนินการนี้จะลบเสียงที่ดาวน์โหลดและเพิ่มพื้นที่ว่าง เพลย์ลิสต์และเพลงที่ชอบจะไม่เปลี่ยนแปลง</string>
+    <string name="settings_local_files_details_desc">สิทธิ์ ดัชนี และไฟล์เสียงบนอุปกรณ์นี้</string>
+    <string name="settings_ytm_quality_help_high">ค้นหาบิตเรตสูงสุดที่มีอยู่ในบัญชีปัจจุบัน</string>
+    <string name="settings_ytm_quality_help_normal">ต้องการสตรีมสูงสุดประมาณ 135 kbps</string>
+    <string name="settings_ytm_quality_help_saver">ต้องการบิตเรตต่ำสุดที่มีอยู่ตั้งแต่ประมาณ 40 kbps</string>
+    <string name="settings_ytm_quality_scope">ใช้กับ YouTube Music เท่านั้น คุณภาพที่ต้องการทั่วไปได้รับการกำหนดค่าในคุณภาพและแหล่งที่มา</string>
+    <plurals name="audio_sources_local_count">
+        <item quantity="one">พบ %1$d ไฟล์</item>
+        <item quantity="other">พบ %1$d ไฟล์</item>
+    </plurals>
+    <plurals name="audio_sources_downloads_count">
+        <item quantity="one">ดาวน์โหลด %1$d เพลงใน Wave</item>
+        <item quantity="other">ดาวน์โหลด %1$d เพลงใน Wave</item>
+    </plurals>
+    <plurals name="settings_quality_sources_summary">
+        <item quantity="one">%1$s · 1 แหล่งที่มาที่ใช้งานอยู่</item>
+        <item quantity="other">%1$s · %2$d แหล่งที่มาที่ใช้งานอยู่</item>
+    </plurals>
+    <string name="audio_sources_no_usable">ไม่มีแหล่งที่มาสำหรับการเล่น เปิดใช้งานแหล่งที่มาหรืออนุญาตการเข้าถึงในไฟล์ในเครื่อง</string>
 </resources>

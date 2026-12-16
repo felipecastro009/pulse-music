@@ -518,9 +518,9 @@
     <string name="onboarding_configure_later">Configurar más tarde</string>
     <string name="sync_status_paused">Sincronización pausada</string>
     <string name="sync_retry">Intentar otra vez</string>
-    <string name="audio_sources_title">Fuentes de audio</string>
+    <string name="audio_sources_title">Calidad y fuentes</string>
     <string name="audio_sources_subtitle">Elige dónde Wave busca música.</string>
-    <string name="settings_audio_sources">Fuentes de audio</string>
+    <string name="settings_audio_sources">Calidad y fuentes</string>
     <string name="settings_audio_sources_desc">Archivos locales, YouTube Music y calidad preferida</string>
     <string name="settings_ytm_quality">Calidad de música de YouTube</string>
     <string name="audio_sources_quality">Calidad preferida</string>
@@ -593,4 +593,45 @@
     <string name="audio_sources_muzo_desc">FLAC · AAC · Lossless</string>
     <string name="audio_sources_manage_muzo">Configurar datos de Muzo</string>
     <string name="audio_sources_status_configure">Configurar</string>
+    <string name="audio_sources_order_help">Arrastre para cambiar la prioridad. En Automático con inicio rápido habilitado, las descargas y los archivos locales se mantienen por delante de las fuentes de red; en Lossless, primero se prueban fuentes con capacidad sin pérdidas.</string>
+    <string name="audio_sources_quality_note_auto">Utiliza el orden de origen y, con el inicio rápido habilitado, prefiere descargas y archivos locales.</string>
+    <string name="audio_sources_quality_note_high">Prioriza una mayor calidad dentro de cada fuente y sigue el orden elegido.</string>
+    <string name="audio_sources_quality_note_lossless">Prefiere audio sin pérdidas cuando esté disponible.</string>
+    <string name="audio_sources_quality_note_lossless_no_fallback">Prefiere audio sin pérdidas; Con el respaldo desactivado, es posible que una pista no esté disponible si no coincide ninguna fuente sin pérdidas.</string>
+    <string name="audio_sources_local_permission">Permitir acceso</string>
+    <string name="audio_sources_muzo_not_configured">Configure la clave para habilitar</string>
+    <string name="audio_sources_muzo_connected_off">Conectado · Apagado</string>
+    <string name="audio_sources_muzo_connected_on">Conectado · Encendido</string>
+    <string name="audio_sources_muzo_reconnect">Reconectar en detalles</string>
+    <string name="audio_sources_downloads_empty">No hay canciones descargadas en Wave</string>
+    <string name="audio_sources_summary_none">No hay fuente disponible</string>
+    <string name="audio_sources_youtube_signed_in">Cuenta conectada</string>
+    <string name="audio_sources_youtube_signed_out">Ninguna cuenta conectada</string>
+    <string name="settings_account_sync">Cuenta y sincronización</string>
+    <string name="settings_activity">Tu actividad</string>
+    <string name="settings_downloads_storage">Descargas y almacenamiento</string>
+    <string name="settings_sound_transitions">Sonido y transiciones</string>
+    <string name="settings_clear_temp_cache">Borrar caché temporal</string>
+    <string name="settings_clear_temp_cache_desc">Libera datos temporales de aplicaciones. Se conservan las descargas y los archivos locales.</string>
+    <string name="settings_remove_downloads">Eliminar descargas</string>
+    <string name="settings_remove_downloads_confirm_title">¿Eliminar canciones descargadas?</string>
+    <string name="settings_remove_downloads_confirm_body">Esto elimina el audio descargado y libera espacio. Las listas de reproducción y las canciones que me gustan no se modifican.</string>
+    <string name="settings_local_files_details_desc">Permisos, índice y archivos de audio en este dispositivo</string>
+    <string name="settings_ytm_quality_help_high">Encuentra la tasa de bits más alta disponible para la cuenta actual.</string>
+    <string name="settings_ytm_quality_help_normal">Prefiere transmisiones de hasta aproximadamente 135 kbps.</string>
+    <string name="settings_ytm_quality_help_saver">Prefiere la tasa de bits más baja disponible, aproximadamente 40 kbps.</string>
+    <string name="settings_ytm_quality_scope">Se aplica únicamente a YouTube Music. La calidad preferida general se configura en Calidad y fuentes.</string>
+    <plurals name="audio_sources_local_count">
+        <item quantity="one">%1$d archivo encontrado</item>
+        <item quantity="other">%1$d archivos encontrados</item>
+    </plurals>
+    <plurals name="audio_sources_downloads_count">
+        <item quantity="one">%1$d canción descargada en Wave</item>
+        <item quantity="other">%1$d canciones descargadas en Wave</item>
+    </plurals>
+    <plurals name="settings_quality_sources_summary">
+        <item quantity="one">%1$s · 1 fuente activa</item>
+        <item quantity="other">%1$s · %2$d fuentes activas</item>
+    </plurals>
+    <string name="audio_sources_no_usable">No hay fuente disponible para reproducción. Habilite una fuente o permita el acceso a archivos locales.</string>
 </resources>

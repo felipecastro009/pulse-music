@@ -506,9 +506,9 @@
     <string name="onboarding_configure_later">Thiết lập sau</string>
     <string name="sync_status_paused">Đã tạm dừng đồng bộ hóa</string>
     <string name="sync_retry">Thử lại</string>
-    <string name="audio_sources_title">Nguồn âm thanh</string>
+    <string name="audio_sources_title">Chất lượng &amp; nguồn</string>
     <string name="audio_sources_subtitle">Chọn nơi Wave tìm nhạc.</string>
-    <string name="settings_audio_sources">Nguồn âm thanh</string>
+    <string name="settings_audio_sources">Chất lượng &amp; nguồn</string>
     <string name="settings_audio_sources_desc">Tệp cục bộ, YouTube Music và chất lượng ưu tiên</string>
     <string name="settings_ytm_quality">Chất lượng âm nhạc của YouTube</string>
     <string name="audio_sources_quality">Chất lượng ưa thích</string>
@@ -581,4 +581,45 @@
     <string name="audio_sources_muzo_desc">FLAC · AAC · Lossless</string>
     <string name="audio_sources_manage_muzo">Định cấu hình dữ liệu Muzo</string>
     <string name="audio_sources_status_configure">Cấu hình</string>
+    <string name="audio_sources_order_help">Kéo để thay đổi mức độ ưu tiên. Trong Tự động với tính năng khởi động nhanh được bật, các bản tải xuống và tệp cục bộ luôn đi trước các nguồn mạng; trong Lossless, các nguồn có khả năng không mất dữ liệu sẽ được thử trước tiên.</string>
+    <string name="audio_sources_quality_note_auto">Sử dụng thứ tự nguồn và khi bật khởi động nhanh, ưu tiên tải xuống và tệp cục bộ.</string>
+    <string name="audio_sources_quality_note_high">Ưu tiên chất lượng cao hơn trong mỗi nguồn và tuân theo thứ tự đã chọn.</string>
+    <string name="audio_sources_quality_note_lossless">Thích âm thanh lossless khi có sẵn.</string>
+    <string name="audio_sources_quality_note_lossless_no_fallback">Thích âm thanh lossless; khi tính năng dự phòng bị tắt, bản nhạc có thể không khả dụng nếu không có nguồn lossless nào phù hợp.</string>
+    <string name="audio_sources_local_permission">Cho phép truy cập</string>
+    <string name="audio_sources_muzo_not_configured">Cấu hình phím để kích hoạt</string>
+    <string name="audio_sources_muzo_connected_off">Đã kết nối · Tắt</string>
+    <string name="audio_sources_muzo_connected_on">Đã kết nối · Đang bật</string>
+    <string name="audio_sources_muzo_reconnect">Kết nối lại chi tiết</string>
+    <string name="audio_sources_downloads_empty">Không có bài hát nào được tải xuống trong Wave</string>
+    <string name="audio_sources_summary_none">Không có nguồn nào</string>
+    <string name="audio_sources_youtube_signed_in">Đã kết nối tài khoản</string>
+    <string name="audio_sources_youtube_signed_out">Không có tài khoản nào được kết nối</string>
+    <string name="settings_account_sync">Tài khoản &amp; đồng bộ hóa</string>
+    <string name="settings_activity">Hoạt động của bạn</string>
+    <string name="settings_downloads_storage">Tải xuống và lưu trữ</string>
+    <string name="settings_sound_transitions">Âm thanh &amp; chuyển tiếp</string>
+    <string name="settings_clear_temp_cache">Xóa bộ nhớ đệm tạm thời</string>
+    <string name="settings_clear_temp_cache_desc">Giải phóng dữ liệu ứng dụng tạm thời. Các nội dung tải xuống và tập tin cục bộ được lưu giữ.</string>
+    <string name="settings_remove_downloads">Xóa nội dung tải xuống</string>
+    <string name="settings_remove_downloads_confirm_title">Xóa bài hát đã tải xuống?</string>
+    <string name="settings_remove_downloads_confirm_body">Thao tác này sẽ xóa âm thanh đã tải xuống và giải phóng dung lượng. Danh sách phát và bài hát thích không thay đổi.</string>
+    <string name="settings_local_files_details_desc">Quyền, chỉ mục và tệp âm thanh trên thiết bị này</string>
+    <string name="settings_ytm_quality_help_high">Tìm tốc độ bit cao nhất có sẵn cho tài khoản hiện tại.</string>
+    <string name="settings_ytm_quality_help_normal">Thích các luồng có tốc độ lên tới khoảng 135 kbps.</string>
+    <string name="settings_ytm_quality_help_saver">Ưu tiên tốc độ bit thấp nhất hiện có, từ khoảng 40 kbps.</string>
+    <string name="settings_ytm_quality_scope">Chỉ áp dụng cho YouTube Music. Chất lượng ưu tiên chung được định cấu hình trong Chất lượng &amp; nguồn.</string>
+    <plurals name="audio_sources_local_count">
+        <item quantity="one">Đã tìm thấy tệp %1$d</item>
+        <item quantity="other">Đã tìm thấy %1$d tệp</item>
+    </plurals>
+    <plurals name="audio_sources_downloads_count">
+        <item quantity="one">%1$d bài hát được tải xuống trong Wave</item>
+        <item quantity="other">%1$d bài hát được tải xuống trong Wave</item>
+    </plurals>
+    <plurals name="settings_quality_sources_summary">
+        <item quantity="one">%1$s · 1 nguồn hoạt động</item>
+        <item quantity="other">%1$s · %2$d nguồn hoạt động</item>
+    </plurals>
+    <string name="audio_sources_no_usable">Không có nguồn nào để phát lại. Kích hoạt nguồn hoặc cho phép truy cập vào các tệp cục bộ.</string>
 </resources>

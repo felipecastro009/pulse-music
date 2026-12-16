@@ -524,9 +524,9 @@
     <string name="onboarding_configure_later">Nastavit později</string>
     <string name="sync_status_paused">Synchronizace pozastavena</string>
     <string name="sync_retry">Zkuste to znovu</string>
-    <string name="audio_sources_title">Zdroje zvuku</string>
+    <string name="audio_sources_title">Kvalita a zdroje</string>
     <string name="audio_sources_subtitle">Vyberte, kde Wave hledá hudbu.</string>
-    <string name="settings_audio_sources">Zdroje zvuku</string>
+    <string name="settings_audio_sources">Kvalita a zdroje</string>
     <string name="settings_audio_sources_desc">Místní soubory, YouTube Music a preferovaná kvalita</string>
     <string name="settings_ytm_quality">Kvalita YouTube Music</string>
     <string name="audio_sources_quality">Preferovaná kvalita</string>
@@ -599,4 +599,51 @@
     <string name="audio_sources_muzo_desc">FLAC · AAC · Lossless</string>
     <string name="audio_sources_manage_muzo">Konfigurace dat Muzo</string>
     <string name="audio_sources_status_configure">Konfigurovat</string>
+    <string name="audio_sources_order_help">Přetažením změníte prioritu. V režimu Automaticky se zapnutým rychlým startem zůstávají stahované a místní soubory před síťovými zdroji; v Lossless jsou nejprve vyzkoušeny bezztrátové zdroje.</string>
+    <string name="audio_sources_quality_note_auto">Použije zdrojové pořadí a se zapnutým rychlým startem upřednostňuje stahování a místní soubory.</string>
+    <string name="audio_sources_quality_note_high">Upřednostňuje vyšší kvalitu v rámci každého zdroje a dodržuje zvolené pořadí.</string>
+    <string name="audio_sources_quality_note_lossless">Preferuje bezztrátový zvuk, pokud je k dispozici.</string>
+    <string name="audio_sources_quality_note_lossless_no_fallback">Preferuje bezztrátový zvuk; s vypnutou rezervou může být stopa nedostupná, pokud neodpovídá žádný bezztrátový zdroj.</string>
+    <string name="audio_sources_local_permission">Povolit přístup</string>
+    <string name="audio_sources_muzo_not_configured">Nakonfigurujte klíč pro povolení</string>
+    <string name="audio_sources_muzo_connected_off">Připojeno · Vypnuto</string>
+    <string name="audio_sources_muzo_connected_on">Připojeno · Zapnuto</string>
+    <string name="audio_sources_muzo_reconnect">Znovu připojte podrobnosti</string>
+    <string name="audio_sources_downloads_empty">Ve Wave nejsou staženy žádné skladby</string>
+    <string name="audio_sources_summary_none">Žádný dostupný zdroj</string>
+    <string name="audio_sources_youtube_signed_in">Účet připojen</string>
+    <string name="audio_sources_youtube_signed_out">Není připojen žádný účet</string>
+    <string name="settings_account_sync">Účet a synchronizace</string>
+    <string name="settings_activity">Vaše aktivita</string>
+    <string name="settings_downloads_storage">Stahování a ukládání</string>
+    <string name="settings_sound_transitions">Zvuk a přechody</string>
+    <string name="settings_clear_temp_cache">Vymažte dočasnou mezipaměť</string>
+    <string name="settings_clear_temp_cache_desc">Uvolňuje dočasná data aplikace. Stažené soubory a místní soubory jsou zachovány.</string>
+    <string name="settings_remove_downloads">Odebrat stažené soubory</string>
+    <string name="settings_remove_downloads_confirm_title">Odebrat stažené skladby?</string>
+    <string name="settings_remove_downloads_confirm_body">To smaže stažený zvuk a uvolní místo. Seznamy skladeb a oblíbené skladby se nezmění.</string>
+    <string name="settings_local_files_details_desc">Oprávnění, index a zvukové soubory na tomto zařízení</string>
+    <string name="settings_ytm_quality_help_high">Vyhledá nejvyšší datový tok dostupný pro běžný účet.</string>
+    <string name="settings_ytm_quality_help_normal">Preferuje toky do cca 135 kbps.</string>
+    <string name="settings_ytm_quality_help_saver">Preferuje nejnižší dostupný datový tok, přibližně od 40 kbps.</string>
+    <string name="settings_ytm_quality_scope">Platí pouze pro YouTube Music. Obecná preferovaná kvalita se nastavuje v části Kvalita a zdroje.</string>
+    <plurals name="audio_sources_local_count">
+        <item quantity="one">Byl nalezen %1$d soubor</item>
+        <item quantity="other">Počet nalezených souborů: %1$d</item>
+        <item quantity="few">Počet nalezených souborů: %1$d</item>
+        <item quantity="many">Počet nalezených souborů: %1$d</item>
+    </plurals>
+    <plurals name="audio_sources_downloads_count">
+        <item quantity="one">%1$d skladba stažená ve Wave</item>
+        <item quantity="other">Skladby stažené ve Wave: %1$d</item>
+        <item quantity="few">Skladby stažené ve Wave: %1$d</item>
+        <item quantity="many">Skladby stažené ve Wave: %1$d</item>
+    </plurals>
+    <plurals name="settings_quality_sources_summary">
+        <item quantity="one">%1$s · 1 aktivní zdroj</item>
+        <item quantity="other">%1$s · %2$d aktivních zdrojů</item>
+        <item quantity="few">%1$s · %2$d aktivních zdrojů</item>
+        <item quantity="many">%1$s · %2$d aktivních zdrojů</item>
+    </plurals>
+    <string name="audio_sources_no_usable">Není k dispozici žádný zdroj pro přehrávání. Povolte zdroj nebo povolte přístup v místních souborech.</string>
 </resources>

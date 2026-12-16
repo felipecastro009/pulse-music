@@ -3,46 +3,36 @@ package com.wave.music
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.DragIndicator
-import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material.icons.filled.HighQuality
-import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -57,6 +47,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
@@ -75,7 +66,13 @@ import java.util.Locale
 import kotlin.math.roundToInt
 
 @Composable
-internal fun AudioSourcesScreen(model: MusicModel, back: () -> Unit, openLocalFiles: () -> Unit, openMuzoData: () -> Unit) {
+internal fun AudioSourcesScreen(
+    model: MusicModel,
+    back: () -> Unit,
+    openLocalFiles: () -> Unit,
+    openYouTubeMusicSource: () -> Unit,
+    openMuzoData: () -> Unit
+) {
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
     val settings by model.audioSourceSettings.settings.collectAsStateWithLifecycle()
@@ -83,6 +80,7 @@ internal fun AudioSourcesScreen(model: MusicModel, back: () -> Unit, openLocalFi
     val downloaded by model.downloaded.collectAsStateWithLifecycle()
     val localScanning by model.localScanning.collectAsStateWithLifecycle()
     val localCount by model.localAudioIndexCount.collectAsStateWithLifecycle()
+    val localIndexLoaded by model.localAudioIndexLoaded.collectAsStateWithLifecycle()
     val signedIn = model.ytmSession?.signedIn?.collectAsStateWithLifecycle()?.value == true
     val muzoState by model.muzoData.state.collectAsStateWithLifecycle()
     val permission = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO else Manifest.permission.READ_EXTERNAL_STORAGE
@@ -93,79 +91,41 @@ internal fun AudioSourcesScreen(model: MusicModel, back: () -> Unit, openLocalFi
     }
     val stored = settings.order.filter { it in visibleIds } + visibleIds.filter { it !in settings.order }
     var pendingOrder by remember(stored) { mutableStateOf<List<AudioSourceId>?>(null) }
-    var draggingId by remember { mutableStateOf<AudioSourceId?>(null) }
+    var dragId by remember { mutableStateOf<AudioSourceId?>(null) }
+    var dragOffset by remember { mutableFloatStateOf(0f) }
     val shown = pendingOrder ?: stored
     val latestStored by rememberUpdatedState(stored)
-    val lastIndex by rememberUpdatedState(shown.lastIndex)
+    val latestHeights = remember { mutableStateMapOf<AudioSourceId, Int>() }
+    val latestOrder by rememberUpdatedState(shown)
 
-    fun reorder(from: Int, to: Int, persist: Boolean) {
-        val moved = (pendingOrder ?: latestStored).moved(from, to)
+    val usableIds = settings.usableSourceIds(
+        registry = model.audioSourceRegistry,
+        offlineOnly = offlineOnly,
+        downloadsUsable = downloaded.isNotEmpty(),
+        localFilesUsable = hasLocalPermission && (!localIndexLoaded || localCount > 0),
+        youtubeUsable = model.youtube != null,
+        muzoConnected = muzoState.connected
+    )
+    val quality = settings.quality
+    val qualityCaption = when (quality) {
+        PlaybackQualityPreference.Automatic -> stringResource(R.string.audio_sources_quality_note_auto)
+        PlaybackQualityPreference.High -> stringResource(R.string.audio_sources_quality_note_high)
+        PlaybackQualityPreference.Lossless -> stringResource(
+            if (settings.allowFallback) R.string.audio_sources_quality_note_lossless
+            else R.string.audio_sources_quality_note_lossless_no_fallback
+        )
+    }
+
+    fun accessibilityMove(id: AudioSourceId, delta: Int) {
+        val current = pendingOrder ?: latestStored
+        val from = current.indexOf(id)
+        val to = (from + delta).coerceIn(0, current.lastIndex)
+        if (from < 0 || from == to) return
+        val moved = current.moved(from, to)
         pendingOrder = moved
-        if (persist) model.setAudioSourceOrder(moved)
+        dragOffset = 0f
         haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-    }
-
-    @Composable
-    fun providerStatus(id: AudioSourceId): String = when (id) {
-        AudioSourceId.Downloads -> if (model.realPlayback) {
-            stringResource(R.string.audio_sources_status_available)
-        } else {
-            stringResource(R.string.audio_sources_status_unavailable)
-        }
-        AudioSourceId.LocalFiles -> when {
-            !hasLocalPermission -> stringResource(R.string.audio_sources_status_permission)
-            localCount > 0 -> stringResource(R.string.audio_sources_status_available) + " · " +
-                stringResource(R.string.audio_sources_indexed_count, localCount)
-            else -> stringResource(R.string.audio_sources_status_available)
-        }
-        AudioSourceId.YouTubeMusic -> when {
-            !model.realPlayback -> stringResource(R.string.audio_sources_status_unavailable)
-            signedIn -> stringResource(R.string.audio_sources_status_connected)
-            else -> stringResource(R.string.audio_sources_status_available)
-        }
-        AudioSourceId.MuzoData -> when {
-            !muzoState.configured -> stringResource(R.string.audio_sources_status_configure)
-            muzoState.connected -> stringResource(R.string.muzo_connected)
-            else -> stringResource(R.string.audio_sources_status_unavailable)
-        }
-        else -> stringResource(R.string.audio_sources_status_unavailable)
-    }
-
-    @Composable
-    fun titleFor(id: AudioSourceId): String = when (id) {
-        AudioSourceId.Downloads -> stringResource(R.string.audio_sources_downloads)
-        AudioSourceId.LocalFiles -> stringResource(R.string.local_files_title)
-        AudioSourceId.YouTubeMusic -> stringResource(R.string.audio_sources_youtube)
-        AudioSourceId.MuzoData -> stringResource(R.string.muzo_title)
-        else -> id.key
-    }
-
-    @Composable
-    fun descriptionFor(id: AudioSourceId): String = when (id) {
-        AudioSourceId.Downloads -> stringResource(R.string.audio_sources_downloads_desc)
-        AudioSourceId.LocalFiles -> stringResource(R.string.audio_sources_local_desc)
-        AudioSourceId.YouTubeMusic -> stringResource(R.string.audio_sources_youtube_desc)
-        AudioSourceId.MuzoData -> stringResource(R.string.audio_sources_muzo_desc)
-        else -> ""
-    }
-
-    @Composable
-    fun iconFor(id: AudioSourceId) = when (id) {
-        AudioSourceId.Downloads -> Icons.Default.Folder
-        AudioSourceId.LocalFiles -> Icons.Default.MusicNote
-        AudioSourceId.YouTubeMusic -> Icons.Default.Cloud
-        AudioSourceId.MuzoData -> Icons.Default.HighQuality
-        else -> Icons.Default.MusicNote
-    }
-
-    val anyUsable = settings.enabled.any { id ->
-        when (id) {
-            AudioSourceId.Downloads -> model.realPlayback
-            AudioSourceId.LocalFiles -> hasLocalPermission
-            AudioSourceId.YouTubeMusic -> model.realPlayback
-            AudioSourceId.MuzoData -> muzoState.connected
-            else -> false
-        }
+        model.setAudioSourceOrder(moved)
     }
 
     Column(
@@ -180,47 +140,33 @@ internal fun AudioSourcesScreen(model: MusicModel, back: () -> Unit, openLocalFi
             verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
             item("intro") {
-                Column(
-                    Modifier.fillMaxWidth().padding(horizontal = 22.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Text(
-                        stringResource(R.string.audio_sources_subtitle),
-                        color = Neutral.ink,
-                        style = MaterialTheme.typography.bodyLarge
-                    )
-                    if (offlineOnly) {
-                        Text(
-                            stringResource(R.string.audio_sources_offline_note),
-                            color = NeutralMuted,
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                    }
-                }
+                Text(
+                    stringResource(R.string.audio_sources_subtitle),
+                    color = Neutral.ink,
+                    style = MaterialTheme.typography.bodyLarge,
+                    modifier = Modifier.padding(horizontal = 22.dp)
+                )
             }
             item("quality") {
                 SettingsSection(stringResource(R.string.audio_sources_quality), index = "01") {
                     Column(Modifier.padding(vertical = 6.dp)) {
                         Row(
-                            Modifier.fillMaxWidth()
-                                .horizontalScroll(rememberScrollState())
-                                .padding(horizontal = 16.dp, vertical = 10.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            listOf(
-                                PlaybackQualityPreference.Automatic to R.string.audio_sources_quality_auto,
-                                PlaybackQualityPreference.High to R.string.audio_sources_quality_high,
-                                PlaybackQualityPreference.Lossless to R.string.audio_sources_quality_lossless
-                            ).forEach { (quality, labelRes) ->
+                            PlaybackQualityPreference.entries.forEach { option ->
                                 WaveChip(
-                                    label = stringResource(labelRes),
-                                    selected = settings.quality == quality,
-                                    onClick = { model.setPlaybackQualityPreference(quality) }
+                                    label = stringResource(qualityLabelRes(option)),
+                                    selected = quality == option,
+                                    onClick = { model.setPlaybackQualityPreference(option) },
+                                    modifier = Modifier.weight(1f),
+                                    labelWrap = true
                                 )
                             }
                         }
                         Text(
-                            stringResource(R.string.audio_sources_quality_note),
+                            qualityCaption,
                             color = NeutralMuted,
                             style = MaterialTheme.typography.bodySmall,
                             modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
@@ -231,159 +177,213 @@ internal fun AudioSourcesScreen(model: MusicModel, back: () -> Unit, openLocalFi
             item("order") {
                 SettingsSection(stringResource(R.string.audio_sources_order), index = "02") {
                     Column {
+                        Text(
+                            stringResource(R.string.audio_sources_order_help),
+                            color = NeutralMuted,
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
+                        )
                         shown.forEachIndexed { index, id ->
-                            androidx.compose.runtime.key(id) {
-                            val currentIndex by rememberUpdatedState(index)
-                            var distance by remember { mutableFloatStateOf(0f) }
-                            var rowHeight by remember { mutableIntStateOf(0) }
-                            val reorderLabel = stringResource(R.string.reorder_item, titleFor(id))
-                            val moveUpLabel = stringResource(R.string.move_up)
-                            val moveDownLabel = stringResource(R.string.move_down)
-                            val settle by animateFloatAsState(distance, MotionSystem.spatialSpec(), label = "ordem das fontes")
-                            val enabled = id in settings.enabled
-                            val canDisable = enabled && settings.enabled.size > 1
-                            val canEnable = id != AudioSourceId.MuzoData || muzoState.connected
-                            val status = providerStatus(id)
-                            Row(
-                                Modifier.fillMaxWidth()
-                                    .zIndex(if (draggingId == id) 1f else 0f)
-                                    .offset { IntOffset(0, if (draggingId == id) settle.roundToInt() else 0) }
-                                    .onSizeChanged { rowHeight = it.height }
-                                    .padding(horizontal = 4.dp, vertical = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Box(
-                                    Modifier.size(width = 40.dp, height = 48.dp)
-                                        .clip(CircleShape)
-                                        .background(if (draggingId == id) Neutral.surface else Color.Transparent)
-                                        .pointerInput(id) {
-                                            var dragIndex = 0
-                                            detectVerticalDragGestures(
-                                                onDragStart = { dragIndex = currentIndex; distance = 0f; draggingId = id },
-                                                onDragCancel = {
-                                                    distance = 0f
-                                                    draggingId = null
-                                                    pendingOrder?.let { model.setAudioSourceOrder(it) }
-                                                },
-                                                onDragEnd = {
-                                                    distance = 0f
-                                                    draggingId = null
-                                                    pendingOrder?.let { model.setAudioSourceOrder(it) }
-                                                }
-                                            ) { change, amount ->
-                                                change.consume()
-                                                val step = dragReorderStep(distance + amount, rowHeight, dragIndex, 0, lastIndex)
-                                                if (step.index != dragIndex) {
-                                                    reorder(dragIndex, step.index, persist = true)
-                                                    dragIndex = step.index
-                                                }
-                                                distance = step.distance
-                                            }
+                            key(id) {
+                                val currentIndex by rememberUpdatedState(index)
+                                val lastIndex by rememberUpdatedState(shown.lastIndex)
+                                val reorderLabel = stringResource(R.string.reorder_item, titleForSource(id))
+                                val moveUpLabel = stringResource(R.string.move_up)
+                                val moveDownLabel = stringResource(R.string.move_down)
+                                val hasDetails = id != AudioSourceId.Downloads
+                                val openDetails: (() -> Unit)? = when (id) {
+                                    AudioSourceId.LocalFiles -> openLocalFiles
+                                    AudioSourceId.YouTubeMusic -> openYouTubeMusicSource
+                                    AudioSourceId.MuzoData -> openMuzoData
+                                    else -> null
+                                }
+                                val enabled = id in settings.enabled
+                                val canDisable = enabled && settings.enabled.size > 1 &&
+                                    (id !in usableIds || usableIds.size > 1)
+                                val canEnable = id != AudioSourceId.MuzoData || muzoState.connected
+                                val title = titleForSource(id)
+                                val summary: String
+                                val summaryAccent: Boolean
+                                when (id) {
+                                    AudioSourceId.Downloads -> {
+                                        summary = if (downloaded.isEmpty()) {
+                                            stringResource(R.string.audio_sources_downloads_empty)
+                                        } else {
+                                            pluralStringResource(R.plurals.audio_sources_downloads_count, downloaded.size, downloaded.size)
                                         }
-                                        .semantics {
-                                            contentDescription = reorderLabel
-                                            customActions = listOfNotNull(
-                                                if (index > 0) CustomAccessibilityAction(moveUpLabel) {
-                                                    reorder(index, index - 1, persist = true)
-                                                    true
-                                                } else null,
-                                                if (index < shown.lastIndex) CustomAccessibilityAction(moveDownLabel) {
-                                                    reorder(index, index + 1, persist = true)
-                                                    true
-                                                } else null
-                                            )
-                                        },
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        Icons.Default.DragIndicator,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(20.dp),
-                                        tint = Neutral.ink.copy(alpha = .55f)
-                                    )
+                                        summaryAccent = false
+                                    }
+                                    AudioSourceId.LocalFiles -> {
+                                        summary = when {
+                                            !hasLocalPermission -> stringResource(R.string.audio_sources_local_permission)
+                                            localScanning || !localIndexLoaded -> stringResource(R.string.local_files_scanning)
+                                            localCount == 0 -> stringResource(R.string.local_files_empty)
+                                            else -> pluralStringResource(R.plurals.audio_sources_local_count, localCount, localCount)
+                                        }
+                                        summaryAccent = !hasLocalPermission
+                                    }
+                                    AudioSourceId.YouTubeMusic -> {
+                                        summary = stringResource(
+                                            if (signedIn) R.string.audio_sources_youtube_signed_in
+                                            else R.string.audio_sources_youtube_signed_out
+                                        )
+                                        summaryAccent = false
+                                    }
+                                    AudioSourceId.MuzoData -> {
+                                        summary = when {
+                                            !muzoState.configured -> stringResource(R.string.audio_sources_muzo_not_configured)
+                                            !muzoState.connected -> stringResource(R.string.audio_sources_muzo_reconnect)
+                                            enabled -> stringResource(R.string.audio_sources_muzo_connected_on)
+                                            else -> stringResource(R.string.audio_sources_muzo_connected_off)
+                                        }
+                                        summaryAccent = !muzoState.configured || !muzoState.connected
+                                    }
+                                    else -> {
+                                        summary = ""
+                                        summaryAccent = false
+                                    }
                                 }
                                 Column(
-                                    Modifier.weight(1f).padding(horizontal = 4.dp),
-                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                    Modifier.fillMaxWidth()
+                                        .zIndex(if (dragId == id) 1f else 0f)
+                                        .offset { IntOffset(0, if (dragId == id) dragOffset.roundToInt() else 0) }
+                                        .onSizeChanged { latestHeights[id] = it.height }
                                 ) {
-                                    Text(
-                                        titleFor(id),
-                                        color = Neutral.ink,
-                                        style = MaterialTheme.typography.titleSmall,
-                                        fontWeight = FontWeight.SemiBold,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Text(
-                                        descriptionFor(id),
-                                        color = Neutral.ink.copy(alpha = .68f),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Text(
-                                        status,
-                                        color = Neutral.accent,
-                                        style = MaterialTheme.typography.labelSmall
-                                    )
-                                }
-                                Switch(
-                                    checked = enabled,
-                                    onCheckedChange = { model.setAudioSourceEnabled(id, it) },
-                                    enabled = if (enabled) canDisable else canEnable,
-                                    colors = SwitchDefaults.colors(
-                                        checkedThumbColor = Neutral.surface,
-                                        checkedTrackColor = Neutral.accent,
-                                        uncheckedThumbColor = NeutralMuted,
-                                        uncheckedTrackColor = Neutral.container
-                                    )
-                                )
-                            }
-                            if (id == AudioSourceId.LocalFiles) {
-                                Row(
-                                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                ) {
-                                    TextButton(
-                                        onClick = {
-                                            if (hasLocalPermission) model.scanLocalAudio() else openLocalFiles()
-                                        },
-                                        enabled = !localScanning
+                                    Row(
+                                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
-                                        Text(
-                                            stringResource(
-                                                if (hasLocalPermission) R.string.audio_sources_update_index
-                                                else R.string.audio_sources_manage_local
+                                        Box(
+                                            Modifier.size(48.dp)
+                                                .clip(CircleShape)
+                                                .background(if (dragId == id) Neutral.surface else Color.Transparent)
+                                                .pointerInput(id) {
+                                                    var localOffset = 0f
+                                                    detectVerticalDragGestures(
+                                                        onDragStart = {
+                                                            localOffset = 0f
+                                                            dragOffset = 0f
+                                                            dragId = id
+                                                        },
+                                                        onDragCancel = {
+                                                            dragId = null
+                                                            dragOffset = 0f
+                                                            pendingOrder = null
+                                                        },
+                                                        onDragEnd = {
+                                                            val finalOrder = pendingOrder
+                                                            dragId = null
+                                                            dragOffset = 0f
+                                                            finalOrder?.let { model.setAudioSourceOrder(it) }
+                                                        }
+                                                    ) { change, amount ->
+                                                        change.consume()
+                                                        localOffset += amount
+                                                        var order = (pendingOrder ?: latestStored).toMutableList()
+                                                        var changed = false
+                                                        var index = order.indexOf(id)
+                                                        val selfHeight = (latestHeights[id] ?: 1).coerceAtLeast(1)
+                                                        while (localOffset > 0f && index in 0 until order.lastIndex) {
+                                                            val nextId = order[index + 1]
+                                                            val nextHeight = (latestHeights[nextId] ?: 1).coerceAtLeast(1)
+                                                            if (localOffset > (selfHeight + nextHeight) / 2f) {
+                                                                order[index] = nextId
+                                                                order[index + 1] = id
+                                                                localOffset -= nextHeight
+                                                                index++
+                                                                changed = true
+                                                            } else break
+                                                        }
+                                                        while (localOffset < 0f && index > 0) {
+                                                            val prevId = order[index - 1]
+                                                            val prevHeight = (latestHeights[prevId] ?: 1).coerceAtLeast(1)
+                                                            if (localOffset < -(selfHeight + prevHeight) / 2f) {
+                                                                order[index] = prevId
+                                                                order[index - 1] = id
+                                                                localOffset += prevHeight
+                                                                index--
+                                                                changed = true
+                                                            } else break
+                                                        }
+                                                        if (changed) {
+                                                            pendingOrder = order
+                                                            haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                                                        }
+                                                        dragOffset = localOffset
+                                                    }
+                                                }
+                                                .semantics {
+                                                    contentDescription = reorderLabel
+                                                    customActions = listOfNotNull(
+                                                        if (index > 0) CustomAccessibilityAction(moveUpLabel) {
+                                                            accessibilityMove(id, -1)
+                                                            true
+                                                        } else null,
+                                                        if (index < shown.lastIndex) CustomAccessibilityAction(moveDownLabel) {
+                                                            accessibilityMove(id, 1)
+                                                            true
+                                                        } else null
+                                                    )
+                                                },
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(
+                                                Icons.Default.DragIndicator,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(20.dp),
+                                                tint = Neutral.ink.copy(alpha = .55f)
                                             )
+                                        }
+                                        Column(
+                                            Modifier.weight(1f)
+                                                .then(
+                                                    if (hasDetails && openDetails != null) {
+                                                        Modifier.clickable(
+                                                            role = androidx.compose.ui.semantics.Role.Button,
+                                                            onClick = openDetails
+                                                        )
+                                                    } else Modifier
+                                                )
+                                                .padding(vertical = 2.dp),
+                                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                                        ) {
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                Text(
+                                                    title,
+                                                    modifier = Modifier.weight(1f),
+                                                    color = Neutral.ink,
+                                                    style = MaterialTheme.typography.titleSmall,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    maxLines = 2,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                                if (hasDetails) {
+                                                    SettingsChevron(NeutralMuted)
+                                                }
+                                            }
+                                            Text(
+                                                summary,
+                                                color = if (summaryAccent) Neutral.accent else NeutralMuted,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                        Switch(
+                                            checked = enabled,
+                                            onCheckedChange = { model.setAudioSourceEnabled(id, it) },
+                                            enabled = if (enabled) canDisable else canEnable,
+                                            colors = settingsSwitchColors()
                                         )
                                     }
-                                    if (localScanning) {
-                                        Text(
-                                            stringResource(R.string.local_files_scanning),
-                                            color = NeutralMuted,
-                                            style = MaterialTheme.typography.bodySmall
-                                        )
-                                    }
+                                    if (index < shown.lastIndex) SettingsDivider()
                                 }
-                            }
-                            if (id == AudioSourceId.MuzoData) {
-                                Row(
-                                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    TextButton(onClick = openMuzoData) {
-                                        Text(stringResource(R.string.audio_sources_manage_muzo))
-                                    }
-                                }
-                            }
-                            if (index < shown.lastIndex) SettingsDivider()
                             }
                         }
-                        if (!anyUsable || settings.enabled.isEmpty()) {
+                        if (usableIds.isEmpty()) {
                             Text(
-                                stringResource(R.string.audio_sources_no_sources),
+                                stringResource(R.string.audio_sources_no_usable),
                                 color = NeutralMuted,
                                 style = MaterialTheme.typography.bodySmall,
                                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
@@ -426,6 +426,15 @@ internal fun AudioSourcesScreen(model: MusicModel, back: () -> Unit, openLocalFi
 }
 
 @Composable
+private fun titleForSource(id: AudioSourceId): String = when (id) {
+    AudioSourceId.Downloads -> stringResource(R.string.audio_sources_downloads)
+    AudioSourceId.LocalFiles -> stringResource(R.string.local_files_title)
+    AudioSourceId.YouTubeMusic -> stringResource(R.string.audio_sources_youtube)
+    AudioSourceId.MuzoData -> stringResource(R.string.muzo_title)
+    else -> id.key
+}
+
+@Composable
 private fun AudioPreferenceRow(title: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
@@ -441,12 +450,7 @@ private fun AudioPreferenceRow(title: String, checked: Boolean, onCheckedChange:
         Switch(
             checked = checked,
             onCheckedChange = onCheckedChange,
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = Neutral.surface,
-                checkedTrackColor = Neutral.accent,
-                uncheckedThumbColor = NeutralMuted,
-                uncheckedTrackColor = Neutral.container
-            )
+            colors = settingsSwitchColors()
         )
     }
 }

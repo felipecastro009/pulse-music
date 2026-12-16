@@ -506,9 +506,9 @@
     <string name="onboarding_configure_later">나중에 설정하세요</string>
     <string name="sync_status_paused">동기화가 일시중지되었습니다.</string>
     <string name="sync_retry">다시 시도하세요</string>
-    <string name="audio_sources_title">오디오 소스</string>
+    <string name="audio_sources_title">품질 및 소스</string>
     <string name="audio_sources_subtitle">Wave가 음악을 찾는 위치를 선택하세요.</string>
-    <string name="settings_audio_sources">오디오 소스</string>
+    <string name="settings_audio_sources">품질 및 소스</string>
     <string name="settings_audio_sources_desc">로컬 파일, YouTube Music 및 선호하는 품질</string>
     <string name="settings_ytm_quality">YouTube 뮤직 품질</string>
     <string name="audio_sources_quality">선호하는 품질</string>
@@ -581,4 +581,45 @@
     <string name="audio_sources_muzo_desc">FLAC · AAC · Lossless</string>
     <string name="audio_sources_manage_muzo">Muzo 데이터 구성</string>
     <string name="audio_sources_status_configure">구성</string>
+    <string name="audio_sources_order_help">우선순위를 변경하려면 드래그하세요. 빠른 시작이 활성화된 자동에서는 다운로드 및 로컬 파일이 네트워크 소스보다 앞서 있습니다. Lossless에서는 무손실 가능 소스가 먼저 시도됩니다.</string>
+    <string name="audio_sources_quality_note_auto">소스 순서를 사용하고 빠른 시작이 활성화된 경우 다운로드 및 로컬 파일을 선호합니다.</string>
+    <string name="audio_sources_quality_note_high">각 소스 내에서 더 높은 품질을 우선시하고 선택한 순서를 따릅니다.</string>
+    <string name="audio_sources_quality_note_lossless">가능한 경우 무손실 오디오를 선호합니다.</string>
+    <string name="audio_sources_quality_note_lossless_no_fallback">무손실 오디오를 선호합니다. 폴백을 끄면 무손실 소스가 일치하지 않으면 트랙을 사용하지 못할 수 있습니다.</string>
+    <string name="audio_sources_local_permission">액세스 허용</string>
+    <string name="audio_sources_muzo_not_configured">활성화할 키 구성</string>
+    <string name="audio_sources_muzo_connected_off">연결됨 · 꺼짐</string>
+    <string name="audio_sources_muzo_connected_on">연결됨 · 켜짐</string>
+    <string name="audio_sources_muzo_reconnect">세부적으로 다시 연결</string>
+    <string name="audio_sources_downloads_empty">Wave에 다운로드된 노래가 없습니다.</string>
+    <string name="audio_sources_summary_none">사용 가능한 소스가 없습니다.</string>
+    <string name="audio_sources_youtube_signed_in">계정이 연결되었습니다</string>
+    <string name="audio_sources_youtube_signed_out">연결된 계정이 없습니다</string>
+    <string name="settings_account_sync">계정 및 동기화</string>
+    <string name="settings_activity">귀하의 활동</string>
+    <string name="settings_downloads_storage">다운로드 및 저장</string>
+    <string name="settings_sound_transitions">사운드 및 전환</string>
+    <string name="settings_clear_temp_cache">임시 캐시 지우기</string>
+    <string name="settings_clear_temp_cache_desc">임시 앱 데이터를 해제합니다. 다운로드 및 로컬 파일은 유지됩니다.</string>
+    <string name="settings_remove_downloads">다운로드 제거</string>
+    <string name="settings_remove_downloads_confirm_title">다운로드한 노래를 삭제하시겠습니까?</string>
+    <string name="settings_remove_downloads_confirm_body">이렇게 하면 다운로드한 오디오가 삭제되고 공간이 확보됩니다. 재생목록과 좋아요 표시한 곡은 변경되지 않습니다.</string>
+    <string name="settings_local_files_details_desc">이 장치에 대한 권한, 색인 및 오디오 파일</string>
+    <string name="settings_ytm_quality_help_high">현재 계정에서 사용할 수 있는 가장 높은 비트 전송률을 찾습니다.</string>
+    <string name="settings_ytm_quality_help_normal">최대 약 135kbps의 스트림을 선호합니다.</string>
+    <string name="settings_ytm_quality_help_saver">약 40kbps의 가장 낮은 비트 전송률을 선호합니다.</string>
+    <string name="settings_ytm_quality_scope">YouTube Music에만 적용됩니다. 일반적으로 선호하는 품질은 품질 및 소스에서 구성됩니다.</string>
+    <plurals name="audio_sources_local_count">
+        <item quantity="one">%1$d개의 파일을 찾았습니다.</item>
+        <item quantity="other">%1$d개의 파일을 찾았습니다.</item>
+    </plurals>
+    <plurals name="audio_sources_downloads_count">
+        <item quantity="one">Wave에서 %1$d곡 다운로드됨</item>
+        <item quantity="other">Wave에서 %1$d곡 다운로드됨</item>
+    </plurals>
+    <plurals name="settings_quality_sources_summary">
+        <item quantity="one">%1$s · 활성 소스 1개</item>
+        <item quantity="other">%1$s · %2$d개의 활성 소스</item>
+    </plurals>
+    <string name="audio_sources_no_usable">재생할 수 있는 소스가 없습니다. 소스를 활성화하거나 로컬 파일에 대한 액세스를 허용하십시오.</string>
 </resources>

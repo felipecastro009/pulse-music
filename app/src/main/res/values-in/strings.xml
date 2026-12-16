@@ -506,9 +506,9 @@
     <string name="onboarding_configure_later">Siapkan nanti</string>
     <string name="sync_status_paused">Sinkronisasi dijeda</string>
     <string name="sync_retry">Coba lagi</string>
-    <string name="audio_sources_title">Sumber audio</string>
+    <string name="audio_sources_title">Kualitas &amp; sumber</string>
     <string name="audio_sources_subtitle">Pilih di mana Wave mencari musik.</string>
-    <string name="settings_audio_sources">Sumber audio</string>
+    <string name="settings_audio_sources">Kualitas &amp; sumber</string>
     <string name="settings_audio_sources_desc">File lokal, YouTube Music, dan kualitas pilihan</string>
     <string name="settings_ytm_quality">Kualitas Musik YouTube</string>
     <string name="audio_sources_quality">Kualitas yang disukai</string>
@@ -581,4 +581,45 @@
     <string name="audio_sources_muzo_desc">FLAC · AAC · Lossless</string>
     <string name="audio_sources_manage_muzo">Konfigurasikan Data Muzo</string>
     <string name="audio_sources_status_configure">Konfigurasikan</string>
+    <string name="audio_sources_order_help">Seret untuk mengubah prioritas. Dalam Otomatis dengan mulai cepat diaktifkan, unduhan dan file lokal tetap berada di depan sumber jaringan; di Lossless, sumber berkemampuan lossless dicoba terlebih dahulu.</string>
+    <string name="audio_sources_quality_note_auto">Menggunakan urutan sumber dan, dengan mulai cepat diaktifkan, lebih memilih unduhan dan file lokal.</string>
+    <string name="audio_sources_quality_note_high">Memprioritaskan kualitas yang lebih tinggi dalam setiap sumber dan mengikuti urutan yang dipilih.</string>
+    <string name="audio_sources_quality_note_lossless">Lebih menyukai audio lossless bila tersedia.</string>
+    <string name="audio_sources_quality_note_lossless_no_fallback">Lebih menyukai audio lossless; jika fallback dinonaktifkan, trek mungkin tidak tersedia jika tidak ada sumber lossless yang cocok.</string>
+    <string name="audio_sources_local_permission">Izinkan akses</string>
+    <string name="audio_sources_muzo_not_configured">Konfigurasikan kunci untuk mengaktifkan</string>
+    <string name="audio_sources_muzo_connected_off">Terhubung · Mati</string>
+    <string name="audio_sources_muzo_connected_on">Terhubung · Aktif</string>
+    <string name="audio_sources_muzo_reconnect">Hubungkan kembali secara detail</string>
+    <string name="audio_sources_downloads_empty">Tidak ada lagu yang diunduh di Wave</string>
+    <string name="audio_sources_summary_none">Tidak ada sumber yang tersedia</string>
+    <string name="audio_sources_youtube_signed_in">Akun terhubung</string>
+    <string name="audio_sources_youtube_signed_out">Tidak ada akun yang terhubung</string>
+    <string name="settings_account_sync">Akun &amp; sinkronisasi</string>
+    <string name="settings_activity">Aktivitas Anda</string>
+    <string name="settings_downloads_storage">Unduhan &amp; penyimpanan</string>
+    <string name="settings_sound_transitions">Suara &amp; transisi</string>
+    <string name="settings_clear_temp_cache">Hapus cache sementara</string>
+    <string name="settings_clear_temp_cache_desc">Membebaskan data aplikasi sementara. Unduhan dan file lokal disimpan.</string>
+    <string name="settings_remove_downloads">Hapus unduhan</string>
+    <string name="settings_remove_downloads_confirm_title">Hapus lagu yang diunduh?</string>
+    <string name="settings_remove_downloads_confirm_body">Ini menghapus audio yang diunduh dan mengosongkan ruang. Daftar putar dan lagu yang disukai tidak diubah.</string>
+    <string name="settings_local_files_details_desc">Izin, indeks, dan file audio di perangkat ini</string>
+    <string name="settings_ytm_quality_help_high">Menemukan bitrate tertinggi yang tersedia untuk akun saat ini.</string>
+    <string name="settings_ytm_quality_help_normal">Lebih menyukai streaming hingga sekitar 135 kbps.</string>
+    <string name="settings_ytm_quality_help_saver">Lebih menyukai bitrate terendah yang tersedia, dari sekitar 40 kbps.</string>
+    <string name="settings_ytm_quality_scope">Hanya berlaku untuk YouTube Music. Kualitas pilihan umum dikonfigurasikan di Kualitas &amp; sumber.</string>
+    <plurals name="audio_sources_local_count">
+        <item quantity="one">%1$d berkas ditemukan</item>
+        <item quantity="other">%1$d file ditemukan</item>
+    </plurals>
+    <plurals name="audio_sources_downloads_count">
+        <item quantity="one">%1$d lagu diunduh di Wave</item>
+        <item quantity="other">%1$d lagu diunduh di Wave</item>
+    </plurals>
+    <plurals name="settings_quality_sources_summary">
+        <item quantity="one">%1$s · 1 sumber aktif</item>
+        <item quantity="other">%1$s · %2$d sumber aktif</item>
+    </plurals>
+    <string name="audio_sources_no_usable">Tidak ada sumber yang tersedia untuk diputar. Aktifkan sumber atau izinkan akses di file Lokal.</string>
 </resources>

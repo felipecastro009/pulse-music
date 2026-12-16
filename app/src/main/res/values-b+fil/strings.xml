@@ -512,9 +512,9 @@
     <string name="onboarding_configure_later">I-set up mamaya</string>
     <string name="sync_status_paused">Naka-pause ang pag-sync</string>
     <string name="sync_retry">Subukan muli</string>
-    <string name="audio_sources_title">Mga mapagkukunan ng audio</string>
+    <string name="audio_sources_title">Kalidad at mapagkukunan</string>
     <string name="audio_sources_subtitle">Piliin kung saan hinahanap ng Wave ang musika.</string>
-    <string name="settings_audio_sources">Mga mapagkukunan ng audio</string>
+    <string name="settings_audio_sources">Kalidad at mapagkukunan</string>
     <string name="settings_audio_sources_desc">Mga lokal na file, YouTube Music at gustong kalidad</string>
     <string name="settings_ytm_quality">Kalidad ng YouTube Music</string>
     <string name="audio_sources_quality">Ginustong kalidad</string>
@@ -587,4 +587,45 @@
     <string name="audio_sources_muzo_desc">FLAC · AAC · Lossless</string>
     <string name="audio_sources_manage_muzo">I-configure ang Muzo Data</string>
     <string name="audio_sources_status_configure">I-configure</string>
+    <string name="audio_sources_order_help">I-drag upang baguhin ang priyoridad. Sa Awtomatikong naka-enable ang mabilis na pagsisimula, ang mga pag-download at lokal na file ay mananatiling nangunguna sa mga mapagkukunan ng network; sa Lossless, ang mga mapagkukunang walang kakayahang mawala ay sinubukan muna.</string>
+    <string name="audio_sources_quality_note_auto">Gumagamit ng source order at, na may mabilis na pagsisimula na pinagana, mas pinipili ang mga download at lokal na file.</string>
+    <string name="audio_sources_quality_note_high">Inuuna ang mas mataas na kalidad sa loob ng bawat pinagmulan at sinusunod ang napiling pagkakasunud-sunod.</string>
+    <string name="audio_sources_quality_note_lossless">Mas pinipili ang lossless na audio kapag available.</string>
+    <string name="audio_sources_quality_note_lossless_no_fallback">Mas pinipili ang lossless na audio; na may fallback off, maaaring hindi available ang isang track kung walang lossless na source ang tumutugma.</string>
+    <string name="audio_sources_local_permission">Payagan ang pag-access</string>
+    <string name="audio_sources_muzo_not_configured">I-configure ang key para paganahin</string>
+    <string name="audio_sources_muzo_connected_off">Nakakonekta · Naka-off</string>
+    <string name="audio_sources_muzo_connected_on">Nakakonekta · Naka-on</string>
+    <string name="audio_sources_muzo_reconnect">Muling kumonekta sa mga detalye</string>
+    <string name="audio_sources_downloads_empty">Walang na-download na kanta sa Wave</string>
+    <string name="audio_sources_summary_none">Walang available na source</string>
+    <string name="audio_sources_youtube_signed_in">Nakakonekta ang account</string>
+    <string name="audio_sources_youtube_signed_out">Walang nakakonektang account</string>
+    <string name="settings_account_sync">Account at pag-sync</string>
+    <string name="settings_activity">Ang iyong aktibidad</string>
+    <string name="settings_downloads_storage">Mga download at storage</string>
+    <string name="settings_sound_transitions">Tunog at mga transition</string>
+    <string name="settings_clear_temp_cache">I-clear ang pansamantalang cache</string>
+    <string name="settings_clear_temp_cache_desc">Nagpapalaya ng pansamantalang data ng app. Ang mga pag-download at mga lokal na file ay pinapanatili.</string>
+    <string name="settings_remove_downloads">Alisin ang mga download</string>
+    <string name="settings_remove_downloads_confirm_title">Alisin ang mga na-download na kanta?</string>
+    <string name="settings_remove_downloads_confirm_body">Tinatanggal nito ang na-download na audio at naglalabas ng espasyo. Hindi binabago ang mga playlist at nagustuhang kanta.</string>
+    <string name="settings_local_files_details_desc">Mga pahintulot, index at audio file sa device na ito</string>
+    <string name="settings_ytm_quality_help_high">Hinahanap ang pinakamataas na bitrate na available sa kasalukuyang account.</string>
+    <string name="settings_ytm_quality_help_normal">Mas gusto ang mga stream hanggang sa humigit-kumulang 135 kbps.</string>
+    <string name="settings_ytm_quality_help_saver">Mas pinipili ang pinakamababang bitrate na available, mula sa humigit-kumulang 40 kbps.</string>
+    <string name="settings_ytm_quality_scope">Nalalapat lamang sa YouTube Music. Ang pangkalahatang ginustong kalidad ay naka-configure sa Kalidad at mga mapagkukunan.</string>
+    <plurals name="audio_sources_local_count">
+        <item quantity="one">%1$d file ang nahanap</item>
+        <item quantity="other">%1$d file ang nahanap</item>
+    </plurals>
+    <plurals name="audio_sources_downloads_count">
+        <item quantity="one">%1$d kanta ang na-download sa Wave</item>
+        <item quantity="other">%1$d kanta ang na-download sa Wave</item>
+    </plurals>
+    <plurals name="settings_quality_sources_summary">
+        <item quantity="one">%1$s · 1 aktibong pinagmulan</item>
+        <item quantity="other">%1$s · %2$d aktibong mapagkukunan</item>
+    </plurals>
+    <string name="audio_sources_no_usable">Walang available na mapagkukunan para sa pag-playback. Paganahin ang isang pinagmulan o payagan ang pag-access sa mga Lokal na file.</string>
 </resources>

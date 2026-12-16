@@ -512,9 +512,9 @@
     <string name="onboarding_configure_later">Daha sonra kur</string>
     <string name="sync_status_paused">Senkronizasyon duraklatıldı</string>
     <string name="sync_retry">Tekrar deneyin</string>
-    <string name="audio_sources_title">Ses kaynakları</string>
+    <string name="audio_sources_title">Kalite ve kaynaklar</string>
     <string name="audio_sources_subtitle">Wave\'in müziği nerede arayacağını seçin.</string>
-    <string name="settings_audio_sources">Ses kaynakları</string>
+    <string name="settings_audio_sources">Kalite ve kaynaklar</string>
     <string name="settings_audio_sources_desc">Yerel dosyalar, YouTube Music ve tercih edilen kalite</string>
     <string name="settings_ytm_quality">YouTube Müzik kalitesi</string>
     <string name="audio_sources_quality">Tercih edilen kalite</string>
@@ -587,4 +587,45 @@
     <string name="audio_sources_muzo_desc">FLAC · AAC · Lossless</string>
     <string name="audio_sources_manage_muzo">Muzo Verilerini Yapılandırma</string>
     <string name="audio_sources_status_configure">Yapılandır</string>
+    <string name="audio_sources_order_help">Önceliği değiştirmek için sürükleyin. Hızlı başlatmanın etkin olduğu Otomatik modda, indirmeler ve yerel dosyalar ağ kaynaklarının önünde kalır; Lossless\'de ilk önce kayıpsız özellikli kaynaklar denenir.</string>
+    <string name="audio_sources_quality_note_auto">Kaynak sırasını kullanır ve hızlı başlatma etkinken indirmeleri ve yerel dosyaları tercih eder.</string>
+    <string name="audio_sources_quality_note_high">Her kaynakta daha yüksek kaliteye öncelik verir ve seçilen sırayı takip eder.</string>
+    <string name="audio_sources_quality_note_lossless">Mevcut olduğunda kayıpsız sesi tercih eder.</string>
+    <string name="audio_sources_quality_note_lossless_no_fallback">Kayıpsız sesi tercih eder; geri dönüş kapalıyken, kayıpsız bir kaynak eşleşmediği takdirde parça kullanılamayabilir.</string>
+    <string name="audio_sources_local_permission">Erişime izin ver</string>
+    <string name="audio_sources_muzo_not_configured">Etkinleştirmek için anahtarı yapılandırın</string>
+    <string name="audio_sources_muzo_connected_off">Bağlı · Kapalı</string>
+    <string name="audio_sources_muzo_connected_on">Bağlı · Açık</string>
+    <string name="audio_sources_muzo_reconnect">Ayrıntılarla yeniden bağlanın</string>
+    <string name="audio_sources_downloads_empty">Wave\'de indirilen şarkı yok</string>
+    <string name="audio_sources_summary_none">Kaynak yok</string>
+    <string name="audio_sources_youtube_signed_in">Hesap bağlandı</string>
+    <string name="audio_sources_youtube_signed_out">Hiçbir hesap bağlı değil</string>
+    <string name="settings_account_sync">Hesap ve senkronizasyon</string>
+    <string name="settings_activity">Etkinliğiniz</string>
+    <string name="settings_downloads_storage">İndirmeler ve depolama</string>
+    <string name="settings_sound_transitions">Ses ve geçişler</string>
+    <string name="settings_clear_temp_cache">Geçici önbelleği temizle</string>
+    <string name="settings_clear_temp_cache_desc">Geçici uygulama verilerini serbest bırakır. İndirilenler ve yerel dosyalar saklanır.</string>
+    <string name="settings_remove_downloads">İndirilenleri kaldır</string>
+    <string name="settings_remove_downloads_confirm_title">İndirilen şarkılar kaldırılsın mı?</string>
+    <string name="settings_remove_downloads_confirm_body">Bu, indirilen sesi siler ve alanı boşaltır. Çalma listeleri ve beğenilen şarkılar değişmez.</string>
+    <string name="settings_local_files_details_desc">Bu cihazdaki izinler, dizin ve ses dosyaları</string>
+    <string name="settings_ytm_quality_help_high">Geçerli hesabın kullanabileceği en yüksek bit hızını bulur.</string>
+    <string name="settings_ytm_quality_help_normal">Yaklaşık 135 kbps\'ye kadar akışları tercih eder.</string>
+    <string name="settings_ytm_quality_help_saver">Yaklaşık 40 kbps arasındaki mevcut en düşük bit hızını tercih eder.</string>
+    <string name="settings_ytm_quality_scope">Yalnızca YouTube Music için geçerlidir. Tercih edilen genel kalite, Kalite ve kaynaklar bölümünde yapılandırılır.</string>
+    <plurals name="audio_sources_local_count">
+        <item quantity="one">%1$d dosya bulundu</item>
+        <item quantity="other">%1$d dosya bulundu</item>
+    </plurals>
+    <plurals name="audio_sources_downloads_count">
+        <item quantity="one">Wave\'de %1$d şarkı indirildi</item>
+        <item quantity="other">Wave\'de %1$d şarkı indirildi</item>
+    </plurals>
+    <plurals name="settings_quality_sources_summary">
+        <item quantity="one">%1$s · 1 aktif kaynak</item>
+        <item quantity="other">%1$s · %2$d aktif kaynak</item>
+    </plurals>
+    <string name="audio_sources_no_usable">Oynatma için kullanılabilir kaynak yok. Bir kaynağı etkinleştirin veya Yerel dosyalarda erişime izin verin.</string>
 </resources>

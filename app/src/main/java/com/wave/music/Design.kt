@@ -990,7 +990,8 @@ internal fun WaveChip(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     icon: ImageVector? = null,
-    tones: Tones = Neutral
+    tones: Tones = Neutral,
+    labelWrap: Boolean = false
 ) {
     val haptics = LocalHapticFeedback.current
     val interaction = remember { MutableInteractionSource() }
@@ -1011,7 +1012,7 @@ internal fun WaveChip(
             }
             .padding(horizontal = 15.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp)
+        horizontalArrangement = if (labelWrap) Arrangement.Center else Arrangement.spacedBy(6.dp)
     ) {
         if (icon != null) {
             Icon(icon, null, Modifier.size(16.dp), fg)
@@ -1021,9 +1022,10 @@ internal fun WaveChip(
             color = fg,
             style = MaterialTheme.typography.labelLarge,
             fontWeight = if (selected) androidx.compose.ui.text.font.FontWeight.SemiBold else androidx.compose.ui.text.font.FontWeight.Medium,
-            maxLines = 1,
-            softWrap = false,
-            overflow = TextOverflow.Ellipsis
+            maxLines = if (labelWrap) 2 else 1,
+            softWrap = labelWrap,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = if (labelWrap) androidx.compose.ui.text.style.TextAlign.Center else androidx.compose.ui.text.style.TextAlign.Unspecified
         )
     }
 }

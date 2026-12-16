@@ -506,9 +506,9 @@
     <string name="onboarding_configure_later">後で設定する</string>
     <string name="sync_status_paused">同期が一時停止されました</string>
     <string name="sync_retry">もう一度やり直してください</string>
-    <string name="audio_sources_title">音源</string>
+    <string name="audio_sources_title">品質と供給源</string>
     <string name="audio_sources_subtitle">Wave が音楽を探す場所を選択します。</string>
-    <string name="settings_audio_sources">音源</string>
+    <string name="settings_audio_sources">品質と供給源</string>
     <string name="settings_audio_sources_desc">ローカル ファイル、YouTube Music、および好みの品質</string>
     <string name="settings_ytm_quality">YouTube ミュージックの品質</string>
     <string name="audio_sources_quality">好みの品質</string>
@@ -581,4 +581,45 @@
     <string name="audio_sources_muzo_desc">FLAC · AAC · Lossless</string>
     <string name="audio_sources_manage_muzo">Muzo データの構成</string>
     <string name="audio_sources_status_configure">設定する</string>
+    <string name="audio_sources_order_help">ドラッグして優先度を変更します。高速スタートが有効になっている自動では、ダウンロードとローカル ファイルはネットワーク ソースよりも先に進みます。 Lossless では、ロスレス対応のソースが最初に試行されます。</string>
+    <string name="audio_sources_quality_note_auto">ソースの順序を使用し、高速スタートが有効になっている場合は、ダウンロードとローカル ファイルを優先します。</string>
+    <string name="audio_sources_quality_note_high">各ソース内でより高い品質を優先し、選択された順序に従います。</string>
+    <string name="audio_sources_quality_note_lossless">可能な場合はロスレスオーディオを優先します。</string>
+    <string name="audio_sources_quality_note_lossless_no_fallback">ロスレスオーディオを好みます。フォールバックをオフにすると、一致するロスレス ソースがない場合、トラックが利用できなくなる可能性があります。</string>
+    <string name="audio_sources_local_permission">アクセスを許可する</string>
+    <string name="audio_sources_muzo_not_configured">有効にするキーを設定します</string>
+    <string name="audio_sources_muzo_connected_off">接続済み・オフ</string>
+    <string name="audio_sources_muzo_connected_on">接続済み・オン</string>
+    <string name="audio_sources_muzo_reconnect">再接続の詳細</string>
+    <string name="audio_sources_downloads_empty">Wave に曲がダウンロードされていません</string>
+    <string name="audio_sources_summary_none">利用可能なソースがありません</string>
+    <string name="audio_sources_youtube_signed_in">アカウントが接続されました</string>
+    <string name="audio_sources_youtube_signed_out">アカウントが接続されていません</string>
+    <string name="settings_account_sync">アカウントと同期</string>
+    <string name="settings_activity">あなたの活動</string>
+    <string name="settings_downloads_storage">ダウンロードとストレージ</string>
+    <string name="settings_sound_transitions">サウンドとトランジション</string>
+    <string name="settings_clear_temp_cache">一時キャッシュをクリアする</string>
+    <string name="settings_clear_temp_cache_desc">アプリの一時データを解放します。ダウンロードとローカル ファイルは保持されます。</string>
+    <string name="settings_remove_downloads">ダウンロードを削除する</string>
+    <string name="settings_remove_downloads_confirm_title">ダウンロードした曲を削除しますか?</string>
+    <string name="settings_remove_downloads_confirm_body">これにより、ダウンロードされたオーディオが削除され、スペースが解放されます。プレイリストとお気に入りの曲は変更されません。</string>
+    <string name="settings_local_files_details_desc">このデバイス上の権限、インデックス、オーディオ ファイル</string>
+    <string name="settings_ytm_quality_help_high">現在のアカウントで利用可能な最高のビットレートを見つけます。</string>
+    <string name="settings_ytm_quality_help_normal">最大約 135 kbps のストリームを好みます。</string>
+    <string name="settings_ytm_quality_help_saver">約 40 kbps からの利用可能な最低ビットレートを優先します。</string>
+    <string name="settings_ytm_quality_scope">YouTube Music にのみ適用されます。一般的な優先品質は、「品質とソース」で設定します。</string>
+    <plurals name="audio_sources_local_count">
+        <item quantity="one">%1$d ファイルが見つかりました</item>
+        <item quantity="other">%1$d ファイルが見つかりました</item>
+    </plurals>
+    <plurals name="audio_sources_downloads_count">
+        <item quantity="one">Wave でダウンロードされた %1$d 曲</item>
+        <item quantity="other">Wave でダウンロードされた %1$d 曲</item>
+    </plurals>
+    <plurals name="settings_quality_sources_summary">
+        <item quantity="one">%1$s · 1 つのアクティブなソース</item>
+        <item quantity="other">%1$s · %2$d 個のアクティブなソース</item>
+    </plurals>
+    <string name="audio_sources_no_usable">再生できるソースがありません。ソースを有効にするか、ローカル ファイルへのアクセスを許可します。</string>
 </resources>

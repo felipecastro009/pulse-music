@@ -63,6 +63,13 @@ private fun syncPhaseLabel(status: SyncStatus?): String {
 
 @Composable
 internal fun SyncSettingsCard(model: MusicModel, index: String) {
+    SettingsSection(stringResource(R.string.settings_sync), index = index) {
+        SyncSettingsContent(model)
+    }
+}
+
+@Composable
+internal fun SyncSettingsContent(model: MusicModel) {
     val status by model.syncStatus.collectAsStateWithLifecycle()
     val autoSyncEnabled by model.syncAutoEnabled.collectAsStateWithLifecycle()
     val historyEnabled by model.syncHistoryEnabled.collectAsStateWithLifecycle()
@@ -106,8 +113,7 @@ internal fun SyncSettingsCard(model: MusicModel, index: String) {
         uncheckedBorderColor = Neutral.ink.copy(alpha = .18f)
     )
 
-    SettingsSection(stringResource(R.string.settings_sync), index = index) {
-        Column {
+    Column {
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -242,7 +248,6 @@ internal fun SyncSettingsCard(model: MusicModel, index: String) {
                     ) { Text(stringResource(R.string.sync_conflict_resolve)) }
                 }
             }
-        }
     }
 
     preview?.let { data ->

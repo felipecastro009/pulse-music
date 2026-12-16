@@ -506,9 +506,9 @@
     <string name="onboarding_configure_later">稍後設定</string>
     <string name="sync_status_paused">同步已暫停</string>
     <string name="sync_retry">再試一次</string>
-    <string name="audio_sources_title">音訊來源</string>
+    <string name="audio_sources_title"></string>
     <string name="audio_sources_subtitle">選擇 Wave 尋找音樂的位置。</string>
-    <string name="settings_audio_sources">音訊來源</string>
+    <string name="settings_audio_sources"></string>
     <string name="settings_audio_sources_desc">本地檔案、YouTube Music 和首選質量</string>
     <string name="settings_ytm_quality">YouTube 音樂品質</string>
     <string name="audio_sources_quality">優選品質</string>
@@ -581,4 +581,45 @@
     <string name="audio_sources_muzo_desc">FLAC · AAC · Lossless</string>
     <string name="audio_sources_manage_muzo">配置 Muzo 數據</string>
     <string name="audio_sources_status_configure">配置</string>
+    <string name="audio_sources_order_help">拖曳以更改優先權。在啟用快速啟動的自動模式下，下載和本機檔案領先網路來源；在Lossless中，首先嘗試無損來源。</string>
+    <string name="audio_sources_quality_note_auto"></string>
+    <string name="audio_sources_quality_note_high"></string>
+    <string name="audio_sources_quality_note_lossless">首選無損音訊（如果可用）。</string>
+    <string name="audio_sources_quality_note_lossless_no_fallback">喜歡無損音頻；關閉回退後，如果沒有無損源匹配，則軌道可能不可用。</string>
+    <string name="audio_sources_local_permission">允許訪問</string>
+    <string name="audio_sources_muzo_not_configured"></string>
+    <string name="audio_sources_muzo_connected_off">已連接 · 關閉</string>
+    <string name="audio_sources_muzo_connected_on"></string>
+    <string name="audio_sources_muzo_reconnect"></string>
+    <string name="audio_sources_downloads_empty">Wave 中沒有下載歌曲</string>
+    <string name="audio_sources_summary_none"></string>
+    <string name="audio_sources_youtube_signed_in"></string>
+    <string name="audio_sources_youtube_signed_out"></string>
+    <string name="settings_account_sync">帳戶和同步</string>
+    <string name="settings_activity"></string>
+    <string name="settings_downloads_storage"></string>
+    <string name="settings_sound_transitions"></string>
+    <string name="settings_clear_temp_cache">清除臨時快取</string>
+    <string name="settings_clear_temp_cache_desc">釋放臨時應用程式資料。保留下載和本機檔案。</string>
+    <string name="settings_remove_downloads">刪除下載</string>
+    <string name="settings_remove_downloads_confirm_title"></string>
+    <string name="settings_remove_downloads_confirm_body">這將刪除下載的音訊並釋放空間。播放清單和喜歡的歌曲不會改變。</string>
+    <string name="settings_local_files_details_desc">該設備上的權限、索引和音訊文件</string>
+    <string name="settings_ytm_quality_help_high">尋找目前帳戶可用的最高位元率。</string>
+    <string name="settings_ytm_quality_help_normal">喜歡高達 135 kbps 左右的串流。</string>
+    <string name="settings_ytm_quality_help_saver"></string>
+    <string name="settings_ytm_quality_scope">仅适用于 YouTube Music。一般首選品質在品質和來源中配置。</string>
+    <plurals name="audio_sources_local_count">
+        <item quantity="one">找到 %1$d 個文件</item>
+        <item quantity="other">找到 %1$d 個文件</item>
+    </plurals>
+    <plurals name="audio_sources_downloads_count">
+        <item quantity="one">在 Wave 下載了 %1$d 首歌曲</item>
+        <item quantity="other">在 Wave 下載了 %1$d 首歌曲</item>
+    </plurals>
+    <plurals name="settings_quality_sources_summary">
+        <item quantity="one">%1$s · 1 個活動來源</item>
+        <item quantity="other">%1$s · %2$d 個活躍源</item>
+    </plurals>
+    <string name="audio_sources_no_usable">沒有可供播放的來源。啟用來源或允許存取本機檔案。</string>
 </resources>

@@ -512,9 +512,9 @@
     <string name="onboarding_configure_later">بعداً تنظیم کنید</string>
     <string name="sync_status_paused">همگام سازی متوقف شد</string>
     <string name="sync_retry">دوباره امتحان کنید</string>
-    <string name="audio_sources_title">منابع صوتی</string>
+    <string name="audio_sources_title">کیفیت و منابع</string>
     <string name="audio_sources_subtitle">جایی را انتخاب کنید که Wave به دنبال موسیقی باشد.</string>
-    <string name="settings_audio_sources">منابع صوتی</string>
+    <string name="settings_audio_sources">کیفیت و منابع</string>
     <string name="settings_audio_sources_desc">فایل‌های محلی، YouTube Music و کیفیت ترجیحی</string>
     <string name="settings_ytm_quality">کیفیت YouTube Music</string>
     <string name="audio_sources_quality">کیفیت ترجیحی</string>
@@ -587,4 +587,45 @@
     <string name="audio_sources_muzo_desc">FLAC · AAC · Lossless</string>
     <string name="audio_sources_manage_muzo">داده های Muzo را پیکربندی کنید</string>
     <string name="audio_sources_status_configure">پیکربندی کنید</string>
+    <string name="audio_sources_order_help">برای تغییر اولویت بکشید. در خودکار با فعال کردن شروع سریع، دانلودها و فایل های محلی جلوتر از منابع شبکه می مانند. در Lossless، منابع با قابلیت تلفات ابتدا امتحان می شوند.</string>
+    <string name="audio_sources_quality_note_auto">از ترتیب منبع استفاده می کند و با فعال کردن شروع سریع، دانلودها و فایل های محلی را ترجیح می دهد.</string>
+    <string name="audio_sources_quality_note_high">کیفیت بالاتر را در هر منبع اولویت بندی می کند و از ترتیب انتخابی پیروی می کند.</string>
+    <string name="audio_sources_quality_note_lossless">در صورت موجود بودن، صدای بدون افت را ترجیح می دهد.</string>
+    <string name="audio_sources_quality_note_lossless_no_fallback">صدای بدون افت را ترجیح می دهد. اگر منبع بدون اتلاف منطبق نباشد، ممکن است یک آهنگ در دسترس نباشد.</string>
+    <string name="audio_sources_local_permission">اجازه دسترسی</string>
+    <string name="audio_sources_muzo_not_configured">کلید را برای فعال کردن پیکربندی کنید</string>
+    <string name="audio_sources_muzo_connected_off">متصل · خاموش</string>
+    <string name="audio_sources_muzo_connected_on">متصل · روشن</string>
+    <string name="audio_sources_muzo_reconnect">در جزئیات دوباره وصل شوید</string>
+    <string name="audio_sources_downloads_empty">هیچ آهنگی در Wave دانلود نشده است</string>
+    <string name="audio_sources_summary_none">منبعی در دسترس نیست</string>
+    <string name="audio_sources_youtube_signed_in">حساب متصل شد</string>
+    <string name="audio_sources_youtube_signed_out">هیچ حسابی متصل نیست</string>
+    <string name="settings_account_sync">حساب و همگام سازی</string>
+    <string name="settings_activity">فعالیت شما</string>
+    <string name="settings_downloads_storage">دانلودها و ذخیره سازی</string>
+    <string name="settings_sound_transitions">صدا و انتقال</string>
+    <string name="settings_clear_temp_cache">کش موقت را پاک کنید</string>
+    <string name="settings_clear_temp_cache_desc">داده های موقت برنامه را آزاد می کند. دانلودها و فایل های محلی نگهداری می شوند.</string>
+    <string name="settings_remove_downloads">حذف دانلودها</string>
+    <string name="settings_remove_downloads_confirm_title">آهنگ های دانلود شده حذف شوند؟</string>
+    <string name="settings_remove_downloads_confirm_body">این کار صدای دانلود شده را حذف می کند و فضا را آزاد می کند. لیست های پخش و آهنگ های پسندیده تغییری نمی کنند.</string>
+    <string name="settings_local_files_details_desc">مجوزها، فهرست و فایل های صوتی در این دستگاه</string>
+    <string name="settings_ytm_quality_help_high">بالاترین میزان بیت موجود برای حساب جاری را پیدا می کند.</string>
+    <string name="settings_ytm_quality_help_normal">پخش جریانی تا حدود 135 کیلوبیت بر ثانیه را ترجیح می دهد.</string>
+    <string name="settings_ytm_quality_help_saver">کمترین میزان بیت موجود را از حدود 40 کیلوبیت بر ثانیه ترجیح می دهد.</string>
+    <string name="settings_ytm_quality_scope">فقط برای YouTube Music اعمال می شود. کیفیت ترجیحی عمومی در کیفیت و منابع پیکربندی شده است.</string>
+    <plurals name="audio_sources_local_count">
+        <item quantity="one">%1$d فایل پیدا شد</item>
+        <item quantity="other">%1$d فایل پیدا شد</item>
+    </plurals>
+    <plurals name="audio_sources_downloads_count">
+        <item quantity="one">%1$d آهنگ در Wave دانلود شد</item>
+        <item quantity="other">%1$d آهنگ در Wave دانلود شد</item>
+    </plurals>
+    <plurals name="settings_quality_sources_summary">
+        <item quantity="one">%1$s · 1 منبع فعال</item>
+        <item quantity="other">%1$s · %2$d منبع فعال</item>
+    </plurals>
+    <string name="audio_sources_no_usable">منبعی برای پخش در دسترس نیست. یک منبع را فعال کنید یا اجازه دسترسی به فایل‌های محلی را بدهید.</string>
 </resources>

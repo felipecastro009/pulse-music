@@ -518,9 +518,9 @@
     <string name="onboarding_configure_later">Configurați mai târziu</string>
     <string name="sync_status_paused">Sincronizarea a fost întreruptă</string>
     <string name="sync_retry">Încearcă din nou</string>
-    <string name="audio_sources_title">Surse audio</string>
+    <string name="audio_sources_title">Calitate și surse</string>
     <string name="audio_sources_subtitle">Alegeți unde caută Wave pentru muzică.</string>
-    <string name="settings_audio_sources">Surse audio</string>
+    <string name="settings_audio_sources">Calitate și surse</string>
     <string name="settings_audio_sources_desc">Fișiere locale, muzică YouTube și calitate preferată</string>
     <string name="settings_ytm_quality">Calitate YouTube Music</string>
     <string name="audio_sources_quality">Calitate preferată</string>
@@ -593,4 +593,48 @@
     <string name="audio_sources_muzo_desc">FLAC · AAC · Lossless</string>
     <string name="audio_sources_manage_muzo">Configurați Muzo Data</string>
     <string name="audio_sources_status_configure">Configurați</string>
+    <string name="audio_sources_order_help">Trageți pentru a schimba prioritatea. În mod automat, cu pornirea rapidă activată, descărcările și fișierele locale rămân înaintea surselor de rețea; în Lossless, sursele fără pierderi sunt încercate mai întâi.</string>
+    <string name="audio_sources_quality_note_auto">Utilizează ordinea surselor și, cu pornirea rapidă activată, preferă descărcările și fișierele locale.</string>
+    <string name="audio_sources_quality_note_high">Prioritizează calitatea superioară în cadrul fiecărei surse și urmează ordinea aleasă.</string>
+    <string name="audio_sources_quality_note_lossless">Preferă sunetul fără pierderi atunci când este disponibil.</string>
+    <string name="audio_sources_quality_note_lossless_no_fallback">Preferă sunet fără pierderi; cu opțiunea de rezervă, o piesă poate fi indisponibilă dacă nu se potrivește nicio sursă fără pierderi.</string>
+    <string name="audio_sources_local_permission">Permite accesul</string>
+    <string name="audio_sources_muzo_not_configured">Configurați cheia pentru activare</string>
+    <string name="audio_sources_muzo_connected_off">Conectat · Oprit</string>
+    <string name="audio_sources_muzo_connected_on">Conectat · Pornit</string>
+    <string name="audio_sources_muzo_reconnect">Reconectați-vă în detalii</string>
+    <string name="audio_sources_downloads_empty">Nicio melodie descărcată în Wave</string>
+    <string name="audio_sources_summary_none">Nicio sursă disponibilă</string>
+    <string name="audio_sources_youtube_signed_in">Cont conectat</string>
+    <string name="audio_sources_youtube_signed_out">Niciun cont conectat</string>
+    <string name="settings_account_sync">Cont și sincronizare</string>
+    <string name="settings_activity">Activitatea ta</string>
+    <string name="settings_downloads_storage">Descărcări și stocare</string>
+    <string name="settings_sound_transitions">Sunet și tranziții</string>
+    <string name="settings_clear_temp_cache">Goliți memoria cache temporară</string>
+    <string name="settings_clear_temp_cache_desc">Eliberează datele temporare ale aplicației. Descărcările și fișierele locale sunt păstrate.</string>
+    <string name="settings_remove_downloads">Eliminați descărcările</string>
+    <string name="settings_remove_downloads_confirm_title">Eliminați melodiile descărcate?</string>
+    <string name="settings_remove_downloads_confirm_body">Acest lucru șterge sunetul descărcat și eliberează spațiu. Listele de redare și melodiile apreciate nu sunt modificate.</string>
+    <string name="settings_local_files_details_desc">Permisiuni, index și fișiere audio pe acest dispozitiv</string>
+    <string name="settings_ytm_quality_help_high">Găsește cea mai mare rată de biți disponibilă pentru contul curent.</string>
+    <string name="settings_ytm_quality_help_normal">Preferă fluxuri de până la aproximativ 135 kbps.</string>
+    <string name="settings_ytm_quality_help_saver">Preferă cel mai mic bitrate disponibil, de la aproximativ 40 kbps.</string>
+    <string name="settings_ytm_quality_scope">Se aplică numai pentru YouTube Music. Calitatea generală preferată este configurată în Calitate și surse.</string>
+    <plurals name="audio_sources_local_count">
+        <item quantity="one">%1$d fișier găsit</item>
+        <item quantity="other">Au fost găsite %1$d fișiere</item>
+        <item quantity="few">Au fost găsite %1$d fișiere</item>
+    </plurals>
+    <plurals name="audio_sources_downloads_count">
+        <item quantity="one">%1$d melodie descărcată în Wave</item>
+        <item quantity="other">%1$d melodii descărcate în Wave</item>
+        <item quantity="few">%1$d melodii descărcate în Wave</item>
+    </plurals>
+    <plurals name="settings_quality_sources_summary">
+        <item quantity="one">%1$s · 1 sursă activă</item>
+        <item quantity="other">%1$s · %2$d surse active</item>
+        <item quantity="few">%1$s · %2$d surse active</item>
+    </plurals>
+    <string name="audio_sources_no_usable">Nicio sursă disponibilă pentru redare. Activați o sursă sau permiteți accesul în fișierele locale.</string>
 </resources>

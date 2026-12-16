@@ -512,9 +512,9 @@
     <string name="onboarding_configure_later">Állítsa be később</string>
     <string name="sync_status_paused">Szinkronizálás szünetel</string>
     <string name="sync_retry">Próbáld újra</string>
-    <string name="audio_sources_title">Hangforrások</string>
+    <string name="audio_sources_title">Minőség és források</string>
     <string name="audio_sources_subtitle">Válassza ki, hogy a Wave hol keressen zenét.</string>
-    <string name="settings_audio_sources">Hangforrások</string>
+    <string name="settings_audio_sources">Minőség és források</string>
     <string name="settings_audio_sources_desc">Helyi fájlok, YouTube Music és előnyben részesített minőség</string>
     <string name="settings_ytm_quality">YouTube Music minőség</string>
     <string name="audio_sources_quality">Előnyben részesített minőség</string>
@@ -587,4 +587,45 @@
     <string name="audio_sources_muzo_desc">FLAC · AAC · Lossless</string>
     <string name="audio_sources_manage_muzo">Muzo Data konfigurálása</string>
     <string name="audio_sources_status_configure">Konfigurálás</string>
+    <string name="audio_sources_order_help">Húzással módosíthatja a prioritást. Az automatikus gyorsindítás engedélyezésével a letöltések és a helyi fájlok a hálózati források előtt maradnak; Lossless-ben először a veszteségmentes forrásokat próbálják ki.</string>
+    <string name="audio_sources_quality_note_auto">A forrássorrendet használja, és ha a gyorsindítás engedélyezve van, előnyben részesíti a letöltéseket és a helyi fájlokat.</string>
+    <string name="audio_sources_quality_note_high">Az egyes forrásokon belül a magasabb minőséget részesíti előnyben, és követi a választott sorrendet.</string>
+    <string name="audio_sources_quality_note_lossless">Előnyben részesíti a veszteségmentes hangot, ha elérhető.</string>
+    <string name="audio_sources_quality_note_lossless_no_fallback">Előnyben részesíti a veszteségmentes hangot; a tartalék kikapcsolása esetén előfordulhat, hogy egy sáv nem érhető el, ha nem egyezik a veszteségmentes forrás.</string>
+    <string name="audio_sources_local_permission">Hozzáférés engedélyezése</string>
+    <string name="audio_sources_muzo_not_configured">Konfigurálja a kulcsot az engedélyezéshez</string>
+    <string name="audio_sources_muzo_connected_off">Csatlakoztatva · Ki</string>
+    <string name="audio_sources_muzo_connected_on">Csatlakoztatva · Be</string>
+    <string name="audio_sources_muzo_reconnect">Csatlakoztassa újra a részleteket</string>
+    <string name="audio_sources_downloads_empty">Nincsenek letöltött dalok a Wave-ben</string>
+    <string name="audio_sources_summary_none">Nincs elérhető forrás</string>
+    <string name="audio_sources_youtube_signed_in">Fiók csatlakoztatva</string>
+    <string name="audio_sources_youtube_signed_out">Nincs fiók csatlakoztatva</string>
+    <string name="settings_account_sync">Fiók és szinkronizálás</string>
+    <string name="settings_activity">Az Ön tevékenysége</string>
+    <string name="settings_downloads_storage">Letöltések és tárolás</string>
+    <string name="settings_sound_transitions">Hang és átmenetek</string>
+    <string name="settings_clear_temp_cache">Törölje az ideiglenes gyorsítótárat</string>
+    <string name="settings_clear_temp_cache_desc">Felszabadítja az ideiglenes alkalmazásadatokat. A letöltések és a helyi fájlok megőrződnek.</string>
+    <string name="settings_remove_downloads">Letöltések eltávolítása</string>
+    <string name="settings_remove_downloads_confirm_title">Eltávolítja a letöltött dalokat?</string>
+    <string name="settings_remove_downloads_confirm_body">Ez törli a letöltött hangot, és helyet szabadít fel. A lejátszási listák és a kedvelt dalok nem változnak.</string>
+    <string name="settings_local_files_details_desc">Engedélyek, index- és hangfájlok ezen az eszközön</string>
+    <string name="settings_ytm_quality_help_high">Megkeresi az aktuális fiókhoz elérhető legmagasabb bitsebességet.</string>
+    <string name="settings_ytm_quality_help_normal">Kb. 135 kb/s-ig terjedő adatfolyamokat részesíti előnyben.</string>
+    <string name="settings_ytm_quality_help_saver">A legalacsonyabb elérhető bitsebességet részesíti előnyben, körülbelül 40 kbps-tól.</string>
+    <string name="settings_ytm_quality_scope">Csak a YouTube Music-ra vonatkozik. Az általános preferált minőség a Minőség és források részben van beállítva.</string>
+    <plurals name="audio_sources_local_count">
+        <item quantity="one">%1$d fájl található</item>
+        <item quantity="other">%1$d fájl található</item>
+    </plurals>
+    <plurals name="audio_sources_downloads_count">
+        <item quantity="one">%1$d dal letöltve a Wave-ben</item>
+        <item quantity="other">%1$d dal letöltve a Wave-ben</item>
+    </plurals>
+    <plurals name="settings_quality_sources_summary">
+        <item quantity="one">%1$s · 1 aktív forrás</item>
+        <item quantity="other">%1$s · %2$d aktív forrás</item>
+    </plurals>
+    <string name="audio_sources_no_usable">Nincs elérhető forrás a lejátszáshoz. Engedélyezze a forrást, vagy engedélyezze a hozzáférést a helyi fájlokban.</string>
 </resources>

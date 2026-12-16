@@ -512,9 +512,9 @@
     <string name="onboarding_configure_later">بعد میں ترتیب دیں۔</string>
     <string name="sync_status_paused">مطابقت پذیری روک دی گئی۔</string>
     <string name="sync_retry">دوبارہ کوشش کریں۔</string>
-    <string name="audio_sources_title">آڈیو ذرائع</string>
+    <string name="audio_sources_title">معیار اور ذرائع</string>
     <string name="audio_sources_subtitle">منتخب کریں کہ Wave موسیقی کہاں تلاش کرتا ہے۔</string>
-    <string name="settings_audio_sources">آڈیو ذرائع</string>
+    <string name="settings_audio_sources">معیار اور ذرائع</string>
     <string name="settings_audio_sources_desc">مقامی فائلیں، یوٹیوب میوزک اور ترجیحی معیار</string>
     <string name="settings_ytm_quality">یوٹیوب میوزک کا معیار</string>
     <string name="audio_sources_quality">ترجیحی معیار</string>
@@ -587,4 +587,45 @@
     <string name="audio_sources_muzo_desc">FLAC · AAC · Lossless</string>
     <string name="audio_sources_manage_muzo">موزو ڈیٹا کو ترتیب دیں۔</string>
     <string name="audio_sources_status_configure">ترتیب دیں۔</string>
+    <string name="audio_sources_order_help">ترجیح تبدیل کرنے کے لیے گھسیٹیں۔ فاسٹ اسٹارٹ کے ساتھ خودکار میں، ڈاؤن لوڈ اور مقامی فائلیں نیٹ ورک کے ذرائع سے آگے رہتی ہیں۔ Lossless میں، نقصان کے بغیر قابل ذرائع کو پہلے آزمایا جاتا ہے۔</string>
+    <string name="audio_sources_quality_note_auto">سورس آرڈر کا استعمال کرتا ہے اور تیز شروعات کے ساتھ، ڈاؤن لوڈز اور مقامی فائلوں کو ترجیح دیتا ہے۔</string>
+    <string name="audio_sources_quality_note_high">ہر ذریعہ کے اندر اعلیٰ معیار کو ترجیح دیتا ہے اور منتخب کردہ ترتیب کی پیروی کرتا ہے۔</string>
+    <string name="audio_sources_quality_note_lossless">دستیاب ہونے پر بے عیب آڈیو کو ترجیح دیتا ہے۔</string>
+    <string name="audio_sources_quality_note_lossless_no_fallback">بے عیب آڈیو کو ترجیح دیتا ہے۔ فال بیک آف کے ساتھ، ایک ٹریک دستیاب نہیں ہو سکتا ہے اگر کوئی لاز لیس سورس میچ نہ ہو۔</string>
+    <string name="audio_sources_local_permission">رسائی کی اجازت دیں۔</string>
+    <string name="audio_sources_muzo_not_configured">چالو کرنے کے لیے کلید کو کنفیگر کریں۔</string>
+    <string name="audio_sources_muzo_connected_off">منسلک · بند</string>
+    <string name="audio_sources_muzo_connected_on">منسلک · آن</string>
+    <string name="audio_sources_muzo_reconnect">تفصیلات میں دوبارہ جڑیں۔</string>
+    <string name="audio_sources_downloads_empty">Wave میں کوئی گانا ڈاؤن لوڈ نہیں ہوا۔</string>
+    <string name="audio_sources_summary_none">کوئی ذریعہ دستیاب نہیں ہے۔</string>
+    <string name="audio_sources_youtube_signed_in">اکاؤنٹ منسلک ہے۔</string>
+    <string name="audio_sources_youtube_signed_out">کوئی اکاؤنٹ منسلک نہیں ہے۔</string>
+    <string name="settings_account_sync">اکاؤنٹ اور مطابقت پذیری۔</string>
+    <string name="settings_activity">آپ کی سرگرمی</string>
+    <string name="settings_downloads_storage">ڈاؤن لوڈز اور اسٹوریج</string>
+    <string name="settings_sound_transitions">آواز اور ٹرانزیشنز</string>
+    <string name="settings_clear_temp_cache">عارضی کیشے کو صاف کریں۔</string>
+    <string name="settings_clear_temp_cache_desc">عارضی ایپ ڈیٹا کو آزاد کرتا ہے۔ ڈاؤن لوڈ اور مقامی فائلیں رکھی جاتی ہیں۔</string>
+    <string name="settings_remove_downloads">ڈاؤن لوڈز کو ہٹا دیں۔</string>
+    <string name="settings_remove_downloads_confirm_title">ڈاؤن لوڈ کردہ گانے ہٹائیں؟</string>
+    <string name="settings_remove_downloads_confirm_body">یہ ڈاؤن لوڈ کردہ آڈیو کو حذف کرتا ہے اور جگہ خالی کرتا ہے۔ پلے لسٹس اور پسند کردہ گانوں کو تبدیل نہیں کیا گیا ہے۔</string>
+    <string name="settings_local_files_details_desc">اس ڈیوائس پر اجازتیں، انڈیکس اور آڈیو فائلیں۔</string>
+    <string name="settings_ytm_quality_help_high">موجودہ اکاؤنٹ میں دستیاب سب سے زیادہ بٹ ریٹ تلاش کرتا ہے۔</string>
+    <string name="settings_ytm_quality_help_normal">تقریباً 135 kbps تک کے سلسلے کو ترجیح دیتا ہے۔</string>
+    <string name="settings_ytm_quality_help_saver">دستیاب کم ترین بٹ ریٹ کو ترجیح دیتا ہے، تقریباً 40 kbps سے۔</string>
+    <string name="settings_ytm_quality_scope">صرف YouTube Music پر لاگو ہوتا ہے۔ عمومی ترجیحی معیار کوالٹی اور ذرائع میں ترتیب دیا گیا ہے۔</string>
+    <plurals name="audio_sources_local_count">
+        <item quantity="one">%1$d فائل ملی</item>
+        <item quantity="other">%1$d فائلیں ملیں۔</item>
+    </plurals>
+    <plurals name="audio_sources_downloads_count">
+        <item quantity="one">Wave میں %1$d گانا ڈاؤن لوڈ ہو گیا۔</item>
+        <item quantity="other">Wave میں %1$d گانے ڈاؤن لوڈ ہوئے۔</item>
+    </plurals>
+    <plurals name="settings_quality_sources_summary">
+        <item quantity="one">%1$s · 1 فعال ذریعہ</item>
+        <item quantity="other">%1$s · %2$d فعال ذرائع</item>
+    </plurals>
+    <string name="audio_sources_no_usable">پلے بیک کے لیے کوئی ذریعہ دستیاب نہیں ہے۔ ایک ذریعہ کو فعال کریں یا مقامی فائلوں میں رسائی کی اجازت دیں۔</string>
 </resources>

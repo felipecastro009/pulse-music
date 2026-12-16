@@ -68,7 +68,26 @@ internal fun LocalFilesScreen(model: MusicModel, back: () -> Unit) {
             .background(Neutral.surface)
             .statusBarsPadding()
     ) {
-        ContentTopBar(stringResource(R.string.local_files_title), Neutral, back)
+        ContentTopBar(
+            stringResource(R.string.local_files_title),
+            Neutral,
+            back,
+            actions = {
+                if (granted) {
+                    IconButton(
+                        onClick = { model.scanLocalAudio() },
+                        enabled = !scanning,
+                        modifier = Modifier.size(48.dp)
+                    ) {
+                        Icon(
+                            Icons.Default.Refresh,
+                            contentDescription = stringResource(R.string.local_files_scan_again),
+                            tint = if (scanning) NeutralMuted else Neutral.ink
+                        )
+                    }
+                }
+            }
+        )
         when {
             !granted -> LocalFilesPermission(
                 onAllow = { launcher.launch(permission) }

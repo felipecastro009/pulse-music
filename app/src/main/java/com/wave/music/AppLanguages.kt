@@ -30,6 +30,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.graphics.Color
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
@@ -42,7 +43,6 @@ import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.BrightnessAuto
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.CleaningServices
 import androidx.compose.material.icons.filled.Close
@@ -186,41 +186,20 @@ internal object AppLanguages {
         selectMarket: (String) -> Unit,
         themeMode: ThemeMode = ThemeMode.Dark,
         selectTheme: (ThemeMode) -> Unit = {},
-        sleepSeconds: Int? = null,
-        setSleepTimer: (Int?) -> Unit = {},
-        playbackSpeed: Float = 1f,
-        setPlaybackSpeed: (Float) -> Unit = {},
-        audioQuality: AudioQuality = AudioQuality.High,
-        setAudioQuality: (AudioQuality) -> Unit = {},
-        equalizerPreset: EqualizerPreset = EqualizerPreset.Off,
-        setEqualizerPreset: (EqualizerPreset) -> Unit = {},
-        skipSilence: Boolean = false,
-        setSkipSilence: (Boolean) -> Unit = {},
-        normalizeLoudness: Boolean = false,
-        setNormalizeLoudness: (Boolean) -> Unit = {},
-        crossfadeSeconds: Int = 0,
-        setCrossfadeSeconds: (Int) -> Unit = {},
-        offlineOnlyMode: Boolean = false,
-        setOfflineOnlyMode: (Boolean) -> Unit = {},
-        privateSession: Boolean = false,
-        setPrivateSession: (Boolean) -> Unit = {},
         sponsorBlockEnabled: Boolean = false,
         setSponsorBlockEnabled: (Boolean) -> Unit = {},
         openListeningInsights: () -> Unit = {},
         openLocalFiles: () -> Unit = {},
         openAudioSources: () -> Unit = {},
+        openSoundTransitions: () -> Unit = {},
         openScrobbling: () -> Unit = {},
-        clearCache: () -> Unit = {},
-        offlineCount: Int = 0,
-        offlineBytes: Long = 0L,
-        clearOfflineDownloads: () -> Unit = {},
         geminiConfigured: Boolean = false,
         saveGeminiKey: (String) -> Boolean = { false },
         clearGeminiKey: () -> Unit = {},
         testGeminiKey: suspend (String?) -> Pair<Boolean, String?> = { false to null },
         accountProfile: AccountProfile? = null,
         openOnboarding: () -> Unit = {},
-        syncPanel: @Composable (String) -> Unit = {}
+        model: MusicModel
     ) {
         val activeLang = selected(activity)
         val edge = LocalSurfaceContinuity.current
@@ -233,26 +212,8 @@ internal object AppLanguages {
         val activeMarketLabel = remember(market, displayLocale, globalLabel) { marketLabel(market, displayLocale, globalLabel) }
         var showLanguages by remember { mutableStateOf(false) }
         var showRegions by remember { mutableStateOf(false) }
-        var cacheCleared by remember { mutableStateOf(false) }
-        var offlineCleared by remember { mutableStateOf(false) }
         var updateChecking by remember { mutableStateOf(false) }
         var updateResult by remember { mutableStateOf<UpdateCheckResult?>(null) }
-        LaunchedEffect(offlineCleared) {
-            if (offlineCleared) {
-                kotlinx.coroutines.delay(3000)
-                offlineCleared = false
-            }
-        }
-        var selectedSleepPreset by remember { mutableStateOf<Int?>(null) }
-        LaunchedEffect(sleepSeconds) {
-            if (sleepSeconds == null) selectedSleepPreset = null
-        }
-        LaunchedEffect(cacheCleared) {
-            if (cacheCleared) {
-                kotlinx.coroutines.delay(3000)
-                cacheCleared = false
-            }
-        }
         var geminiInput by remember { mutableStateOf("") }
         var geminiTesting by remember { mutableStateOf(false) }
         var geminiStatus by remember { mutableStateOf<Pair<Boolean, String?>?>(null) }
@@ -276,13 +237,15 @@ internal object AppLanguages {
                 contentPadding = edge.padding(top = 8.dp, bottom = edge.bottom + 24.dp),
                 verticalArrangement = Arrangement.spacedBy(18.dp)
             ) {
-                if (signedIn != null) {
-                    val idx = nextIndex()
-                    item("account-card") {
-                        val avatarUrl = accountProfile?.avatarUrl?.takeIf { signedIn && it.startsWith("https://") }
-                        val profileName = accountProfile?.name?.takeIf { signedIn && it.isNotBlank() }
-                        val profileHandle = accountProfile?.handle?.takeIf { signedIn && it.isNotBlank() }
-                        SettingsSection(stringResource(R.string.ytm_account), index = idx) {
+                val accountIdx = nextIndex()
+                item("account-card") {
+                    val isSignedIn = signedIn == true
+                    val avatarUrl = accountProfile?.avatarUrl?.takeIf { isSignedIn && it.startsWith("https://") }
+                    val profileName = accountProfile?.name?.takeIf { isSignedIn && it.isNotBlank() }
+                    val profileHandle = accountProfile?.handle?.takeIf { isSignedIn && it.isNotBlank() }
+                    val privateSession by model.privateSession.collectAsStateWithLifecycle()
+                    SettingsSection(stringResource(R.string.settings_account_sync), index = accountIdx) {
+                        Column {
                             Row(
                                 Modifier.fillMaxWidth().padding(16.dp),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -290,7 +253,7 @@ internal object AppLanguages {
                             ) {
                                 Box(
                                     Modifier.size(44.dp).clip(CircleShape)
-                                        .background(if (signedIn) Neutral.selected else Neutral.surface),
+                                        .background(if (isSignedIn) Neutral.selected else Neutral.surface),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     if (avatarUrl != null) {
@@ -300,7 +263,7 @@ internal object AppLanguages {
                                             Icons.Default.AccountCircle,
                                             null,
                                             Modifier.size(26.dp),
-                                            if (signedIn) Neutral.accent else NeutralMuted
+                                            if (isSignedIn) Neutral.accent else NeutralMuted
                                         )
                                     }
                                 }
@@ -314,7 +277,7 @@ internal object AppLanguages {
                                         overflow = TextOverflow.Ellipsis
                                     )
                                     Text(
-                                        profileHandle ?: stringResource(if (signedIn) R.string.ytm_signed_in else R.string.ytm_signed_out),
+                                        profileHandle ?: stringResource(if (isSignedIn) R.string.ytm_signed_in else R.string.ytm_signed_out),
                                         color = NeutralMuted,
                                         style = MaterialTheme.typography.bodySmall,
                                         maxLines = 1,
@@ -324,23 +287,48 @@ internal object AppLanguages {
                                 FilledTonalButton(
                                     onClick = {
                                         haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                                        if (signedIn) signOut() else signIn()
+                                        if (isSignedIn) signOut() else signIn()
                                     },
                                     colors = ButtonDefaults.filledTonalButtonColors(
-                                        containerColor = if (signedIn) Neutral.surface else Neutral.accent,
-                                        contentColor = if (signedIn) Neutral.ink else Neutral.onAccent
+                                        containerColor = if (isSignedIn) Neutral.surface else Neutral.accent,
+                                        contentColor = if (isSignedIn) Neutral.ink else Neutral.onAccent
                                     )
                                 ) {
-                                    Text(stringResource(if (signedIn) R.string.ytm_sign_out else R.string.ytm_sign_in))
+                                    Text(stringResource(if (isSignedIn) R.string.ytm_sign_out else R.string.ytm_sign_in))
                                 }
+                            }
+                            SettingsDivider()
+                            Row(
+                                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(14.dp)
+                            ) {
+                                SettingsIconBadge(Icons.Default.VisibilityOff)
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(
+                                        stringResource(R.string.settings_private_session),
+                                        color = Neutral.ink,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Medium
+                                    )
+                                    Text(
+                                        stringResource(R.string.settings_private_session_desc),
+                                        color = NeutralMuted,
+                                        style = MaterialTheme.typography.bodySmall
+                                    )
+                                }
+                                Switch(
+                                    checked = privateSession,
+                                    onCheckedChange = { model.setPrivateSession(it) },
+                                    colors = settingsSwitchColors()
+                                )
+                            }
+                            if (isSignedIn) {
+                                SettingsDivider()
+                                SyncSettingsContent(model)
                             }
                         }
                     }
-                }
-
-                if (signedIn == true) {
-                    val syncIdx = nextIndex()
-                    item("sync-card") { syncPanel(syncIdx) }
                 }
 
                 val appearanceIdx = nextIndex()
@@ -413,315 +401,21 @@ internal object AppLanguages {
 
                 val playbackIdx = nextIndex()
                 item("playback-card") {
-                    SettingsSection(stringResource(R.string.settings_playback_audio), index = playbackIdx) {
-                        Column {
-                            SettingsRowHeader(
-                                icon = Icons.Default.HighQuality,
-                                title = stringResource(R.string.settings_ytm_quality),
-                                subtitle = null
-                            )
-                            Row(
-                                Modifier.fillMaxWidth()
-                                    .horizontalScroll(rememberScrollState())
-                                    .padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                listOf(
-                                    AudioQuality.High to R.string.settings_quality_high,
-                                    AudioQuality.Normal to R.string.settings_quality_normal,
-                                    AudioQuality.DataSaver to R.string.settings_quality_saver
-                                ).forEach { (q, labelRes) ->
-                                    WaveChip(
-                                        label = stringResource(labelRes),
-                                        selected = audioQuality == q,
-                                        onClick = { setAudioQuality(q) }
-                                    )
-                                }
-                            }
-                            SettingsDivider()
-                            Row(
-                                Modifier.fillMaxWidth()
-                                    .clickable(role = Role.Button) {
-                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        openAudioSources()
-                                    }
-                                    .padding(16.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(14.dp)
-                            ) {
-                                SettingsIconBadge(Icons.Default.Tune)
-                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text(
-                                        stringResource(R.string.settings_audio_sources),
-                                        color = Neutral.ink,
-                                        style = MaterialTheme.typography.titleSmall,
-                                        fontWeight = FontWeight.Medium
-                                    )
-                                    Text(
-                                        stringResource(R.string.settings_audio_sources_desc),
-                                        color = NeutralMuted,
-                                        style = MaterialTheme.typography.bodySmall
-                                    )
-                                }
-                                Icon(Icons.Default.ChevronRight, null, tint = NeutralMuted)
-                            }
-                            SettingsDivider()
-                            SettingsRowHeader(
-                                icon = Icons.Default.Equalizer,
-                                title = stringResource(R.string.settings_equalizer),
-                                subtitle = null
-                            )
-                            Row(
-                                Modifier.fillMaxWidth()
-                                    .horizontalScroll(rememberScrollState())
-                                    .padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                listOf(
-                                    EqualizerPreset.Off to R.string.settings_off,
-                                    EqualizerPreset.Studio to R.string.settings_eq_studio,
-                                    EqualizerPreset.BassBoost to R.string.settings_eq_bass,
-                                    EqualizerPreset.Vocal to R.string.settings_eq_vocal,
-                                    EqualizerPreset.Acoustic to R.string.settings_eq_acoustic
-                                ).forEach { (preset, labelRes) ->
-                                    WaveChip(
-                                        label = stringResource(labelRes),
-                                        selected = equalizerPreset == preset,
-                                        onClick = { setEqualizerPreset(preset) }
-                                    )
-                                }
-                            }
-                            SettingsDivider()
-                            val switchColors = SwitchDefaults.colors(
-                                checkedThumbColor = Neutral.onAccent,
-                                checkedTrackColor = Neutral.accent,
-                                uncheckedThumbColor = Neutral.ink.copy(alpha = .58f),
-                                uncheckedTrackColor = Neutral.surface,
-                                uncheckedBorderColor = Neutral.ink.copy(alpha = .18f)
-                            )
-                            Row(
-                                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(14.dp)
-                            ) {
-                                SettingsIconBadge(Icons.Default.FastForward)
-                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text(stringResource(R.string.settings_skip_silence), color = Neutral.ink, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium)
-                                    Text(stringResource(R.string.settings_skip_silence_desc), color = NeutralMuted, style = MaterialTheme.typography.bodySmall)
-                                }
-                                Switch(
-                                    checked = skipSilence,
-                                    onCheckedChange = {
-                                        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                                        setSkipSilence(it)
-                                    },
-                                    colors = switchColors
-                                )
-                            }
-                            SettingsDivider()
-                            Row(
-                                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(14.dp)
-                            ) {
-                                SettingsIconBadge(Icons.AutoMirrored.Filled.VolumeUp)
-                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text(stringResource(R.string.settings_normalize_volume), color = Neutral.ink, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium)
-                                    Text(stringResource(R.string.settings_normalize_volume_desc), color = NeutralMuted, style = MaterialTheme.typography.bodySmall)
-                                }
-                                Switch(
-                                    checked = normalizeLoudness,
-                                    onCheckedChange = {
-                                        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                                        setNormalizeLoudness(it)
-                                    },
-                                    colors = switchColors
-                                )
-                            }
-                            SettingsDivider()
-                            SettingsRowHeader(
-                                icon = Icons.Default.Tune,
-                                title = stringResource(R.string.settings_crossfade),
-                                subtitle = stringResource(R.string.settings_crossfade_desc)
-                            )
-                            Row(
-                                Modifier.fillMaxWidth()
-                                    .horizontalScroll(rememberScrollState())
-                                    .padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                listOf(
-                                    0 to stringResource(R.string.settings_off),
-                                    3 to "3 s",
-                                    5 to "5 s",
-                                    8 to "8 s"
-                                ).forEach { (sec, label) ->
-                                    WaveChip(
-                                        label = label,
-                                        selected = crossfadeSeconds == sec,
-                                        onClick = { setCrossfadeSeconds(sec) }
-                                    )
-                                }
-                            }
-                            SettingsDivider()
-                            SettingsRowHeader(
-                                icon = Icons.Default.Bedtime,
-                                title = stringResource(R.string.settings_sleep_timer),
-                                subtitle = sleepSeconds?.let { formatTime(it) } ?: stringResource(R.string.settings_off),
-                                monospaceSubtitle = sleepSeconds != null
-                            )
-                            Row(
-                                Modifier.fillMaxWidth()
-                                    .horizontalScroll(rememberScrollState())
-                                    .padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                listOf(null to stringResource(R.string.settings_off), 15 to stringResource(R.string.minutes, 15), 30 to stringResource(R.string.minutes, 30), 45 to stringResource(R.string.minutes, 45), 60 to stringResource(R.string.minutes, 60)).forEach { (mins, label) ->
-                                    val selected = if (mins == null) {
-                                        sleepSeconds == null
-                                    } else {
-                                        sleepSeconds != null && (selectedSleepPreset == mins || (selectedSleepPreset == null && (sleepSeconds + 59) / 60 == mins))
-                                    }
-                                    WaveChip(
-                                        label = label,
-                                        selected = selected,
-                                        onClick = {
-                                            selectedSleepPreset = mins
-                                            setSleepTimer(mins)
-                                        }
-                                    )
-                                }
-                            }
-                            SettingsDivider()
-                            SettingsRowHeader(
-                                icon = Icons.Default.Speed,
-                                title = stringResource(R.string.settings_podcast_speed),
-                                subtitle = if (playbackSpeed == 1f) stringResource(R.string.settings_speed_normal) else "${playbackSpeed}x",
-                                monospaceSubtitle = playbackSpeed != 1f
-                            )
-                            Row(
-                                Modifier.fillMaxWidth()
-                                    .horizontalScroll(rememberScrollState())
-                                    .padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                listOf(1f to "1x", 1.25f to "1.25x", 1.5f to "1.5x", 2f to "2x").forEach { (speed, label) ->
-                                    val selected = abs(playbackSpeed - speed) < 0.05f
-                                    WaveChip(
-                                        label = label,
-                                        selected = selected,
-                                        onClick = { setPlaybackSpeed(speed) }
-                                    )
-                                }
-                            }
-                            SettingsDivider()
-                            val cacheInteraction = remember { MutableInteractionSource() }
-                            Row(
-                                Modifier.fillMaxWidth()
-                                    .tactilePress(cacheInteraction, .98f)
-                                    .clickable(interactionSource = cacheInteraction, indication = ripple(), role = Role.Button) {
-                                        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                                        clearCache()
-                                        cacheCleared = true
-                                    }
-                                    .padding(16.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(14.dp)
-                            ) {
-                                SettingsIconBadge(if (cacheCleared) Icons.Default.Check else Icons.Default.CleaningServices)
-                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text(stringResource(R.string.settings_clear_cache), color = Neutral.ink, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium)
-                                    Text(
-                                        stringResource(if (cacheCleared) R.string.settings_cache_cleared else R.string.settings_clear_cache_desc),
-                                        color = if (cacheCleared) Neutral.accent else NeutralMuted,
-                                        style = MaterialTheme.typography.bodySmall
-                                    )
-                                }
-                            }
-                            SettingsDivider()
-                            val offlineInteraction = remember { MutableInteractionSource() }
-                            val sizeContext = androidx.compose.ui.platform.LocalContext.current
-                            val formattedSize = remember(offlineBytes, sizeContext) {
-                                android.text.format.Formatter.formatShortFileSize(sizeContext, offlineBytes.coerceAtLeast(0L))
-                            }
-                            Row(
-                                Modifier.fillMaxWidth()
-                                    .tactilePress(offlineInteraction, .98f)
-                                    .clickable(
-                                        enabled = offlineCount > 0,
-                                        interactionSource = offlineInteraction,
-                                        indication = ripple(),
-                                        role = Role.Button
-                                    ) {
-                                        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                                        clearOfflineDownloads()
-                                        offlineCleared = true
-                                    }
-                                    .padding(16.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(14.dp)
-                            ) {
-                                SettingsIconBadge(if (offlineCleared) Icons.Default.Check else StrokeIcons.DownloadDone)
-                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text(stringResource(R.string.settings_offline_downloads), color = Neutral.ink, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium)
-                                    Text(
-                                        when {
-                                            offlineCleared -> stringResource(R.string.settings_offline_cleared)
-                                            offlineCount > 0 -> pluralStringResource(R.plurals.settings_offline_usage, offlineCount, offlineCount, formattedSize)
-                                            else -> stringResource(R.string.settings_offline_empty)
-                                        },
-                                        color = if (offlineCleared || offlineCount > 0) Neutral.accent else NeutralMuted,
-                                        style = if (offlineCount > 0 && !offlineCleared) {
-                                            MaterialTheme.typography.bodySmall.copy(
-                                                fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
-                                                fontFeatureSettings = "tnum"
-                                            )
-                                        } else MaterialTheme.typography.bodySmall
-                                    )
-                                }
-                            }
-                            SettingsDivider()
-                            Row(
-                                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(14.dp)
-                            ) {
-                                SettingsIconBadge(Icons.Default.CloudOff)
-                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text(stringResource(R.string.settings_offline_only), color = Neutral.ink, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium)
-                                    Text(stringResource(R.string.settings_offline_only_desc), color = NeutralMuted, style = MaterialTheme.typography.bodySmall)
-                                }
-                                Switch(
-                                    checked = offlineOnlyMode,
-                                    onCheckedChange = {
-                                        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                                        setOfflineOnlyMode(it)
-                                    },
-                                    colors = switchColors
-                                )
-                            }
-                            SettingsDivider()
-                            Row(
-                                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(14.dp)
-                            ) {
-                                SettingsIconBadge(Icons.Default.VisibilityOff)
-                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text(stringResource(R.string.settings_private_session), color = Neutral.ink, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium)
-                                    Text(stringResource(R.string.settings_private_session_desc), color = NeutralMuted, style = MaterialTheme.typography.bodySmall)
-                                }
-                                Switch(
-                                    checked = privateSession,
-                                    onCheckedChange = {
-                                        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                                        setPrivateSession(it)
-                                    },
-                                    colors = switchColors
-                                )
-                            }
-                        }
-                    }
+                    PlaybackSettingsCard(
+                        model = model,
+                        index = playbackIdx,
+                        openAudioSources = openAudioSources,
+                        openSoundTransitions = openSoundTransitions
+                    )
+                }
+
+                val storageIdx = nextIndex()
+                item("storage-card") {
+                    StorageSettingsCard(
+                        model = model,
+                        index = storageIdx,
+                        openLocalFiles = openLocalFiles
+                    )
                 }
 
                 val regionIdx = nextIndex()
@@ -743,7 +437,7 @@ internal object AppLanguages {
                                     Text(stringResource(R.string.language), color = Neutral.ink, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium)
                                     Text(activeLangLabel, color = NeutralMuted, style = MaterialTheme.typography.bodySmall)
                                 }
-                                Icon(Icons.Default.ChevronRight, null, tint = NeutralMuted)
+                                SettingsChevron(NeutralMuted)
                             }
                             SettingsDivider()
                             Row(
@@ -761,7 +455,7 @@ internal object AppLanguages {
                                     Text(stringResource(R.string.home_market_setting), color = Neutral.ink, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium)
                                     Text(activeMarketLabel, color = NeutralMuted, style = MaterialTheme.typography.bodySmall)
                                 }
-                                Icon(Icons.Default.ChevronRight, null, tint = NeutralMuted)
+                                SettingsChevron(NeutralMuted)
                             }
                         }
                     }
@@ -934,44 +628,43 @@ internal object AppLanguages {
                     }
                 }
 
+                val activityIdx = nextIndex()
+                item("activity-card") {
+                    SettingsSection(stringResource(R.string.settings_activity), index = activityIdx) {
+                        Row(
+                            Modifier.fillMaxWidth()
+                                .clickable(role = Role.Button) {
+                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    openListeningInsights()
+                                }
+                                .padding(16.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
+                            SettingsIconBadge(Icons.Default.Insights)
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    stringResource(R.string.settings_listening_insights),
+                                    color = Neutral.ink,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Medium
+                                )
+                                Text(
+                                    stringResource(R.string.settings_listening_insights_desc),
+                                    color = NeutralMuted,
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                            }
+                            SettingsChevron(NeutralMuted)
+                        }
+                    }
+                }
+
                 val integrationsIdx = nextIndex()
                 item("integrations-card") {
                     SettingsSection(stringResource(R.string.settings_integrations), index = integrationsIdx) {
                         Column {
-                            val integrationSwitchColors = SwitchDefaults.colors(
-                                checkedThumbColor = Neutral.onAccent,
-                                checkedTrackColor = Neutral.accent,
-                                uncheckedThumbColor = Neutral.ink.copy(alpha = .58f),
-                                uncheckedTrackColor = Neutral.surface,
-                                uncheckedBorderColor = Neutral.ink.copy(alpha = .18f)
-                            )
-                            Row(
-                                Modifier.fillMaxWidth()
-                                    .clickable(role = Role.Button) {
-                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        openListeningInsights()
-                                    }
-                                    .padding(16.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(14.dp)
-                            ) {
-                                SettingsIconBadge(Icons.Default.Insights)
-                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text(
-                                        stringResource(R.string.settings_listening_insights),
-                                        color = Neutral.ink,
-                                        style = MaterialTheme.typography.titleSmall,
-                                        fontWeight = FontWeight.Medium
-                                    )
-                                    Text(
-                                        stringResource(R.string.settings_listening_insights_desc),
-                                        color = NeutralMuted,
-                                        style = MaterialTheme.typography.bodySmall
-                                    )
-                                }
-                                Icon(Icons.Default.ChevronRight, null, tint = NeutralMuted)
-                            }
-                            SettingsDivider()
+                            val integrationSwitchColors = settingsSwitchColors()
                             Row(
                                 Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -1005,33 +698,6 @@ internal object AppLanguages {
                                 Modifier.fillMaxWidth()
                                     .clickable(role = Role.Button) {
                                         haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        openLocalFiles()
-                                    }
-                                    .padding(16.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(14.dp)
-                            ) {
-                                SettingsIconBadge(Icons.Default.Folder)
-                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text(
-                                        stringResource(R.string.settings_local_files),
-                                        color = Neutral.ink,
-                                        style = MaterialTheme.typography.titleSmall,
-                                        fontWeight = FontWeight.Medium
-                                    )
-                                    Text(
-                                        stringResource(R.string.settings_local_files_desc),
-                                        color = NeutralMuted,
-                                        style = MaterialTheme.typography.bodySmall
-                                    )
-                                }
-                                Icon(Icons.Default.ChevronRight, null, tint = NeutralMuted)
-                            }
-                            SettingsDivider()
-                            Row(
-                                Modifier.fillMaxWidth()
-                                    .clickable(role = Role.Button) {
-                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                         openScrobbling()
                                     }
                                     .padding(16.dp),
@@ -1052,7 +718,7 @@ internal object AppLanguages {
                                         style = MaterialTheme.typography.bodySmall
                                     )
                                 }
-                                Icon(Icons.Default.ChevronRight, null, tint = NeutralMuted)
+                                SettingsChevron(NeutralMuted)
                             }
                         }
                     }
@@ -1114,7 +780,7 @@ internal object AppLanguages {
                                         style = MaterialTheme.typography.bodySmall
                                     )
                                 }
-                                Icon(Icons.Default.ChevronRight, null, tint = NeutralMuted)
+                                SettingsChevron(NeutralMuted)
                             }
                             SettingsDivider()
                             Row(
@@ -1167,7 +833,7 @@ internal object AppLanguages {
                                         style = MaterialTheme.typography.bodySmall
                                     )
                                 }
-                                Icon(Icons.Default.ChevronRight, null, tint = NeutralMuted)
+                                SettingsChevron(NeutralMuted)
                             }
                         }
                     }
