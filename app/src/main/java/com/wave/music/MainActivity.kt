@@ -124,7 +124,7 @@ class MainActivity : ComponentActivity() {
     // Debug-only QA shortcut: open a utility route without needing a signed-in account.
     private val debugStartRoute: String? by lazy {
         if (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0)
-            intent.getStringExtra("wave.route")?.takeIf { it in setOf("settings", "listening-insights", "local-files", "audio-sources", "scrobbling") }
+            intent.getStringExtra("wave.route")?.takeIf { it in setOf("settings", "listening-insights", "local-files", "audio-sources", "muzo-data", "scrobbling") }
         else null
     }
     private val music by lazy {
@@ -357,7 +357,7 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
     val publishEditorialPhoto: (Boolean) -> Unit = { editorialPhotoVisible = it }
     val isRealDetail = route in listOf("mb-record/{id}", "mb-artist/{id}", "ytm-artist/{id}", "ytm-album/{id}", "ytm-playlist/{id}", "ytm-podcast/{id}", "podcast-episode/{id}", "track-detail/{kind}/{id}", "local-playlist/{id}")
     val isRootTab = route?.startsWith("tab/") == true || route == "settings" || route == "onboarding" ||
-        route == "listening-insights" || route == "local-files" || route == "audio-sources" || route == "scrobbling"
+        route == "listening-insights" || route == "local-files" || route == "audio-sources" || route == "muzo-data" || route == "scrobbling"
     val fallbackFrame = tones(detailRecord, if (isRealDetail) FloatingTokens.missingArtwork else Neutral)
     val rawFrame = when {
         route == "lyrics" -> playerTones
@@ -449,7 +449,7 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
         else -> lerp(frame.surface, NeutralDark.surface, p)
     }
     val lifted = browseVisible || route == "settings" || route == "onboarding" ||
-        route == "listening-insights" || route == "local-files" || route == "audio-sources" || route == "scrobbling"
+        route == "listening-insights" || route == "local-files" || route == "audio-sources" || route == "muzo-data" || route == "scrobbling"
     val systemInsets = WindowInsets.systemBars.union(WindowInsets.displayCutout)
     val (statusInset, navigationInset) = continuityInsets(systemInsets, lifted)
     var footerHeight by remember { mutableIntStateOf(0) }
@@ -605,7 +605,7 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                             fixture == null && !PlaybackProbe.enabled && !OnboardingPrefs.isCompleted(activity)
                         }
                         fun isOverlayRoute(r: String) = r == "queue" || r == "lyrics"
-                        fun isUtilitySheetRoute(r: String) = r == "settings" || r == "ytm-login" || r == "onboarding" || r == "listening-insights" || r == "local-files" || r == "audio-sources" || r == "scrobbling"
+                        fun isUtilitySheetRoute(r: String) = r == "settings" || r == "ytm-login" || r == "onboarding" || r == "listening-insights" || r == "local-files" || r == "audio-sources" || r == "muzo-data" || r == "scrobbling"
                         NavHost(
                             nav, startDestination = when {
                                 debugStartRoute != null -> debugStartRoute
@@ -1228,7 +1228,8 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                             composable("ytm-login") { model.ytmSession?.let { YouTubeMusicLogin(it, back) } }
                             composable("listening-insights") { ListeningInsightsScreen(model, back) }
                             composable("local-files") { LocalFilesScreen(model, back) }
-                            composable("audio-sources") { AudioSourcesScreen(model, back, openLocalFiles = { open("local-files") }) }
+                            composable("audio-sources") { AudioSourcesScreen(model, back, openLocalFiles = { open("local-files") }, openMuzoData = { open("muzo-data") }) }
+                            composable("muzo-data") { MuzoDataScreen(model, back) }
                             composable("scrobbling") { ScrobblingScreen(model, back) }
                             composable("queue") { if (mediaLoaded) QueueScreen(model, playback, back) }
                             composable("lyrics") {

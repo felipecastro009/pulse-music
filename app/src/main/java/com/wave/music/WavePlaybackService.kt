@@ -66,7 +66,7 @@ internal object PlaybackServiceBridge {
                         .build()
             }
             sharedPlayer ?: ExoPlayer.Builder(appCtx, renderersFactory)
-                .setMediaSourceFactory(DefaultMediaSourceFactory(ChunkedYouTubeDataSource.Factory(appCtx)))
+                .setMediaSourceFactory(DefaultMediaSourceFactory(ProviderAudioDataSource.Factory(appCtx)))
                 .setAudioAttributes(
                     AudioAttributes.Builder()
                         .setUsage(C.USAGE_MEDIA)

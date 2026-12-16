@@ -24,7 +24,15 @@ internal data class OfflineTrackRecord(
     val fileName: String,
     val sizeBytes: Long,
     val snapshotJson: String,
-    val downloadedAt: Long
+    val downloadedAt: Long,
+    val mimeType: String? = null,
+    val formatName: String? = null,
+    val qualityName: String? = null,
+    val providerId: String? = null,
+    val recordingId: String? = null,
+    val bitrateKbps: Int = 0,
+    val downloadAllowed: Boolean = true,
+    val status: String = "complete"
 )
 
 /**
@@ -126,10 +134,19 @@ internal class OfflineDownloadManager(context: Context) {
     private val _tracks = MutableStateFlow(emptyList<Track>())
     val tracks = _tracks.asStateFlow()
 
-    private fun safeFileName(trackId: String): String {
+    private fun safeFileName(trackId: String, source: ResolvedAudioSource? = null): String {
         val digest = MessageDigest.getInstance("SHA-256").digest(trackId.toByteArray())
         val hex = digest.joinToString("") { "%02x".format(it) }.take(24)
-        return "dl_$hex.m4a"
+        val mime = source?.mimeType.orEmpty().lowercase()
+        val extension = when {
+            "flac" in mime || source?.format == AudioFileFormat.FLAC -> "flac"
+            "webm" in mime || "opus" in mime || source?.format == AudioFileFormat.OPUS -> "webm"
+            "wav" in mime || source?.format == AudioFileFormat.WAV -> "wav"
+            "mpeg" in mime || "mp3" in mime || source?.format == AudioFileFormat.MP3 -> "mp3"
+            "ogg" in mime || source?.format == AudioFileFormat.VORBIS -> "ogg"
+            else -> "m4a"
+        }
+        return "dl_$hex.$extension"
     }
 
     private fun parseTracks(map: Map<String, OfflineTrackRecord>): List<Track> =
@@ -150,6 +167,8 @@ internal class OfflineDownloadManager(context: Context) {
         return true
     }
 
+    fun record(trackId: String): OfflineTrackRecord? = _records.value[trackId]
+
     fun localUri(trackId: String): String? {
         val rec = _records.value[trackId] ?: return null
         val file = safeAudioFile(rec.fileName) ?: return null
@@ -158,7 +177,23 @@ internal class OfflineDownloadManager(context: Context) {
 
     fun isDownloaded(trackId: String): Boolean = localUri(trackId) != null
 
-    suspend fun download(track: Track, resolveStreamUrl: suspend (Track) -> String?): Boolean {
+    suspend fun download(track: Track, resolveStreamUrl: suspend (Track) -> String?): Boolean =
+        downloadInternal(track) { candidate ->
+            resolveStreamUrl(candidate)?.takeIf(String::isNotBlank)?.let { url ->
+                ResolvedAudioSource(
+                    trackId = candidate.id,
+                    uri = url,
+                    provider = AudioSourceId.YouTubeMusic,
+                    isLocal = false,
+                    downloadAllowed = true
+                )
+            }
+        }
+
+    suspend fun downloadResolved(track: Track, resolveSource: suspend (Track) -> ResolvedAudioSource?): Boolean =
+        downloadInternal(track, resolveSource)
+
+    private suspend fun downloadInternal(track: Track, resolveSource: suspend (Track) -> ResolvedAudioSource?): Boolean {
         ensureLoaded()
         if (isDownloaded(track.id)) return true
         if (track.id in _downloading.value) return false
@@ -167,12 +202,15 @@ internal class OfflineDownloadManager(context: Context) {
         running++
         return try {
             withContext(Dispatchers.IO) {
-                val url = resolveStreamUrl(track)
-                if (url.isNullOrBlank() || !isAllowedDownloadUrl(url)) {
+                val source = resolveSource(track)
+                val url = source?.uri
+                if (source == null || url.isNullOrBlank() || !source.downloadAllowed ||
+                    source.provider != AudioSourceId.YouTubeMusic || !isAllowedDownloadUrl(url)
+                ) {
                     if (BuildConfig.DEBUG) android.util.Log.w("WaveOffline", "Rejected stream URL for ${track.id}")
                     return@withContext false
                 }
-                val targetName = safeFileName(track.id)
+                val targetName = safeFileName(track.id, source)
                 val partFile = File(audioDir, "$targetName.part")
                 val finalFile = safeAudioFile(targetName) ?: return@withContext false
                 if (partFile.exists()) partFile.delete()
@@ -250,7 +288,17 @@ internal class OfflineDownloadManager(context: Context) {
                         fileName = targetName,
                         sizeBytes = finalFile.length(),
                         snapshotJson = track.librarySnapshot(),
-                        downloadedAt = System.currentTimeMillis()
+                        downloadedAt = System.currentTimeMillis(),
+                        mimeType = source.mimeType,
+                        formatName = source.format?.name,
+                        qualityName = AudioQualityVerifier.classify(source).name,
+                        providerId = source.provider.key,
+                        recordingId = source.recordingId ?: runCatching {
+                            "${recordingTitleKey(track)}|${recordingArtistKey(track)}|${recordingVersionKey(track)}"
+                        }.getOrNull(),
+                        bitrateKbps = source.bitrateKbps,
+                        downloadAllowed = source.downloadAllowed,
+                        status = "complete"
                     )
                     val committed = synchronized(commitLock) {
                         publish(_records.value + (track.id to record))
@@ -279,7 +327,17 @@ internal class OfflineDownloadManager(context: Context) {
     /**
      * Downloads all missing tracks in [tracks] sequentially, returning the number of newly downloaded tracks.
      */
-    suspend fun downloadAll(tracks: List<Track>, resolveStreamUrl: suspend (Track) -> String?): Int {
+    suspend fun downloadAll(tracks: List<Track>, resolveStreamUrl: suspend (Track) -> String?): Int =
+        downloadAllInternal(tracks) { candidate ->
+            download(candidate, resolveStreamUrl)
+        }
+
+    suspend fun downloadAllResolved(tracks: List<Track>, resolveSource: suspend (Track) -> ResolvedAudioSource?): Int =
+        downloadAllInternal(tracks) { candidate ->
+            downloadResolved(candidate, resolveSource)
+        }
+
+    private suspend fun downloadAllInternal(tracks: List<Track>, downloadOne: suspend (Track) -> Boolean): Int {
         ensureLoaded()
         var count = 0
         running++
@@ -287,7 +345,7 @@ internal class OfflineDownloadManager(context: Context) {
             for (track in tracks.distinctBy(Track::id)) {
                 if (!track.available || isDownloaded(track.id)) continue
                 if (control.consumeCancel(track.id)) continue
-                if (download(track, resolveStreamUrl)) count++
+                if (downloadOne(track)) count++
             }
         } finally {
             control.clear(tracks.map(Track::id))
@@ -315,7 +373,7 @@ internal class OfflineDownloadManager(context: Context) {
 
     internal companion object {
         // Same safe name contract as the owner; read-only callers never clean .part files.
-        private val SAFE_FILE_NAME = Regex("^dl_[0-9a-f]{24}\\.m4a$")
+        private val SAFE_FILE_NAME = Regex("^dl_[0-9a-f]{24}\\.(m4a|webm|flac|mp3|ogg|wav|mp4)$")
         private val manifestJson = Json { ignoreUnknownKeys = true }
 
         /**

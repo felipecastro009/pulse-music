@@ -366,8 +366,8 @@ internal class TransportPlaybackEngine(
         apply()
     }
 
-    // One retry per track load: a 403/410 on a remote stream (typically a seek rejected by the client that issued the
-    // URL) re-resolves the stream, reloads it, seeks to where the user wanted to be and keeps the play/pause state.
+    // One retry per track load: a rejected remote stream re-resolves once (including provider fallback),
+    // reloads it, restores the requested position and keeps the play/pause state. Never loops.
     private fun recoverStream(): Boolean {
         val status = transport.failureHttpStatus
         transport.videoStreams?.let { return recoverVideoStream(it, status) }
@@ -375,7 +375,7 @@ internal class TransportPlaybackEngine(
         val failedUri = loaded
         debugLog { "recoverStream status=$status recoveryUsed=$recoveryUsed rejected=${rejectedClientsFor()} failedC=${failedUri?.let(::googleVideoClient)}" }
         val current = queue.playback.value
-        if ((status != 403 && status != 410) || recoveryUsed) return false
+        if (!isRecoverableHttpStatus(status) || recoveryUsed) return false
         if (failedUri == null || !failedUri.startsWith("https://", ignoreCase = true)) return false
         if (current.queue.isEmpty() || current.phase == PlaybackPhase.Failed || current.phase == PlaybackPhase.Ended) return false
         recoveryUsed = true
@@ -395,6 +395,10 @@ internal class TransportPlaybackEngine(
         }
         return true
     }
+
+    private fun isRecoverableHttpStatus(status: Int): Boolean =
+        status == 401 || status == 403 || status == 404 || status == 410 ||
+            status == 429 || status in 500..599
 
     // Video mode: a 403/410 re-resolves both URLs once and rebuilds the merged source at the user's target. When that
     // retry fails too (or nothing could be resolved), playback drops to audio-only at the same position if an audio URL

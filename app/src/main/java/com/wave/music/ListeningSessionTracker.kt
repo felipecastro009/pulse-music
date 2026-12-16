@@ -16,7 +16,9 @@ internal data class ListeningSessionOutcome(
     val playEvent: Boolean,
     val earlySkip: Boolean,
     val scrobble: Boolean,
-    val repeated: Boolean
+    val repeated: Boolean,
+    val youtubePlayedMs: Long = 0L,
+    val otherPlayedMs: Long = 0L
 )
 
 /**
@@ -41,10 +43,13 @@ internal class ListeningSessionTracker {
     private var sawPlayback = false
     private var privateSeen = false
     private var flushed = false
+    private var currentProviderIsYoutube: Boolean? = null
+    private var youtubePlayedMs = 0L
+    private var otherPlayedMs = 0L
 
     val entryId: String? get() = activeEntryId
 
-    fun begin(entryId: String, track: Track, startedAtMs: Long, privateMode: Boolean) {
+    fun begin(entryId: String, track: Track, startedAtMs: Long, privateMode: Boolean, youtubePlayback: Boolean = true) {
         activeEntryId = entryId
         activeTrack = track
         this.startedAtMs = startedAtMs
@@ -55,6 +60,9 @@ internal class ListeningSessionTracker {
         sawPlayback = false
         privateSeen = privateMode
         flushed = false
+        currentProviderIsYoutube = youtubePlayback
+        youtubePlayedMs = 0L
+        otherPlayedMs = 0L
     }
 
     /** Once true for the active entry, remains true until [begin]; turning private off does not clear it. */
@@ -62,10 +70,27 @@ internal class ListeningSessionTracker {
         if (enabled && activeTrack != null && !flushed) privateSeen = true
     }
 
+    fun onAudioProvider(trackId: String, isYoutube: Boolean, nowMs: Long) {
+        if (flushed || activeTrack?.id != trackId) return
+        if (lastTickMs != 0L && wasPlaying && nowMs > lastTickMs) {
+            val delta = nowMs - lastTickMs
+            playedMs += delta
+            addProviderTime(delta)
+            lastTickMs = nowMs
+        }
+        currentProviderIsYoutube = isYoutube
+    }
+
+    private fun addProviderTime(deltaMs: Long) {
+        if (currentProviderIsYoutube == true) youtubePlayedMs += deltaMs else otherPlayedMs += deltaMs
+    }
+
     fun onProgress(fraction: Float, playing: Boolean, nowMs: Long) {
         if (flushed) return
         if (lastTickMs != 0L && wasPlaying && nowMs > lastTickMs) {
-            playedMs += nowMs - lastTickMs
+            val delta = nowMs - lastTickMs
+            playedMs += delta
+            addProviderTime(delta)
         }
         wasPlaying = playing
         lastTickMs = nowMs
@@ -89,7 +114,9 @@ internal class ListeningSessionTracker {
         val entryId = activeEntryId ?: return null
         flushed = true
         if (lastTickMs != 0L && wasPlaying && nowMs > lastTickMs) {
-            playedMs += nowMs - lastTickMs
+            val delta = nowMs - lastTickMs
+            playedMs += delta
+            addProviderTime(delta)
         }
         val durationMs = (track.seconds.coerceAtLeast(1) * 1_000L)
         val heardFraction = (playedMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
@@ -111,7 +138,9 @@ internal class ListeningSessionTracker {
             playEvent = eligible && playedMs >= 1_000L,
             earlySkip = eligible && skippedEarly,
             scrobble = eligible && LastFmScrobbler.shouldScrobble(playedMs, durationMs),
-            repeated = lastEndedTrackId == track.id
+            repeated = lastEndedTrackId == track.id,
+            youtubePlayedMs = youtubePlayedMs,
+            otherPlayedMs = otherPlayedMs
         )
     }
 }

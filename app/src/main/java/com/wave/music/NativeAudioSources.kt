@@ -16,16 +16,21 @@ internal class DownloadsAudioSource(private val downloads: OfflineDownloadManage
     override suspend fun resolve(request: AudioSourceRequest): ResolvedAudioSource? {
         downloads.ensureLoaded()
         val uri = downloads.localUri(request.track.id) ?: return null
+        val record = downloads.record(request.track.id)
+        val format = record?.formatName?.let { name -> AudioFileFormat.entries.firstOrNull { it.name == name } }
+            ?: AudioFileFormat.fromMimeAndName(record?.mimeType, record?.fileName)
         return ResolvedAudioSource(
             trackId = request.track.id,
             uri = uri,
             provider = AudioSourceId.Downloads,
-            format = AudioFileFormat.MP4,
-            mimeType = "audio/mp4",
-            codec = "M4A",
+            format = format.takeIf { it != AudioFileFormat.UNKNOWN } ?: AudioFileFormat.MP4,
+            mimeType = record?.mimeType ?: "audio/mp4",
+            codec = format.takeIf { it != AudioFileFormat.UNKNOWN }?.label ?: "M4A",
+            bitrateKbps = record?.bitrateKbps ?: 0,
             isLocal = true,
             downloadAllowed = false,
-            seekable = true
+            seekable = true,
+            matchKind = record?.recordingId?.let { "CATALOG" }
         )
     }
 }
@@ -142,5 +147,48 @@ internal class YouTubeMusicAudioSource(private val provider: YouTubeMusicProvide
             seekable = true,
             matchKind = "CATALOG"
         )
+    }
+}
+
+
+/** Muzo Data is an opt-in, paid-credit source. The API key stays in its isolated store and CDN header isolation. */
+internal class MuzoDataAudioSource(private val manager: MuzoDataManager) : AudioSource {
+    override val id: AudioSourceId = AudioSourceId.MuzoData
+    override val requiresNetwork: Boolean = true
+    override val costsCredits: Boolean = true
+    override val capabilities: AudioSourceCapabilities = AudioSourceCapabilities(
+        streaming = true,
+        downloadAllowed = false,
+        formats = setOf(AudioFileFormat.FLAC, AudioFileFormat.AAC),
+        supportsLossless = true,
+        supportsHiRes = false,
+        supportsIsrc = false,
+        supportsId = true,
+        supportsMetadata = true,
+        authRequired = true
+    )
+
+    override suspend fun resolve(request: AudioSourceRequest): ResolvedAudioSource? {
+        if (!manager.isConfigured() || !manager.isConnected() || !request.allowNetwork) return null
+        if (!request.track.id.startsWith(YTM_PREFIX)) return null
+        val preferLossless = request.qualityPreference != PlaybackQualityPreference.Automatic
+        return when (val result = manager.resolveStream(request.track.id, preferLossless, request.allowFallback, request.excludeUri)) {
+            is MuzoResult.Success -> {
+                val selected = result.value
+                ResolvedAudioSource(
+                    trackId = request.track.id,
+                    uri = selected.url,
+                    provider = AudioSourceId.MuzoData,
+                    format = selected.format,
+                    mimeType = selected.mimeType,
+                    codec = selected.codec,
+                    isLocal = false,
+                    downloadAllowed = false,
+                    seekable = true,
+                    matchKind = "CATALOG"
+                )
+            }
+            is MuzoResult.Failure -> throw MuzoApiException(result.reason, result.retryAfterMs)
+        }
     }
 }

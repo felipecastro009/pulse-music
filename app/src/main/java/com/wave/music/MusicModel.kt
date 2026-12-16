@@ -771,11 +771,13 @@ class MusicModel @JvmOverloads constructor(
     private val localAudioIndex = LocalAudioIndexRepository(application)
     internal val localAudioIndexCount = localAudioIndex.entryCount
     internal val localAudioIndexLastScannedAtMs = localAudioIndex.lastIndexedAtMs
+    internal val muzoData = MuzoDataManager(AndroidMuzoCredentialStore(application.noBackupFilesDir))
     internal val audioSourceRegistry = AudioSourceRegistry(
         listOf(
             DownloadsAudioSource(offlineDownloads),
             LocalFilesAudioSource(localAudioIndex),
-            YouTubeMusicAudioSource(ytm)
+            YouTubeMusicAudioSource(ytm),
+            MuzoDataAudioSource(muzoData)
         )
     )
     internal val audioSourceResolver = AudioSourceResolver(audioSourceRegistry)
@@ -802,12 +804,13 @@ class MusicModel @JvmOverloads constructor(
             capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
     }.getOrDefault(false)
 
-    private fun audioResolveContext(): AudioSourceResolveContext = AudioSourceResolveContext(
+    private fun audioResolveContext(allowPaidSources: Boolean = true): AudioSourceResolveContext = AudioSourceResolveContext(
         settings = audioSourceSettings.settings.value,
         offlineOnly = _offlineOnlyMode.value,
         onWifi = isOnWifi(),
         youtubeQuality = _audioQuality.value,
-        cacheScope = "${currentRemoteScope()}|${if (ytmSession?.signedIn?.value == true) "signed" else "anon"}"
+        cacheScope = "${currentRemoteScope()}|${if (ytmSession?.signedIn?.value == true) "signed" else "anon"}",
+        allowPaidSources = allowPaidSources
     )
 
     private fun publishResolvedAudioInfo(track: Track, resolved: ResolvedAudioSource) {
@@ -824,14 +827,14 @@ class MusicModel @JvmOverloads constructor(
         )
     }
 
-    private suspend fun resolvePlaybackSource(track: Track): ResolvedAudioSource? {
-        val resolved = audioSourceResolver.resolve(track, audioResolveContext())
+    private suspend fun resolvePlaybackSource(track: Track, allowPaidSources: Boolean = true): ResolvedAudioSource? {
+        val resolved = audioSourceResolver.resolve(track, audioResolveContext(allowPaidSources))
         if (resolved != null) rememberResolvedAudio(track.id, resolved)
         return resolved
     }
 
-    private suspend fun resolvePlaybackUri(track: Track, publishInfo: Boolean): String? {
-        val resolved = resolvePlaybackSource(track)
+    private suspend fun resolvePlaybackUri(track: Track, publishInfo: Boolean, forPrefetch: Boolean = false): String? {
+        val resolved = resolvePlaybackSource(track, allowPaidSources = !forPrefetch)
         if (resolved != null) {
             if (publishInfo) publishResolvedAudioInfo(track, resolved)
             return resolved.uri
@@ -875,6 +878,7 @@ class MusicModel @JvmOverloads constructor(
         if (provider == null || provider != AudioSourceId.YouTubeMusic) {
             listeningSessionUsedNonYoutubeAudio = true
         }
+        listeningSession.onAudioProvider(track.id, provider == AudioSourceId.YouTubeMusic, System.currentTimeMillis())
         if (resolved != null) publishResolvedAudioInfo(track, resolved)
     }
 
@@ -882,6 +886,22 @@ class MusicModel @JvmOverloads constructor(
         audioSourceResolver.invalidate()
         prefetchInvalidator?.invoke()
     }
+
+    internal fun onMuzoConnectionChanged() = audioResolutionChanged()
+
+    private val downloadAudioSource = YouTubeMusicAudioSource(ytm)
+    private suspend fun resolveDownloadSource(track: Track): ResolvedAudioSource? =
+        if (!track.id.startsWith(YTM_PREFIX)) null else downloadAudioSource.resolve(
+            AudioSourceRequest(
+                track = track,
+                qualityPreference = PlaybackQualityPreference.High,
+                youtubeQuality = _audioQuality.value,
+                allowNetwork = true,
+                onWifi = true,
+                allowFallback = true,
+                losslessOnlyOnWifi = false
+            )
+        )
 
     internal fun setAudioSourceOrder(order: List<AudioSourceId>) {
         audioSourceSettings.setOrder(order)
@@ -941,10 +961,10 @@ class MusicModel @JvmOverloads constructor(
             }
             TransportPlaybackEngine(viewModelScope, queue, t) { track -> resolvePlaybackUri(track, publishInfo = true) }.also { engine ->
                 engine.crossfadeSeconds = _crossfadeSeconds.value
-                engine.prefetchUriFor = { track -> resolvePlaybackUri(track, publishInfo = false) }
+                engine.prefetchUriFor = { track -> resolvePlaybackUri(track, publishInfo = false, forPrefetch = true) }
                 engine.prefetchIdentity = {
                     "${audioSourceSettings.settings.value.cacheIdentity()}|${localAudioIndex.lastIndexedAtMs.value}|" +
-                        "${_audioQuality.value.name}|${remoteSessionScope.value}|${_market.value}|${_offlineOnlyMode.value}"
+                        "${muzoData.isConfigured()}|${_audioQuality.value.name}|${remoteSessionScope.value}|${_market.value}|${_offlineOnlyMode.value}"
                 }
                 engine.canReusePrefetched = { true }
                 engine.onCurrentUriLoaded = { track, uri -> onCurrentAudioUriLoaded(track, uri) }
@@ -1446,6 +1466,7 @@ class MusicModel @JvmOverloads constructor(
         if (realPlayback) {
             viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
                 runCatching { localAudioIndex.loadEntries() }
+                runCatching { muzoData.initialize() }
             }
         }
         viewModelScope.launch {
@@ -1710,7 +1731,7 @@ class MusicModel @JvmOverloads constructor(
                             skippedEarly = outcome.skippedEarly,
                             repeated = outcome.repeated,
                             hourBucket = currentHourBucket(outcome.startedAtMs),
-                            sourceType = if (listeningSessionUsedNonYoutubeAudio) "local_audio" else currentSourceType()
+                            sourceType = if (listeningSessionUsedNonYoutubeAudio || outcome.otherPlayedMs > 0L) "local_audio" else currentSourceType()
                         )
                     )
                     lastEndedTrackId = outcome.track.id
@@ -2127,10 +2148,10 @@ class MusicModel @JvmOverloads constructor(
                 offlineDownloads.cancel(listOf(track.id))
             } else if (offlineDownloads.isDownloaded(track.id)) {
                 offlineDownloads.remove(track.id)
+                audioResolutionChanged()
             } else {
-                offlineDownloads.download(track) { t ->
-                    if (t.id.startsWith(YTM_PREFIX)) ytm?.streamUrl(t, _audioQuality.value) else null
-                }
+                val downloaded = offlineDownloads.downloadResolved(track) { t -> resolveDownloadSource(t) }
+                if (downloaded) audioResolutionChanged()
             }
         }
     }
@@ -2144,9 +2165,8 @@ class MusicModel @JvmOverloads constructor(
             return
         }
         viewModelScope.launch {
-            offlineDownloads.downloadAll(tracks) { t ->
-                if (t.id.startsWith(YTM_PREFIX)) ytm?.streamUrl(t, _audioQuality.value) else null
-            }
+            val downloaded = offlineDownloads.downloadAllResolved(tracks) { t -> resolveDownloadSource(t) }
+            if (downloaded > 0) audioResolutionChanged()
         }
     }
 

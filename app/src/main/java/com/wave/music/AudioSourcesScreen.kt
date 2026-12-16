@@ -75,7 +75,7 @@ import java.util.Locale
 import kotlin.math.roundToInt
 
 @Composable
-internal fun AudioSourcesScreen(model: MusicModel, back: () -> Unit, openLocalFiles: () -> Unit) {
+internal fun AudioSourcesScreen(model: MusicModel, back: () -> Unit, openLocalFiles: () -> Unit, openMuzoData: () -> Unit) {
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
     val settings by model.audioSourceSettings.settings.collectAsStateWithLifecycle()
@@ -84,6 +84,7 @@ internal fun AudioSourcesScreen(model: MusicModel, back: () -> Unit, openLocalFi
     val localScanning by model.localScanning.collectAsStateWithLifecycle()
     val localCount by model.localAudioIndexCount.collectAsStateWithLifecycle()
     val signedIn = model.ytmSession?.signedIn?.collectAsStateWithLifecycle()?.value == true
+    val muzoState by model.muzoData.state.collectAsStateWithLifecycle()
     val permission = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO else Manifest.permission.READ_EXTERNAL_STORAGE
     val hasLocalPermission = ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
 
@@ -92,6 +93,7 @@ internal fun AudioSourcesScreen(model: MusicModel, back: () -> Unit, openLocalFi
     }
     val stored = settings.order.filter { it in visibleIds } + visibleIds.filter { it !in settings.order }
     var pendingOrder by remember(stored) { mutableStateOf<List<AudioSourceId>?>(null) }
+    var draggingId by remember { mutableStateOf<AudioSourceId?>(null) }
     val shown = pendingOrder ?: stored
     val latestStored by rememberUpdatedState(stored)
     val lastIndex by rememberUpdatedState(shown.lastIndex)
@@ -121,6 +123,11 @@ internal fun AudioSourcesScreen(model: MusicModel, back: () -> Unit, openLocalFi
             signedIn -> stringResource(R.string.audio_sources_status_connected)
             else -> stringResource(R.string.audio_sources_status_available)
         }
+        AudioSourceId.MuzoData -> when {
+            !muzoState.configured -> stringResource(R.string.audio_sources_status_configure)
+            muzoState.connected -> stringResource(R.string.muzo_connected)
+            else -> stringResource(R.string.audio_sources_status_unavailable)
+        }
         else -> stringResource(R.string.audio_sources_status_unavailable)
     }
 
@@ -129,6 +136,7 @@ internal fun AudioSourcesScreen(model: MusicModel, back: () -> Unit, openLocalFi
         AudioSourceId.Downloads -> stringResource(R.string.audio_sources_downloads)
         AudioSourceId.LocalFiles -> stringResource(R.string.local_files_title)
         AudioSourceId.YouTubeMusic -> stringResource(R.string.audio_sources_youtube)
+        AudioSourceId.MuzoData -> stringResource(R.string.muzo_title)
         else -> id.key
     }
 
@@ -137,6 +145,7 @@ internal fun AudioSourcesScreen(model: MusicModel, back: () -> Unit, openLocalFi
         AudioSourceId.Downloads -> stringResource(R.string.audio_sources_downloads_desc)
         AudioSourceId.LocalFiles -> stringResource(R.string.audio_sources_local_desc)
         AudioSourceId.YouTubeMusic -> stringResource(R.string.audio_sources_youtube_desc)
+        AudioSourceId.MuzoData -> stringResource(R.string.audio_sources_muzo_desc)
         else -> ""
     }
 
@@ -145,6 +154,7 @@ internal fun AudioSourcesScreen(model: MusicModel, back: () -> Unit, openLocalFi
         AudioSourceId.Downloads -> Icons.Default.Folder
         AudioSourceId.LocalFiles -> Icons.Default.MusicNote
         AudioSourceId.YouTubeMusic -> Icons.Default.Cloud
+        AudioSourceId.MuzoData -> Icons.Default.HighQuality
         else -> Icons.Default.MusicNote
     }
 
@@ -153,6 +163,7 @@ internal fun AudioSourcesScreen(model: MusicModel, back: () -> Unit, openLocalFi
             AudioSourceId.Downloads -> model.realPlayback
             AudioSourceId.LocalFiles -> hasLocalPermission
             AudioSourceId.YouTubeMusic -> model.realPlayback
+            AudioSourceId.MuzoData -> muzoState.connected
             else -> false
         }
     }
@@ -221,18 +232,22 @@ internal fun AudioSourcesScreen(model: MusicModel, back: () -> Unit, openLocalFi
                 SettingsSection(stringResource(R.string.audio_sources_order), index = "02") {
                     Column {
                         shown.forEachIndexed { index, id ->
+                            androidx.compose.runtime.key(id) {
                             val currentIndex by rememberUpdatedState(index)
                             var distance by remember { mutableFloatStateOf(0f) }
                             var rowHeight by remember { mutableIntStateOf(0) }
-                                val reorderLabel = stringResource(R.string.reorder_item, titleFor(id))
+                            val reorderLabel = stringResource(R.string.reorder_item, titleFor(id))
                             val moveUpLabel = stringResource(R.string.move_up)
                             val moveDownLabel = stringResource(R.string.move_down)
                             val settle by animateFloatAsState(distance, MotionSystem.spatialSpec(), label = "ordem das fontes")
                             val enabled = id in settings.enabled
                             val canDisable = enabled && settings.enabled.size > 1
+                            val canEnable = id != AudioSourceId.MuzoData || muzoState.connected
                             val status = providerStatus(id)
                             Row(
                                 Modifier.fillMaxWidth()
+                                    .zIndex(if (draggingId == id) 1f else 0f)
+                                    .offset { IntOffset(0, if (draggingId == id) settle.roundToInt() else 0) }
                                     .onSizeChanged { rowHeight = it.height }
                                     .padding(horizontal = 4.dp, vertical = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -241,24 +256,26 @@ internal fun AudioSourcesScreen(model: MusicModel, back: () -> Unit, openLocalFi
                                 Box(
                                     Modifier.size(width = 40.dp, height = 48.dp)
                                         .clip(CircleShape)
-                                        .background(if (pendingOrder != null) Neutral.surface else Color.Transparent)
+                                        .background(if (draggingId == id) Neutral.surface else Color.Transparent)
                                         .pointerInput(id) {
                                             var dragIndex = 0
                                             detectVerticalDragGestures(
-                                                onDragStart = { dragIndex = currentIndex; distance = 0f },
+                                                onDragStart = { dragIndex = currentIndex; distance = 0f; draggingId = id },
                                                 onDragCancel = {
                                                     distance = 0f
+                                                    draggingId = null
                                                     pendingOrder?.let { model.setAudioSourceOrder(it) }
                                                 },
                                                 onDragEnd = {
                                                     distance = 0f
+                                                    draggingId = null
                                                     pendingOrder?.let { model.setAudioSourceOrder(it) }
                                                 }
                                             ) { change, amount ->
                                                 change.consume()
                                                 val step = dragReorderStep(distance + amount, rowHeight, dragIndex, 0, lastIndex)
                                                 if (step.index != dragIndex) {
-                                                    reorder(dragIndex, step.index, persist = false)
+                                                    reorder(dragIndex, step.index, persist = true)
                                                     dragIndex = step.index
                                                 }
                                                 distance = step.distance
@@ -314,7 +331,7 @@ internal fun AudioSourcesScreen(model: MusicModel, back: () -> Unit, openLocalFi
                                 Switch(
                                     checked = enabled,
                                     onCheckedChange = { model.setAudioSourceEnabled(id, it) },
-                                    enabled = if (enabled) canDisable else true,
+                                    enabled = if (enabled) canDisable else canEnable,
                                     colors = SwitchDefaults.colors(
                                         checkedThumbColor = Neutral.surface,
                                         checkedTrackColor = Neutral.accent,
@@ -351,7 +368,18 @@ internal fun AudioSourcesScreen(model: MusicModel, back: () -> Unit, openLocalFi
                                     }
                                 }
                             }
+                            if (id == AudioSourceId.MuzoData) {
+                                Row(
+                                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    TextButton(onClick = openMuzoData) {
+                                        Text(stringResource(R.string.audio_sources_manage_muzo))
+                                    }
+                                }
+                            }
                             if (index < shown.lastIndex) SettingsDivider()
+                            }
                         }
                         if (!anyUsable || settings.enabled.isEmpty()) {
                             Text(
@@ -437,6 +465,7 @@ internal fun AudioInfoDialog(info: AudioStreamInfo, onDismiss: () -> Unit) {
         AudioSourceId.Downloads.key -> R.string.audio_sources_downloads
         AudioSourceId.LocalFiles.key -> R.string.local_files_title
         AudioSourceId.YouTubeMusic.key -> R.string.audio_sources_youtube
+        AudioSourceId.MuzoData.key -> R.string.muzo_title
         else -> null
     }
     val matchRes = when (info.matchKind) {

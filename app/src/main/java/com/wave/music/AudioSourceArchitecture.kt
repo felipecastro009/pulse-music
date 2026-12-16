@@ -54,7 +54,8 @@ internal data class AudioSourceRequest(
     val allowNetwork: Boolean,
     val onWifi: Boolean,
     val allowFallback: Boolean,
-    val losslessOnlyOnWifi: Boolean
+    val losslessOnlyOnWifi: Boolean,
+    val excludeUri: String? = null
 )
 
 internal data class ResolvedAudioSource(
@@ -80,6 +81,7 @@ internal interface AudioSource {
     val id: AudioSourceId
     val capabilities: AudioSourceCapabilities
     val requiresNetwork: Boolean
+    val costsCredits: Boolean get() = false
     suspend fun resolve(request: AudioSourceRequest): ResolvedAudioSource?
 }
 
@@ -98,7 +100,8 @@ internal data class AudioSourceResolveContext(
     val offlineOnly: Boolean,
     val onWifi: Boolean,
     val youtubeQuality: AudioQuality,
-    val cacheScope: String
+    val cacheScope: String,
+    val allowPaidSources: Boolean = true
 )
 
 internal data class AudioSourceCacheStats(
@@ -306,6 +309,7 @@ internal class AudioSourceResolver(
             if (source.requiresNetwork && context.offlineOnly) continue
             if (source.requiresNetwork && losslessOnly && settings.losslessOnlyOnWifi && !context.onWifi) continue
             if (losslessOnly && !settings.allowFallback && !source.capabilities.supportsLossless) continue
+            if (source.costsCredits && !context.allowPaidSources) continue
             val nowMs = now()
             if (!health.isAvailable(id, nowMs)) continue
             val request = AudioSourceRequest(
@@ -315,14 +319,16 @@ internal class AudioSourceResolver(
                 allowNetwork = !context.offlineOnly,
                 onWifi = context.onWifi,
                 allowFallback = settings.allowFallback,
-                losslessOnlyOnWifi = settings.losslessOnlyOnWifi
+                losslessOnlyOnWifi = settings.losslessOnlyOnWifi,
+                excludeUri = excludeUri
             )
             val result = try {
                 source.resolve(request)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                health.recordFailure(id, nowMs, (e as? SyncHttpException)?.retryAfterMs)
+                val retryAfter = (e as? SyncHttpException)?.retryAfterMs ?: (e as? MuzoApiException)?.retryAfterMs
+                health.recordFailure(id, nowMs, retryAfter)
                 if (!settings.allowFallback) return null
                 continue
             } ?: continue
@@ -338,7 +344,8 @@ internal class AudioSourceResolver(
     }
 
     private fun cacheKey(track: Track, context: AudioSourceResolveContext): String =
-        "${context.cacheScope}|${track.id}|${track.seconds}|${context.settings.cacheIdentity()}|${context.offlineOnly}|${context.onWifi}"
+        "${context.cacheScope}|${track.id}|${track.seconds}|${context.settings.cacheIdentity()}|" +
+            "${context.offlineOnly}|${context.onWifi}|${context.allowPaidSources}"
 
     private companion object {
         const val LOCAL_TTL_MS = 30L * 60L * 1_000L

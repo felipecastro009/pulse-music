@@ -271,4 +271,30 @@ class AudioSourceResolverTest {
             allowFallback = false
         ))
     }
+
+    @Test
+    fun paidSourceIsNeverCalledWhenPrefetchDisallowsCredits() = runBlocking {
+        var calls = 0
+        val paid = object : AudioSource {
+            override val id = AudioSourceId.MuzoData
+            override val requiresNetwork = true
+            override val costsCredits = true
+            override val capabilities = caps(true, setOf(AudioFileFormat.FLAC))
+            override suspend fun resolve(request: AudioSourceRequest): ResolvedAudioSource? {
+                calls++
+                return result(AudioSourceId.MuzoData, "https://cdn.example.test/track.flac", AudioFileFormat.FLAC)
+            }
+        }
+        val resolver = AudioSourceResolver(AudioSourceRegistry(listOf(paid)))
+        val context = context(
+            order = listOf(AudioSourceId.MuzoData),
+            quality = PlaybackQualityPreference.Lossless,
+            allowFallback = true
+        ).copy(allowPaidSources = false)
+        assertNull(resolver.resolve(track, context))
+        assertEquals(0, calls)
+        val allowed = resolver.resolve(track, context.copy(allowPaidSources = true))
+        assertNotNull(allowed)
+        assertEquals(1, calls)
+    }
 }

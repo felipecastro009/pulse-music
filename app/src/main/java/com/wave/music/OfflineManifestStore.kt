@@ -20,7 +20,7 @@ internal class OfflineManifestStore(
     val audioDir: File = File(dir, "audio")
     val manifestFile: File = File(dir, "offline_tracks.json")
     private val tempFile: File = File(dir, "offline_tracks.json.tmp")
-    private val safeName = Regex("^dl_[0-9a-f]{24}\\.m4a$")
+    private val safeName = Regex("^dl_[0-9a-f]{24}\\.(m4a|webm|flac|mp3|ogg|wav|mp4)$")
 
     fun safeAudioFile(fileName: String): File? {
         if (!safeName.matches(fileName)) return null
@@ -59,7 +59,7 @@ internal class OfflineManifestStore(
     fun reconcileOrphans(records: List<OfflineTrackRecord>) {
         val referenced = records.mapTo(mutableSetOf(), OfflineTrackRecord::fileName)
         audioDir.listFiles()
-            ?.filter { it.name.startsWith("dl_") && it.name.endsWith(".m4a") && it.name !in referenced }
+            ?.filter { it.name.startsWith("dl_") && !it.name.endsWith(".part") && it.name !in referenced }
             ?.forEach { it.delete() }
     }
 

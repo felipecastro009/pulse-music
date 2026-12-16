@@ -9,11 +9,17 @@ import org.junit.Test
 class AudioSourceSettingsTest {
     @Test fun sourcePreferencesPersistAndNeverLeaveZeroSources() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        context.deleteSharedPreferences("audio_sources")
+        val prefsName = "audio_sources_test_${System.nanoTime()}"
+        context.deleteSharedPreferences(prefsName)
         try {
-            val store = AudioSourceSettingsStore(context)
+            val store = AudioSourceSettingsStore(context, prefsName)
             assertEquals(
-                listOf(AudioSourceId.Downloads, AudioSourceId.LocalFiles, AudioSourceId.YouTubeMusic),
+                listOf(
+                    AudioSourceId.Downloads,
+                    AudioSourceId.LocalFiles,
+                    AudioSourceId.YouTubeMusic,
+                    AudioSourceId.MuzoData
+                ),
                 store.settings.value.order
             )
             store.setOrder(listOf(AudioSourceId.YouTubeMusic, AudioSourceId.LocalFiles, AudioSourceId.Downloads))
@@ -26,10 +32,15 @@ class AudioSourceSettingsTest {
             assertTrue(store.setEnabled(AudioSourceId.LocalFiles, false))
             assertFalse(store.setEnabled(AudioSourceId.YouTubeMusic, false))
 
-            val reopened = AudioSourceSettingsStore(context)
+            val reopened = AudioSourceSettingsStore(context, prefsName)
             val persisted = reopened.settings.value
             assertEquals(
-                listOf(AudioSourceId.YouTubeMusic, AudioSourceId.LocalFiles, AudioSourceId.Downloads),
+                listOf(
+                    AudioSourceId.YouTubeMusic,
+                    AudioSourceId.LocalFiles,
+                    AudioSourceId.Downloads,
+                    AudioSourceId.MuzoData
+                ),
                 persisted.order
             )
             assertEquals(setOf(AudioSourceId.YouTubeMusic), persisted.enabled)
@@ -39,7 +50,7 @@ class AudioSourceSettingsTest {
             assertFalse(persisted.prioritizeFastStart)
             assertFalse(persisted.showQualityInfo)
         } finally {
-            context.deleteSharedPreferences("audio_sources")
+            context.deleteSharedPreferences(prefsName)
         }
     }
 }

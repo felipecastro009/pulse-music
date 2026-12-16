@@ -89,15 +89,27 @@ class StreamRecoveryTest {
         assertEquals(listOf(5_000L), transport.seeks)
     }
 
-    @Test fun otherErrorsAndMissingStreamsStayUnavailable() {
+    @Test fun nonRecoverableErrorsAndMissingStreamsStayUnavailable() {
         engine.playEntries(listOf(TrackEntry("e", track)))
-        transport.fail(500, 0L)
+        transport.fail(400, 0L)
         assertEquals(PlaybackPhase.Failed, engine.playback.value.phase)
         assertEquals(0, recoveries)
 
         next = null
         engine.toggle()
         transport.fail(403, 0L)
+        assertEquals(1, recoveries)
+        assertEquals(PlaybackPhase.Failed, engine.playback.value.phase)
+    }
+
+    @Test fun providerErrorsRecoverOnceAndPreserveSeekAndPlayState() {
+        engine.playEntries(listOf(TrackEntry("e", track)))
+        transport.fail(429, 42_000L)
+        assertEquals(1, recoveries)
+        assertEquals(listOf(42_000L), transport.seeks)
+        assertEquals(PlaybackPhase.Playing, engine.playback.value.phase)
+        assertTrue(transport.playing)
+        transport.fail(500, 43_000L)
         assertEquals(1, recoveries)
         assertEquals(PlaybackPhase.Failed, engine.playback.value.phase)
     }

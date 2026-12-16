@@ -29,7 +29,8 @@ internal data class AudioSourceSettings(
     val order: List<AudioSourceId> = listOf(
         AudioSourceId.Downloads,
         AudioSourceId.LocalFiles,
-        AudioSourceId.YouTubeMusic
+        AudioSourceId.YouTubeMusic,
+        AudioSourceId.MuzoData
     ),
     val enabled: Set<AudioSourceId> = setOf(
         AudioSourceId.Downloads,
@@ -52,8 +53,8 @@ internal data class AudioSourceSettings(
 }
 
 /** Per-device source order and policy, separate from the per-account YouTube Music quality. */
-internal class AudioSourceSettingsStore(context: Context) {
-    private val prefs = context.getSharedPreferences("audio_sources", 0)
+internal class AudioSourceSettingsStore(context: Context, prefsName: String = "audio_sources") {
+    private val prefs = context.getSharedPreferences(prefsName, 0)
     private val _settings = MutableStateFlow(load())
     val settings = _settings.asStateFlow()
 
