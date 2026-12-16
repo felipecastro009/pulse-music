@@ -110,6 +110,8 @@ internal class LocalAudioIndexRepository(private val context: Context, private v
     val entryCount = _entryCount.asStateFlow()
     private val _lastIndexedAtMs = MutableStateFlow(0L)
     val lastIndexedAtMs = _lastIndexedAtMs.asStateFlow()
+    private val _indexLoaded = MutableStateFlow(false)
+    val indexLoaded = _indexLoaded.asStateFlow()
 
     fun hasPermission(): Boolean {
         val permission = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO else Manifest.permission.READ_EXTERNAL_STORAGE
@@ -122,7 +124,9 @@ internal class LocalAudioIndexRepository(private val context: Context, private v
                 cached = it
                 _entryCount.value = it.entries.size
                 _lastIndexedAtMs.value = it.indexedAtMs
+                _indexLoaded.value = true
             }
+            _indexLoaded.value = true
             envelope.entries
         }
     }
@@ -130,6 +134,7 @@ internal class LocalAudioIndexRepository(private val context: Context, private v
     suspend fun scanIncremental(minDurationMs: Long = 30_000L): LocalAudioScanResult = withContext(Dispatchers.IO) {
         mutex.withLock {
             val previous = cached ?: store.read().also { cached = it }
+            _indexLoaded.value = true
             if (!hasPermission()) {
                 _entryCount.value = previous.entries.size
                 _lastIndexedAtMs.value = previous.indexedAtMs

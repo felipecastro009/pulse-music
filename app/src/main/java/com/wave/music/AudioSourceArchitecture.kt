@@ -298,7 +298,9 @@ internal class AudioSourceResolver(
             order = registry.all().filter { it.id in settings.enabled }.map { it.id }
         }
         if (settings.quality == PlaybackQualityPreference.Automatic && settings.prioritizeFastStart) {
-            order = order.sortedBy { if (it == AudioSourceId.YouTubeMusic) 1 else 0 }
+            // Fast start only moves non-network sources ahead; the configured order among
+            // network sources (including paid Muzo and free YouTube Music) is preserved.
+            order = order.sortedBy { id -> if (registry.source(id)?.requiresNetwork == true) 1 else 0 }
         }
         if (settings.quality == PlaybackQualityPreference.Lossless) {
             order = order.sortedByDescending { registry.source(it)?.capabilities?.supportsLossless == true }
@@ -307,7 +309,11 @@ internal class AudioSourceResolver(
             val source = registry.source(id) ?: continue
             val losslessOnly = settings.quality == PlaybackQualityPreference.Lossless
             if (source.requiresNetwork && context.offlineOnly) continue
-            if (source.requiresNetwork && losslessOnly && settings.losslessOnlyOnWifi && !context.onWifi) continue
+            if (source.requiresNetwork && losslessOnly && settings.losslessOnlyOnWifi && !context.onWifi) {
+                // On mobile data, never request a remote lossless stream. A compressed fallback
+                // remains eligible only when the user allows alternative sources.
+                if (source.capabilities.supportsLossless || !settings.allowFallback) continue
+            }
             if (losslessOnly && !settings.allowFallback && !source.capabilities.supportsLossless) continue
             if (source.costsCredits && !context.allowPaidSources) continue
             val nowMs = now()

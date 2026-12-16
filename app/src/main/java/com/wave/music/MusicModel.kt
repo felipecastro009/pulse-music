@@ -771,6 +771,7 @@ class MusicModel @JvmOverloads constructor(
     private val localAudioIndex = LocalAudioIndexRepository(application)
     internal val localAudioIndexCount = localAudioIndex.entryCount
     internal val localAudioIndexLastScannedAtMs = localAudioIndex.lastIndexedAtMs
+    internal val localAudioIndexLoaded = localAudioIndex.indexLoaded
     internal val muzoData = MuzoDataManager(AndroidMuzoCredentialStore(application.noBackupFilesDir))
     internal val audioSourceRegistry = AudioSourceRegistry(
         listOf(

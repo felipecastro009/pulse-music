@@ -123,3 +123,25 @@ internal class AudioSourceSettingsStore(context: Context, prefsName: String = "a
             .apply()
     }
 }
+
+
+/** Enabled sources that can actually contribute audio in the current context. */
+internal fun AudioSourceSettings.usableSourceIds(
+    registry: AudioSourceRegistry,
+    offlineOnly: Boolean,
+    downloadsUsable: Boolean,
+    localFilesUsable: Boolean,
+    youtubeUsable: Boolean,
+    muzoConnected: Boolean
+): List<AudioSourceId> = order.filter { id ->
+    val source = registry.source(id) ?: return@filter false
+    if (id !in enabled) return@filter false
+    if (offlineOnly && source.requiresNetwork) return@filter false
+    when (id) {
+        AudioSourceId.Downloads -> downloadsUsable
+        AudioSourceId.LocalFiles -> localFilesUsable
+        AudioSourceId.YouTubeMusic -> youtubeUsable
+        AudioSourceId.MuzoData -> muzoConnected
+        else -> true
+    }
+}

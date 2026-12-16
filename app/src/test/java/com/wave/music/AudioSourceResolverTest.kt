@@ -62,6 +62,7 @@ class AudioSourceResolverTest {
         override val id: AudioSourceId,
         override val requiresNetwork: Boolean,
         override val capabilities: AudioSourceCapabilities,
+        override val costsCredits: Boolean = false,
         private val block: suspend (AudioSourceRequest, Int) -> ResolvedAudioSource?
     ) : AudioSource {
         var calls = 0
@@ -296,5 +297,110 @@ class AudioSourceResolverTest {
         val allowed = resolver.resolve(track, context.copy(allowPaidSources = true))
         assertNotNull(allowed)
         assertEquals(1, calls)
+    }
+
+    @Test
+    fun losslessOnMobileStillUsesCompressedFallbackWhenAllowed() = runBlocking {
+        val youtube = FakeSource(AudioSourceId.YouTubeMusic, true, caps(false)) { _, _ ->
+            result(AudioSourceId.YouTubeMusic, "https://example.test/audio", AudioFileFormat.AAC)
+        }
+        val resolver = AudioSourceResolver(AudioSourceRegistry(listOf(youtube)))
+        val context = context(
+            order = listOf(AudioSourceId.YouTubeMusic),
+            quality = PlaybackQualityPreference.Lossless,
+            onWifi = false,
+            allowFallback = true
+        )
+        assertEquals(AudioSourceId.YouTubeMusic, resolver.resolve(track, context)?.provider)
+        assertEquals(1, youtube.calls)
+    }
+
+    @Test
+    fun losslessOnMobileWithFallbackDisabledDoesNotRequestCompressedSource() = runBlocking {
+        val youtube = FakeSource(AudioSourceId.YouTubeMusic, true, caps(false)) { _, _ ->
+            result(AudioSourceId.YouTubeMusic, "https://example.test/audio", AudioFileFormat.AAC)
+        }
+        val resolver = AudioSourceResolver(AudioSourceRegistry(listOf(youtube)))
+        val context = context(
+            order = listOf(AudioSourceId.YouTubeMusic),
+            quality = PlaybackQualityPreference.Lossless,
+            onWifi = false,
+            allowFallback = false
+        )
+        assertNull(resolver.resolve(track, context))
+        assertEquals(0, youtube.calls)
+    }
+
+    @Test
+    fun remoteLosslessIsSkippedOnMobileButCompressedFallbackCanPlay() = runBlocking {
+        val muzo = FakeSource(AudioSourceId.MuzoData, true, caps(true)) { _, _ ->
+            result(AudioSourceId.MuzoData, "https://cdn.example.test/a.flac", AudioFileFormat.FLAC)
+        }
+        val youtube = FakeSource(AudioSourceId.YouTubeMusic, true, caps(false)) { _, _ ->
+            result(AudioSourceId.YouTubeMusic, "https://example.test/a", AudioFileFormat.AAC)
+        }
+        val resolver = AudioSourceResolver(AudioSourceRegistry(listOf(muzo, youtube)))
+        val context = context(
+            order = listOf(AudioSourceId.MuzoData, AudioSourceId.YouTubeMusic),
+            quality = PlaybackQualityPreference.Lossless,
+            onWifi = false,
+            allowFallback = true
+        )
+        val resolved = resolver.resolve(track, context)
+        assertEquals(AudioSourceId.YouTubeMusic, resolved?.provider)
+        assertEquals(0, muzo.calls)
+        assertEquals(1, youtube.calls)
+    }
+
+    @Test
+    fun localLosslessRemainsEligibleOnMobileWithoutNetwork() = runBlocking {
+        val local = FakeSource(AudioSourceId.LocalFiles, false, caps(true)) { _, _ ->
+            result(AudioSourceId.LocalFiles, "content://media/external/audio/media/99", AudioFileFormat.FLAC)
+        }
+        val resolver = AudioSourceResolver(AudioSourceRegistry(listOf(local)))
+        val context = context(
+            order = listOf(AudioSourceId.LocalFiles),
+            quality = PlaybackQualityPreference.Lossless,
+            onWifi = false,
+            allowFallback = false
+        )
+        assertEquals(AudioSourceId.LocalFiles, resolver.resolve(track, context)?.provider)
+    }
+
+    @Test
+    fun fastStartDoesNotPromotePaidMuzoAboveEarlierYoutube() = runBlocking {
+        val youtube = FakeSource(AudioSourceId.YouTubeMusic, true, caps(false)) { _, _ ->
+            result(AudioSourceId.YouTubeMusic, "https://example.test/audio", AudioFileFormat.AAC)
+        }
+        val muzo = FakeSource(AudioSourceId.MuzoData, true, caps(true), costsCredits = true) { _, _ ->
+            result(AudioSourceId.MuzoData, "https://cdn.example.test/a.flac", AudioFileFormat.FLAC)
+        }
+        val resolver = AudioSourceResolver(AudioSourceRegistry(listOf(muzo, youtube)))
+        val context = context(
+            order = listOf(AudioSourceId.YouTubeMusic, AudioSourceId.MuzoData),
+            quality = PlaybackQualityPreference.Automatic,
+            allowFallback = true
+        )
+        // Fast start may move local sources forward, but among network sources the user's
+        // configured order is preserved; it must not promote paid Muzo over YouTube.
+        assertEquals(AudioSourceId.YouTubeMusic, resolver.resolve(track, context)?.provider)
+        assertEquals(0, muzo.calls)
+    }
+
+    @Test
+    fun fastStartStillMovesFreeLocalSourceAheadOfNetworkSources() = runBlocking {
+        val youtube = FakeSource(AudioSourceId.YouTubeMusic, true, caps(false)) { _, _ ->
+            result(AudioSourceId.YouTubeMusic, "https://example.test/audio", AudioFileFormat.AAC)
+        }
+        val local = FakeSource(AudioSourceId.LocalFiles, false, caps(true)) { _, _ ->
+            result(AudioSourceId.LocalFiles, "content://media/external/audio/media/7", AudioFileFormat.FLAC)
+        }
+        val resolver = AudioSourceResolver(AudioSourceRegistry(listOf(youtube, local)))
+        val context = context(
+            order = listOf(AudioSourceId.YouTubeMusic, AudioSourceId.LocalFiles),
+            quality = PlaybackQualityPreference.Automatic,
+            allowFallback = true
+        )
+        assertEquals(AudioSourceId.LocalFiles, resolver.resolve(track, context)?.provider)
     }
 }
