@@ -33,6 +33,42 @@ Felipe quer uma experiência premium, com "acabamento próximo a aplicativos de 
 - README, `UpdateChecker` e `ListenBrainzClient` apontam para `https://github.com/felipecastro009/wave`. O `UpdateChecker` mantém HTTPS e restringe host e caminho do verificador; o fallback é a página de releases do repositório.
 - Áudio anônimo fica em cerca de 130 kbps; formatos de 258 e 269 kbps do Premium exigem assinatura ou token, o que é contorno e fica fora do escopo (DEC-RAES-033).
 
+## Wave Sync (branch local `feat/wave-sync`, 2026-12-16)
+
+Implementação local, sem push, tag ou release. A versão continua `1.0.0-beta.7` (versionCode 16). A validação no OPPO usou somente a variante separada `com.wave.music.synctest` (label **Wave Sync**, `-PwaveSyncTest=true`); `com.wave.music` beta.7 não foi instalado, limpo nem modificado.
+
+### Implementado
+
+- **Conta e confiabilidade:** `AccountPages.kt` pagina respostas da biblioteca com detecção de continuação repetida; `checkSyncResponse` classifica erro HTTP 200, `STATUS_FAILED`, sessão expirada e `loggedOut`. `HttpCancellation.kt` preserva `Retry-After`, e `InnerTube.post/postOnce` propagam status HTTP e `SyncExpired`. O envio de histórico usa `registerPlayback` com validação de URL HTTPS em domínio YouTube e caminho `/api/stats/*`.
+- **Fila durável e idempotente:** Room v4 (`MIGRATION_3_4`, sem migração destrutiva) adiciona `sync_outbox`, `playlist_sync`, `playlist_entry_sync`, `spotify_sync` e `sync_meta`. `SyncController` executa a fila no processo por conta, com retry exponencial, `Retry-After`, limite de tentativas, cancelamento de intenções antigas e recuperação na próxima abertura. Curtidas, álbuns e artistas usam a fila; playlists usam base local/remota, `setVideoId` por ocorrência, reconciliação de adições parciais e detecção de conflito.
+- **Playlists:** publicar cria uma playlist remota privada e vinculada; sincronizar preserva duplicatas propositais, posições, renomeação, remoção, reordenação e alterações remotas. Conflitos oferecem versão Wave, versão YouTube Music ou manter ambos. Renomear, desvincular e excluir (removendo também a playlist possuída no remoto) estão disponíveis na barra da playlist local.
+- **Histórico opt-in:** padrão desligado, descrição explícita em Configurações. Só envia reproduções YouTube Music públicas, não-podcast, com duração conhecida ≥ 30 s e tempo monotonicamente ouvido ≥ metade da duração (limitado a 30 s). Sessões privadas, locais, podcasts, músicas curtas, duração desconhecida e reproduções anteriores à ativação são ignoradas; a sessão fica presa à conta e à preferência do início da reprodução. O tempo é gravado via telemetria do YouTube Music (`cpn`, `ver=2`, `c=WEB_REMIX`).
+- **Primeira conexão:** diálogo de prévia mostra contagens locais/remotas e novos itens antes de confirmar; “Agora não” não sincroniza. A biblioteca remota também é carregada ao entrar na conta e pode ser atualizada em “Sincronize agora”.
+- **Backup:** SAF com exportação/importação JSON versionada (v1), limite de 8 MB, validação antes da restauração, prévia de contagens e restauração idempotente. Exporta apenas favoritos e playlists locais, sem cookies, tokens ou credenciais.
+- **Insights e recomendações:** `ListeningInsightsScreen` ganhou seleção de período (7 dias, 30 dias, 6 meses, ano, tudo); “Voltar a ouvir” exclui faixas indisponíveis; recomendações continuam usando o perfil de gosto existente. O antigo `SyncInsights.kt`, duplicado e sem uso, foi removido.
+- **Spotify:** a importação mantém metadados da origem; a playlist pode ser desativada individualmente e atualizada manualmente apenas adicionando músicas novas, sem remover edições locais.
+- **Interface e idiomas:** card de sincronização em Configurações, barra de sincronização nas playlists locais, diálogos de conflito e prévia, 53 novas chaves traduzidas nos 32 arquivos de idioma. O pt-BR foi revisado manualmente para usar “Sincronização”, “histórico de reprodução” e “reproduções”.
+
+### Validação no OPPO (aparelho `3B164G00G8S00000`)
+
+- `com.wave.music.synctest` foi instalado com `adb install -r`, preservando dados; a sessão foi feita manualmente por Felipe. A beta.7 original permaneceu com versionCode 16, versionName `1.0.0-beta.7` e assinatura original.
+- Diálogo de primeira conexão exibido e confirmado; Configurações mostrou “Sincronizado”, contagem de pendências, última sincronização e switch de histórico.
+- Playlist temporária privada **Wave Sync Test** publicada, verificada na biblioteca remota e no app oficial do YouTube Music; duplicata proposital preservada; renomeação, remoção de ocorrência, reordenação, remoção feita no app oficial trazida de volta ao Wave, exclusão local+remota e desaparecimento no app oficial confirmados. A playlist temporária foi excluída ao final.
+- Backup exportado para `Downloads/wave_sync_test_backup.json` (534 B, v1, sem campos de credencial), prévia 0 favoritos · 1 playlist, restauração idempotente sem duplicar playlist/ocorrência.
+- Histórico: um playback real de **Same Mistake** (James Blunt), com tempo ouvido suficiente, apareceu em “Hoje” no histórico oficial do YouTube Music. A fila avançou para uma faixa de metadados com duração 0 s durante o teste; o registro extra foi removido do histórico oficial e a política passou a ignorar duração desconhecida/curta. O banco local de teste ainda contém resíduos desse ensaio.
+- `./gradlew -PwaveSyncTest=true :app:assembleDebug :app:testDebugUnitTest :app:lintDebug` passou com 506 testes JVM (0 falhas) e lint com 0 erros (162 warnings, principalmente estilo de `SharedPreferences`; nenhum warning novo nos arquivos novos).
+- A build final com as últimas correções foi reinstalada por cima da sessão existente e abriu na Home; o app original continuou com assinatura e versão inalteradas. O banco de teste está em `user_version=4` com as cinco tabelas de sincronização. `SyncStoreTest` (2 testes: consolidação/persistência da fila e reordenação preservando IDs) e `LocalLibraryTest` (3 testes) passaram via `am instrument`, sem desinstalar o app; o APK de teste foi instalado separadamente.
+
+### Limitações e pendências conhecidas
+
+- A fila usa um worker persistido em Room dentro do processo; não há WorkManager nem execução com o processo encerrado. Ao reabrir o app, o trabalho pendente é retomado.
+- O cache da biblioteca remota continua carregando páginas a partir do zero em frio; não há cache incremental persistente. O anti-wipe cobre as operações de playlist, mas a rechecagem de 1,5 s para listas de conta não foi adicionada a todas as seções remotas.
+- Playlists de terceiros salvas/read-only (`SAVED`/`READ_ONLY`) ainda não são importadas como cópia local; a publicação e o vínculo cobrem playlists locais próprias.
+- Insights por período filtram as métricas existentes (tempo, faixas, artistas únicos, pico, artistas top); ainda faltam rankings de músicas/álbuns, artistas descobertos, sequência de dias e evolução do hábito. O histórico unificado não exibe a origem de cada registro.
+- A sincronização contínua/periódica do Spotify não foi implementada; a atualização é manual e só adiciona correspondências novas.
+- Traduções das demais 30 línguas foram geradas automaticamente e merecem revisão humana; RTL, fonte 1,5× e demais combinações de tema não foram todas exercitadas no aparelho. A validação de backup/SAF foi feita em pt-BR e tema escuro.
+- Nenhuma reprodução real extra deve ser usada como teste sem nova autorização. O dispositivo e a conta pessoal de Felipe não devem ser alterados fora dos ensaios autorizados.
+
 ## Preferências de Felipe
 
 Aprovado:
