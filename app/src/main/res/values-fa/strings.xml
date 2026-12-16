@@ -561,7 +561,7 @@
     <string name="audio_quality_tier_standard">استاندارد</string>
     <string name="audio_quality_tier_unknown">ناشناس</string>
     <string name="muzo_title">Muzo Data</string>
-    <string name="muzo_subtitle">از کلید API خود برای دسترسی به صدای بدون ضرر موجود در حساب خود استفاده کنید.</string>
+    <string name="muzo_subtitle">از کلید API خود برای دسترسی به فرمت های صوتی موجود در حساب خود استفاده کنید. در دسترس بودن بر اساس مسیر متفاوت است.</string>
     <string name="muzo_api_key">کلید API</string>
     <string name="muzo_show">نمایش دهید</string>
     <string name="muzo_hide">پنهان کردن</string>
@@ -587,7 +587,7 @@
     <string name="audio_sources_muzo_desc">FLAC · AAC · Lossless</string>
     <string name="audio_sources_manage_muzo">داده های Muzo را پیکربندی کنید</string>
     <string name="audio_sources_status_configure">پیکربندی کنید</string>
-    <string name="audio_sources_order_help">برای تغییر اولویت بکشید. در خودکار با فعال کردن شروع سریع، دانلودها و فایل های محلی جلوتر از منابع شبکه می مانند. در Lossless، منابع با قابلیت تلفات ابتدا امتحان می شوند.</string>
+    <string name="audio_sources_order_help">برای تغییر اولویت بکشید.</string>
     <string name="audio_sources_quality_note_auto">از ترتیب منبع استفاده می کند و با فعال کردن شروع سریع، دانلودها و فایل های محلی را ترجیح می دهد.</string>
     <string name="audio_sources_quality_note_high">کیفیت بالاتر را در هر منبع اولویت بندی می کند و از ترتیب انتخابی پیروی می کند.</string>
     <string name="audio_sources_quality_note_lossless">در صورت موجود بودن، صدای بدون افت را ترجیح می دهد.</string>
@@ -625,7 +625,31 @@
     </plurals>
     <plurals name="settings_quality_sources_summary">
         <item quantity="one">%1$s · 1 منبع فعال</item>
-        <item quantity="other">%1$s · %2$d منبع فعال</item>
+        <item quantity="other">%1$s · %2$d منابع فعال</item>
     </plurals>
     <string name="audio_sources_no_usable">منبعی برای پخش در دسترس نیست. یک منبع را فعال کنید یا اجازه دسترسی به فایل‌های محلی را بدهید.</string>
+    <string name="audio_sources_order_auto_fast">با شروع خودکار و سریع، دانلودها و فایل های محلی در اولویت هستند.</string>
+    <string name="audio_sources_order_high">High از ترتیب انتخاب شده پیروی می کند و به دنبال بهترین صدایی است که هر منبع می تواند ارائه دهد.</string>
+    <string name="audio_sources_order_lossless_fallback">Lossless منابع بدون ضرر را ترجیح می دهد. یک نسخه فشرده ممکن است به عنوان بازگشتی پخش شود.</string>
+    <string name="audio_sources_order_lossless_strict">سخت‌گیرانه [[از دست دادن]] نسخه‌های فشرده‌شده را رد می‌کند. یک آهنگ ممکن است بدون منبع بدون تلفات در دسترس نباشد.</string>
+    <string name="audio_sources_order_lossless_wifi">در خارج از Wi-Fi، منابع راه دور صدای بدون تلفات را ارائه نمی دهند.</string>
+    <string name="audio_sources_muzo_credits_off">اعتبارات مجاز نیست</string>
+    <string name="settings_quality_sources_none">%1$s · هیچ منبعی فعال نیست</string>
+    <string name="settings_sound_effects_disabled">اثرات خاموش</string>
+    <string name="muzo_credit_consent_title">مجاز به خرج کردن اعتبار Muzo</string>
+    <string name="muzo_credit_consent_desc">هر جستجوی جریان Muzo 1 اعتبار هزینه دارد، از جمله پیشبرد خودکار، صف، یا رادیو در صورت انتخاب Muzo. پخش صدای حل شده از قبل اعتبار مصرف نمی کند. ذخیره کردن کلید، فعال کردن منبع، یا انتخاب [[LSSLESS]] اجازه هزینه کردن را نمی دهد.</string>
+    <string name="muzo_credit_consent_locked">برای باز کردن قفل این گزینه کلید را پیکربندی و آزمایش کنید.</string>
+    <string name="muzo_credit_consent_required">اجازه دادن به Muzo خرج کردن اعتبار در جزئیات.</string>
+    <string name="muzo_status_key">کلید</string>
+    <string name="muzo_status_connection">اتصال</string>
+    <string name="muzo_status_source">منبع</string>
+    <string name="muzo_status_credits">اعتبارات</string>
+    <string name="muzo_state_configured">پیکربندی شده است</string>
+    <string name="muzo_state_not_configured">پیکربندی نشده است</string>
+    <string name="muzo_state_validated">تایید شده است</string>
+    <string name="muzo_state_validation_required">تایید نشده است</string>
+    <string name="muzo_state_enabled">فعال شد</string>
+    <string name="muzo_state_disabled">از کار افتاده است</string>
+    <string name="muzo_state_credits_allowed">مجاز است</string>
+    <string name="muzo_state_credits_blocked">مسدود شده است</string>
 </resources>

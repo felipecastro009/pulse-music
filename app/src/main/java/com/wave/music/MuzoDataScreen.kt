@@ -19,6 +19,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -33,6 +34,7 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -43,6 +45,8 @@ import kotlinx.coroutines.launch
 @Composable
 internal fun MuzoDataScreen(model: MusicModel, back: () -> Unit) {
     val state by model.muzoData.state.collectAsStateWithLifecycle()
+    val audioSettings by model.audioSourceSettings.settings.collectAsStateWithLifecycle()
+    val sourceEnabled = AudioSourceId.MuzoData in audioSettings.enabled
     val clipboard = LocalClipboardManager.current
     val uriHandler = LocalUriHandler.current
     val scope = rememberCoroutineScope()
@@ -67,6 +71,7 @@ internal fun MuzoDataScreen(model: MusicModel, back: () -> Unit) {
         MuzoFailureReason.InvalidKey -> R.string.muzo_invalid_key
         MuzoFailureReason.PlanRequired -> R.string.muzo_plan_error
         MuzoFailureReason.QuotaExhausted, MuzoFailureReason.RateLimited -> R.string.muzo_quota_error
+        MuzoFailureReason.ConsentRequired -> R.string.muzo_credit_consent_required
         MuzoFailureReason.Unavailable -> R.string.muzo_unavailable
         MuzoFailureReason.Network -> R.string.muzo_network_error
         else -> R.string.ai_error_generic
@@ -112,6 +117,28 @@ internal fun MuzoDataScreen(model: MusicModel, back: () -> Unit) {
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.SemiBold
                         )
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            MuzoStatusLine(
+                                label = stringResource(R.string.muzo_status_key),
+                                value = stringResource(if (state.configured) R.string.muzo_state_configured else R.string.muzo_state_not_configured),
+                                active = state.configured
+                            )
+                            MuzoStatusLine(
+                                label = stringResource(R.string.muzo_status_connection),
+                                value = stringResource(if (state.connected) R.string.muzo_state_validated else R.string.muzo_state_validation_required),
+                                active = state.connected
+                            )
+                            MuzoStatusLine(
+                                label = stringResource(R.string.muzo_status_source),
+                                value = stringResource(if (sourceEnabled) R.string.muzo_state_enabled else R.string.muzo_state_disabled),
+                                active = sourceEnabled
+                            )
+                            MuzoStatusLine(
+                                label = stringResource(R.string.muzo_status_credits),
+                                value = stringResource(if (state.creditConsent) R.string.muzo_state_credits_allowed else R.string.muzo_state_credits_blocked),
+                                active = state.creditConsent
+                            )
+                        }
                         val usage = state.usage
                         if (state.connected && usage != null) {
                             Text(
@@ -243,9 +270,75 @@ internal fun MuzoDataScreen(model: MusicModel, back: () -> Unit) {
                                 }
                             }
                         }
+                        SettingsDivider()
+                        Row(
+                            Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(
+                                    stringResource(R.string.muzo_credit_consent_title),
+                                    color = Neutral.ink,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Text(
+                                    stringResource(R.string.muzo_credit_consent_desc),
+                                    color = NeutralMuted,
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                                if (!state.connected) {
+                                    Text(
+                                        stringResource(R.string.muzo_credit_consent_locked),
+                                        color = NeutralMuted,
+                                        style = MaterialTheme.typography.bodySmall
+                                    )
+                                }
+                            }
+                            Switch(
+                                checked = state.creditConsent,
+                                onCheckedChange = { granted ->
+                                    scope.launch {
+                                        val saved = model.setMuzoCreditConsent(granted)
+                                        if (!saved) {
+                                            messageRes = R.string.muzo_unavailable
+                                        } else {
+                                            messageRes = null
+                                        }
+                                    }
+                                },
+                                enabled = state.connected && !state.testing,
+                                colors = settingsSwitchColors()
+                            )
+                        }
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun MuzoStatusLine(label: String, value: String, active: Boolean) {
+    Row(
+        Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text(
+            "$label:",
+            modifier = Modifier.weight(0.42f),
+            color = NeutralMuted,
+            style = MaterialTheme.typography.bodySmall
+        )
+        Text(
+            value,
+            modifier = Modifier.weight(0.58f),
+            color = if (active) Neutral.accent else NeutralMuted,
+            style = MaterialTheme.typography.bodySmall,
+            fontWeight = FontWeight.Medium,
+            textAlign = TextAlign.End
+        )
     }
 }

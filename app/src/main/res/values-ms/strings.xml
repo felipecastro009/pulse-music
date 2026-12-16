@@ -555,7 +555,7 @@
     <string name="audio_quality_tier_standard">Standard</string>
     <string name="audio_quality_tier_unknown">Tidak diketahui</string>
     <string name="muzo_title">Muzo Data</string>
-    <string name="muzo_subtitle">Gunakan kunci API anda sendiri untuk mengakses audio tanpa kehilangan yang tersedia dalam akaun anda.</string>
+    <string name="muzo_subtitle">Gunakan kunci API anda sendiri untuk mengakses format audio yang tersedia dalam akaun anda. Ketersediaan berbeza mengikut trek.</string>
     <string name="muzo_api_key">kunci API</string>
     <string name="muzo_show">Tunjukkan</string>
     <string name="muzo_hide">Sembunyi</string>
@@ -581,7 +581,7 @@
     <string name="audio_sources_muzo_desc">FLAC · AAC · Lossless</string>
     <string name="audio_sources_manage_muzo">Konfigurasi Data Muzo</string>
     <string name="audio_sources_status_configure">Konfigurasikan</string>
-    <string name="audio_sources_order_help">Seret untuk menukar keutamaan. Dalam Automatik dengan permulaan pantas didayakan, muat turun dan fail setempat kekal mendahului sumber rangkaian; dalam Lossless, sumber tidak berkeupayaan dicuba terlebih dahulu.</string>
+    <string name="audio_sources_order_help">Seret untuk menukar keutamaan.</string>
     <string name="audio_sources_quality_note_auto">Menggunakan susunan sumber dan, dengan permulaan pantas didayakan, lebih suka muat turun dan fail setempat.</string>
     <string name="audio_sources_quality_note_high">Mengutamakan kualiti yang lebih tinggi dalam setiap sumber dan mengikut susunan yang dipilih.</string>
     <string name="audio_sources_quality_note_lossless">Lebih suka audio tanpa kehilangan apabila tersedia.</string>
@@ -618,8 +618,32 @@
         <item quantity="other">%1$d lagu dimuat turun dalam Wave</item>
     </plurals>
     <plurals name="settings_quality_sources_summary">
-        <item quantity="one">%1$s · 1 sumber aktif</item>
-        <item quantity="other">%1$s · %2$d sumber aktif</item>
+        <item quantity="one">%1$s · 1 sumber yang didayakan</item>
+        <item quantity="other">%1$s · %2$d sumber yang didayakan</item>
     </plurals>
     <string name="audio_sources_no_usable">Tiada sumber tersedia untuk main balik. Dayakan sumber atau benarkan akses dalam fail Setempat.</string>
+    <string name="audio_sources_order_auto_fast">Dengan permulaan automatik dan pantas, muat turun dan fail setempat diutamakan.</string>
+    <string name="audio_sources_order_high">Tinggi mengikut susunan yang dipilih dan mencari audio terbaik yang boleh ditawarkan oleh setiap sumber.</string>
+    <string name="audio_sources_order_lossless_fallback">Lossless lebih suka sumber tanpa kerugian; versi termampat boleh dimainkan sebagai sandaran.</string>
+    <string name="audio_sources_order_lossless_strict">Ketat Lossless melangkau versi termampat; trek mungkin tidak tersedia tanpa sumber tanpa kehilangan.</string>
+    <string name="audio_sources_order_lossless_wifi">Di luar Wi-Fi, sumber jauh tidak menyampaikan audio tanpa kehilangan.</string>
+    <string name="audio_sources_muzo_credits_off">Kredit tidak dibenarkan</string>
+    <string name="settings_quality_sources_none">%1$s · Tiada sumber didayakan</string>
+    <string name="settings_sound_effects_disabled">Kesan dimatikan</string>
+    <string name="muzo_credit_consent_title">Benarkan Muzo perbelanjaan kredit</string>
+    <string name="muzo_credit_consent_desc">Setiap carian strim Muzo berharga 1 kredit, termasuk pendahuluan automatik, baris gilir atau radio apabila Muzo dipilih. Memainkan audio yang telah diselesaikan tidak menggunakan kredit. Menyimpan kunci, mendayakan sumber atau memilih Lossless tidak membenarkan perbelanjaan.</string>
+    <string name="muzo_credit_consent_locked">Konfigurasikan dan uji kekunci untuk membuka kunci pilihan ini.</string>
+    <string name="muzo_credit_consent_required">Benarkan Muzo perbelanjaan kredit secara terperinci.</string>
+    <string name="muzo_status_key">kunci</string>
+    <string name="muzo_status_connection">Sambungan</string>
+    <string name="muzo_status_source">Sumber</string>
+    <string name="muzo_status_credits">Kredit</string>
+    <string name="muzo_state_configured">dikonfigurasikan</string>
+    <string name="muzo_state_not_configured">tidak dikonfigurasikan</string>
+    <string name="muzo_state_validated">disahkan</string>
+    <string name="muzo_state_validation_required">tidak disahkan</string>
+    <string name="muzo_state_enabled">didayakan</string>
+    <string name="muzo_state_disabled">kurang upaya</string>
+    <string name="muzo_state_credits_allowed">diberi kuasa</string>
+    <string name="muzo_state_credits_blocked">disekat</string>
 </resources>

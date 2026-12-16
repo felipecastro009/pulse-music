@@ -561,7 +561,7 @@
     <string name="audio_quality_tier_standard">Standard</string>
     <string name="audio_quality_tier_unknown">Okänd</string>
     <string name="muzo_title">Muzo Data</string>
-    <string name="muzo_subtitle">Använd din egen API-nyckel för att komma åt det förlustfria ljudet som finns på ditt konto.</string>
+    <string name="muzo_subtitle">Använd din egen API-nyckel för att komma åt ljudformaten som är tillgängliga på ditt konto. Tillgängligheten varierar beroende på spår.</string>
     <string name="muzo_api_key">API-nyckel</string>
     <string name="muzo_show">Visa</string>
     <string name="muzo_hide">Dölja</string>
@@ -587,7 +587,7 @@
     <string name="audio_sources_muzo_desc">FLAC · AAC · Lossless</string>
     <string name="audio_sources_manage_muzo">Konfigurera Muzo Data</string>
     <string name="audio_sources_status_configure">Konfigurera</string>
-    <string name="audio_sources_order_help">Dra för att ändra prioritet. I Automatisk med snabbstart aktiverad ligger nedladdningar och lokala filer före nätverkskällor; i Lossless prövas först förlustfria källor.</string>
+    <string name="audio_sources_order_help">Dra för att ändra prioritet.</string>
     <string name="audio_sources_quality_note_auto">Använder källordningen och, med snabbstart aktiverad, föredrar nedladdningar och lokala filer.</string>
     <string name="audio_sources_quality_note_high">Prioriterar högre kvalitet inom varje källa och följer vald ordning.</string>
     <string name="audio_sources_quality_note_lossless">Föredrar förlustfritt ljud när det är tillgängligt.</string>
@@ -624,8 +624,32 @@
         <item quantity="other">%1$d låtar hämtade i Wave</item>
     </plurals>
     <plurals name="settings_quality_sources_summary">
-        <item quantity="one">%1$s · 1 aktiv källa</item>
-        <item quantity="other">%1$s · %2$d aktiva källor</item>
+        <item quantity="one">%1$s · 1 aktiverad källa</item>
+        <item quantity="other">%1$s · %2$d-aktiverade källor</item>
     </plurals>
     <string name="audio_sources_no_usable">Ingen källa tillgänglig för uppspelning. Aktivera en källa eller tillåt åtkomst i lokala filer.</string>
+    <string name="audio_sources_order_auto_fast">Med Automatisk och snabb start prioriteras nedladdningar och lokala filer.</string>
+    <string name="audio_sources_order_high">Hög följer den valda ordningen och letar efter det bästa ljudet varje källa kan erbjuda.</string>
+    <string name="audio_sources_order_lossless_fallback">Lossless föredrar förlustfria källor; en komprimerad version kan spela som reserv.</string>
+    <string name="audio_sources_order_lossless_strict">Strict Lossless hoppar över komprimerade versioner; ett spår kan vara otillgängligt utan en förlustfri källa.</string>
+    <string name="audio_sources_order_lossless_wifi">Utanför Wi-Fi levererar fjärrkällor inte förlustfritt ljud.</string>
+    <string name="audio_sources_muzo_credits_off">Krediter ej godkända</string>
+    <string name="settings_quality_sources_none">%1$s · Inga källor aktiverade</string>
+    <string name="settings_sound_effects_disabled">Effekter av</string>
+    <string name="muzo_credit_consent_title">Tillåt Muzo kreditutgifter</string>
+    <string name="muzo_credit_consent_desc">Varje Muzo strömsökning kostar 1 kredit, inklusive automatisk förflyttning, kö eller radio när Muzo väljs. Att spela upp redan löst ljud förbrukar inte krediter. Att spara nyckeln, aktivera källan eller välja Lossless tillåter inte utgifter.</string>
+    <string name="muzo_credit_consent_locked">Konfigurera och testa nyckeln för att låsa upp det här alternativet.</string>
+    <string name="muzo_credit_consent_required">Tillåt Muzo kreditutgifter i detaljer.</string>
+    <string name="muzo_status_key">Nyckel</string>
+    <string name="muzo_status_connection">Förbindelse</string>
+    <string name="muzo_status_source">Källa</string>
+    <string name="muzo_status_credits">Krediter</string>
+    <string name="muzo_state_configured">konfigurerad</string>
+    <string name="muzo_state_not_configured">inte konfigurerad</string>
+    <string name="muzo_state_validated">validerad</string>
+    <string name="muzo_state_validation_required">inte validerat</string>
+    <string name="muzo_state_enabled">aktiverat</string>
+    <string name="muzo_state_disabled">funktionshindrade</string>
+    <string name="muzo_state_credits_allowed">auktoriserad</string>
+    <string name="muzo_state_credits_blocked">blockerad</string>
 </resources>

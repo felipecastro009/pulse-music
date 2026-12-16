@@ -561,7 +561,7 @@
     <string name="audio_quality_tier_standard">मानक</string>
     <string name="audio_quality_tier_unknown">अज्ञात</string>
     <string name="muzo_title">Muzo Data</string>
-    <string name="muzo_subtitle">अपने खाते में उपलब्ध दोषरहित ऑडियो तक पहुँचने के लिए अपनी स्वयं की एपीआई कुंजी का उपयोग करें।</string>
+    <string name="muzo_subtitle">अपने खाते में उपलब्ध ऑडियो प्रारूपों तक पहुंचने के लिए अपनी स्वयं की एपीआई कुंजी का उपयोग करें। उपलब्धता ट्रैक के अनुसार भिन्न होती है।</string>
     <string name="muzo_api_key">एपीआई कुंजी</string>
     <string name="muzo_show">दिखाओ</string>
     <string name="muzo_hide">छिपाना</string>
@@ -587,7 +587,7 @@
     <string name="audio_sources_muzo_desc">FLAC · AAC · Lossless</string>
     <string name="audio_sources_manage_muzo">मुज़ो डेटा कॉन्फ़िगर करें</string>
     <string name="audio_sources_status_configure">कॉन्फ़िगर</string>
-    <string name="audio_sources_order_help">प्राथमिकता बदलने के लिए खींचें. तेज़ शुरुआत सक्षम होने के साथ स्वचालित में, डाउनलोड और स्थानीय फ़ाइलें नेटवर्क स्रोतों से आगे रहती हैं; [[एल]] में, दोषरहित-सक्षम स्रोतों को पहले आज़माया जाता है।</string>
+    <string name="audio_sources_order_help">प्राथमिकता बदलने के लिए खींचें.</string>
     <string name="audio_sources_quality_note_auto">स्रोत क्रम का उपयोग करता है और, तेज़ प्रारंभ सक्षम होने पर, डाउनलोड और स्थानीय फ़ाइलों को प्राथमिकता देता है।</string>
     <string name="audio_sources_quality_note_high">प्रत्येक स्रोत के भीतर उच्च गुणवत्ता को प्राथमिकता देता है और चुने गए क्रम का पालन करता है।</string>
     <string name="audio_sources_quality_note_lossless">उपलब्ध होने पर दोषरहित ऑडियो को प्राथमिकता देता है।</string>
@@ -624,8 +624,32 @@
         <item quantity="other">वेव में %1$d गाने डाउनलोड किए गए</item>
     </plurals>
     <plurals name="settings_quality_sources_summary">
-        <item quantity="one">%1$s · 1 सक्रिय स्रोत</item>
-        <item quantity="other">%1$s · %2$d सक्रिय स्रोत</item>
+        <item quantity="one">%1$s · 1 सक्षम स्रोत</item>
+        <item quantity="other">%1$s · %2$d सक्षम स्रोत</item>
     </plurals>
     <string name="audio_sources_no_usable">प्लेबैक के लिए कोई स्रोत उपलब्ध नहीं है. किसी स्रोत को सक्षम करें या स्थानीय फ़ाइलों तक पहुंच की अनुमति दें।</string>
+    <string name="audio_sources_order_auto_fast">स्वचालित और तेज़ शुरुआत के साथ, डाउनलोड और स्थानीय फ़ाइलों को प्राथमिकता दी जाती है।</string>
+    <string name="audio_sources_order_high">हाई चुने गए क्रम का पालन करता है और प्रत्येक स्रोत द्वारा पेश किए जा सकने वाले सर्वोत्तम ऑडियो की तलाश करता है।</string>
+    <string name="audio_sources_order_lossless_fallback">[[हानिरहित]] हानिरहित स्रोतों को प्राथमिकता देता है; एक संपीड़ित संस्करण फ़ॉलबैक के रूप में चल सकता है।</string>
+    <string name="audio_sources_order_lossless_strict">सख्त [[हानिरहित]] संपीड़ित संस्करणों को छोड़ देता है; हानि रहित स्रोत के बिना ट्रैक अनुपलब्ध हो सकता है।</string>
+    <string name="audio_sources_order_lossless_wifi">[[वाईफ़ाई]] के बाहर, दूरस्थ स्रोत दोषरहित ऑडियो वितरित नहीं करते हैं।</string>
+    <string name="audio_sources_muzo_credits_off">क्रेडिट अधिकृत नहीं है</string>
+    <string name="settings_quality_sources_none">%1$s · कोई स्रोत सक्षम नहीं है</string>
+    <string name="settings_sound_effects_disabled">प्रभाव बंद</string>
+    <string name="muzo_credit_consent_title">Muzo क्रेडिट खर्च की अनुमति दें</string>
+    <string name="muzo_credit_consent_desc">प्रत्येक Muzo स्ट्रीम लुकअप की लागत 1 क्रेडिट होती है, जिसमें Muzo चुने जाने पर ऑटो-एडवांस, कतार या रेडियो शामिल होता है। पहले से ही हल किए गए ऑडियो को चलाने से क्रेडिट की खपत नहीं होती है। कुंजी को सहेजना, स्रोत को सक्षम करना, या [[हानिरहित]] चुनना खर्च को अधिकृत नहीं करता है।</string>
+    <string name="muzo_credit_consent_locked">इस विकल्प को अनलॉक करने के लिए कुंजी को कॉन्फ़िगर और परीक्षण करें।</string>
+    <string name="muzo_credit_consent_required">विवरण में Muzo क्रेडिट खर्च की अनुमति दें।</string>
+    <string name="muzo_status_key">चाबी</string>
+    <string name="muzo_status_connection">संबंध</string>
+    <string name="muzo_status_source">स्रोत</string>
+    <string name="muzo_status_credits">क्रेडिट</string>
+    <string name="muzo_state_configured">कॉन्फ़िगर किया गया</string>
+    <string name="muzo_state_not_configured">कॉन्फ़िगर नहीं किया गया</string>
+    <string name="muzo_state_validated">मान्य</string>
+    <string name="muzo_state_validation_required">मान्य नहीं</string>
+    <string name="muzo_state_enabled">सक्रिय</string>
+    <string name="muzo_state_disabled">अक्षम</string>
+    <string name="muzo_state_credits_allowed">अधिकृत</string>
+    <string name="muzo_state_credits_blocked">अवरोधित</string>
 </resources>

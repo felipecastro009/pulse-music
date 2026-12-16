@@ -470,14 +470,14 @@ internal object AppLanguages {
                                 horizontalArrangement = Arrangement.spacedBy(14.dp)
                             ) {
                                 Box(
-                                    Modifier.size(42.dp).clip(CircleShape)
+                                    Modifier.size(38.dp).clip(CircleShape)
                                         .background(if (geminiConfigured) Neutral.selected else Neutral.surface),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
                                         Icons.Default.AutoAwesome,
                                         null,
-                                        Modifier.size(22.dp),
+                                        Modifier.size(20.dp),
                                         if (geminiConfigured) Neutral.accent else NeutralMuted
                                     )
                                 }

@@ -1,6 +1,8 @@
 package com.wave.music
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AudioSourceSummaryTest {
@@ -59,5 +61,16 @@ class AudioSourceSummaryTest {
             emptyList<AudioSourceId>(),
             settings.usableSourceIds(registry, offlineOnly = false, downloadsUsable = false, localFilesUsable = false, youtubeUsable = false, muzoConnected = false)
         )
+    }
+
+    @Test fun enabledCountFollowsSwitchesAndSoundSummaryNeedsAnActiveEffect() {
+        assertEquals(4, settings.enabledSourceCount(registry))
+        assertEquals(2, settings.copy(enabled = setOf(AudioSourceId.YouTubeMusic, AudioSourceId.MuzoData)).enabledSourceCount(registry))
+        assertEquals(0, settings.copy(enabled = emptySet()).enabledSourceCount(registry))
+        assertFalse(hasActiveSoundEffects(equalizerIsOff = true, normalizeLoudness = false, crossfadeSeconds = 0, skipSilence = false))
+        assertTrue(hasActiveSoundEffects(equalizerIsOff = false, normalizeLoudness = false, crossfadeSeconds = 0, skipSilence = false))
+        assertTrue(hasActiveSoundEffects(equalizerIsOff = true, normalizeLoudness = true, crossfadeSeconds = 0, skipSilence = false))
+        assertTrue(hasActiveSoundEffects(equalizerIsOff = true, normalizeLoudness = false, crossfadeSeconds = 3, skipSilence = false))
+        assertTrue(hasActiveSoundEffects(equalizerIsOff = true, normalizeLoudness = false, crossfadeSeconds = 0, skipSilence = true))
     }
 }

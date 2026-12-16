@@ -567,7 +567,7 @@
     <string name="audio_quality_tier_standard">Standard</string>
     <string name="audio_quality_tier_unknown">Necunoscut</string>
     <string name="muzo_title">Muzo Data</string>
-    <string name="muzo_subtitle">Utilizați propria cheie API pentru a accesa sunetul fără pierderi disponibil în contul dvs.</string>
+    <string name="muzo_subtitle">Utilizați propria cheie API pentru a accesa formatele audio disponibile în contul dvs. Disponibilitatea variază în funcție de piesă.</string>
     <string name="muzo_api_key">cheie API</string>
     <string name="muzo_show">Spectacol</string>
     <string name="muzo_hide">Ascunde</string>
@@ -593,7 +593,7 @@
     <string name="audio_sources_muzo_desc">FLAC · AAC · Lossless</string>
     <string name="audio_sources_manage_muzo">Configurați Muzo Data</string>
     <string name="audio_sources_status_configure">Configurați</string>
-    <string name="audio_sources_order_help">Trageți pentru a schimba prioritatea. În mod automat, cu pornirea rapidă activată, descărcările și fișierele locale rămân înaintea surselor de rețea; în Lossless, sursele fără pierderi sunt încercate mai întâi.</string>
+    <string name="audio_sources_order_help">Trageți pentru a schimba prioritatea.</string>
     <string name="audio_sources_quality_note_auto">Utilizează ordinea surselor și, cu pornirea rapidă activată, preferă descărcările și fișierele locale.</string>
     <string name="audio_sources_quality_note_high">Prioritizează calitatea superioară în cadrul fiecărei surse și urmează ordinea aleasă.</string>
     <string name="audio_sources_quality_note_lossless">Preferă sunetul fără pierderi atunci când este disponibil.</string>
@@ -632,9 +632,33 @@
         <item quantity="few">%1$d melodii descărcate în Wave</item>
     </plurals>
     <plurals name="settings_quality_sources_summary">
-        <item quantity="one">%1$s · 1 sursă activă</item>
-        <item quantity="other">%1$s · %2$d surse active</item>
-        <item quantity="few">%1$s · %2$d surse active</item>
+        <item quantity="one">%1$s · 1 sursă activată</item>
+        <item quantity="few">%1$s · %2$d surse activate</item>
+        <item quantity="other">%1$s · %2$d surse activate</item>
     </plurals>
     <string name="audio_sources_no_usable">Nicio sursă disponibilă pentru redare. Activați o sursă sau permiteți accesul în fișierele locale.</string>
+    <string name="audio_sources_order_auto_fast">Cu pornire automată și rapidă, descărcările și fișierele locale au prioritate.</string>
+    <string name="audio_sources_order_high">High urmează ordinea aleasă și caută cel mai bun sunet pe care îl poate oferi fiecare sursă.</string>
+    <string name="audio_sources_order_lossless_fallback">[[LOSLESS]] preferă sursele fără pierderi; o versiune comprimată poate juca ca alternativă.</string>
+    <string name="audio_sources_order_lossless_strict">Strict [[LOSLESS]] omite versiunile comprimate; o piesă poate fi indisponibilă fără o sursă fără pierderi.</string>
+    <string name="audio_sources_order_lossless_wifi">În afara Wi-Fi, sursele de la distanță nu oferă sunet fără pierderi.</string>
+    <string name="audio_sources_muzo_credits_off">Credite neautorizate</string>
+    <string name="settings_quality_sources_none">%1$s · Nicio sursă activată</string>
+    <string name="settings_sound_effects_disabled">Efecte oprite</string>
+    <string name="muzo_credit_consent_title">Permiteți Muzo cheltuieli de credit</string>
+    <string name="muzo_credit_consent_desc">Fiecare căutare a fluxului Muzo costă 1 credit, inclusiv avansarea automată, coada de așteptare sau radio când este ales Muzo. Redarea audio deja rezolvată nu consumă credite. Salvarea cheii, activarea sursei sau alegerea [[LOSLESS]] nu autorizează cheltuielile.</string>
+    <string name="muzo_credit_consent_locked">Configurați și testați cheia pentru a debloca această opțiune.</string>
+    <string name="muzo_credit_consent_required">Permiteți Muzo cheltuieli de credit în detalii.</string>
+    <string name="muzo_status_key">Cheie</string>
+    <string name="muzo_status_connection">Conexiune</string>
+    <string name="muzo_status_source">Sursă</string>
+    <string name="muzo_status_credits">Credite</string>
+    <string name="muzo_state_configured">configurat</string>
+    <string name="muzo_state_not_configured">neconfigurat</string>
+    <string name="muzo_state_validated">validat</string>
+    <string name="muzo_state_validation_required">nevalidat</string>
+    <string name="muzo_state_enabled">activat</string>
+    <string name="muzo_state_disabled">dezactivat</string>
+    <string name="muzo_state_credits_allowed">autorizat</string>
+    <string name="muzo_state_credits_blocked">blocat</string>
 </resources>

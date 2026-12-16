@@ -573,7 +573,7 @@
     <string name="audio_quality_tier_standard">Стандартний</string>
     <string name="audio_quality_tier_unknown">Невідомий</string>
     <string name="muzo_title">Muzo Data</string>
-    <string name="muzo_subtitle">Використовуйте власний ключ API для доступу до аудіо без втрат, доступного у вашому обліковому записі.</string>
+    <string name="muzo_subtitle">Використовуйте власний ключ API для доступу до аудіоформатів, доступних у вашому обліковому записі. Доступність залежить від треку.</string>
     <string name="muzo_api_key">Ключ API</string>
     <string name="muzo_show">Показати</string>
     <string name="muzo_hide">Сховати</string>
@@ -599,7 +599,7 @@
     <string name="audio_sources_muzo_desc">FLAC · AAC · Lossless</string>
     <string name="audio_sources_manage_muzo">Налаштувати Muzo Data</string>
     <string name="audio_sources_status_configure">Налаштувати</string>
-    <string name="audio_sources_order_help">Перетягніть, щоб змінити пріоритет. У автоматичному режимі з увімкненим швидким запуском завантаження та локальні файли випереджають мережеві джерела; у Lossless спочатку пробуються джерела без втрат.</string>
+    <string name="audio_sources_order_help">Перетягніть, щоб змінити пріоритет.</string>
     <string name="audio_sources_quality_note_auto">Використовує вихідний порядок і, якщо ввімкнено швидкий запуск, надає перевагу завантаженням і локальним файлам.</string>
     <string name="audio_sources_quality_note_high">Надає пріоритет вищій якості в кожному джерелі та дотримується вибраного порядку.</string>
     <string name="audio_sources_quality_note_lossless">Віддає перевагу звуку без втрат, якщо доступний.</string>
@@ -640,10 +640,34 @@
         <item quantity="many">У Wave завантажено пісень: %1$d</item>
     </plurals>
     <plurals name="settings_quality_sources_summary">
-        <item quantity="one">%1$s · 1 активне джерело</item>
-        <item quantity="other">%1$s · %2$d активних джерел</item>
-        <item quantity="few">%1$s · %2$d активних джерел</item>
-        <item quantity="many">%1$s · %2$d активних джерел</item>
+        <item quantity="one">%1$s · 1 увімкнене джерело</item>
+        <item quantity="few">%1$s · %2$d включені джерела</item>
+        <item quantity="many">%1$s · %2$d включені джерела</item>
+        <item quantity="other">%1$s · %2$d включені джерела</item>
     </plurals>
     <string name="audio_sources_no_usable">Немає доступного джерела для відтворення. Увімкніть джерело або дозвольте доступ до локальних файлів.</string>
+    <string name="audio_sources_order_auto_fast">Завдяки автоматичному швидкому запуску завантаження та локальні файли мають пріоритет.</string>
+    <string name="audio_sources_order_high">High дотримується вибраного порядку та шукає найкращий звук, який може запропонувати кожне джерело.</string>
+    <string name="audio_sources_order_lossless_fallback">Lossless надає перевагу джерелам без втрат; стиснута версія може відтворюватися як резервна.</string>
+    <string name="audio_sources_order_lossless_strict">Строгий Lossless пропускає стислі версії; трек може бути недоступним без джерела без втрат.</string>
+    <string name="audio_sources_order_lossless_wifi">За межами Wi-Fi віддалені джерела не передають звук без втрат.</string>
+    <string name="audio_sources_muzo_credits_off">Кредити не авторизовані</string>
+    <string name="settings_quality_sources_none">%1$s · Немає активованих джерел</string>
+    <string name="settings_sound_effects_disabled">Ефекти вимкнено</string>
+    <string name="muzo_credit_consent_title">Дозволити Muzo витрачати кредит</string>
+    <string name="muzo_credit_consent_desc">Кожен пошук потоку Muzo коштує 1 кредит, включно з автоматичним переходом, чергою або радіо, якщо вибрано Muzo. Відтворення вже вирішеного аудіо не витрачає кредити. Збереження ключа, увімкнення джерела або вибір Lossless не дають права на витрати.</string>
+    <string name="muzo_credit_consent_locked">Налаштуйте та перевірте ключ, щоб розблокувати цю опцію.</string>
+    <string name="muzo_credit_consent_required">Детально дозволити Muzo витрачати кредит.</string>
+    <string name="muzo_status_key">ключ</string>
+    <string name="muzo_status_connection">Підключення</string>
+    <string name="muzo_status_source">Джерело</string>
+    <string name="muzo_status_credits">Кредити</string>
+    <string name="muzo_state_configured">налаштовано</string>
+    <string name="muzo_state_not_configured">не налаштовано</string>
+    <string name="muzo_state_validated">підтверджено</string>
+    <string name="muzo_state_validation_required">не перевірено</string>
+    <string name="muzo_state_enabled">включено</string>
+    <string name="muzo_state_disabled">вимкнено</string>
+    <string name="muzo_state_credits_allowed">уповноважений</string>
+    <string name="muzo_state_credits_blocked">заблоковано</string>
 </resources>

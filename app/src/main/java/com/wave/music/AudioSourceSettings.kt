@@ -145,3 +145,15 @@ internal fun AudioSourceSettings.usableSourceIds(
         else -> true
     }
 }
+
+/** Count only visible, persisted source switches; used by the compact settings summary. */
+internal fun AudioSourceSettings.enabledSourceCount(registry: AudioSourceRegistry): Int =
+    registry.orderedVisible().count { it.id in enabled }
+
+/** True when any of the four relevant sound/transition controls is enabled. */
+internal fun hasActiveSoundEffects(
+    equalizerIsOff: Boolean,
+    normalizeLoudness: Boolean,
+    crossfadeSeconds: Int,
+    skipSilence: Boolean
+): Boolean = !equalizerIsOff || normalizeLoudness || crossfadeSeconds > 0 || skipSilence

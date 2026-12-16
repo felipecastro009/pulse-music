@@ -555,7 +555,7 @@
     <string name="audio_quality_tier_standard">มาตรฐาน</string>
     <string name="audio_quality_tier_unknown">ไม่ทราบ</string>
     <string name="muzo_title">Muzo Data</string>
-    <string name="muzo_subtitle">ใช้คีย์ API ของคุณเองเพื่อเข้าถึงเสียงแบบไม่สูญเสียที่มีอยู่ในบัญชีของคุณ</string>
+    <string name="muzo_subtitle">ใช้คีย์ API ของคุณเองเพื่อเข้าถึงรูปแบบเสียงที่มีอยู่ในบัญชีของคุณ ความพร้อมใช้งานแตกต่างกันไปตามแทร็ก</string>
     <string name="muzo_api_key">คีย์เอพีไอ</string>
     <string name="muzo_show">แสดง</string>
     <string name="muzo_hide">ซ่อน</string>
@@ -581,7 +581,7 @@
     <string name="audio_sources_muzo_desc">FLAC · AAC · Lossless</string>
     <string name="audio_sources_manage_muzo">กำหนดค่าข้อมูล Muzo</string>
     <string name="audio_sources_status_configure">กำหนดค่า</string>
-    <string name="audio_sources_order_help">ลากเพื่อเปลี่ยนลำดับความสำคัญ ในโหมดอัตโนมัติที่เปิดใช้งานการเริ่มต้นอย่างรวดเร็ว การดาวน์โหลดและไฟล์ในเครื่องจะล้ำหน้าแหล่งที่มาของเครือข่าย ใน Lossless จะมีการลองใช้แหล่งข้อมูลที่ไม่สูญเสียคุณภาพก่อน</string>
+    <string name="audio_sources_order_help">ลากเพื่อเปลี่ยนลำดับความสำคัญ</string>
     <string name="audio_sources_quality_note_auto">ใช้ลำดับต้นทางและเมื่อเปิดใช้งานการเริ่มต้นอย่างรวดเร็ว จะต้องการดาวน์โหลดและไฟล์ในเครื่อง</string>
     <string name="audio_sources_quality_note_high">จัดลำดับความสำคัญของคุณภาพที่สูงขึ้นภายในแต่ละแหล่งและปฏิบัติตามลำดับที่เลือก</string>
     <string name="audio_sources_quality_note_lossless">ชอบเสียงแบบไม่สูญเสียเมื่อพร้อมใช้งาน</string>
@@ -618,8 +618,32 @@
         <item quantity="other">ดาวน์โหลด %1$d เพลงใน Wave</item>
     </plurals>
     <plurals name="settings_quality_sources_summary">
-        <item quantity="one">%1$s · 1 แหล่งที่มาที่ใช้งานอยู่</item>
-        <item quantity="other">%1$s · %2$d แหล่งที่มาที่ใช้งานอยู่</item>
+        <item quantity="one">%1$s · 1 แหล่งที่เปิดใช้งาน</item>
+        <item quantity="other">%1$s · %2$d เปิดใช้งานแหล่งที่มา</item>
     </plurals>
     <string name="audio_sources_no_usable">ไม่มีแหล่งที่มาสำหรับการเล่น เปิดใช้งานแหล่งที่มาหรืออนุญาตการเข้าถึงในไฟล์ในเครื่อง</string>
+    <string name="audio_sources_order_auto_fast">ด้วยการเริ่มอัตโนมัติและรวดเร็ว การดาวน์โหลดและไฟล์ในเครื่องจะได้รับการจัดลำดับความสำคัญ</string>
+    <string name="audio_sources_order_high">สูงตามลำดับที่เลือกและค้นหาเสียงที่ดีที่สุดที่แต่ละแหล่งสามารถนำเสนอได้</string>
+    <string name="audio_sources_order_lossless_fallback">Lossless ชอบแหล่งที่ไม่มีการสูญเสีย เวอร์ชันบีบอัดอาจเล่นเป็นทางเลือก</string>
+    <string name="audio_sources_order_lossless_strict">เข้มงวด Lossless ข้ามเวอร์ชันที่บีบอัด แทร็กอาจไม่พร้อมใช้งานหากไม่มีแหล่งที่มาที่ไม่มีการสูญเสีย</string>
+    <string name="audio_sources_order_lossless_wifi">ภายนอก Wi-Fi แหล่งที่มาระยะไกลจะไม่ส่งเสียงแบบไม่สูญเสียข้อมูล</string>
+    <string name="audio_sources_muzo_credits_off">เครดิตไม่ได้รับอนุญาต</string>
+    <string name="settings_quality_sources_none">%1$s · ไม่ได้เปิดใช้งานแหล่งที่มา</string>
+    <string name="settings_sound_effects_disabled">ปิดเอฟเฟกต์</string>
+    <string name="muzo_credit_consent_title">อนุญาตให้ใช้เครดิต Muzo</string>
+    <string name="muzo_credit_consent_desc">การค้นหาสตรีม Muzo แต่ละครั้งมีค่าใช้จ่าย 1 เครดิต รวมถึงการเลื่อนหน้าอัตโนมัติ คิว หรือวิทยุเมื่อเลือก Muzo การเล่นเสียงที่แก้ไขแล้วจะไม่ใช้เครดิต การบันทึกคีย์ การเปิดใช้งานแหล่งที่มา หรือการเลือก [[LOSLESS]] ไม่ได้เป็นการอนุมัติการใช้จ่าย</string>
+    <string name="muzo_credit_consent_locked">กำหนดค่าและทดสอบคีย์เพื่อปลดล็อกตัวเลือกนี้</string>
+    <string name="muzo_credit_consent_required">อนุญาตการใช้จ่ายเครดิต Muzo โดยละเอียด</string>
+    <string name="muzo_status_key">สำคัญ</string>
+    <string name="muzo_status_connection">การเชื่อมต่อ</string>
+    <string name="muzo_status_source">แหล่งที่มา</string>
+    <string name="muzo_status_credits">เครดิต</string>
+    <string name="muzo_state_configured">กำหนดค่าแล้ว</string>
+    <string name="muzo_state_not_configured">ไม่ได้กำหนดค่า</string>
+    <string name="muzo_state_validated">ตรวจสอบแล้ว</string>
+    <string name="muzo_state_validation_required">ไม่ได้รับการตรวจสอบ</string>
+    <string name="muzo_state_enabled">เปิดใช้งาน</string>
+    <string name="muzo_state_disabled">พิการ</string>
+    <string name="muzo_state_credits_allowed">ได้รับอนุญาต</string>
+    <string name="muzo_state_credits_blocked">ถูกบล็อก</string>
 </resources>

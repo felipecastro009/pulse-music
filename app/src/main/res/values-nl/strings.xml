@@ -561,7 +561,7 @@
     <string name="audio_quality_tier_standard">Standaard</string>
     <string name="audio_quality_tier_unknown">Onbekend</string>
     <string name="muzo_title">Muzo Data</string>
-    <string name="muzo_subtitle">Gebruik uw eigen API-sleutel om toegang te krijgen tot de verliesvrije audio die beschikbaar is in uw account.</string>
+    <string name="muzo_subtitle">Gebruik uw eigen API-sleutel om toegang te krijgen tot de audioformaten die beschikbaar zijn in uw account. Beschikbaarheid verschilt per track.</string>
     <string name="muzo_api_key">API-sleutel</string>
     <string name="muzo_show">Show</string>
     <string name="muzo_hide">Verbergen</string>
@@ -587,7 +587,7 @@
     <string name="audio_sources_muzo_desc">FLAC · AAC · Lossless</string>
     <string name="audio_sources_manage_muzo">Configureer Muzo-gegevens</string>
     <string name="audio_sources_status_configure">Configureer</string>
-    <string name="audio_sources_order_help">Sleep om de prioriteit te wijzigen. In Automatisch en met snelle start ingeschakeld, blijven downloads en lokale bestanden voor op netwerkbronnen; in Lossless worden eerst bronnen zonder verlies geprobeerd.</string>
+    <string name="audio_sources_order_help">Sleep om de prioriteit te wijzigen.</string>
     <string name="audio_sources_quality_note_auto">Gebruikt de bronvolgorde en geeft, als snel starten is ingeschakeld, de voorkeur aan downloads en lokale bestanden.</string>
     <string name="audio_sources_quality_note_high">Geeft prioriteit aan een hogere kwaliteit binnen elke bron en volgt de gekozen volgorde.</string>
     <string name="audio_sources_quality_note_lossless">Geeft de voorkeur aan verliesvrije audio, indien beschikbaar.</string>
@@ -624,8 +624,32 @@
         <item quantity="other">%1$d nummers gedownload in Wave</item>
     </plurals>
     <plurals name="settings_quality_sources_summary">
-        <item quantity="one">%1$s · 1 actieve bron</item>
-        <item quantity="other">%1$s · %2$d actieve bronnen</item>
+        <item quantity="one">%1$s · 1 ingeschakelde bron</item>
+        <item quantity="other">%1$s · %2$d ingeschakelde bronnen</item>
     </plurals>
     <string name="audio_sources_no_usable">Geen bron beschikbaar voor weergave. Schakel een bron in of sta toegang toe in lokale bestanden.</string>
+    <string name="audio_sources_order_auto_fast">Met Automatische en snelle start krijgen downloads en lokale bestanden prioriteit.</string>
+    <string name="audio_sources_order_high">High volgt de gekozen volgorde en zoekt naar de beste audio die elke bron kan bieden.</string>
+    <string name="audio_sources_order_lossless_fallback">Lossless geeft de voorkeur aan verliesvrije bronnen; een gecomprimeerde versie kan als fallback worden afgespeeld.</string>
+    <string name="audio_sources_order_lossless_strict">Strict Lossless slaat gecomprimeerde versies over; een track is mogelijk niet beschikbaar zonder een verliesvrije bron.</string>
+    <string name="audio_sources_order_lossless_wifi">Buiten Wi-Fi leveren externe bronnen geen verliesvrije audio.</string>
+    <string name="audio_sources_muzo_credits_off">Credits niet geautoriseerd</string>
+    <string name="settings_quality_sources_none">%1$s · Geen bronnen ingeschakeld</string>
+    <string name="settings_sound_effects_disabled">Effecten uitgeschakeld</string>
+    <string name="muzo_credit_consent_title">Sta Muzo kredietuitgaven toe</string>
+    <string name="muzo_credit_consent_desc">Elke zoekopdracht naar een Muzo-stream kost 1 credit, inclusief automatisch doorgaan, wachtrij of radio wanneer Muzo is gekozen. Voor het afspelen van reeds opgeloste audio worden geen credits verbruikt. Door de sleutel op te slaan, de bron in te schakelen of Lossless te kiezen, zijn uitgaven niet toegestaan.</string>
+    <string name="muzo_credit_consent_locked">Configureer en test de sleutel om deze optie te ontgrendelen.</string>
+    <string name="muzo_credit_consent_required">Sta Muzo kredietuitgaven toe in details.</string>
+    <string name="muzo_status_key">Sleutel</string>
+    <string name="muzo_status_connection">Verbinding</string>
+    <string name="muzo_status_source">Bron</string>
+    <string name="muzo_status_credits">Kredieten</string>
+    <string name="muzo_state_configured">geconfigureerd</string>
+    <string name="muzo_state_not_configured">niet geconfigureerd</string>
+    <string name="muzo_state_validated">gevalideerd</string>
+    <string name="muzo_state_validation_required">niet gevalideerd</string>
+    <string name="muzo_state_enabled">ingeschakeld</string>
+    <string name="muzo_state_disabled">gehandicapt</string>
+    <string name="muzo_state_credits_allowed">geautoriseerd</string>
+    <string name="muzo_state_credits_blocked">geblokkeerd</string>
 </resources>

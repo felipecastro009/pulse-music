@@ -561,7 +561,7 @@
     <string name="audio_quality_tier_standard">Πρότυπο</string>
     <string name="audio_quality_tier_unknown">Αγνωστος</string>
     <string name="muzo_title">Muzo Data</string>
-    <string name="muzo_subtitle">Χρησιμοποιήστε το δικό σας κλειδί API για πρόσβαση στον ήχο χωρίς απώλειες που είναι διαθέσιμος στον λογαριασμό σας.</string>
+    <string name="muzo_subtitle">Χρησιμοποιήστε το δικό σας κλειδί API για πρόσβαση στις μορφές ήχου που είναι διαθέσιμες στον λογαριασμό σας. Η διαθεσιμότητα διαφέρει ανάλογα με το κομμάτι.</string>
     <string name="muzo_api_key">Κλειδί API</string>
     <string name="muzo_show">Επίδειξη</string>
     <string name="muzo_hide">Κρύβω</string>
@@ -587,7 +587,7 @@
     <string name="audio_sources_muzo_desc">FLAC · AAC · Lossless</string>
     <string name="audio_sources_manage_muzo">Διαμόρφωση δεδομένων Muzo</string>
     <string name="audio_sources_status_configure">Διαμόρφωση</string>
-    <string name="audio_sources_order_help">Σύρετε για αλλαγή προτεραιότητας. Στην Αυτόματη με ενεργοποιημένη τη γρήγορη εκκίνηση, οι λήψεις και τα τοπικά αρχεία παραμένουν μπροστά από τις πηγές δικτύου. στο Lossless, δοκιμάζονται πρώτα οι πηγές χωρίς απώλειες.</string>
+    <string name="audio_sources_order_help">Σύρετε για αλλαγή προτεραιότητας.</string>
     <string name="audio_sources_quality_note_auto">Χρησιμοποιεί τη σειρά πηγής και, με ενεργοποιημένη τη γρήγορη εκκίνηση, προτιμά λήψεις και τοπικά αρχεία.</string>
     <string name="audio_sources_quality_note_high">Δίνει προτεραιότητα στην υψηλότερη ποιότητα σε κάθε πηγή και ακολουθεί την επιλεγμένη σειρά.</string>
     <string name="audio_sources_quality_note_lossless">Προτιμά ήχο χωρίς απώλειες όταν είναι διαθέσιμος.</string>
@@ -624,8 +624,32 @@
         <item quantity="other">%1$d τραγούδια λήφθηκαν στο Wave</item>
     </plurals>
     <plurals name="settings_quality_sources_summary">
-        <item quantity="one">%1$s · 1 ενεργή πηγή</item>
-        <item quantity="other">%1$s · %2$d ενεργές πηγές</item>
+        <item quantity="one">%1$s · 1 ενεργοποιημένη πηγή</item>
+        <item quantity="other">%1$s · %2$d ενεργοποιημένες πηγές</item>
     </plurals>
     <string name="audio_sources_no_usable">Δεν υπάρχει διαθέσιμη πηγή για αναπαραγωγή. Ενεργοποιήστε μια πηγή ή επιτρέψτε την πρόσβαση στα τοπικά αρχεία.</string>
+    <string name="audio_sources_order_auto_fast">Με την Αυτόματη και γρήγορη εκκίνηση, οι λήψεις και τα τοπικά αρχεία έχουν προτεραιότητα.</string>
+    <string name="audio_sources_order_high">Το High ακολουθεί την επιλεγμένη σειρά και αναζητά τον καλύτερο ήχο που μπορεί να προσφέρει κάθε πηγή.</string>
+    <string name="audio_sources_order_lossless_fallback">Το Lossless προτιμά πηγές χωρίς απώλειες. μια συμπιεσμένη έκδοση μπορεί να παίζει ως εναλλακτική.</string>
+    <string name="audio_sources_order_lossless_strict">Το αυστηρό Lossless παρακάμπτει τις συμπιεσμένες εκδόσεις. ένα κομμάτι μπορεί να μην είναι διαθέσιμο χωρίς πηγή χωρίς απώλειες.</string>
+    <string name="audio_sources_order_lossless_wifi">Εκτός Wi-Fi, οι απομακρυσμένες πηγές δεν παρέχουν ήχο χωρίς απώλειες.</string>
+    <string name="audio_sources_muzo_credits_off">Οι πιστώσεις δεν επιτρέπονται</string>
+    <string name="settings_quality_sources_none">%1$s · Δεν υπάρχουν ενεργοποιημένες πηγές</string>
+    <string name="settings_sound_effects_disabled">Απενεργοποίηση των αποτελεσμάτων</string>
+    <string name="muzo_credit_consent_title">Να επιτρέπεται η δαπάνη πίστωσης Muzo</string>
+    <string name="muzo_credit_consent_desc">Κάθε αναζήτηση ροής Muzo κοστίζει 1 πίστωση, συμπεριλαμβανομένης της αυτόματης προώθησης, της ουράς ή του ραδιοφώνου όταν επιλέγεται το Muzo. Η αναπαραγωγή ήχου που έχει ήδη επιλυθεί δεν καταναλώνει πιστώσεις. Η αποθήκευση του κλειδιού, η ενεργοποίηση της πηγής ή η επιλογή Lossless δεν εξουσιοδοτεί τις δαπάνες.</string>
+    <string name="muzo_credit_consent_locked">Διαμορφώστε και δοκιμάστε το κλειδί για να ξεκλειδώσετε αυτήν την επιλογή.</string>
+    <string name="muzo_credit_consent_required">Επιτρέψτε τις δαπάνες πίστωσης Muzo με λεπτομέρειες.</string>
+    <string name="muzo_status_key">Κλειδί</string>
+    <string name="muzo_status_connection">Σύνδεση</string>
+    <string name="muzo_status_source">Πηγή</string>
+    <string name="muzo_status_credits">Πιστώσεις</string>
+    <string name="muzo_state_configured">διαμορφώθηκε</string>
+    <string name="muzo_state_not_configured">δεν έχει ρυθμιστεί</string>
+    <string name="muzo_state_validated">επικυρώθηκε</string>
+    <string name="muzo_state_validation_required">δεν έχει επικυρωθεί</string>
+    <string name="muzo_state_enabled">ενεργοποιημένη</string>
+    <string name="muzo_state_disabled">ανάπηρος</string>
+    <string name="muzo_state_credits_allowed">εξουσιοδοτημένος</string>
+    <string name="muzo_state_credits_blocked">μπλοκαριστεί</string>
 </resources>

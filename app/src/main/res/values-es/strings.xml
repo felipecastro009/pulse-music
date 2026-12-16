@@ -567,7 +567,7 @@
     <string name="audio_quality_tier_standard">Estándar</string>
     <string name="audio_quality_tier_unknown">Desconocido</string>
     <string name="muzo_title">Muzo Data</string>
-    <string name="muzo_subtitle">Utilice su propia clave API para acceder al audio sin pérdidas disponible en su cuenta.</string>
+    <string name="muzo_subtitle">Utilice su propia clave API para acceder a los formatos de audio disponibles en su cuenta. La disponibilidad varía según la pista.</string>
     <string name="muzo_api_key">clave API</string>
     <string name="muzo_show">Espectáculo</string>
     <string name="muzo_hide">Esconder</string>
@@ -593,7 +593,7 @@
     <string name="audio_sources_muzo_desc">FLAC · AAC · Lossless</string>
     <string name="audio_sources_manage_muzo">Configurar datos de Muzo</string>
     <string name="audio_sources_status_configure">Configurar</string>
-    <string name="audio_sources_order_help">Arrastre para cambiar la prioridad. En Automático con inicio rápido habilitado, las descargas y los archivos locales se mantienen por delante de las fuentes de red; en Lossless, primero se prueban fuentes con capacidad sin pérdidas.</string>
+    <string name="audio_sources_order_help">Arrastre para cambiar la prioridad.</string>
     <string name="audio_sources_quality_note_auto">Utiliza el orden de origen y, con el inicio rápido habilitado, prefiere descargas y archivos locales.</string>
     <string name="audio_sources_quality_note_high">Prioriza una mayor calidad dentro de cada fuente y sigue el orden elegido.</string>
     <string name="audio_sources_quality_note_lossless">Prefiere audio sin pérdidas cuando esté disponible.</string>
@@ -630,8 +630,32 @@
         <item quantity="other">%1$d canciones descargadas en Wave</item>
     </plurals>
     <plurals name="settings_quality_sources_summary">
-        <item quantity="one">%1$s · 1 fuente activa</item>
-        <item quantity="other">%1$s · %2$d fuentes activas</item>
+        <item quantity="one">%1$s · 1 fuente habilitada</item>
+        <item quantity="other">%1$s · %2$d fuentes habilitadas</item>
     </plurals>
     <string name="audio_sources_no_usable">No hay fuente disponible para reproducción. Habilite una fuente o permita el acceso a archivos locales.</string>
+    <string name="audio_sources_order_auto_fast">Con inicio automático y rápido, se priorizan las descargas y los archivos locales.</string>
+    <string name="audio_sources_order_high">High sigue el orden elegido y busca el mejor audio que cada fuente puede ofrecer.</string>
+    <string name="audio_sources_order_lossless_fallback">Lossless prefiere fuentes sin pérdidas; una versión comprimida puede funcionar como alternativa.</string>
+    <string name="audio_sources_order_lossless_strict">El estricto Lossless omite las versiones comprimidas; Es posible que una pista no esté disponible sin una fuente sin pérdidas.</string>
+    <string name="audio_sources_order_lossless_wifi">Fuera de Wi-Fi, las fuentes remotas no ofrecen audio sin pérdidas.</string>
+    <string name="audio_sources_muzo_credits_off">Créditos no autorizados</string>
+    <string name="settings_quality_sources_none">%1$s · No hay fuentes habilitadas</string>
+    <string name="settings_sound_effects_disabled">Efectos desactivados</string>
+    <string name="muzo_credit_consent_title">Permitir Muzo gasto crediticio</string>
+    <string name="muzo_credit_consent_desc">Cada búsqueda de transmisión de Muzo cuesta 1 crédito, incluido el avance automático, la cola o la radio cuando se elige Muzo. La reproducción de audio ya resuelto no consume créditos. Guardar la clave, habilitar la fuente o elegir Lossless no autoriza el gasto.</string>
+    <string name="muzo_credit_consent_locked">Configure y pruebe la clave para desbloquear esta opción.</string>
+    <string name="muzo_credit_consent_required">Permitir el gasto de crédito de Muzo en detalle.</string>
+    <string name="muzo_status_key">Llave</string>
+    <string name="muzo_status_connection">Conexión</string>
+    <string name="muzo_status_source">Fuente</string>
+    <string name="muzo_status_credits">Créditos</string>
+    <string name="muzo_state_configured">configurado</string>
+    <string name="muzo_state_not_configured">no configurado</string>
+    <string name="muzo_state_validated">validado</string>
+    <string name="muzo_state_validation_required">no validado</string>
+    <string name="muzo_state_enabled">activado</string>
+    <string name="muzo_state_disabled">desactivado</string>
+    <string name="muzo_state_credits_allowed">autorizado</string>
+    <string name="muzo_state_credits_blocked">obstruido</string>
 </resources>

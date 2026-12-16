@@ -9,10 +9,13 @@ import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -65,6 +68,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.util.Locale
 import kotlin.math.roundToInt
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun AudioSourcesScreen(
     model: MusicModel,
@@ -104,7 +108,7 @@ internal fun AudioSourcesScreen(
         downloadsUsable = downloaded.isNotEmpty(),
         localFilesUsable = hasLocalPermission && (!localIndexLoaded || localCount > 0),
         youtubeUsable = model.youtube != null,
-        muzoConnected = muzoState.connected
+        muzoConnected = muzoState.connected && muzoState.creditConsent
     )
     val quality = settings.quality
     val qualityCaption = when (quality) {
@@ -114,6 +118,28 @@ internal fun AudioSourcesScreen(
             if (settings.allowFallback) R.string.audio_sources_quality_note_lossless
             else R.string.audio_sources_quality_note_lossless_no_fallback
         )
+    }
+    val orderHelp = buildString {
+        append(stringResource(R.string.audio_sources_order_help))
+        when (quality) {
+            PlaybackQualityPreference.Automatic -> {
+                if (settings.prioritizeFastStart) {
+                    append(' ').append(stringResource(R.string.audio_sources_order_auto_fast))
+                }
+            }
+            PlaybackQualityPreference.High -> {
+                append(' ').append(stringResource(R.string.audio_sources_order_high))
+            }
+            PlaybackQualityPreference.Lossless -> {
+                append(' ').append(stringResource(
+                    if (settings.allowFallback) R.string.audio_sources_order_lossless_fallback
+                    else R.string.audio_sources_order_lossless_strict
+                ))
+                if (settings.losslessOnlyOnWifi) {
+                    append(' ').append(stringResource(R.string.audio_sources_order_lossless_wifi))
+                }
+            }
+        }
     }
 
     fun accessibilityMove(id: AudioSourceId, delta: Int) {
@@ -150,17 +176,16 @@ internal fun AudioSourcesScreen(
             item("quality") {
                 SettingsSection(stringResource(R.string.audio_sources_quality), index = "01") {
                     Column(Modifier.padding(vertical = 6.dp)) {
-                        Row(
+                        FlowRow(
                             Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             PlaybackQualityPreference.entries.forEach { option ->
                                 WaveChip(
                                     label = stringResource(qualityLabelRes(option)),
                                     selected = quality == option,
                                     onClick = { model.setPlaybackQualityPreference(option) },
-                                    modifier = Modifier.weight(1f),
                                     labelWrap = true
                                 )
                             }
@@ -178,7 +203,7 @@ internal fun AudioSourcesScreen(
                 SettingsSection(stringResource(R.string.audio_sources_order), index = "02") {
                     Column {
                         Text(
-                            stringResource(R.string.audio_sources_order_help),
+                            orderHelp,
                             color = NeutralMuted,
                             style = MaterialTheme.typography.bodySmall,
                             modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
@@ -233,10 +258,11 @@ internal fun AudioSourcesScreen(
                                         summary = when {
                                             !muzoState.configured -> stringResource(R.string.audio_sources_muzo_not_configured)
                                             !muzoState.connected -> stringResource(R.string.audio_sources_muzo_reconnect)
+                                            enabled && !muzoState.creditConsent -> stringResource(R.string.audio_sources_muzo_credits_off)
                                             enabled -> stringResource(R.string.audio_sources_muzo_connected_on)
                                             else -> stringResource(R.string.audio_sources_muzo_connected_off)
                                         }
-                                        summaryAccent = !muzoState.configured || !muzoState.connected
+                                        summaryAccent = !muzoState.configured || !muzoState.connected || (enabled && !muzoState.creditConsent)
                                     }
                                     else -> {
                                         summary = ""
@@ -247,6 +273,7 @@ internal fun AudioSourcesScreen(
                                     Modifier.fillMaxWidth()
                                         .zIndex(if (dragId == id) 1f else 0f)
                                         .offset { IntOffset(0, if (dragId == id) dragOffset.roundToInt() else 0) }
+                                        .background(if (dragId == id) Neutral.surface else Color.Transparent)
                                         .onSizeChanged { latestHeights[id] = it.height }
                                 ) {
                                     Row(
@@ -345,6 +372,7 @@ internal fun AudioSourcesScreen(
                                                         )
                                                     } else Modifier
                                                 )
+                                                .heightIn(min = 48.dp)
                                                 .padding(vertical = 2.dp),
                                             verticalArrangement = Arrangement.spacedBy(2.dp)
                                         ) {

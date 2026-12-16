@@ -567,7 +567,7 @@
     <string name="audio_quality_tier_standard">תֶקֶן</string>
     <string name="audio_quality_tier_unknown">לֹא יְדוּעַ</string>
     <string name="muzo_title">Muzo Data</string>
-    <string name="muzo_subtitle">השתמש במפתח API משלך כדי לגשת לאודיו ללא הפסדים הזמין בחשבונך.</string>
+    <string name="muzo_subtitle">השתמש במפתח API משלך כדי לגשת לפורמטי האודיו הזמינים בחשבונך. הזמינות משתנה בהתאם למסלול.</string>
     <string name="muzo_api_key">מפתח API</string>
     <string name="muzo_show">לְהַצִיג</string>
     <string name="muzo_hide">לְהַסתִיר</string>
@@ -593,7 +593,7 @@
     <string name="audio_sources_muzo_desc">FLAC · AAC · Lossless</string>
     <string name="audio_sources_manage_muzo">הגדר את Muzo Data</string>
     <string name="audio_sources_status_configure">הגדר</string>
-    <string name="audio_sources_order_help">גרור כדי לשנות עדיפות. במצב אוטומטי עם הפעלה מהירה מופעלת, הורדות וקבצים מקומיים נשארים לפני מקורות הרשת; ב-Lossless, מנסים תחילה מקורות ללא אובדן.</string>
+    <string name="audio_sources_order_help">גרור כדי לשנות עדיפות.</string>
     <string name="audio_sources_quality_note_auto">משתמש בסדר המקור, וכאשר הפעלה מהירה מופעלת, מעדיף הורדות וקבצים מקומיים.</string>
     <string name="audio_sources_quality_note_high">נותן עדיפות לאיכות גבוהה יותר בתוך כל מקור ועוקב אחר הסדר הנבחר.</string>
     <string name="audio_sources_quality_note_lossless">מעדיף אודיו ללא אובדן כאשר זמין.</string>
@@ -633,8 +633,32 @@
     </plurals>
     <plurals name="settings_quality_sources_summary">
         <item quantity="one">%1$s · מקור פעיל אחד</item>
-        <item quantity="other">%1$s · %2$d מקורות פעילים</item>
-        <item quantity="two">%1$s · %2$d מקורות פעילים</item>
+        <item quantity="two">%1$s · %2$d מקורות מופעלים</item>
+        <item quantity="other">%1$s · %2$d מקורות מופעלים</item>
     </plurals>
     <string name="audio_sources_no_usable">אין מקור זמין להשמעה. אפשר מקור או אפשר גישה בקבצים מקומיים.</string>
+    <string name="audio_sources_order_auto_fast">עם התחלה אוטומטית ומהירה, הורדות וקבצים מקומיים מקבלים עדיפות.</string>
+    <string name="audio_sources_order_high">High עוקב אחר הסדר הנבחר ומחפש את האודיו הטוב ביותר שכל מקור יכול להציע.</string>
+    <string name="audio_sources_order_lossless_fallback">Lossless מעדיף מקורות ללא אובדן; גרסה דחוסה עשויה לפעול כ-fallback.</string>
+    <string name="audio_sources_order_lossless_strict">Strict Lossless מדלג על גרסאות דחוסות; ייתכן שרצועה לא תהיה זמינה ללא מקור ללא אובדן.</string>
+    <string name="audio_sources_order_lossless_wifi">מחוץ ל-Wi-Fi, מקורות מרוחקים אינם מספקים אודיו ללא אובדן.</string>
+    <string name="audio_sources_muzo_credits_off">קרדיטים לא מאושרים</string>
+    <string name="settings_quality_sources_none">%1$s · אין מקורות מופעלים</string>
+    <string name="settings_sound_effects_disabled">אפקטים כבויים</string>
+    <string name="muzo_credit_consent_title">אפשר הוצאת אשראי Muzo</string>
+    <string name="muzo_credit_consent_desc">כל חיפוש זרם Muzo עולה זיכוי אחד, כולל קידום אוטומטי, תור או רדיו כאשר Muzo נבחר. השמעת אודיו שכבר פתורה אינה צורכת קרדיטים. שמירת המפתח, הפעלת המקור או בחירה ב-Lossless אינם מאשרים הוצאה.</string>
+    <string name="muzo_credit_consent_locked">הגדר ובדוק את המפתח כדי לבטל את הנעילה של אפשרות זו.</string>
+    <string name="muzo_credit_consent_required">אפשר הוצאת אשראי Muzo לפרטים.</string>
+    <string name="muzo_status_key">מַפְתֵחַ</string>
+    <string name="muzo_status_connection">קֶשֶׁר</string>
+    <string name="muzo_status_source">מָקוֹר</string>
+    <string name="muzo_status_credits">קרדיטים</string>
+    <string name="muzo_state_configured">מוגדר</string>
+    <string name="muzo_state_not_configured">לא מוגדר</string>
+    <string name="muzo_state_validated">מאומת</string>
+    <string name="muzo_state_validation_required">לא מאומת</string>
+    <string name="muzo_state_enabled">מופעל</string>
+    <string name="muzo_state_disabled">נָכֶה</string>
+    <string name="muzo_state_credits_allowed">מוּסמָך</string>
+    <string name="muzo_state_credits_blocked">חָסוּם</string>
 </resources>

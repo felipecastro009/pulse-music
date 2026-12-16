@@ -555,7 +555,7 @@
     <string name="audio_quality_tier_standard">기준</string>
     <string name="audio_quality_tier_unknown">알려지지 않은</string>
     <string name="muzo_title">Muzo Data</string>
-    <string name="muzo_subtitle">자신의 API 키를 사용하여 계정에서 사용 가능한 무손실 오디오에 액세스하세요.</string>
+    <string name="muzo_subtitle">자신의 API 키를 사용하여 계정에서 사용 가능한 오디오 형식에 액세스하세요. 이용 가능 여부는 트랙에 따라 다릅니다.</string>
     <string name="muzo_api_key">API 키</string>
     <string name="muzo_show">보여주다</string>
     <string name="muzo_hide">숨다</string>
@@ -581,7 +581,7 @@
     <string name="audio_sources_muzo_desc">FLAC · AAC · Lossless</string>
     <string name="audio_sources_manage_muzo">Muzo 데이터 구성</string>
     <string name="audio_sources_status_configure">구성</string>
-    <string name="audio_sources_order_help">우선순위를 변경하려면 드래그하세요. 빠른 시작이 활성화된 자동에서는 다운로드 및 로컬 파일이 네트워크 소스보다 앞서 있습니다. Lossless에서는 무손실 가능 소스가 먼저 시도됩니다.</string>
+    <string name="audio_sources_order_help">우선순위를 변경하려면 드래그하세요.</string>
     <string name="audio_sources_quality_note_auto">소스 순서를 사용하고 빠른 시작이 활성화된 경우 다운로드 및 로컬 파일을 선호합니다.</string>
     <string name="audio_sources_quality_note_high">각 소스 내에서 더 높은 품질을 우선시하고 선택한 순서를 따릅니다.</string>
     <string name="audio_sources_quality_note_lossless">가능한 경우 무손실 오디오를 선호합니다.</string>
@@ -618,8 +618,32 @@
         <item quantity="other">Wave에서 %1$d곡 다운로드됨</item>
     </plurals>
     <plurals name="settings_quality_sources_summary">
-        <item quantity="one">%1$s · 활성 소스 1개</item>
-        <item quantity="other">%1$s · %2$d개의 활성 소스</item>
+        <item quantity="one">%1$s · 활성화된 소스 1개</item>
+        <item quantity="other">%1$s · %2$d 활성화된 소스</item>
     </plurals>
     <string name="audio_sources_no_usable">재생할 수 있는 소스가 없습니다. 소스를 활성화하거나 로컬 파일에 대한 액세스를 허용하십시오.</string>
+    <string name="audio_sources_order_auto_fast">자동 및 빠른 시작을 사용하면 다운로드 및 로컬 파일이 우선적으로 처리됩니다.</string>
+    <string name="audio_sources_order_high">높음은 선택한 순서를 따르며 각 소스가 제공할 수 있는 최상의 오디오를 찾습니다.</string>
+    <string name="audio_sources_order_lossless_fallback">Lossless는 무손실 소스를 선호합니다. 압축된 버전은 대체 버전으로 재생될 수 있습니다.</string>
+    <string name="audio_sources_order_lossless_strict">엄격한 Lossless는 압축된 버전을 건너뜁니다. 무손실 소스가 없으면 트랙을 사용하지 못할 수 있습니다.</string>
+    <string name="audio_sources_order_lossless_wifi">Wi-Fi 외부에서는 원격 소스가 무손실 오디오를 제공하지 않습니다.</string>
+    <string name="audio_sources_muzo_credits_off">승인되지 않은 크레딧</string>
+    <string name="settings_quality_sources_none">%1$s · 활성화된 소스가 없습니다.</string>
+    <string name="settings_sound_effects_disabled">효과 꺼짐</string>
+    <string name="muzo_credit_consent_title">Muzo 크레딧 지출 허용</string>
+    <string name="muzo_credit_consent_desc">각 Muzo 스트림 조회 비용은 Muzo 선택 시 자동 진행, 대기열 또는 라디오를 포함하여 1크레딧입니다. 이미 해결된 오디오를 재생하면 크레딧이 소모되지 않습니다. 키를 저장하거나 소스를 활성화하거나 Lossless를 선택해도 지출이 승인되지 않습니다.</string>
+    <string name="muzo_credit_consent_locked">이 옵션의 잠금을 해제하려면 키를 구성하고 테스트하세요.</string>
+    <string name="muzo_credit_consent_required">세부적으로 Muzo 크레딧 지출을 허용합니다.</string>
+    <string name="muzo_status_key">열쇠</string>
+    <string name="muzo_status_connection">연결</string>
+    <string name="muzo_status_source">원천</string>
+    <string name="muzo_status_credits">크레딧</string>
+    <string name="muzo_state_configured">구성된</string>
+    <string name="muzo_state_not_configured">구성되지 않음</string>
+    <string name="muzo_state_validated">검증됨</string>
+    <string name="muzo_state_validation_required">검증되지 않음</string>
+    <string name="muzo_state_enabled">활성화됨</string>
+    <string name="muzo_state_disabled">장애가 있는</string>
+    <string name="muzo_state_credits_allowed">인정 받은</string>
+    <string name="muzo_state_credits_blocked">막힌</string>
 </resources>

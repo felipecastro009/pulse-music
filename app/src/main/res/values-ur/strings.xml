@@ -561,7 +561,7 @@
     <string name="audio_quality_tier_standard">معیاری</string>
     <string name="audio_quality_tier_unknown">نامعلوم</string>
     <string name="muzo_title">Muzo Data</string>
-    <string name="muzo_subtitle">اپنے اکاونٹ میں دستیاب بے عیب آڈیو تک رسائی کے لیے اپنی خود کی API کلید استعمال کریں۔</string>
+    <string name="muzo_subtitle">اپنے اکاؤنٹ میں دستیاب آڈیو فارمیٹس تک رسائی کے لیے اپنی API کلید استعمال کریں۔ دستیابی ٹریک کے لحاظ سے مختلف ہوتی ہے۔</string>
     <string name="muzo_api_key">API کلید</string>
     <string name="muzo_show">دکھائیں۔</string>
     <string name="muzo_hide">چھپائیں</string>
@@ -587,7 +587,7 @@
     <string name="audio_sources_muzo_desc">FLAC · AAC · Lossless</string>
     <string name="audio_sources_manage_muzo">موزو ڈیٹا کو ترتیب دیں۔</string>
     <string name="audio_sources_status_configure">ترتیب دیں۔</string>
-    <string name="audio_sources_order_help">ترجیح تبدیل کرنے کے لیے گھسیٹیں۔ فاسٹ اسٹارٹ کے ساتھ خودکار میں، ڈاؤن لوڈ اور مقامی فائلیں نیٹ ورک کے ذرائع سے آگے رہتی ہیں۔ Lossless میں، نقصان کے بغیر قابل ذرائع کو پہلے آزمایا جاتا ہے۔</string>
+    <string name="audio_sources_order_help">ترجیح تبدیل کرنے کے لیے گھسیٹیں۔</string>
     <string name="audio_sources_quality_note_auto">سورس آرڈر کا استعمال کرتا ہے اور تیز شروعات کے ساتھ، ڈاؤن لوڈز اور مقامی فائلوں کو ترجیح دیتا ہے۔</string>
     <string name="audio_sources_quality_note_high">ہر ذریعہ کے اندر اعلیٰ معیار کو ترجیح دیتا ہے اور منتخب کردہ ترتیب کی پیروی کرتا ہے۔</string>
     <string name="audio_sources_quality_note_lossless">دستیاب ہونے پر بے عیب آڈیو کو ترجیح دیتا ہے۔</string>
@@ -628,4 +628,28 @@
         <item quantity="other">%1$s · %2$d فعال ذرائع</item>
     </plurals>
     <string name="audio_sources_no_usable">پلے بیک کے لیے کوئی ذریعہ دستیاب نہیں ہے۔ ایک ذریعہ کو فعال کریں یا مقامی فائلوں میں رسائی کی اجازت دیں۔</string>
+    <string name="audio_sources_order_auto_fast">خودکار اور تیز آغاز کے ساتھ، ڈاؤن لوڈز اور مقامی فائلوں کو ترجیح دی جاتی ہے۔</string>
+    <string name="audio_sources_order_high">اعلی منتخب کردہ ترتیب کی پیروی کرتا ہے اور ہر ذریعہ پیش کر سکتا ہے بہترین آڈیو تلاش کرتا ہے۔</string>
+    <string name="audio_sources_order_lossless_fallback">[[غلط]] بے نقصان ذرائع کو ترجیح دیتا ہے۔ ایک کمپریسڈ ورژن فال بیک کے طور پر چل سکتا ہے۔</string>
+    <string name="audio_sources_order_lossless_strict">سخت [[لوسلیس]] کمپریسڈ ورژن کو چھوڑ دیتا ہے۔ ایک ٹریک بغیر کسی نقصان کے ذریعہ دستیاب نہیں ہوسکتا ہے۔</string>
+    <string name="audio_sources_order_lossless_wifi">[[وائی فائی]] کے باہر، دور دراز کے ذرائع نقصان کے بغیر آڈیو فراہم نہیں کرتے ہیں۔</string>
+    <string name="audio_sources_muzo_credits_off">کریڈٹس کی اجازت نہیں ہے۔</string>
+    <string name="settings_quality_sources_none">%1$s · کوئی ذرائع فعال نہیں ہیں۔</string>
+    <string name="settings_sound_effects_disabled">اثرات بند</string>
+    <string name="muzo_credit_consent_title">Muzo کریڈٹ اخراجات کی اجازت دیں۔</string>
+    <string name="muzo_credit_consent_desc">ہر Muzo سٹریم تلاش کرنے کی لاگت 1 کریڈٹ ہے، بشمول آٹو ایڈوانس، قطار، یا ریڈیو جب Muzo کا انتخاب کیا جاتا ہے۔ پہلے سے حل شدہ آڈیو چلانے سے کریڈٹ استعمال نہیں ہوتا ہے۔ کلید کو محفوظ کرنا، ماخذ کو فعال کرنا، یا [[لوسلیس]] کو منتخب کرنا اخراجات کی اجازت نہیں دیتا ہے۔</string>
+    <string name="muzo_credit_consent_locked">اس اختیار کو غیر مقفل کرنے کے لیے کلید کو ترتیب دیں اور جانچیں۔</string>
+    <string name="muzo_credit_consent_required">تفصیلات کے ساتھ Muzo کریڈٹ اخراجات کی اجازت دیں۔</string>
+    <string name="muzo_status_key">چابی</string>
+    <string name="muzo_status_connection">کنکشن</string>
+    <string name="muzo_status_source">ماخذ</string>
+    <string name="muzo_status_credits">کریڈٹس</string>
+    <string name="muzo_state_configured">تشکیل شدہ</string>
+    <string name="muzo_state_not_configured">ترتیب نہیں دیا گیا</string>
+    <string name="muzo_state_validated">تصدیق شدہ</string>
+    <string name="muzo_state_validation_required">تصدیق شدہ نہیں</string>
+    <string name="muzo_state_enabled">فعال</string>
+    <string name="muzo_state_disabled">معذور</string>
+    <string name="muzo_state_credits_allowed">مجاز</string>
+    <string name="muzo_state_credits_blocked">مسدود</string>
 </resources>

@@ -561,7 +561,7 @@
     <string name="audio_quality_tier_standard">স্ট্যান্ডার্ড</string>
     <string name="audio_quality_tier_unknown">অজানা</string>
     <string name="muzo_title">Muzo Data</string>
-    <string name="muzo_subtitle">আপনার অ্যাকাউন্টে উপলব্ধ ক্ষতিহীন অডিও অ্যাক্সেস করতে আপনার নিজস্ব API কী ব্যবহার করুন।</string>
+    <string name="muzo_subtitle">আপনার অ্যাকাউন্টে উপলব্ধ অডিও ফর্ম্যাটগুলি অ্যাক্সেস করতে আপনার নিজস্ব API কী ব্যবহার করুন৷ উপলব্ধতা ট্র্যাক দ্বারা পরিবর্তিত হয়.</string>
     <string name="muzo_api_key">API কী</string>
     <string name="muzo_show">দেখান</string>
     <string name="muzo_hide">লুকান</string>
@@ -587,7 +587,7 @@
     <string name="audio_sources_muzo_desc">FLAC · AAC · Lossless</string>
     <string name="audio_sources_manage_muzo">মুজো ডেটা কনফিগার করুন</string>
     <string name="audio_sources_status_configure">কনফিগার করুন</string>
-    <string name="audio_sources_order_help">অগ্রাধিকার পরিবর্তন করতে টেনে আনুন। দ্রুত স্টার্ট সক্ষম সহ স্বয়ংক্রিয়, ডাউনলোড এবং স্থানীয় ফাইলগুলি নেটওয়ার্ক উত্স থেকে এগিয়ে থাকে; Lossless-এ, ক্ষতিহীন-সক্ষম উত্সগুলি প্রথমে চেষ্টা করা হয়।</string>
+    <string name="audio_sources_order_help">অগ্রাধিকার পরিবর্তন করতে টেনে আনুন।</string>
     <string name="audio_sources_quality_note_auto">সোর্স অর্ডার ব্যবহার করে এবং দ্রুত স্টার্ট সক্ষম করে, ডাউনলোড এবং স্থানীয় ফাইল পছন্দ করে।</string>
     <string name="audio_sources_quality_note_high">প্রতিটি উৎসের মধ্যে উচ্চ মানের অগ্রাধিকার দেয় এবং নির্বাচিত ক্রম অনুসরণ করে।</string>
     <string name="audio_sources_quality_note_lossless">পাওয়া গেলে ক্ষতিহীন অডিও পছন্দ করে।</string>
@@ -624,8 +624,32 @@
         <item quantity="other">Wave এ %1$dটি গান ডাউনলোড করা হয়েছে</item>
     </plurals>
     <plurals name="settings_quality_sources_summary">
-        <item quantity="one">%1$s · 1টি সক্রিয় উৎস</item>
-        <item quantity="other">%1$s · %2$dটি সক্রিয় উৎস</item>
+        <item quantity="one">%1$s · ১টি সক্রিয় উৎস</item>
+        <item quantity="other">%1$s · %2$d সক্রিয় উৎস</item>
     </plurals>
     <string name="audio_sources_no_usable">প্লেব্যাক জন্য কোন উৎস উপলব্ধ. একটি উত্স সক্ষম করুন বা স্থানীয় ফাইলগুলিতে অ্যাক্সেসের অনুমতি দিন৷</string>
+    <string name="audio_sources_order_auto_fast">স্বয়ংক্রিয় এবং দ্রুত শুরুর সাথে, ডাউনলোড এবং স্থানীয় ফাইলগুলিকে অগ্রাধিকার দেওয়া হয়।</string>
+    <string name="audio_sources_order_high">উচ্চ নির্বাচিত ক্রম অনুসরণ করে এবং প্রতিটি উত্স অফার করতে পারে এমন সেরা অডিও সন্ধান করে।</string>
+    <string name="audio_sources_order_lossless_fallback">[[নিরাপদ]] ক্ষতিহীন উত্স পছন্দ করে; একটি সংকুচিত সংস্করণ ফলব্যাক হিসাবে খেলতে পারে।</string>
+    <string name="audio_sources_order_lossless_strict">কঠোর [[নিঃশেষ]] সংকুচিত সংস্করণ এড়িয়ে যায়; একটি ট্র্যাক একটি ক্ষতিহীন উত্স ছাড়া অনুপলব্ধ হতে পারে.</string>
+    <string name="audio_sources_order_lossless_wifi">[[ওয়াইফাই]] এর বাইরে, দূরবর্তী উত্সগুলি ক্ষতিহীন অডিও সরবরাহ করে না।</string>
+    <string name="audio_sources_muzo_credits_off">ক্রেডিট অনুমোদিত নয়</string>
+    <string name="settings_quality_sources_none">%1$s · কোনো উৎস সক্রিয় নেই</string>
+    <string name="settings_sound_effects_disabled">প্রভাব বন্ধ</string>
+    <string name="muzo_credit_consent_title">Muzo ক্রেডিট খরচের অনুমতি দিন</string>
+    <string name="muzo_credit_consent_desc">প্রতিটি Muzo স্ট্রিম লুকআপের জন্য 1 ক্রেডিট খরচ হয়, যার মধ্যে অটো-অ্যাডভান্স, সারি, বা রেডিও যখন Muzo বেছে নেওয়া হয়। ইতিমধ্যে সমাধান করা অডিও বাজানো ক্রেডিট গ্রহণ করে না। কী সংরক্ষণ করা, উৎস সক্রিয় করা, বা [[নিঃশেষ]] নির্বাচন করা খরচ অনুমোদন করে না।</string>
+    <string name="muzo_credit_consent_locked">এই বিকল্পটি আনলক করতে কীটি কনফিগার করুন এবং পরীক্ষা করুন।</string>
+    <string name="muzo_credit_consent_required">বিস্তারিতভাবে Muzo ক্রেডিট খরচের অনুমতি দিন।</string>
+    <string name="muzo_status_key">চাবি</string>
+    <string name="muzo_status_connection">সংযোগ</string>
+    <string name="muzo_status_source">উৎস</string>
+    <string name="muzo_status_credits">ক্রেডিট</string>
+    <string name="muzo_state_configured">কনফিগার করা</string>
+    <string name="muzo_state_not_configured">কনফিগার করা হয়নি</string>
+    <string name="muzo_state_validated">বৈধ</string>
+    <string name="muzo_state_validation_required">বৈধ নয়</string>
+    <string name="muzo_state_enabled">সক্রিয়</string>
+    <string name="muzo_state_disabled">অক্ষম</string>
+    <string name="muzo_state_credits_allowed">অনুমোদিত</string>
+    <string name="muzo_state_credits_blocked">অবরুদ্ধ</string>
 </resources>

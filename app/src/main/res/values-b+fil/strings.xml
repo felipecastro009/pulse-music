@@ -561,7 +561,7 @@
     <string name="audio_quality_tier_standard">Pamantayan</string>
     <string name="audio_quality_tier_unknown">Hindi kilala</string>
     <string name="muzo_title">Muzo Data</string>
-    <string name="muzo_subtitle">Gamitin ang sarili mong API key para ma-access ang lossless na audio na available sa iyong account.</string>
+    <string name="muzo_subtitle">Gamitin ang sarili mong API key para ma-access ang mga audio format na available sa iyong account. Nag-iiba-iba ang availability ayon sa track.</string>
     <string name="muzo_api_key">API key</string>
     <string name="muzo_show">Ipakita</string>
     <string name="muzo_hide">Magtago</string>
@@ -587,7 +587,7 @@
     <string name="audio_sources_muzo_desc">FLAC · AAC · Lossless</string>
     <string name="audio_sources_manage_muzo">I-configure ang Muzo Data</string>
     <string name="audio_sources_status_configure">I-configure</string>
-    <string name="audio_sources_order_help">I-drag upang baguhin ang priyoridad. Sa Awtomatikong naka-enable ang mabilis na pagsisimula, ang mga pag-download at lokal na file ay mananatiling nangunguna sa mga mapagkukunan ng network; sa Lossless, ang mga mapagkukunang walang kakayahang mawala ay sinubukan muna.</string>
+    <string name="audio_sources_order_help">I-drag upang baguhin ang priyoridad.</string>
     <string name="audio_sources_quality_note_auto">Gumagamit ng source order at, na may mabilis na pagsisimula na pinagana, mas pinipili ang mga download at lokal na file.</string>
     <string name="audio_sources_quality_note_high">Inuuna ang mas mataas na kalidad sa loob ng bawat pinagmulan at sinusunod ang napiling pagkakasunud-sunod.</string>
     <string name="audio_sources_quality_note_lossless">Mas pinipili ang lossless na audio kapag available.</string>
@@ -624,8 +624,32 @@
         <item quantity="other">%1$d kanta ang na-download sa Wave</item>
     </plurals>
     <plurals name="settings_quality_sources_summary">
-        <item quantity="one">%1$s · 1 aktibong pinagmulan</item>
-        <item quantity="other">%1$s · %2$d aktibong mapagkukunan</item>
+        <item quantity="one">%1$s · 1 pinaganang pinagmulan</item>
+        <item quantity="other">%1$s · %2$d pinaganang mga mapagkukunan</item>
     </plurals>
     <string name="audio_sources_no_usable">Walang available na mapagkukunan para sa pag-playback. Paganahin ang isang pinagmulan o payagan ang pag-access sa mga Lokal na file.</string>
+    <string name="audio_sources_order_auto_fast">Sa Awtomatiko at mabilis na pagsisimula, ang mga pag-download at mga lokal na file ay inuuna.</string>
+    <string name="audio_sources_order_high">Sinusunod ng High ang napiling pagkakasunud-sunod at naghahanap ng pinakamahusay na audio na maiaalok ng bawat source.</string>
+    <string name="audio_sources_order_lossless_fallback">Mas pinipili ng Lossless ang walang pagkawalang mapagkukunan; maaaring maglaro ang isang naka-compress na bersyon bilang fallback.</string>
+    <string name="audio_sources_order_lossless_strict">Ang mahigpit na Lossless ay lumalaktaw sa mga naka-compress na bersyon; maaaring hindi available ang isang track nang walang walang pagkawalang pinagmulan.</string>
+    <string name="audio_sources_order_lossless_wifi">Sa labas ng Wi-Fi, hindi naghahatid ng lossless na audio ang mga malalayong source.</string>
+    <string name="audio_sources_muzo_credits_off">Hindi awtorisado ang mga kredito</string>
+    <string name="settings_quality_sources_none">%1$s · Walang pinaganang source</string>
+    <string name="settings_sound_effects_disabled">Naka-off ang mga epekto</string>
+    <string name="muzo_credit_consent_title">Payagan ang Muzo paggastos sa credit</string>
+    <string name="muzo_credit_consent_desc">Ang bawat Muzo stream lookup ay nagkakahalaga ng 1 credit, kabilang ang auto-advance, queue, o radyo kapag Muzo ang napili. Ang pag-play ng nalutas na audio ay hindi kumukonsumo ng mga kredito. Ang pag-save ng susi, pagpapagana ng pinagmulan, o pagpili ng Lossless ay hindi nagpapahintulot sa paggastos.</string>
+    <string name="muzo_credit_consent_locked">I-configure at subukan ang susi upang i-unlock ang opsyong ito.</string>
+    <string name="muzo_credit_consent_required">Payagan ang Muzo paggastos ng credit sa mga detalye.</string>
+    <string name="muzo_status_key">Susi</string>
+    <string name="muzo_status_connection">Koneksyon</string>
+    <string name="muzo_status_source">Pinagmulan</string>
+    <string name="muzo_status_credits">Mga kredito</string>
+    <string name="muzo_state_configured">naka-configure</string>
+    <string name="muzo_state_not_configured">hindi naka-configure</string>
+    <string name="muzo_state_validated">napatunayan</string>
+    <string name="muzo_state_validation_required">hindi napatunayan</string>
+    <string name="muzo_state_enabled">pinagana</string>
+    <string name="muzo_state_disabled">may kapansanan</string>
+    <string name="muzo_state_credits_allowed">pinahintulutan</string>
+    <string name="muzo_state_credits_blocked">hinarangan</string>
 </resources>

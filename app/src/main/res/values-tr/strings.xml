@@ -561,7 +561,7 @@
     <string name="audio_quality_tier_standard">Standart</string>
     <string name="audio_quality_tier_unknown">Bilinmiyor</string>
     <string name="muzo_title">Muzo Data</string>
-    <string name="muzo_subtitle">Hesabınızda bulunan kayıpsız sese erişmek için kendi API anahtarınızı kullanın.</string>
+    <string name="muzo_subtitle">Hesabınızda bulunan ses formatlarına erişmek için kendi API anahtarınızı kullanın. Kullanılabilirlik parçaya göre değişir.</string>
     <string name="muzo_api_key">API anahtarı</string>
     <string name="muzo_show">Göstermek</string>
     <string name="muzo_hide">Saklamak</string>
@@ -587,7 +587,7 @@
     <string name="audio_sources_muzo_desc">FLAC · AAC · Lossless</string>
     <string name="audio_sources_manage_muzo">Muzo Verilerini Yapılandırma</string>
     <string name="audio_sources_status_configure">Yapılandır</string>
-    <string name="audio_sources_order_help">Önceliği değiştirmek için sürükleyin. Hızlı başlatmanın etkin olduğu Otomatik modda, indirmeler ve yerel dosyalar ağ kaynaklarının önünde kalır; Lossless\'de ilk önce kayıpsız özellikli kaynaklar denenir.</string>
+    <string name="audio_sources_order_help">Önceliği değiştirmek için sürükleyin.</string>
     <string name="audio_sources_quality_note_auto">Kaynak sırasını kullanır ve hızlı başlatma etkinken indirmeleri ve yerel dosyaları tercih eder.</string>
     <string name="audio_sources_quality_note_high">Her kaynakta daha yüksek kaliteye öncelik verir ve seçilen sırayı takip eder.</string>
     <string name="audio_sources_quality_note_lossless">Mevcut olduğunda kayıpsız sesi tercih eder.</string>
@@ -624,8 +624,32 @@
         <item quantity="other">Wave\'de %1$d şarkı indirildi</item>
     </plurals>
     <plurals name="settings_quality_sources_summary">
-        <item quantity="one">%1$s · 1 aktif kaynak</item>
-        <item quantity="other">%1$s · %2$d aktif kaynak</item>
+        <item quantity="one">%1$s · 1 etkin kaynak</item>
+        <item quantity="other">%1$s · %2$d etkin kaynaklar</item>
     </plurals>
     <string name="audio_sources_no_usable">Oynatma için kullanılabilir kaynak yok. Bir kaynağı etkinleştirin veya Yerel dosyalarda erişime izin verin.</string>
+    <string name="audio_sources_order_auto_fast">Otomatik ve hızlı başlatma ile indirmelere ve yerel dosyalara öncelik verilir.</string>
+    <string name="audio_sources_order_high">Yüksek, seçilen sırayı takip eder ve her kaynağın sunabileceği en iyi sesi arar.</string>
+    <string name="audio_sources_order_lossless_fallback">Lossless kayıpsız kaynakları tercih eder; sıkıştırılmış bir sürüm geri dönüş olarak oynatılabilir.</string>
+    <string name="audio_sources_order_lossless_strict">Katı [[KAYIPSIZ]] sıkıştırılmış sürümleri atlar; kayıpsız bir kaynak olmadan bir parça kullanılamayabilir.</string>
+    <string name="audio_sources_order_lossless_wifi">Wi-Fi dışında, uzak kaynaklar kayıpsız ses sağlamaz.</string>
+    <string name="audio_sources_muzo_credits_off">Kredilere izin verilmedi</string>
+    <string name="settings_quality_sources_none">%1$s · Etkin kaynak yok</string>
+    <string name="settings_sound_effects_disabled">Efektler kapalı</string>
+    <string name="muzo_credit_consent_title">Muzo kredi harcamasına izin ver</string>
+    <string name="muzo_credit_consent_desc">Her Muzo akış aramasının maliyeti, Muzo seçildiğinde otomatik ilerleme, kuyruk veya radyo dahil olmak üzere 1 kredidir. Zaten çözümlenmiş sesin oynatılması kredi tüketmez. Anahtarın kaydedilmesi, kaynağın etkinleştirilmesi veya [[KAYIPSIZ]] seçeneğinin seçilmesi harcamaya izin vermez.</string>
+    <string name="muzo_credit_consent_locked">Bu seçeneğin kilidini açmak için anahtarı yapılandırın ve test edin.</string>
+    <string name="muzo_credit_consent_required">Ayrıntılı olarak Muzo kredi harcamasına izin verin.</string>
+    <string name="muzo_status_key">Anahtar</string>
+    <string name="muzo_status_connection">Bağlantı</string>
+    <string name="muzo_status_source">Kaynak</string>
+    <string name="muzo_status_credits">Kredi</string>
+    <string name="muzo_state_configured">yapılandırılmış</string>
+    <string name="muzo_state_not_configured">yapılandırılmamış</string>
+    <string name="muzo_state_validated">doğrulanmış</string>
+    <string name="muzo_state_validation_required">doğrulanmadı</string>
+    <string name="muzo_state_enabled">etkinleştirilmiş</string>
+    <string name="muzo_state_disabled">engelli</string>
+    <string name="muzo_state_credits_allowed">yetkili</string>
+    <string name="muzo_state_credits_blocked">engellendi</string>
 </resources>

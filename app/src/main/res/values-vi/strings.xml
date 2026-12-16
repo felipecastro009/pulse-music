@@ -555,7 +555,7 @@
     <string name="audio_quality_tier_standard">Tiêu chuẩn</string>
     <string name="audio_quality_tier_unknown">Không xác định</string>
     <string name="muzo_title">Muzo Data</string>
-    <string name="muzo_subtitle">Sử dụng khóa API của riêng bạn để truy cập âm thanh lossless có sẵn trong tài khoản của bạn.</string>
+    <string name="muzo_subtitle">Sử dụng khóa API của riêng bạn để truy cập các định dạng âm thanh có sẵn trong tài khoản của bạn. Tính sẵn có thay đổi theo bản nhạc.</string>
     <string name="muzo_api_key">Khóa API</string>
     <string name="muzo_show">Trình diễn</string>
     <string name="muzo_hide">Trốn</string>
@@ -581,7 +581,7 @@
     <string name="audio_sources_muzo_desc">FLAC · AAC · Lossless</string>
     <string name="audio_sources_manage_muzo">Định cấu hình dữ liệu Muzo</string>
     <string name="audio_sources_status_configure">Cấu hình</string>
-    <string name="audio_sources_order_help">Kéo để thay đổi mức độ ưu tiên. Trong Tự động với tính năng khởi động nhanh được bật, các bản tải xuống và tệp cục bộ luôn đi trước các nguồn mạng; trong Lossless, các nguồn có khả năng không mất dữ liệu sẽ được thử trước tiên.</string>
+    <string name="audio_sources_order_help">Kéo để thay đổi mức độ ưu tiên.</string>
     <string name="audio_sources_quality_note_auto">Sử dụng thứ tự nguồn và khi bật khởi động nhanh, ưu tiên tải xuống và tệp cục bộ.</string>
     <string name="audio_sources_quality_note_high">Ưu tiên chất lượng cao hơn trong mỗi nguồn và tuân theo thứ tự đã chọn.</string>
     <string name="audio_sources_quality_note_lossless">Thích âm thanh lossless khi có sẵn.</string>
@@ -618,8 +618,32 @@
         <item quantity="other">%1$d bài hát được tải xuống trong Wave</item>
     </plurals>
     <plurals name="settings_quality_sources_summary">
-        <item quantity="one">%1$s · 1 nguồn hoạt động</item>
-        <item quantity="other">%1$s · %2$d nguồn hoạt động</item>
+        <item quantity="one">%1$s · 1 nguồn đã bật</item>
+        <item quantity="other">%1$s · %2$d nguồn đã bật</item>
     </plurals>
     <string name="audio_sources_no_usable">Không có nguồn nào để phát lại. Kích hoạt nguồn hoặc cho phép truy cập vào các tệp cục bộ.</string>
+    <string name="audio_sources_order_auto_fast">Với tính năng Tự động và khởi động nhanh, các lượt tải xuống và tệp cục bộ được ưu tiên.</string>
+    <string name="audio_sources_order_high">High tuân theo thứ tự đã chọn và tìm kiếm âm thanh tốt nhất mà mỗi nguồn có thể cung cấp.</string>
+    <string name="audio_sources_order_lossless_fallback">Lossless thích các nguồn không mất dữ liệu hơn; phiên bản nén có thể phát dưới dạng dự phòng.</string>
+    <string name="audio_sources_order_lossless_strict">Strict Lossless bỏ qua các phiên bản nén; một bản nhạc có thể không có sẵn nếu không có nguồn lossless.</string>
+    <string name="audio_sources_order_lossless_wifi">Bên ngoài Wi-Fi, các nguồn từ xa không cung cấp âm thanh không bị mất.</string>
+    <string name="audio_sources_muzo_credits_off">Tín dụng không được phép</string>
+    <string name="settings_quality_sources_none">%1$s · Chưa bật nguồn nào</string>
+    <string name="settings_sound_effects_disabled">Tắt hiệu ứng</string>
+    <string name="muzo_credit_consent_title">Cho phép chi tiêu tín dụng Muzo</string>
+    <string name="muzo_credit_consent_desc">Mỗi lần tra cứu luồng Muzo tốn 1 tín dụng, bao gồm tự động chuyển tiếp, xếp hàng hoặc radio khi Muzo được chọn. Phát âm thanh đã được giải quyết không tiêu tốn tín dụng. Việc lưu key, kích hoạt nguồn hoặc chọn Lossless không cho phép chi tiêu.</string>
+    <string name="muzo_credit_consent_locked">Cấu hình và kiểm tra chìa khóa để mở khóa tùy chọn này.</string>
+    <string name="muzo_credit_consent_required">Cho phép chi tiêu tín dụng Muzo một cách chi tiết.</string>
+    <string name="muzo_status_key">Chìa khóa</string>
+    <string name="muzo_status_connection">Sự liên quan</string>
+    <string name="muzo_status_source">Nguồn</string>
+    <string name="muzo_status_credits">Tín dụng</string>
+    <string name="muzo_state_configured">được cấu hình</string>
+    <string name="muzo_state_not_configured">không được cấu hình</string>
+    <string name="muzo_state_validated">xác thực</string>
+    <string name="muzo_state_validation_required">không được xác nhận</string>
+    <string name="muzo_state_enabled">đã bật</string>
+    <string name="muzo_state_disabled">tàn tật</string>
+    <string name="muzo_state_credits_allowed">được ủy quyền</string>
+    <string name="muzo_state_credits_blocked">bị chặn</string>
 </resources>

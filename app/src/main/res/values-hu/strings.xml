@@ -561,7 +561,7 @@
     <string name="audio_quality_tier_standard">Standard</string>
     <string name="audio_quality_tier_unknown">Ismeretlen</string>
     <string name="muzo_title">Muzo Data</string>
-    <string name="muzo_subtitle">Használja saját API-kulcsát a fiókjában elérhető veszteségmentes hang eléréséhez.</string>
+    <string name="muzo_subtitle">Használja saját API-kulcsát a fiókjában elérhető hangformátumok eléréséhez. Az elérhetőség sávonként változik.</string>
     <string name="muzo_api_key">API kulcs</string>
     <string name="muzo_show">Megmutat</string>
     <string name="muzo_hide">Elrejt</string>
@@ -587,7 +587,7 @@
     <string name="audio_sources_muzo_desc">FLAC · AAC · Lossless</string>
     <string name="audio_sources_manage_muzo">Muzo Data konfigurálása</string>
     <string name="audio_sources_status_configure">Konfigurálás</string>
-    <string name="audio_sources_order_help">Húzással módosíthatja a prioritást. Az automatikus gyorsindítás engedélyezésével a letöltések és a helyi fájlok a hálózati források előtt maradnak; Lossless-ben először a veszteségmentes forrásokat próbálják ki.</string>
+    <string name="audio_sources_order_help">Húzással módosíthatja a prioritást.</string>
     <string name="audio_sources_quality_note_auto">A forrássorrendet használja, és ha a gyorsindítás engedélyezve van, előnyben részesíti a letöltéseket és a helyi fájlokat.</string>
     <string name="audio_sources_quality_note_high">Az egyes forrásokon belül a magasabb minőséget részesíti előnyben, és követi a választott sorrendet.</string>
     <string name="audio_sources_quality_note_lossless">Előnyben részesíti a veszteségmentes hangot, ha elérhető.</string>
@@ -624,8 +624,32 @@
         <item quantity="other">%1$d dal letöltve a Wave-ben</item>
     </plurals>
     <plurals name="settings_quality_sources_summary">
-        <item quantity="one">%1$s · 1 aktív forrás</item>
-        <item quantity="other">%1$s · %2$d aktív forrás</item>
+        <item quantity="one">%1$s · 1 engedélyezett forrás</item>
+        <item quantity="other">%1$s · %2$d engedélyezett források</item>
     </plurals>
     <string name="audio_sources_no_usable">Nincs elérhető forrás a lejátszáshoz. Engedélyezze a forrást, vagy engedélyezze a hozzáférést a helyi fájlokban.</string>
+    <string name="audio_sources_order_auto_fast">Az automatikus és gyors indítással a letöltések és a helyi fájlok prioritást élveznek.</string>
+    <string name="audio_sources_order_high">A High követi a kiválasztott sorrendet, és az egyes források által kínált legjobb hangot keresi.</string>
+    <string name="audio_sources_order_lossless_fallback">Lossless előnyben részesíti a veszteségmentes forrásokat; a tömörített verzió tartalékként is lejátszható.</string>
+    <string name="audio_sources_order_lossless_strict">A szigorú Lossless kihagyja a tömörített verziókat; előfordulhat, hogy egy sáv veszteségmentes forrás nélkül nem érhető el.</string>
+    <string name="audio_sources_order_lossless_wifi">A Wi-Fi-on kívül a távoli források nem adnak veszteségmentes hangot.</string>
+    <string name="audio_sources_muzo_credits_off">A kreditek nem engedélyezettek</string>
+    <string name="settings_quality_sources_none">%1$s · Nincs engedélyezve forrás</string>
+    <string name="settings_sound_effects_disabled">Az effektusok kikapcsolva</string>
+    <string name="muzo_credit_consent_title">Engedélyezze a Muzo hitelkiadásait</string>
+    <string name="muzo_credit_consent_desc">Minden Muzo adatfolyam-keresés 1 kreditbe kerül, beleértve az automatikus előrelépést, a várakozási sort vagy a rádiót, ha a Muzo van kiválasztva. A már megoldott hang lejátszása nem fogyaszt krediteket. A kulcs mentése, a forrás engedélyezése vagy a [[VESZTESÉGMENTES]] választása nem engedélyez költést.</string>
+    <string name="muzo_credit_consent_locked">Konfigurálja és tesztelje a kulcsot az opció feloldásához.</string>
+    <string name="muzo_credit_consent_required">A részletekben engedélyezze a Muzo hitelkiadásait.</string>
+    <string name="muzo_status_key">Kulcsfontosságú</string>
+    <string name="muzo_status_connection">Kapcsolat</string>
+    <string name="muzo_status_source">Forrás</string>
+    <string name="muzo_status_credits">Kredit</string>
+    <string name="muzo_state_configured">konfigurálva</string>
+    <string name="muzo_state_not_configured">nincs konfigurálva</string>
+    <string name="muzo_state_validated">érvényesített</string>
+    <string name="muzo_state_validation_required">nincs érvényesítve</string>
+    <string name="muzo_state_enabled">engedélyezve van</string>
+    <string name="muzo_state_disabled">letiltva</string>
+    <string name="muzo_state_credits_allowed">felhatalmazott</string>
+    <string name="muzo_state_credits_blocked">zárolt</string>
 </resources>

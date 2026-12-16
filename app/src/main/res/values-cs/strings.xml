@@ -573,7 +573,7 @@
     <string name="audio_quality_tier_standard">Norma</string>
     <string name="audio_quality_tier_unknown">Neznámý</string>
     <string name="muzo_title">Muzo Data</string>
-    <string name="muzo_subtitle">Použijte svůj vlastní klíč API pro přístup k bezztrátovému zvuku dostupnému ve vašem účtu.</string>
+    <string name="muzo_subtitle">Použijte svůj vlastní klíč API pro přístup k audio formátům dostupným ve vašem účtu. Dostupnost se liší podle skladby.</string>
     <string name="muzo_api_key">API klíč</string>
     <string name="muzo_show">Show</string>
     <string name="muzo_hide">Skrýt</string>
@@ -599,7 +599,7 @@
     <string name="audio_sources_muzo_desc">FLAC · AAC · Lossless</string>
     <string name="audio_sources_manage_muzo">Konfigurace dat Muzo</string>
     <string name="audio_sources_status_configure">Konfigurovat</string>
-    <string name="audio_sources_order_help">Přetažením změníte prioritu. V režimu Automaticky se zapnutým rychlým startem zůstávají stahované a místní soubory před síťovými zdroji; v Lossless jsou nejprve vyzkoušeny bezztrátové zdroje.</string>
+    <string name="audio_sources_order_help">Přetažením změníte prioritu.</string>
     <string name="audio_sources_quality_note_auto">Použije zdrojové pořadí a se zapnutým rychlým startem upřednostňuje stahování a místní soubory.</string>
     <string name="audio_sources_quality_note_high">Upřednostňuje vyšší kvalitu v rámci každého zdroje a dodržuje zvolené pořadí.</string>
     <string name="audio_sources_quality_note_lossless">Preferuje bezztrátový zvuk, pokud je k dispozici.</string>
@@ -640,10 +640,34 @@
         <item quantity="many">Skladby stažené ve Wave: %1$d</item>
     </plurals>
     <plurals name="settings_quality_sources_summary">
-        <item quantity="one">%1$s · 1 aktivní zdroj</item>
-        <item quantity="other">%1$s · %2$d aktivních zdrojů</item>
-        <item quantity="few">%1$s · %2$d aktivních zdrojů</item>
-        <item quantity="many">%1$s · %2$d aktivních zdrojů</item>
+        <item quantity="one">%1$s · 1 povolený zdroj</item>
+        <item quantity="few">%1$s · %2$d povolené zdroje</item>
+        <item quantity="many">%1$s · %2$d povolené zdroje</item>
+        <item quantity="other">%1$s · %2$d povolené zdroje</item>
     </plurals>
     <string name="audio_sources_no_usable">Není k dispozici žádný zdroj pro přehrávání. Povolte zdroj nebo povolte přístup v místních souborech.</string>
+    <string name="audio_sources_order_auto_fast">Díky automatickému a rychlému startu mají stahování a místní soubory prioritu.</string>
+    <string name="audio_sources_order_high">High sleduje zvolené pořadí a hledá nejlepší zvuk, který může každý zdroj nabídnout.</string>
+    <string name="audio_sources_order_lossless_fallback">Lossless preferuje bezztrátové zdroje; komprimovaná verze může hrát jako záložní.</string>
+    <string name="audio_sources_order_lossless_strict">Strict Lossless přeskočí komprimované verze; stopa může být nedostupná bez bezztrátového zdroje.</string>
+    <string name="audio_sources_order_lossless_wifi">Mimo Wi-Fi vzdálené zdroje neposkytují bezeztrátový zvuk.</string>
+    <string name="audio_sources_muzo_credits_off">Kredity nejsou autorizovány</string>
+    <string name="settings_quality_sources_none">%1$s · Nejsou povoleny žádné zdroje</string>
+    <string name="settings_sound_effects_disabled">Efekty vypnuty</string>
+    <string name="muzo_credit_consent_title">Povolit utrácení kreditu Muzo</string>
+    <string name="muzo_credit_consent_desc">Každé vyhledání streamu Muzo stojí 1 kredit, včetně automatického posunu, fronty nebo rádia, když je zvoleno Muzo. Přehrávání již vyřešeného zvuku nespotřebovává kredity. Uložení klíče, povolení zdroje nebo volba Lossless neopravňuje k utrácení.</string>
+    <string name="muzo_credit_consent_locked">Nakonfigurujte a otestujte klíč pro odemknutí této možnosti.</string>
+    <string name="muzo_credit_consent_required">Povolte podrobné útraty kreditu Muzo.</string>
+    <string name="muzo_status_key">Klíč</string>
+    <string name="muzo_status_connection">Spojení</string>
+    <string name="muzo_status_source">Zdroj</string>
+    <string name="muzo_status_credits">Kredity</string>
+    <string name="muzo_state_configured">nakonfigurováno</string>
+    <string name="muzo_state_not_configured">není nakonfigurováno</string>
+    <string name="muzo_state_validated">ověřeno</string>
+    <string name="muzo_state_validation_required">neověřeno</string>
+    <string name="muzo_state_enabled">povoleno</string>
+    <string name="muzo_state_disabled">zakázáno</string>
+    <string name="muzo_state_credits_allowed">autorizovaný</string>
+    <string name="muzo_state_credits_blocked">zablokováno</string>
 </resources>

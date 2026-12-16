@@ -585,7 +585,7 @@
     <string name="audio_quality_tier_standard">معيار</string>
     <string name="audio_quality_tier_unknown">مجهول</string>
     <string name="muzo_title">Muzo Data</string>
-    <string name="muzo_subtitle">استخدم مفتاح API الخاص بك للوصول إلى الصوت غير المفقود المتوفر في حسابك.</string>
+    <string name="muzo_subtitle">استخدم مفتاح API الخاص بك للوصول إلى تنسيقات الصوت المتوفرة في حسابك. يختلف التوفر حسب المسار.</string>
     <string name="muzo_api_key">مفتاح واجهة برمجة التطبيقات</string>
     <string name="muzo_show">يعرض</string>
     <string name="muzo_hide">يخفي</string>
@@ -611,7 +611,7 @@
     <string name="audio_sources_muzo_desc">FLAC · AAC · Lossless</string>
     <string name="audio_sources_manage_muzo">تكوين بيانات Muzo</string>
     <string name="audio_sources_status_configure">تكوين</string>
-    <string name="audio_sources_order_help">اسحب لتغيير الأولوية. في الوضع التلقائي مع تمكين البدء السريع، تظل التنزيلات والملفات المحلية في مقدمة مصادر الشبكة؛ في Lossless، تتم تجربة المصادر غير القادرة على فقدان البيانات أولاً.</string>
+    <string name="audio_sources_order_help">اسحب لتغيير الأولوية.</string>
     <string name="audio_sources_quality_note_auto">يستخدم ترتيب المصدر، ومع تمكين البدء السريع، يفضل التنزيلات والملفات المحلية.</string>
     <string name="audio_sources_quality_note_high">يعطي الأولوية للجودة الأعلى داخل كل مصدر ويتبع الترتيب المختار.</string>
     <string name="audio_sources_quality_note_lossless">يفضل الصوت بدون فقدان عندما يكون متاحًا.</string>
@@ -656,12 +656,36 @@
         <item quantity="zero">تم تنزيل %1$d من الأغاني في Wave</item>
     </plurals>
     <plurals name="settings_quality_sources_summary">
-        <item quantity="one">%1$s · مصدر نشط واحد</item>
-        <item quantity="other">%1$s · %2$d من المصادر النشطة</item>
-        <item quantity="few">%1$s · %2$d من المصادر النشطة</item>
-        <item quantity="many">%1$s · %2$d من المصادر النشطة</item>
-        <item quantity="two">%1$s · %2$d من المصادر النشطة</item>
-        <item quantity="zero">%1$s · %2$d من المصادر النشطة</item>
+        <item quantity="zero">%1$s · %2$d المصادر الممكنة</item>
+        <item quantity="one">%1$s · مصدر واحد ممكّن</item>
+        <item quantity="two">%1$s · %2$d المصادر الممكنة</item>
+        <item quantity="few">%1$s · %2$d المصادر الممكنة</item>
+        <item quantity="many">%1$s · %2$d المصادر الممكنة</item>
+        <item quantity="other">%1$s · %2$d المصادر الممكنة</item>
     </plurals>
     <string name="audio_sources_no_usable">لا يوجد مصدر متاح للتشغيل. تمكين مصدر أو السماح بالوصول إلى الملفات المحلية.</string>
+    <string name="audio_sources_order_auto_fast">مع التشغيل التلقائي والسريع، يتم إعطاء الأولوية للتنزيلات والملفات المحلية.</string>
+    <string name="audio_sources_order_high">يتبع High الترتيب المختار ويبحث عن أفضل صوت يمكن أن يقدمه كل مصدر.</string>
+    <string name="audio_sources_order_lossless_fallback">Lossless يفضل المصادر غير المفقودة؛ قد يتم تشغيل نسخة مضغوطة كنسخة احتياطية.</string>
+    <string name="audio_sources_order_lossless_strict">صارم Lossless يتخطى الإصدارات المضغوطة؛ قد يكون المسار غير متاح بدون مصدر بدون فقدان.</string>
+    <string name="audio_sources_order_lossless_wifi">خارج Wi-Fi، لا تقدم المصادر البعيدة صوتًا بدون فقدان.</string>
+    <string name="audio_sources_muzo_credits_off">الاعتمادات غير مصرح بها</string>
+    <string name="settings_quality_sources_none">%1$s · لم يتم تمكين أي مصادر</string>
+    <string name="settings_sound_effects_disabled">التأثيرات معطلة</string>
+    <string name="muzo_credit_consent_title">السماح بإنفاق الائتمان Muzo</string>
+    <string name="muzo_credit_consent_desc">يتكلف كل بحث عن تدفق Muzo رصيدًا واحدًا، بما في ذلك التقدم التلقائي أو قائمة الانتظار أو الراديو عند اختيار Muzo. تشغيل الصوت الذي تم حله بالفعل لا يستهلك الاعتمادات. إن حفظ المفتاح أو تمكين المصدر أو اختيار Lossless لا يسمح بالإنفاق.</string>
+    <string name="muzo_credit_consent_locked">قم بتكوين واختبار المفتاح لفتح هذا الخيار.</string>
+    <string name="muzo_credit_consent_required">السماح بإنفاق الائتمان Muzo بالتفصيل.</string>
+    <string name="muzo_status_key">مفتاح</string>
+    <string name="muzo_status_connection">اتصال</string>
+    <string name="muzo_status_source">مصدر</string>
+    <string name="muzo_status_credits">الاعتمادات</string>
+    <string name="muzo_state_configured">تم تكوينه</string>
+    <string name="muzo_state_not_configured">لم يتم تكوينه</string>
+    <string name="muzo_state_validated">تم التحقق من صحتها</string>
+    <string name="muzo_state_validation_required">لم يتم التحقق من صحتها</string>
+    <string name="muzo_state_enabled">ممكن</string>
+    <string name="muzo_state_disabled">عاجز</string>
+    <string name="muzo_state_credits_allowed">أذن</string>
+    <string name="muzo_state_credits_blocked">محظور</string>
 </resources>

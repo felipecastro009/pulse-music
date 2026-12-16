@@ -140,9 +140,6 @@ internal fun PlaybackSettingsCard(
     val muzoState by model.muzoData.state.collectAsStateWithLifecycle()
     val permission = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO else Manifest.permission.READ_EXTERNAL_STORAGE
     val hasLocalPermission = ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
-    val downloaded by model.downloaded.collectAsStateWithLifecycle()
-    val localCount by model.localAudioIndexCount.collectAsStateWithLifecycle()
-    val localIndexLoaded by model.localAudioIndexLoaded.collectAsStateWithLifecycle()
     val equalizerPreset by model.equalizerPreset.collectAsStateWithLifecycle()
     val normalizeLoudness by model.normalizeLoudness.collectAsStateWithLifecycle()
     val crossfadeSeconds by model.crossfadeSeconds.collectAsStateWithLifecycle()
@@ -151,19 +148,16 @@ internal fun PlaybackSettingsCard(
     var showSpeedDialog by remember { mutableStateOf(false) }
     var showSleepDialog by remember { mutableStateOf(false) }
 
-    val usableIds = settings.usableSourceIds(
-        registry = model.audioSourceRegistry,
-        offlineOnly = offlineOnly,
-        downloadsUsable = downloaded.isNotEmpty(),
-        localFilesUsable = hasLocalPermission && (!localIndexLoaded || localCount > 0),
-        youtubeUsable = model.youtube != null,
-        muzoConnected = muzoState.connected
-    )
+    val enabledCount = settings.enabledSourceCount(model.audioSourceRegistry)
     val qualityLabel = stringResource(qualityLabelRes(settings.quality))
-    val sourcesSummary = when {
-        offlineOnly -> stringResource(R.string.settings_offline_only)
-        usableIds.isEmpty() -> stringResource(R.string.audio_sources_summary_none)
-        else -> pluralStringResource(R.plurals.settings_quality_sources_summary, usableIds.size, qualityLabel, usableIds.size)
+    val enabledSummary = when {
+        enabledCount == 0 -> stringResource(R.string.settings_quality_sources_none, qualityLabel)
+        else -> pluralStringResource(R.plurals.settings_quality_sources_summary, enabledCount, qualityLabel, enabledCount)
+    }
+    val sourcesSummary = if (offlineOnly) {
+        stringResource(R.string.settings_offline_only) + " · " + enabledSummary
+    } else {
+        enabledSummary
     }
     val eqLabel = when (equalizerPreset) {
         EqualizerPreset.Off -> stringResource(R.string.settings_off)
@@ -172,12 +166,21 @@ internal fun PlaybackSettingsCard(
         EqualizerPreset.Vocal -> stringResource(R.string.settings_eq_vocal)
         EqualizerPreset.Acoustic -> stringResource(R.string.settings_eq_acoustic)
     }
-    val crossfadeLabel = if (crossfadeSeconds == 0) stringResource(R.string.settings_off) else "$crossfadeSeconds s"
-    val soundSummary = buildString {
-        append(stringResource(R.string.settings_equalizer)).append(": ").append(eqLabel)
-        append(" · ").append(stringResource(R.string.settings_crossfade)).append(": ").append(crossfadeLabel)
-        if (normalizeLoudness) append(" · ").append(stringResource(R.string.settings_normalize_volume))
-        if (skipSilence) append(" · ").append(stringResource(R.string.settings_skip_silence))
+    val anySoundEffect = hasActiveSoundEffects(
+        equalizerIsOff = equalizerPreset == EqualizerPreset.Off,
+        normalizeLoudness = normalizeLoudness,
+        crossfadeSeconds = crossfadeSeconds,
+        skipSilence = skipSilence
+    )
+    val soundSummary = if (!anySoundEffect) {
+        stringResource(R.string.settings_sound_effects_disabled)
+    } else {
+        buildList {
+            if (equalizerPreset != EqualizerPreset.Off) add("${stringResource(R.string.settings_equalizer)}: $eqLabel")
+            if (normalizeLoudness) add(stringResource(R.string.settings_normalize_volume))
+            if (crossfadeSeconds > 0) add("${stringResource(R.string.settings_crossfade)}: $crossfadeSeconds s")
+            if (skipSilence) add(stringResource(R.string.settings_skip_silence))
+        }.joinToString(" · ")
     }
 
     SettingsSection(stringResource(R.string.settings_playback_audio), index = index) {
