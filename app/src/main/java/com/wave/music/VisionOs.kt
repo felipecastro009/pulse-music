@@ -298,6 +298,7 @@ internal class VisionOsClient(private val http: OkHttpClient) {
      * (verified on device, 2026-12-11), so they only added latency before the anonymous path.
      */
     fun player(videoId: String): JsonObject {
+        if (QaFaults.failNativeYoutube()) throw IOException("QA native YouTube failure")
         val body = buildJsonObject {
             put("videoId", videoId)
             put("contentCheckOk", true)

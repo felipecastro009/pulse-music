@@ -197,3 +197,27 @@ internal object QaAudit {
 internal fun OkHttpClient.Builder.qaAudit(): OkHttpClient.Builder = apply {
     if (BuildConfig.QA_AUDIT) eventListenerFactory { QaAudit.listener() }
 }
+
+/**
+ * Controlled QA faults, enabled only in debug/Motion and only through the launch intent extra
+ * `wave.qa` (`native-youtube-fail`, `newpipe-fail`). Production builds ignore the extra.
+ */
+internal object QaFaults {
+    @Volatile private var nativeYoutubeFails = false
+    @Volatile private var newPipeFails = false
+
+    fun configure(spec: String?) {
+        if (!BuildConfig.QA_FAULTS) {
+            nativeYoutubeFails = false
+            newPipeFails = false
+            return
+        }
+        val tokens = spec.orEmpty().split(',').map { it.trim() }
+        nativeYoutubeFails = "native-youtube-fail" in tokens
+        newPipeFails = "newpipe-fail" in tokens
+    }
+
+    fun failNativeYoutube(): Boolean = BuildConfig.QA_FAULTS && nativeYoutubeFails
+
+    fun failNewPipe(): Boolean = BuildConfig.QA_FAULTS && newPipeFails
+}

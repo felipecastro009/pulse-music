@@ -132,6 +132,7 @@ internal class NewPipeExtractorProvider(
     }
 
     override suspend fun fetchAudioStreams(videoId: String): List<NewPipeAudioStream> = withContext(Dispatchers.IO) {
+        if (QaFaults.failNewPipe()) return@withContext emptyList()
         if (!Regex("^[A-Za-z0-9_-]{6,32}$").matches(videoId)) return@withContext emptyList()
         ensureInitialized()
         val info = try {

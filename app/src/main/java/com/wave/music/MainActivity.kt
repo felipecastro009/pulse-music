@@ -156,6 +156,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        QaFaults.configure(intent.getStringExtra("wave.qa"))
         qaAuditReceiver = QaAudit.registerReceiver(this)
         // Android 12+ holds the native splash over the first app frame. The Compose layer starts on
         // the inherited isolated three-ribbon symbol and only begins moving when this window is

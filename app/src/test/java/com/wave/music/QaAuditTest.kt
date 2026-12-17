@@ -34,4 +34,14 @@ class QaAuditTest {
         assertTrue(reset.contains("logical=-"))
         assertTrue(reset.contains("bytes=-"))
     }
+
+    @Test fun qaFaultsParseOnlyInQaBuilds() {
+        if (!BuildConfig.QA_FAULTS) return
+        QaFaults.configure("native-youtube-fail,newpipe-fail")
+        assertTrue(QaFaults.failNativeYoutube())
+        assertTrue(QaFaults.failNewPipe())
+        QaFaults.configure(null)
+        assertFalse(QaFaults.failNativeYoutube())
+        assertFalse(QaFaults.failNewPipe())
+    }
 }
