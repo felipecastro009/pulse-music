@@ -9,6 +9,7 @@ import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -29,7 +30,7 @@ import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
-internal enum class MuzoFailureReason { InvalidInput, InvalidKey, PlanRequired, QuotaExhausted, RateLimited, ConsentRequired, Unavailable, Network, Unknown }
+internal enum class MuzoFailureReason { InvalidInput, InvalidKey, PlanRequired, QuotaExhausted, RateLimited, ConsentRequired, Unavailable, ServiceUnavailable, Network, Unknown }
 
 internal data class MuzoUsage(
     val usedToday: Int = 0,
@@ -43,6 +44,8 @@ internal data class MuzoAccountState(
     val testing: Boolean = false,
     /** Explicit permission for the next eligible paid stream lookup; never implied by the key or source switch. */
     val creditConsent: Boolean = false,
+    /** Separate contextual permission to consult Muzo before an earlier free source in Lossless. */
+    val losslessPromotionConsent: Boolean = false,
     val usage: MuzoUsage? = null,
     val failure: MuzoFailureReason? = null
 )
@@ -61,6 +64,36 @@ internal data class MuzoStreamSelection(
     val declaredQuality: String?,
     val allowedHosts: Set<String>
 )
+
+internal data class MuzoStreamVariants(
+    val losslessUrls: List<String> = emptyList(),
+    val compressedUrls: List<String> = emptyList(),
+    val allowedHosts: Set<String> = emptySet(),
+    val declaredQuality: String? = null
+) {
+    fun select(preferLossless: Boolean, allowFallback: Boolean): MuzoResult<MuzoStreamSelection> {
+        val chosen = when {
+            preferLossless && losslessUrls.isNotEmpty() -> losslessUrls to AudioFileFormat.FLAC
+            !preferLossless && compressedUrls.isNotEmpty() -> compressedUrls to AudioFileFormat.AAC
+            losslessUrls.isNotEmpty() -> losslessUrls to AudioFileFormat.FLAC
+            allowFallback && compressedUrls.isNotEmpty() -> compressedUrls to AudioFileFormat.AAC
+            else -> return MuzoResult.Failure(MuzoFailureReason.Unavailable)
+        }
+        val urls = chosen.first
+        val format = chosen.second
+        return MuzoResult.Success(
+            MuzoStreamSelection(
+                url = urls.first(),
+                urls = urls,
+                format = format,
+                mimeType = if (format == AudioFileFormat.FLAC) "audio/flac" else "audio/mp4",
+                codec = if (format == AudioFileFormat.FLAC) "FLAC" else "M4A",
+                declaredQuality = declaredQuality,
+                allowedHosts = allowedHosts
+            )
+        )
+    }
+}
 
 internal class MuzoApiException(val reason: MuzoFailureReason, val retryAfterMs: Long? = null) : Exception(reason.name)
 
@@ -136,7 +169,17 @@ internal class MuzoClient(
         }
     }
 
-    suspend fun resolveStream(videoId: String, preferLossless: Boolean, allowFallback: Boolean): MuzoResult<MuzoStreamSelection> {
+    suspend fun resolveStream(videoId: String, preferLossless: Boolean, allowFallback: Boolean): MuzoResult<MuzoStreamSelection> =
+        when (val result = resolveStreamVariants(videoId)) {
+            is MuzoResult.Success -> result.value.select(preferLossless, allowFallback)
+            is MuzoResult.Failure -> result
+        }
+
+    /**
+     * One paid call returns every playable variant. The manager caches this single payload so
+     * changing from the lossless pass to the compressed fallback never becomes a second charge.
+     */
+    suspend fun resolveStreamVariants(videoId: String): MuzoResult<MuzoStreamVariants> {
         if (!videoIdPattern.matches(videoId)) return MuzoResult.Failure(MuzoFailureReason.InvalidInput)
         val url = baseUrl.newBuilder().addPathSegments("api/v1/stream").addQueryParameter("id", videoId).build().toString()
         val response = transport.get(url, mapOf("Authorization" to "Bearer ${MuzoStreamAuth.currentKey().orEmpty()}"))
@@ -150,30 +193,16 @@ internal class MuzoClient(
                 obj.stringList("cdnInstances").forEach { raw -> httpsHost(raw)?.let(::add) }
                 (lossless + m4a).forEach { raw -> httpsHost(raw)?.let(::add) }
             }
-            val chosen = when {
-                preferLossless && lossless.isNotEmpty() -> lossless to AudioFileFormat.FLAC
-                !preferLossless && m4a.isNotEmpty() -> m4a to AudioFileFormat.AAC
-                lossless.isNotEmpty() -> lossless to AudioFileFormat.FLAC
-                m4a.isNotEmpty() -> m4a to AudioFileFormat.AAC
-                else -> emptyList<String>() to AudioFileFormat.UNKNOWN
-            }
-            val urls = chosen.first.filter(::isSafeHttpsUrl)
-            if (urls.isEmpty() || !allowFallback && preferLossless && chosen.second != AudioFileFormat.FLAC) {
-                MuzoResult.Failure(MuzoFailureReason.Unavailable)
-            } else {
-                val format = chosen.second
-                MuzoResult.Success(
-                    MuzoStreamSelection(
-                        url = urls.first(),
-                        urls = urls,
-                        format = format,
-                        mimeType = if (format == AudioFileFormat.FLAC) "audio/flac" else "audio/mp4",
-                        codec = if (format == AudioFileFormat.FLAC) "FLAC" else "M4A",
-                        declaredQuality = obj.string("quality"),
-                        allowedHosts = allowedHosts
-                    )
+            val safeLossless = lossless.filter(::isSafeHttpsUrl)
+            val safeCompressed = m4a.filter(::isSafeHttpsUrl)
+            MuzoResult.Success(
+                MuzoStreamVariants(
+                    losslessUrls = safeLossless,
+                    compressedUrls = safeCompressed,
+                    allowedHosts = allowedHosts,
+                    declaredQuality = obj.string("quality")
                 )
-            }
+            )
         } catch (_: Exception) {
             MuzoResult.Failure(MuzoFailureReason.Unknown)
         }
@@ -184,7 +213,7 @@ internal class MuzoClient(
         response.code == 401 || response.code == 403 -> MuzoResult.Failure(MuzoFailureReason.InvalidKey)
         response.code == 402 -> MuzoResult.Failure(MuzoFailureReason.PlanRequired)
         response.code == 429 -> MuzoResult.Failure(MuzoFailureReason.RateLimited, response.retryAfterMs)
-        response.code in 500..599 -> MuzoResult.Failure(MuzoFailureReason.Unavailable, response.retryAfterMs)
+        response.code in 500..599 -> MuzoResult.Failure(MuzoFailureReason.ServiceUnavailable, response.retryAfterMs)
         else -> null
     }
 
@@ -193,7 +222,7 @@ internal class MuzoClient(
         code == 402 -> MuzoFailureReason.PlanRequired
         code == 429 -> MuzoFailureReason.RateLimited
         code == 404 || code == 400 -> MuzoFailureReason.Unavailable
-        code >= 500 -> MuzoFailureReason.Unavailable
+        code >= 500 -> MuzoFailureReason.ServiceUnavailable
         else -> MuzoFailureReason.Unknown
     }
 
@@ -260,7 +289,12 @@ internal object MuzoStreamAuth {
 internal interface MuzoCredentialStore {
     suspend fun read(): String?
     suspend fun readCreditConsent(key: String): Boolean
-    suspend fun write(key: String, creditConsent: Boolean = false): Boolean
+    suspend fun readLosslessPromotionConsent(key: String): Boolean = false
+    suspend fun write(
+        key: String,
+        creditConsent: Boolean = false,
+        losslessPromotionConsent: Boolean = false
+    ): Boolean
     suspend fun clear()
 }
 
@@ -279,7 +313,7 @@ internal class AndroidMuzoCredentialStore(dir: File) : MuzoCredentialStore {
             .apply { init(spec) }.generateKey()
     }
 
-    /** Encrypted payload is either the legacy raw key or "v2\n<key>\n<consent 0|1>". */
+    /** Encrypted payload is legacy raw key, "v2" or the current "v3\n<key>\n<credit>\n<promotion>". */
     private suspend fun readPayload(): String? = withContext(Dispatchers.IO) {
         if (!file.isFile) return@withContext null
         runCatching {
@@ -298,7 +332,7 @@ internal class AndroidMuzoCredentialStore(dir: File) : MuzoCredentialStore {
 
     override suspend fun read(): String? {
         val payload = readPayload() ?: return null
-        return if (payload.startsWith("v2\n")) {
+        return if (payload.startsWith("v2\n") || payload.startsWith("v3\n")) {
             payload.split("\n").getOrNull(1)?.takeIf(::isValidKey)
         } else {
             payload.takeIf(::isValidKey)
@@ -307,16 +341,28 @@ internal class AndroidMuzoCredentialStore(dir: File) : MuzoCredentialStore {
 
     override suspend fun readCreditConsent(key: String): Boolean {
         val payload = readPayload() ?: return false
-        if (!payload.startsWith("v2\n")) return false
+        if (!payload.startsWith("v2\n") && !payload.startsWith("v3\n")) return false
         val parts = payload.split("\n")
         return parts.getOrNull(1) == key && parts.getOrNull(2) == "1"
     }
 
-    override suspend fun write(key: String, creditConsent: Boolean): Boolean = withContext(Dispatchers.IO) {
+    override suspend fun readLosslessPromotionConsent(key: String): Boolean {
+        val payload = readPayload() ?: return false
+        if (!payload.startsWith("v3\n")) return false
+        val parts = payload.split("\n")
+        return parts.getOrNull(1) == key && parts.getOrNull(2) == "1" && parts.getOrNull(3) == "1"
+    }
+
+    override suspend fun write(
+        key: String,
+        creditConsent: Boolean,
+        losslessPromotionConsent: Boolean
+    ): Boolean = withContext(Dispatchers.IO) {
         runCatching {
             if (!isValidKey(key)) return@runCatching false
             val cipher = Cipher.getInstance(TRANSFORMATION).apply { init(Cipher.ENCRYPT_MODE, key()) }
-            val raw = "v2\n$key\n${if (creditConsent) "1" else "0"}".toByteArray()
+            val raw = ("v3\n$key\n${if (creditConsent) "1" else "0"}\n" +
+                if (creditConsent && losslessPromotionConsent) "1" else "0").toByteArray()
             val payload = try {
                 cipher.iv + cipher.doFinal(raw)
             } finally {
@@ -356,34 +402,45 @@ internal class MuzoDataManager(
     val state = _state.asStateFlow()
     @Volatile private var key: String? = null
     private val generation = java.util.concurrent.atomic.AtomicLong(0)
-    private data class CachedStream(val selection: MuzoStreamSelection, val expiresAtMs: Long, var nextIndex: Int = 0)
+    private data class CachedStream(
+        val variants: MuzoStreamVariants,
+        val expiresAtMs: Long,
+        var losslessUrls: List<String>,
+        var compressedUrls: List<String>
+    )
     private val streamCache = object : LinkedHashMap<String, CachedStream>(8, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, CachedStream>?): Boolean = size > 16
     }
+    private val inFlightStreams = java.util.concurrent.ConcurrentHashMap<String, CompletableDeferred<MuzoResult<MuzoStreamVariants>>>()
 
     /** Reads the encrypted key/consent only; it never performs a network request. */
     suspend fun initialize() {
         val stored = runCatching { store.read() }.getOrNull()
         val consent = stored?.let { runCatching { store.readCreditConsent(it) }.getOrDefault(false) } == true
+        val promotion = stored?.let { runCatching { store.readLosslessPromotionConsent(it) }.getOrDefault(false) } == true
         key = stored
         generation.incrementAndGet()
         MuzoStreamAuth.setKey(stored)
         synchronized(streamCache) { streamCache.clear() }
+        inFlightStreams.clear()
         _state.value = MuzoAccountState(
             configured = stored != null,
             connected = stored != null,
-            creditConsent = stored != null && consent
+            creditConsent = stored != null && consent,
+            losslessPromotionConsent = stored != null && consent && promotion
         )
     }
 
     fun isConfigured(): Boolean = !key.isNullOrBlank()
     fun isConnected(): Boolean = _state.value.connected
     fun isCreditConsentGranted(): Boolean = _state.value.creditConsent
+    fun isLosslessPromotionConsentGranted(): Boolean =
+        _state.value.connected && _state.value.creditConsent && _state.value.losslessPromotionConsent
     fun currentKeyForDisplay(): String? = key
 
     /** Non-secret identity for resolver caches; includes credential/consent generation. */
     fun cacheTag(): String = "muzo:${if (isConfigured()) 1 else 0}${if (isConnected()) 1 else 0}" +
-        "${if (isCreditConsentGranted()) 1 else 0}:${generation.get()}"
+        "${if (isCreditConsentGranted()) 1 else 0}${if (isLosslessPromotionConsentGranted()) 1 else 0}:${generation.get()}"
 
     suspend fun validateAndSave(candidate: String): MuzoResult<MuzoUsage> {
         val clean = candidate.trim()
@@ -398,7 +455,8 @@ internal class MuzoDataManager(
                 // the same key keeps an explicit consent only; a new key always starts off.
                 val sameKey = clean == key
                 val keepConsent = sameKey && _state.value.creditConsent
-                val saved = store.write(clean, keepConsent)
+                val keepPromotion = sameKey && keepConsent && _state.value.losslessPromotionConsent
+                val saved = store.write(clean, keepConsent, keepPromotion)
                 if (!saved) {
                     _state.update { it.copy(testing = false, failure = MuzoFailureReason.Unknown) }
                     MuzoResult.Failure(MuzoFailureReason.Unknown)
@@ -407,10 +465,12 @@ internal class MuzoDataManager(
                     generation.incrementAndGet()
                     MuzoStreamAuth.setKey(clean)
                     synchronized(streamCache) { streamCache.clear() }
+                    inFlightStreams.clear()
                     _state.value = MuzoAccountState(
                         configured = true,
                         connected = true,
                         creditConsent = keepConsent,
+                        losslessPromotionConsent = keepPromotion,
                         usage = result.value
                     )
                     result
@@ -450,13 +510,33 @@ internal class MuzoDataManager(
         val apiKey = key ?: return false
         if (!_state.value.connected) return false
         if (_state.value.creditConsent == granted) return true
-        val saved = runCatching { store.write(apiKey, granted) }.getOrDefault(false)
+        // Revoking the general spending permission also revokes the contextual promotion
+        // permission; it must be explicitly confirmed again.
+        val promotion = granted && _state.value.losslessPromotionConsent
+        val saved = runCatching { store.write(apiKey, granted, promotion) }.getOrDefault(false)
         if (!saved) {
             _state.update { it.copy(failure = MuzoFailureReason.Unknown) }
             return false
         }
         generation.incrementAndGet()
-        _state.update { it.copy(creditConsent = granted) }
+        _state.update { it.copy(creditConsent = granted, losslessPromotionConsent = promotion) }
+        return true
+    }
+
+    suspend fun setLosslessPromotionConsent(granted: Boolean): Boolean {
+        val apiKey = key ?: return false
+        if (!_state.value.connected) return false
+        if (granted && !_state.value.creditConsent) return false
+        if (_state.value.losslessPromotionConsent == granted) return true
+        val saved = runCatching {
+            store.write(apiKey, creditConsent = _state.value.creditConsent, losslessPromotionConsent = granted)
+        }.getOrDefault(false)
+        if (!saved) {
+            _state.update { it.copy(failure = MuzoFailureReason.Unknown) }
+            return false
+        }
+        generation.incrementAndGet()
+        _state.update { it.copy(losslessPromotionConsent = granted) }
         return true
     }
 
@@ -466,6 +546,7 @@ internal class MuzoDataManager(
         generation.incrementAndGet()
         MuzoStreamAuth.clear()
         synchronized(streamCache) { streamCache.clear() }
+        inFlightStreams.clear()
         _state.value = MuzoAccountState()
     }
 
@@ -478,53 +559,120 @@ internal class MuzoDataManager(
         preferLossless: Boolean,
         allowFallback: Boolean,
         excludeUri: String?,
-        allowNetwork: Boolean = false
+        allowNetwork: Boolean = false,
+        requireLosslessPromotionConsent: Boolean = false
     ): MuzoResult<MuzoStreamSelection> {
         val apiKey = key ?: return MuzoResult.Failure(MuzoFailureReason.InvalidKey)
         if (!_state.value.connected) return MuzoResult.Failure(MuzoFailureReason.Unavailable)
         if (!_state.value.creditConsent) return MuzoResult.Failure(MuzoFailureReason.ConsentRequired)
+        if (requireLosslessPromotionConsent && !isLosslessPromotionConsentGranted()) {
+            return MuzoResult.Failure(MuzoFailureReason.ConsentRequired)
+        }
         val videoId = trackId.removePrefix(YTM_PREFIX)
-        val cacheKey = "$videoId|${if (preferLossless) "lossless" else "m4a"}|${if (allowFallback) "fallback" else "strict"}"
         val startGeneration = generation.get()
         val nowMs = now()
-        synchronized(streamCache) {
-            val cached = streamCache[cacheKey]
+        val cachedResult = synchronized(streamCache) {
+            val cached = streamCache[videoId]
             if (cached != null && cached.expiresAtMs > nowMs) {
                 if (generation.get() != startGeneration) return MuzoResult.Failure(MuzoFailureReason.ConsentRequired)
-                if (excludeUri == null) {
-                    MuzoStreamAuth.setKey(apiKey)
-                    return MuzoResult.Success(cached.selection)
+                if (requireLosslessPromotionConsent && !isLosslessPromotionConsentGranted()) {
+                    return MuzoResult.Failure(MuzoFailureReason.ConsentRequired)
                 }
-                val remaining = cached.selection.urls.filter { it != excludeUri }
-                if (remaining.isEmpty()) return MuzoResult.Failure(MuzoFailureReason.Unavailable)
-                val rotated = cached.selection.copy(url = remaining.first(), urls = remaining)
-                streamCache[cacheKey] = cached.copy(selection = rotated)
-                return MuzoResult.Success(rotated)
+                MuzoStreamAuth.setKey(apiKey)
+                MuzoStreamAuth.rememberHosts(cached.variants.allowedHosts)
+                selectCached(cached, preferLossless, allowFallback, excludeUri)
+            } else {
+                null
             }
         }
+        if (cachedResult != null) return cachedResult
         if (!allowNetwork) return MuzoResult.Failure(MuzoFailureReason.Unavailable)
         MuzoStreamAuth.setKey(apiKey)
-        return when (val result = client.resolveStream(videoId, preferLossless, allowFallback)) {
+        return when (val result = fetchVariants(videoId, startGeneration)) {
             is MuzoResult.Success -> {
-                if (generation.get() != startGeneration || key != apiKey || !_state.value.connected || !_state.value.creditConsent) {
+                if (generation.get() != startGeneration || key != apiKey || !_state.value.connected ||
+                    !_state.value.creditConsent ||
+                    (requireLosslessPromotionConsent && !_state.value.losslessPromotionConsent)
+                ) {
                     return MuzoResult.Failure(MuzoFailureReason.ConsentRequired)
                 }
                 MuzoStreamAuth.setKey(apiKey)
                 MuzoStreamAuth.rememberHosts(result.value.allowedHosts)
-                synchronized(streamCache) {
-                    streamCache[cacheKey] = CachedStream(result.value, nowMs + STREAM_CACHE_MS)
+                val cached = synchronized(streamCache) {
+                    CachedStream(
+                        variants = result.value,
+                        expiresAtMs = nowMs + STREAM_CACHE_MS,
+                        losslessUrls = result.value.losslessUrls,
+                        compressedUrls = result.value.compressedUrls
+                    ).also { streamCache[videoId] = it }
                 }
-                result
+                selectCached(cached, preferLossless, allowFallback, excludeUri)
             }
             is MuzoResult.Failure -> {
                 if (result.reason == MuzoFailureReason.InvalidKey) {
                     generation.incrementAndGet()
                     synchronized(streamCache) { streamCache.clear() }
+                    inFlightStreams.clear()
                     _state.update { it.copy(connected = false, failure = result.reason) }
                 }
                 result
             }
         }
+    }
+
+    private suspend fun fetchVariants(
+        videoId: String,
+        startGeneration: Long
+    ): MuzoResult<MuzoStreamVariants> {
+        val flightKey = "$videoId|$startGeneration"
+        val existing = inFlightStreams[flightKey]
+        if (existing != null) return existing.await()
+        val deferred = CompletableDeferred<MuzoResult<MuzoStreamVariants>>()
+        val previous = inFlightStreams.putIfAbsent(flightKey, deferred)
+        if (previous != null) return previous.await()
+        return try {
+            val result = client.resolveStreamVariants(videoId)
+            deferred.complete(result)
+            result
+        } catch (e: Exception) {
+            deferred.completeExceptionally(e)
+            throw e
+        } finally {
+            inFlightStreams.remove(flightKey, deferred)
+        }
+    }
+
+    private fun selectCached(
+        cached: CachedStream,
+        preferLossless: Boolean,
+        allowFallback: Boolean,
+        excludeUri: String?
+    ): MuzoResult<MuzoStreamSelection> {
+        val chosen = when {
+            preferLossless && cached.losslessUrls.isNotEmpty() -> cached.losslessUrls to AudioFileFormat.FLAC
+            !preferLossless && cached.compressedUrls.isNotEmpty() -> cached.compressedUrls to AudioFileFormat.AAC
+            cached.losslessUrls.isNotEmpty() -> cached.losslessUrls to AudioFileFormat.FLAC
+            allowFallback && cached.compressedUrls.isNotEmpty() -> cached.compressedUrls to AudioFileFormat.AAC
+            else -> return MuzoResult.Failure(MuzoFailureReason.Unavailable)
+        }
+        val remaining = if (excludeUri == null) chosen.first else chosen.first.filter { it != excludeUri }
+        if (remaining.isEmpty()) return MuzoResult.Failure(MuzoFailureReason.Unavailable)
+        if (excludeUri != null) {
+            if (chosen.second == AudioFileFormat.FLAC) cached.losslessUrls = remaining
+            else cached.compressedUrls = remaining
+        }
+        val format = chosen.second
+        return MuzoResult.Success(
+            MuzoStreamSelection(
+                url = remaining.first(),
+                urls = remaining,
+                format = format,
+                mimeType = if (format == AudioFileFormat.FLAC) "audio/flac" else "audio/mp4",
+                codec = if (format == AudioFileFormat.FLAC) "FLAC" else "M4A",
+                declaredQuality = cached.variants.declaredQuality,
+                allowedHosts = cached.variants.allowedHosts
+            )
+        )
     }
 
     private companion object {

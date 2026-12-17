@@ -28,6 +28,11 @@ class MuzoCredentialStoreTest {
             assertFalse(store.readCreditConsent(key))
             assertEquals(true, store.write(key, creditConsent = true))
             assertTrue(store.readCreditConsent(key))
+            assertFalse(store.readLosslessPromotionConsent(key))
+            assertEquals(true, store.write(key, creditConsent = true, losslessPromotionConsent = true))
+            assertTrue(store.readLosslessPromotionConsent(key))
+            assertEquals(true, store.write(key, creditConsent = true, losslessPromotionConsent = false))
+            assertFalse(store.readLosslessPromotionConsent(key))
             assertEquals(key, store.read())
             val replacement = "test-api-key-replaced-987654"
             assertEquals(true, store.write(replacement, creditConsent = false))

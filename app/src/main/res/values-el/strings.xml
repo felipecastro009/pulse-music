@@ -575,7 +575,7 @@
     <string name="muzo_disconnect">Αποσυνδέω</string>
     <string name="muzo_credits">Διαθέσιμες πιστώσεις</string>
     <string name="muzo_credits_value">Απομένει σήμερα %1$d από %2$d</string>
-    <string name="muzo_cost_note">Μια αναζήτηση ροής κοστίζει 1 πίστωση. Η ροή του επιστρεφόμενου ήχου δεν καταναλώνει πιστώσεις. Το Wave δεν προφέρει τις πληρωμένες πηγές.</string>
+    <string name="muzo_cost_note">Μια αναζήτηση ροής κοστίζει 1 μονάδα. Η αναπαραγωγή του ηχητικού αρχείου που επιστρέφεται δεν καταναλώνει μονάδες. Στη λειτουργία Lossless, ενδέχεται να πραγματοποιηθεί μια εξουσιοδοτημένη αναζήτηση πριν από μια προγενέστερη δωρεάν πηγή και μπορεί να καταναλώσει μονάδες, ακόμη και αν δεν βρεθεί αρχείο FLAC. Οι πηγές επί πληρωμή δεν προφορτώνονται ποτέ.</string>
     <string name="muzo_invalid_key">Το κλειδί API δεν είναι έγκυρο.</string>
     <string name="muzo_network_error">Δεν ήταν δυνατή η πρόσβαση στο Muzo Data.</string>
     <string name="muzo_quota_error">Οι σημερινές πιστώσεις του Muzo έχουν εξαντληθεί.</string>
@@ -587,11 +587,11 @@
     <string name="audio_sources_muzo_desc">FLAC · AAC · Lossless</string>
     <string name="audio_sources_manage_muzo">Διαμόρφωση δεδομένων Muzo</string>
     <string name="audio_sources_status_configure">Διαμόρφωση</string>
-    <string name="audio_sources_order_help">Σύρετε για αλλαγή προτεραιότητας.</string>
+    <string name="audio_sources_order_help">Σε κάθε ποιότητα, το Wave ακολουθεί τη σειρά της πηγής.</string>
     <string name="audio_sources_quality_note_auto">Χρησιμοποιεί τη σειρά πηγής και, με ενεργοποιημένη τη γρήγορη εκκίνηση, προτιμά λήψεις και τοπικά αρχεία.</string>
     <string name="audio_sources_quality_note_high">Δίνει προτεραιότητα στην υψηλότερη ποιότητα σε κάθε πηγή και ακολουθεί την επιλεγμένη σειρά.</string>
-    <string name="audio_sources_quality_note_lossless">Προτιμά ήχο χωρίς απώλειες όταν είναι διαθέσιμος.</string>
-    <string name="audio_sources_quality_note_lossless_no_fallback">Προτιμά ήχο χωρίς απώλειες. με εναλλακτική λύση, ένα κομμάτι μπορεί να μην είναι διαθέσιμο εάν δεν ταιριάζει πηγή χωρίς απώλειες.</string>
+    <string name="audio_sources_quality_note_lossless">Το Wave αναζητά πρώτα ήχο χωρίς απώλειες. Εάν δεν βρεθεί κανένα, μπορεί να αναπαράγει μια συμπιεσμένη έκδοση.</string>
+    <string name="audio_sources_quality_note_lossless_no_fallback">Αναπαράγει μόνο ήχο χωρίς απώλειες. Ορισμένα τραγούδια ενδέχεται να μην είναι διαθέσιμα.</string>
     <string name="audio_sources_local_permission">Επιτρέψτε την πρόσβαση</string>
     <string name="audio_sources_muzo_not_configured">Διαμορφώστε το κλειδί για ενεργοποίηση</string>
     <string name="audio_sources_muzo_connected_off">Συνδεδεμένο · Ανενεργό</string>
@@ -630,9 +630,9 @@
     <string name="audio_sources_no_usable">Δεν υπάρχει διαθέσιμη πηγή για αναπαραγωγή. Ενεργοποιήστε μια πηγή ή επιτρέψτε την πρόσβαση στα τοπικά αρχεία.</string>
     <string name="audio_sources_order_auto_fast">Με την Αυτόματη και γρήγορη εκκίνηση, οι λήψεις και τα τοπικά αρχεία έχουν προτεραιότητα.</string>
     <string name="audio_sources_order_high">Το High ακολουθεί την επιλεγμένη σειρά και αναζητά τον καλύτερο ήχο που μπορεί να προσφέρει κάθε πηγή.</string>
-    <string name="audio_sources_order_lossless_fallback">Το Lossless προτιμά πηγές χωρίς απώλειες. μια συμπιεσμένη έκδοση μπορεί να παίζει ως εναλλακτική.</string>
-    <string name="audio_sources_order_lossless_strict">Το αυστηρό Lossless παρακάμπτει τις συμπιεσμένες εκδόσεις. ένα κομμάτι μπορεί να μην είναι διαθέσιμο χωρίς πηγή χωρίς απώλειες.</string>
-    <string name="audio_sources_order_lossless_wifi">Εκτός Wi-Fi, οι απομακρυσμένες πηγές δεν παρέχουν ήχο χωρίς απώλειες.</string>
+    <string name="audio_sources_order_lossless_fallback">Η λειτουργία Lossless αναζητά πρώτα σε όλες τις πηγές για ήχο χωρίς απώλειες. Στη συνέχεια, ενδέχεται να ακολουθήσει μια συμπιεσμένη έκδοση.</string>
+    <string name="audio_sources_order_lossless_strict">Η λειτουργία «Αυστηρά χωρίς απώλειες» παραλείπει τις συμπιεσμένες εκδόσεις. Ένα τραγούδι ενδέχεται να μην είναι διαθέσιμο χωρίς ήχο χωρίς απώλειες.</string>
+    <string name="audio_sources_order_lossless_wifi">Εκτός δικτύου Wi-Fi, ο ήχος χωρίς απώλειες περιορίζεται σε αρχεία σε αυτήν τη συσκευή.</string>
     <string name="audio_sources_muzo_credits_off">Οι πιστώσεις δεν επιτρέπονται</string>
     <string name="settings_quality_sources_none">%1$s · Δεν υπάρχουν ενεργοποιημένες πηγές</string>
     <string name="settings_sound_effects_disabled">Απενεργοποίηση των αποτελεσμάτων</string>
@@ -652,4 +652,11 @@
     <string name="muzo_state_disabled">ανάπηρος</string>
     <string name="muzo_state_credits_allowed">εξουσιοδοτημένος</string>
     <string name="muzo_state_credits_blocked">μπλοκαριστεί</string>
+    <string name="muzo_lossless_consent_title">Να επιτρέπεται η αναζήτηση με πληρωμή για αρχεία χωρίς απώλειες ποιότητας</string>
+    <string name="muzo_lossless_consent_desc">Στη λειτουργία Lossless, το Wave ενδέχεται να στείλει ερώτημα στο Muzo πριν από το YouTube Music, συμπεριλαμβανομένων των αυτόματων αλλαγών κομματιών. Αυτό μπορεί να καταναλώσει μονάδες ακόμη και αν δεν βρεθεί αρχείο FLAC. Να επιτρέπεται πρώτα η χρήση των μονάδων.</string>
+    <string name="muzo_lossless_consent_locked">Να επιτρέπεται πρώτα η δαπάνη της πίστωσης.</string>
+    <string name="muzo_status_lossless">Αναζήτηση χωρίς απώλειες</string>
+    <string name="audio_info_reason">Αιτιολογία</string>
+    <string name="audio_reason_no_lossless">Δεν βρέθηκε έκδοση χωρίς απώλειες στις πηγές που αναζητήθηκαν.</string>
+    <string name="audio_reason_provider">Μια πηγή απέτυχε ή επέστρεψε σφάλμα πρόσβασης.</string>
 </resources>

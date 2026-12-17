@@ -575,7 +575,7 @@
     <string name="muzo_disconnect">डिस्कनेक्ट</string>
     <string name="muzo_credits">क्रेडिट उपलब्ध है</string>
     <string name="muzo_credits_value">%2$d में से %1$d आज शेष है</string>
-    <string name="muzo_cost_note">एक स्ट्रीम लुकअप की लागत 1 क्रेडिट है। लौटाए गए ऑडियो को स्ट्रीम करने से क्रेडिट की खपत नहीं होती है। वेव सशुल्क स्रोतों को प्रीफ़ैच नहीं करता है।</string>
+    <string name="muzo_cost_note">स्ट्रीम लुकअप का खर्च 1 क्रेडिट है। रिटर्न किए गए ऑडियो को चलाने पर क्रेडिट खर्च नहीं होते। Lossless में, किसी पहले के मुफ़्त स्रोत से पहले एक अधिकृत लुकअप हो सकता है और अगर कोई FLAC नहीं मिलता है, तब भी वह क्रेडिट्स खर्च कर सकता है। पेड स्रोतों को कभी भी प्रीफ़ेच नहीं किया जाता।</string>
     <string name="muzo_invalid_key">एपीआई कुंजी अमान्य है.</string>
     <string name="muzo_network_error">मुज़ो डेटा तक नहीं पहुंच सका.</string>
     <string name="muzo_quota_error">आज के मुज़ो क्रेडिट समाप्त हो गए हैं।</string>
@@ -587,11 +587,11 @@
     <string name="audio_sources_muzo_desc">FLAC · AAC · Lossless</string>
     <string name="audio_sources_manage_muzo">मुज़ो डेटा कॉन्फ़िगर करें</string>
     <string name="audio_sources_status_configure">कॉन्फ़िगर</string>
-    <string name="audio_sources_order_help">प्राथमिकता बदलने के लिए खींचें.</string>
+    <string name="audio_sources_order_help">हर क्वालिटी के अंदर, Wave सोर्स ऑर्डर का पालन करती है।</string>
     <string name="audio_sources_quality_note_auto">स्रोत क्रम का उपयोग करता है और, तेज़ प्रारंभ सक्षम होने पर, डाउनलोड और स्थानीय फ़ाइलों को प्राथमिकता देता है।</string>
     <string name="audio_sources_quality_note_high">प्रत्येक स्रोत के भीतर उच्च गुणवत्ता को प्राथमिकता देता है और चुने गए क्रम का पालन करता है।</string>
-    <string name="audio_sources_quality_note_lossless">उपलब्ध होने पर दोषरहित ऑडियो को प्राथमिकता देता है।</string>
-    <string name="audio_sources_quality_note_lossless_no_fallback">दोषरहित ऑडियो को प्राथमिकता देता है; फ़ॉलबैक ऑफ़ के साथ, यदि कोई दोषरहित स्रोत मेल नहीं खाता है तो ट्रैक अनुपलब्ध हो सकता है।</string>
+    <string name="audio_sources_quality_note_lossless">Wave सबसे पहले लॉसलेस ऑडियो की खोज करता है। अगर कोई भी नहीं मिलता, तो यह एक कंप्रेस्ड वर्ज़न प्ले कर सकता है।</string>
+    <string name="audio_sources_quality_note_lossless_no_fallback">सिर्फ़ लॉसलेस ऑडियो प्ले करता है। कुछ गाने उपलब्ध नहीं हो सकते।</string>
     <string name="audio_sources_local_permission">उपयोग की अनुमति दें</string>
     <string name="audio_sources_muzo_not_configured">सक्षम करने के लिए कुंजी कॉन्फ़िगर करें</string>
     <string name="audio_sources_muzo_connected_off">कनेक्टेड · बंद</string>
@@ -630,9 +630,9 @@
     <string name="audio_sources_no_usable">प्लेबैक के लिए कोई स्रोत उपलब्ध नहीं है. किसी स्रोत को सक्षम करें या स्थानीय फ़ाइलों तक पहुंच की अनुमति दें।</string>
     <string name="audio_sources_order_auto_fast">स्वचालित और तेज़ शुरुआत के साथ, डाउनलोड और स्थानीय फ़ाइलों को प्राथमिकता दी जाती है।</string>
     <string name="audio_sources_order_high">हाई चुने गए क्रम का पालन करता है और प्रत्येक स्रोत द्वारा पेश किए जा सकने वाले सर्वोत्तम ऑडियो की तलाश करता है।</string>
-    <string name="audio_sources_order_lossless_fallback">[[हानिरहित]] हानिरहित स्रोतों को प्राथमिकता देता है; एक संपीड़ित संस्करण फ़ॉलबैक के रूप में चल सकता है।</string>
-    <string name="audio_sources_order_lossless_strict">सख्त [[हानिरहित]] संपीड़ित संस्करणों को छोड़ देता है; हानि रहित स्रोत के बिना ट्रैक अनुपलब्ध हो सकता है।</string>
-    <string name="audio_sources_order_lossless_wifi">[[वाईफ़ाई]] के बाहर, दूरस्थ स्रोत दोषरहित ऑडियो वितरित नहीं करते हैं।</string>
+    <string name="audio_sources_order_lossless_fallback">लॉसलैस पहले सभी स्रोतों में लॉसलैस ऑडियो की खोज करता है; इसके बाद कोई कंप्रेस किया हुआ वर्ज़न मिल सकता है।</string>
+    <string name="audio_sources_order_lossless_strict">\'लॉसलेस\' मोड में कंप्रेस्ड वर्ज़न स्किप किए जाते हैं; लॉसलेस ऑडियो के बिना कोई गाना उपलब्ध नहीं हो सकता है।</string>
+    <string name="audio_sources_order_lossless_wifi">वाई-फ़ाई के बिना, लॉसलेस ऑडियो इस डिवाइस पर मौजूद फ़ाइलों तक ही सीमित है।</string>
     <string name="audio_sources_muzo_credits_off">क्रेडिट अधिकृत नहीं है</string>
     <string name="settings_quality_sources_none">%1$s · कोई स्रोत सक्षम नहीं है</string>
     <string name="settings_sound_effects_disabled">प्रभाव बंद</string>
@@ -652,4 +652,11 @@
     <string name="muzo_state_disabled">अक्षम</string>
     <string name="muzo_state_credits_allowed">अधिकृत</string>
     <string name="muzo_state_credits_blocked">अवरोधित</string>
+    <string name="muzo_lossless_consent_title">पेड लॉसलेस लुकअप की अनुमति दें</string>
+    <string name="muzo_lossless_consent_desc">लॉसलैस मोड में, Wave ऑटोमैटिक ट्रैक बदलावों सहित YouTube Music से पहले Muzo से क्वेरी कर सकता है। इससे FLAC न मिलने पर भी क्रेडिट खर्च हो सकते हैं। पहले क्रेडिट खर्च करने की अनुमति दें।</string>
+    <string name="muzo_lossless_consent_locked">पहले क्रेडिट खर्च करने की अनुमति दें।</string>
+    <string name="muzo_status_lossless">लॉसलैस लुकअप</string>
+    <string name="audio_info_reason">कारण</string>
+    <string name="audio_reason_no_lossless">जिन स्रोतों को देखा गया, उनमें बिना किसी नुकसान वाला कोई वर्ज़न नहीं मिला।</string>
+    <string name="audio_reason_provider">कोई सोर्स विफल हो गया या उसने ऐक्सेस संबंधी गड़बड़ी बताई।</string>
 </resources>

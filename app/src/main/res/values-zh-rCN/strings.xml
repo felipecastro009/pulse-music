@@ -569,7 +569,7 @@
     <string name="muzo_disconnect">断开</string>
     <string name="muzo_credits">可用学分</string>
     <string name="muzo_credits_value">今天还剩 %1$d，共 %2$d</string>
-    <string name="muzo_cost_note">流查找花费 1 个积分。流式传输返回的音频不会消耗积分。 Wave 不会预取付费资源。</string>
+    <string name="muzo_cost_note">一次流媒体查询消耗 1 个点数。播放返回的音频不会消耗点数。在 Lossless 下，经授权的查询可能发生在此前免费音源之前，即使未找到 FLAC 也可能消耗点数。付费音源从不预取。</string>
     <string name="muzo_invalid_key">API 密钥无效。</string>
     <string name="muzo_network_error">无法联系 Muzo 数据。</string>
     <string name="muzo_quota_error">今天的 Muzo 积分已用完。</string>
@@ -581,11 +581,11 @@
     <string name="audio_sources_muzo_desc">FLAC · AAC · Lossless</string>
     <string name="audio_sources_manage_muzo">配置 Muzo 数据</string>
     <string name="audio_sources_status_configure">配置</string>
-    <string name="audio_sources_order_help">拖动以更改优先级。</string>
+    <string name="audio_sources_order_help">在每种音质内，Wave 遵循音源顺序。</string>
     <string name="audio_sources_quality_note_auto">使用源顺序，并在启用快速启动的情况下，优先选择下载和本地文件。</string>
     <string name="audio_sources_quality_note_high">在每个来源中优先考虑更高的质量并遵循所选的顺序。</string>
-    <string name="audio_sources_quality_note_lossless">首选无损音频（如果可用）。</string>
-    <string name="audio_sources_quality_note_lossless_no_fallback">Prefers lossless audio;关闭回退后，如果没有无损源匹配，则轨道可能不可用。</string>
+    <string name="audio_sources_quality_note_lossless">Wave 会先搜索无损音频。如果找不到，可以播放压缩版本。</string>
+    <string name="audio_sources_quality_note_lossless_no_fallback">仅播放无损音频。部分歌曲可能不可用。</string>
     <string name="audio_sources_local_permission">允许访问</string>
     <string name="audio_sources_muzo_not_configured">配置密钥以启用</string>
     <string name="audio_sources_muzo_connected_off">已连接 · 关闭</string>
@@ -624,9 +624,9 @@
     <string name="audio_sources_no_usable">没有可供播放的源。启用源或允许访问本地文件。</string>
     <string name="audio_sources_order_auto_fast">通过自动快速启动，优先下载和本地文件。</string>
     <string name="audio_sources_order_high">High 遵循所选顺序并寻找每个源可以提供的最佳音频。</string>
-    <string name="audio_sources_order_lossless_fallback">Lossless 更喜欢无损源；压缩版本可以作为后备播放。</string>
-    <string name="audio_sources_order_lossless_strict">严格Lossless跳过压缩版本；如果没有无损源，曲目可能不可用。</string>
-    <string name="audio_sources_order_lossless_wifi">在 Wi-Fi 之外，远程源不提供无损音频。</string>
+    <string name="audio_sources_order_lossless_fallback">Lossless 会先在所有音源中搜索无损音频；随后可能使用压缩版本。</string>
+    <string name="audio_sources_order_lossless_strict">严格 Lossless 会跳过压缩版本；没有无损音频时，歌曲可能不可用。</string>
+    <string name="audio_sources_order_lossless_wifi">在 Wi-Fi 以外，无损音频仅限于本设备上的文件。</string>
     <string name="audio_sources_muzo_credits_off">学分未经授权</string>
     <string name="settings_quality_sources_none">%1$s · 未启用任何来源</string>
     <string name="settings_sound_effects_disabled">效果关闭</string>
@@ -646,4 +646,11 @@
     <string name="muzo_state_disabled">残疾人</string>
     <string name="muzo_state_credits_allowed">授权的</string>
     <string name="muzo_state_credits_blocked">被阻止</string>
+    <string name="muzo_lossless_consent_title">允许付费 Lossless 查询</string>
+    <string name="muzo_lossless_consent_desc">在 Lossless 下，Wave 可能在 YouTube Music 之前查询 Muzo，包括自动切歌。即使没有找到 FLAC，这也可能消耗点数。请先允许消耗点数。</string>
+    <string name="muzo_lossless_consent_locked">请先允许消耗点数。</string>
+    <string name="muzo_status_lossless">Lossless 查询</string>
+    <string name="audio_info_reason">原因</string>
+    <string name="audio_reason_no_lossless">在已查询的音源中未找到无损版本。</string>
+    <string name="audio_reason_provider">某个音源失败或返回了访问错误。</string>
 </resources>

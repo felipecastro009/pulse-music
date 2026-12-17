@@ -183,7 +183,7 @@ class AudioSourceResolverTest {
     }
 
     @Test
-    fun losslessFallbackPrefersEarlierFreeCompressedAlternative() = runBlocking {
+    fun losslessFirstPassUsesLaterLosslessBeforeEarlierCompressedAlternative() = runBlocking {
         val downloads = FakeSource(AudioSourceId.Downloads, false, caps(false, setOf(AudioFileFormat.MP4))) { _, _ ->
             result(AudioSourceId.Downloads, "file:///audio/dl.mp4", AudioFileFormat.MP4)
         }
@@ -192,9 +192,9 @@ class AudioSourceResolverTest {
         }
         val resolver = AudioSourceResolver(AudioSourceRegistry(listOf(downloads, local)))
         val resolved = resolver.resolve(track, context(quality = PlaybackQualityPreference.Lossless, allowFallback = true))
-        assertEquals(AudioSourceId.Downloads, resolved?.provider)
-        assertEquals(1, downloads.calls)
-        assertEquals(0, local.calls)
+        assertEquals(AudioSourceId.LocalFiles, resolved?.provider)
+        assertEquals(0, downloads.calls)
+        assertEquals(1, local.calls)
     }
 
     @Test
@@ -357,12 +357,11 @@ class AudioSourceResolverTest {
     }
 
     @Test
-    fun mixedPaidSourceReceivesWifiRestrictionAndCanReturnCompressedAudio() = runBlocking {
-        var sawRestrictedRequest = false
-        val muzo = FakeSource(AudioSourceId.MuzoData, true, caps(true), costsCredits = true) { request, _ ->
-            sawRestrictedRequest = request.losslessOnlyOnWifi && !request.onWifi
-            val format = if (sawRestrictedRequest) AudioFileFormat.AAC else AudioFileFormat.FLAC
-            result(AudioSourceId.MuzoData, "https://cdn.example.test/a", format)
+    fun losslessMobileRestrictionDoesNotCreateNewPaidCompressedLookup() = runBlocking {
+        var sawRequest = false
+        val muzo = FakeSource(AudioSourceId.MuzoData, true, caps(true), costsCredits = true) { _, _ ->
+            sawRequest = true
+            result(AudioSourceId.MuzoData, "https://cdn.example.test/a", AudioFileFormat.AAC)
         }
         val youtube = FakeSource(AudioSourceId.YouTubeMusic, true, caps(false)) { _, _ ->
             result(AudioSourceId.YouTubeMusic, "https://example.test/a", AudioFileFormat.AAC)
@@ -376,11 +375,11 @@ class AudioSourceResolverTest {
             allowPaidSources = true
         )
         val resolved = resolver.resolve(track, context)
-        assertTrue(sawRestrictedRequest)
-        assertEquals(AudioSourceId.MuzoData, resolved?.provider)
+        assertTrue(!sawRequest)
+        assertEquals(AudioSourceId.YouTubeMusic, resolved?.provider)
         assertEquals(AudioFileFormat.AAC, resolved?.format)
-        assertEquals(1, muzo.calls)
-        assertEquals(0, youtube.calls)
+        assertEquals(0, muzo.calls)
+        assertEquals(1, youtube.calls)
     }
 
     @Test

@@ -575,7 +575,7 @@
     <string name="muzo_disconnect">Verbreek de verbinding</string>
     <string name="muzo_credits">Kredieten beschikbaar</string>
     <string name="muzo_credits_value">%1$d van %2$d resterend vandaag</string>
-    <string name="muzo_cost_note">Een stream opzoeken kost 1 credit. Het streamen van de geretourneerde audio kost geen credits. Wave haalt betaalde bronnen niet vooraf op.</string>
+    <string name="muzo_cost_note">Een streamopzoeking kost 1 tegoed. Het afspelen van de geleverde audio verbruikt geen tegoed. Bij Lossless kan een geautoriseerde opzoeking vóór een eerdere gratis bron plaatsvinden en tegoed verbruiken, zelfs als er geen FLAC wordt gevonden. Betaalde bronnen worden nooit vooraf opgehaald.</string>
     <string name="muzo_invalid_key">De API-sleutel is ongeldig.</string>
     <string name="muzo_network_error">Kon Muzo Data niet bereiken.</string>
     <string name="muzo_quota_error">De Muzo-credits van vandaag zijn op.</string>
@@ -587,11 +587,11 @@
     <string name="audio_sources_muzo_desc">FLAC · AAC · Lossless</string>
     <string name="audio_sources_manage_muzo">Configureer Muzo-gegevens</string>
     <string name="audio_sources_status_configure">Configureer</string>
-    <string name="audio_sources_order_help">Sleep om de prioriteit te wijzigen.</string>
+    <string name="audio_sources_order_help">Binnen elke kwaliteit volgt Wave de bronvolgorde.</string>
     <string name="audio_sources_quality_note_auto">Gebruikt de bronvolgorde en geeft, als snel starten is ingeschakeld, de voorkeur aan downloads en lokale bestanden.</string>
     <string name="audio_sources_quality_note_high">Geeft prioriteit aan een hogere kwaliteit binnen elke bron en volgt de gekozen volgorde.</string>
-    <string name="audio_sources_quality_note_lossless">Geeft de voorkeur aan verliesvrije audio, indien beschikbaar.</string>
-    <string name="audio_sources_quality_note_lossless_no_fallback">Geeft de voorkeur aan verliesvrije audio; als fallback is uitgeschakeld, is een track mogelijk niet beschikbaar als er geen verliesloze bron overeenkomt.</string>
+    <string name="audio_sources_quality_note_lossless">Wave zoekt eerst naar verliesloze audio. Als er niets wordt gevonden, kan een gecomprimeerde versie worden afgespeeld.</string>
+    <string name="audio_sources_quality_note_lossless_no_fallback">Speelt alleen verliesloze audio af. Sommige nummers zijn mogelijk niet beschikbaar.</string>
     <string name="audio_sources_local_permission">Toegang toestaan</string>
     <string name="audio_sources_muzo_not_configured">Configureer de sleutel om in te schakelen</string>
     <string name="audio_sources_muzo_connected_off">Verbonden · Uit</string>
@@ -630,9 +630,9 @@
     <string name="audio_sources_no_usable">Geen bron beschikbaar voor weergave. Schakel een bron in of sta toegang toe in lokale bestanden.</string>
     <string name="audio_sources_order_auto_fast">Met Automatische en snelle start krijgen downloads en lokale bestanden prioriteit.</string>
     <string name="audio_sources_order_high">High volgt de gekozen volgorde en zoekt naar de beste audio die elke bron kan bieden.</string>
-    <string name="audio_sources_order_lossless_fallback">Lossless geeft de voorkeur aan verliesvrije bronnen; een gecomprimeerde versie kan als fallback worden afgespeeld.</string>
-    <string name="audio_sources_order_lossless_strict">Strict Lossless slaat gecomprimeerde versies over; een track is mogelijk niet beschikbaar zonder een verliesvrije bron.</string>
-    <string name="audio_sources_order_lossless_wifi">Buiten Wi-Fi leveren externe bronnen geen verliesvrije audio.</string>
+    <string name="audio_sources_order_lossless_fallback">Lossless doorzoekt eerst alle bronnen naar verliesloze audio; een gecomprimeerde versie kan volgen.</string>
+    <string name="audio_sources_order_lossless_strict">Strikte Lossless slaat gecomprimeerde versies over; een nummer kan zonder verliesloze audio niet beschikbaar zijn.</string>
+    <string name="audio_sources_order_lossless_wifi">Buiten Wi-Fi is verliesloze audio beperkt tot bestanden op dit apparaat.</string>
     <string name="audio_sources_muzo_credits_off">Credits niet geautoriseerd</string>
     <string name="settings_quality_sources_none">%1$s · Geen bronnen ingeschakeld</string>
     <string name="settings_sound_effects_disabled">Effecten uitgeschakeld</string>
@@ -652,4 +652,11 @@
     <string name="muzo_state_disabled">gehandicapt</string>
     <string name="muzo_state_credits_allowed">geautoriseerd</string>
     <string name="muzo_state_credits_blocked">geblokkeerd</string>
+    <string name="muzo_lossless_consent_title">Betaalde Lossless-opzoeking toestaan</string>
+    <string name="muzo_lossless_consent_desc">Bij Lossless kan Wave Muzo raadplegen vóór YouTube Music, ook bij automatische nummerwissels. Dit kan tegoed verbruiken, zelfs zonder FLAC te vinden. Sta eerst tegoedgebruik toe.</string>
+    <string name="muzo_lossless_consent_locked">Sta eerst tegoedgebruik toe.</string>
+    <string name="muzo_status_lossless">Lossless-opzoeking</string>
+    <string name="audio_info_reason">Reden</string>
+    <string name="audio_reason_no_lossless">Geen verliesloze versie gevonden in de geraadpleegde bronnen.</string>
+    <string name="audio_reason_provider">Een bron is mislukt of gaf een toegangsfout terug.</string>
 </resources>

@@ -599,7 +599,7 @@
     <string name="muzo_disconnect">قطع الاتصال</string>
     <string name="muzo_credits">الاعتمادات المتاحة</string>
     <string name="muzo_credits_value">متبقي %1$d من %2$d اليوم</string>
-    <string name="muzo_cost_note">يكلف البحث عن الدفق رصيدًا واحدًا. دفق الصوت الذي تم إرجاعه لا يستهلك الاعتمادات. لا تقوم Wave بجلب المصادر المدفوعة مسبقًا.</string>
+    <string name="muzo_cost_note">يكلف البحث عن بث صوتي 1 رصيد. لا يؤدي تشغيل الصوت الذي تم إرجاعه إلى استهلاك الأرصدة. في وضع Lossless، قد يحدث بحث معتمد قبل مصدر مجاني سابق ويمكن أن يستهلك الأرصدة حتى إذا لم يتم العثور على ملف FLAC. لا يتم أبدًا جلب المصادر المدفوعة مسبقًا.</string>
     <string name="muzo_invalid_key">مفتاح API غير صالح.</string>
     <string name="muzo_network_error">لا يمكن الوصول إلى بيانات Muzo.</string>
     <string name="muzo_quota_error">لقد استنفدت اعتمادات Muzo اليوم.</string>
@@ -611,11 +611,11 @@
     <string name="audio_sources_muzo_desc">FLAC · AAC · Lossless</string>
     <string name="audio_sources_manage_muzo">تكوين بيانات Muzo</string>
     <string name="audio_sources_status_configure">تكوين</string>
-    <string name="audio_sources_order_help">اسحب لتغيير الأولوية.</string>
+    <string name="audio_sources_order_help">تتبع Wave ترتيب المصدر ضمن كل جودة.</string>
     <string name="audio_sources_quality_note_auto">يستخدم ترتيب المصدر، ومع تمكين البدء السريع، يفضل التنزيلات والملفات المحلية.</string>
     <string name="audio_sources_quality_note_high">يعطي الأولوية للجودة الأعلى داخل كل مصدر ويتبع الترتيب المختار.</string>
-    <string name="audio_sources_quality_note_lossless">يفضل الصوت بدون فقدان عندما يكون متاحًا.</string>
-    <string name="audio_sources_quality_note_lossless_no_fallback">يفضل الصوت بدون فقدان؛ مع إيقاف التشغيل الاحتياطي، قد يكون المسار غير متاح في حالة عدم تطابق أي مصدر بدون فقدان البيانات.</string>
+    <string name="audio_sources_quality_note_lossless">يبحث Wave عن الصوت غير المضغوط أولاً. وإذا لم يتم العثور على أي منها، فيمكنه تشغيل نسخة مضغوطة.</string>
+    <string name="audio_sources_quality_note_lossless_no_fallback">تشغّل الصوت بدون فقدان الجودة فقط. قد تكون بعض الأغاني غير متوفرة.</string>
     <string name="audio_sources_local_permission">السماح بالوصول</string>
     <string name="audio_sources_muzo_not_configured">قم بتكوين المفتاح للتمكين</string>
     <string name="audio_sources_muzo_connected_off">متصل · معطل</string>
@@ -666,9 +666,9 @@
     <string name="audio_sources_no_usable">لا يوجد مصدر متاح للتشغيل. تمكين مصدر أو السماح بالوصول إلى الملفات المحلية.</string>
     <string name="audio_sources_order_auto_fast">مع التشغيل التلقائي والسريع، يتم إعطاء الأولوية للتنزيلات والملفات المحلية.</string>
     <string name="audio_sources_order_high">يتبع High الترتيب المختار ويبحث عن أفضل صوت يمكن أن يقدمه كل مصدر.</string>
-    <string name="audio_sources_order_lossless_fallback">Lossless يفضل المصادر غير المفقودة؛ قد يتم تشغيل نسخة مضغوطة كنسخة احتياطية.</string>
-    <string name="audio_sources_order_lossless_strict">صارم Lossless يتخطى الإصدارات المضغوطة؛ قد يكون المسار غير متاح بدون مصدر بدون فقدان.</string>
-    <string name="audio_sources_order_lossless_wifi">خارج Wi-Fi، لا تقدم المصادر البعيدة صوتًا بدون فقدان.</string>
+    <string name="audio_sources_order_lossless_fallback">يبحث الصوت بدون فقدان الجودة في جميع المصادر عن الصوت بدون فقدان الجودة أولاً؛ وقد يتبع ذلك إصدار مضغوط.</string>
+    <string name="audio_sources_order_lossless_strict">يتخطى الخيار \"بدون فقدان للجودة\" الإصدارات المضغوطة؛ وقد تكون الأغنية غير متاحة بدون صوت بدون فقدان للجودة.</string>
+    <string name="audio_sources_order_lossless_wifi">خارج نطاق شبكة الـ Wi-Fi، يقتصر الصوت بدون فقدان الجودة على الملفات الموجودة على هذا الجهاز.</string>
     <string name="audio_sources_muzo_credits_off">الاعتمادات غير مصرح بها</string>
     <string name="settings_quality_sources_none">%1$s · لم يتم تمكين أي مصادر</string>
     <string name="settings_sound_effects_disabled">التأثيرات معطلة</string>
@@ -688,4 +688,11 @@
     <string name="muzo_state_disabled">عاجز</string>
     <string name="muzo_state_credits_allowed">أذن</string>
     <string name="muzo_state_credits_blocked">محظور</string>
+    <string name="muzo_lossless_consent_title">السماح بالبحث المدفوع بدون فقدان الجودة</string>
+    <string name="muzo_lossless_consent_desc">في وضع Lossless، قد يستعلم Wave من Muzo قبل YouTube Music، بما في ذلك التغييرات التلقائية للمقطوعات الموسيقية. قد يؤدي ذلك إلى استهلاك الأرصدة حتى دون العثور على FLAC. اسمح بإنفاق الرصيد أولاً.</string>
+    <string name="muzo_lossless_consent_locked">السماح بإنفاق الرصيد أولاً.</string>
+    <string name="muzo_status_lossless">بحث بدون فقدان</string>
+    <string name="audio_info_reason">السبب</string>
+    <string name="audio_reason_no_lossless">لم يتم العثور على نسخة بدون فقدان للجودة في المصادر التي تمت الرجوع إليها.</string>
+    <string name="audio_reason_provider">فشل مصدر أو أرجع خطأ وصول.</string>
 </resources>

@@ -575,7 +575,7 @@
     <string name="muzo_disconnect">Leválasztás</string>
     <string name="muzo_credits">Kredit elérhető</string>
     <string name="muzo_credits_value">%1$d/%2$d még ma</string>
-    <string name="muzo_cost_note">Egy adatfolyam-keresés 1 kreditbe kerül. A visszaküldött hang streamelése nem fogyaszt kreditet. A Wave nem kér előre fizetős forrásokat.</string>
+    <string name="muzo_cost_note">Egy streamkeresés 1 kreditbe kerül. A visszakapott hanganyag lejátszása nem fogyaszt kreditet. A veszteségmentes módban előfordulhat, hogy egy engedélyezett keresés egy korábbi ingyenes forrás előtt történik, és akkor is felhasználhatja a krediteket, ha nem található FLAC-fájl. A fizetős forrásokat soha nem töltjük be előre.</string>
     <string name="muzo_invalid_key">Az API-kulcs érvénytelen.</string>
     <string name="muzo_network_error">Nem sikerült elérni a Muzo Data szolgáltatást.</string>
     <string name="muzo_quota_error">A mai Muzo kreditek kimerültek.</string>
@@ -587,11 +587,11 @@
     <string name="audio_sources_muzo_desc">FLAC · AAC · Lossless</string>
     <string name="audio_sources_manage_muzo">Muzo Data konfigurálása</string>
     <string name="audio_sources_status_configure">Konfigurálás</string>
-    <string name="audio_sources_order_help">Húzással módosíthatja a prioritást.</string>
+    <string name="audio_sources_order_help">A Wave minden minőségen belül a forrás sorrendjét követi.</string>
     <string name="audio_sources_quality_note_auto">A forrássorrendet használja, és ha a gyorsindítás engedélyezve van, előnyben részesíti a letöltéseket és a helyi fájlokat.</string>
     <string name="audio_sources_quality_note_high">Az egyes forrásokon belül a magasabb minőséget részesíti előnyben, és követi a választott sorrendet.</string>
-    <string name="audio_sources_quality_note_lossless">Előnyben részesíti a veszteségmentes hangot, ha elérhető.</string>
-    <string name="audio_sources_quality_note_lossless_no_fallback">Előnyben részesíti a veszteségmentes hangot; a tartalék kikapcsolása esetén előfordulhat, hogy egy sáv nem érhető el, ha nem egyezik a veszteségmentes forrás.</string>
+    <string name="audio_sources_quality_note_lossless">A Wave először veszteségmentes hangot keres. Ha nem talál ilyet, akkor le tud játszani egy tömörített verziót.</string>
+    <string name="audio_sources_quality_note_lossless_no_fallback">Csak veszteségmentes hangot játszik le. Előfordulhat, hogy egyes számok nem érhetők el.</string>
     <string name="audio_sources_local_permission">Hozzáférés engedélyezése</string>
     <string name="audio_sources_muzo_not_configured">Konfigurálja a kulcsot az engedélyezéshez</string>
     <string name="audio_sources_muzo_connected_off">Csatlakoztatva · Ki</string>
@@ -630,9 +630,9 @@
     <string name="audio_sources_no_usable">Nincs elérhető forrás a lejátszáshoz. Engedélyezze a forrást, vagy engedélyezze a hozzáférést a helyi fájlokban.</string>
     <string name="audio_sources_order_auto_fast">Az automatikus és gyors indítással a letöltések és a helyi fájlok prioritást élveznek.</string>
     <string name="audio_sources_order_high">A High követi a kiválasztott sorrendet, és az egyes források által kínált legjobb hangot keresi.</string>
-    <string name="audio_sources_order_lossless_fallback">Lossless előnyben részesíti a veszteségmentes forrásokat; a tömörített verzió tartalékként is lejátszható.</string>
-    <string name="audio_sources_order_lossless_strict">A szigorú Lossless kihagyja a tömörített verziókat; előfordulhat, hogy egy sáv veszteségmentes forrás nélkül nem érhető el.</string>
-    <string name="audio_sources_order_lossless_wifi">A Wi-Fi-on kívül a távoli források nem adnak veszteségmentes hangot.</string>
+    <string name="audio_sources_order_lossless_fallback">A veszteségmentes funkció először az összes forrást átfésüli a veszteségmentes hanganyagok után; ezt követheti egy tömörített verzió.</string>
+    <string name="audio_sources_order_lossless_strict">A Szigorú veszteségmentes beállítás kihagyja a tömörített verziókat; előfordulhat, hogy egy dal nem érhető el veszteségmentes hang nélkül.</string>
+    <string name="audio_sources_order_lossless_wifi">Wi-Fi-kapcsolaton kívül a veszteségmentes hang csak az eszközön található fájlokra korlátozódik.</string>
     <string name="audio_sources_muzo_credits_off">A kreditek nem engedélyezettek</string>
     <string name="settings_quality_sources_none">%1$s · Nincs engedélyezve forrás</string>
     <string name="settings_sound_effects_disabled">Az effektusok kikapcsolva</string>
@@ -652,4 +652,11 @@
     <string name="muzo_state_disabled">letiltva</string>
     <string name="muzo_state_credits_allowed">felhatalmazott</string>
     <string name="muzo_state_credits_blocked">zárolt</string>
+    <string name="muzo_lossless_consent_title">Fizetős veszteségmentes keresés engedélyezése</string>
+    <string name="muzo_lossless_consent_desc">A veszteségmentes módban a Wave a YouTube Music előtt lekérdezheti a Muzót, beleértve az automatikus számmódosításokat is. Ez akkor is felhasználhatja a krediteket, ha nem talál FLAC-fájlt. Először engedélyezze a kreditek felhasználását.</string>
+    <string name="muzo_lossless_consent_locked">Engedélyezd először a kreditköltést.</string>
+    <string name="muzo_status_lossless">Veszteségmentes keresés</string>
+    <string name="audio_info_reason">Indoklás</string>
+    <string name="audio_reason_no_lossless">A megtekintett forrásokban nem található veszteségmentes verzió.</string>
+    <string name="audio_reason_provider">Egy forrás meghibásodott, vagy hozzáférési hibát jelzett.</string>
 </resources>

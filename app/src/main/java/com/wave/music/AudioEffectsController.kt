@@ -19,7 +19,12 @@ internal data class AudioStreamInfo(
     val format: String? = null,
     val sampleRateHz: Int = 0,
     val bitDepth: Int = 0,
-    val matchKind: String? = null
+    val matchKind: String? = null,
+    val qualityPreference: PlaybackQualityPreference = PlaybackQualityPreference.Automatic,
+    /** Set when Lossless had to use a compressed alternative. */
+    val fallbackReason: AudioResolutionReason? = null,
+    /** Set when no playable source was selected, so the UI can explain why. */
+    val resolutionIssue: AudioResolutionReason? = null
 ) {
     val label: String
         get() = buildList {

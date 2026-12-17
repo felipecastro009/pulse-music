@@ -569,7 +569,7 @@
     <string name="muzo_disconnect">Putuskan sambungan</string>
     <string name="muzo_credits">Kredit tersedia</string>
     <string name="muzo_credits_value">%1$d daripada %2$d yang tinggal hari ini</string>
-    <string name="muzo_cost_note">Pencarian strim berharga 1 kredit. Menstrim audio yang dikembalikan tidak menggunakan kredit. Wave tidak mengambil semula sumber berbayar.</string>
+    <string name="muzo_cost_note">Carian strim berharga 1 kredit. Memainkan audio yang dikembalikan tidak menggunakan kredit. Dalam Lossless, carian yang dibenarkan boleh berlaku sebelum sumber percuma terdahulu dan boleh menggunakan kredit walaupun tiada FLAC ditemui. Sumber berbayar tidak pernah dipra-muat.</string>
     <string name="muzo_invalid_key">Kunci API tidak sah.</string>
     <string name="muzo_network_error">Tidak dapat mencapai Data Muzo.</string>
     <string name="muzo_quota_error">Kredit Muzo hari ini habis.</string>
@@ -581,11 +581,11 @@
     <string name="audio_sources_muzo_desc">FLAC · AAC · Lossless</string>
     <string name="audio_sources_manage_muzo">Konfigurasi Data Muzo</string>
     <string name="audio_sources_status_configure">Konfigurasikan</string>
-    <string name="audio_sources_order_help">Seret untuk menukar keutamaan.</string>
+    <string name="audio_sources_order_help">Dalam setiap kualiti, Wave mengikut susunan sumber.</string>
     <string name="audio_sources_quality_note_auto">Menggunakan susunan sumber dan, dengan permulaan pantas didayakan, lebih suka muat turun dan fail setempat.</string>
     <string name="audio_sources_quality_note_high">Mengutamakan kualiti yang lebih tinggi dalam setiap sumber dan mengikut susunan yang dipilih.</string>
-    <string name="audio_sources_quality_note_lossless">Lebih suka audio tanpa kehilangan apabila tersedia.</string>
-    <string name="audio_sources_quality_note_lossless_no_fallback">Lebih suka audio tanpa kehilangan; dengan sandaran, trek mungkin tidak tersedia jika tiada sumber lossless sepadan.</string>
+    <string name="audio_sources_quality_note_lossless">Wave mencari audio tanpa kehilangan dahulu. Jika tiada, ia boleh memainkan versi termampat.</string>
+    <string name="audio_sources_quality_note_lossless_no_fallback">Hanya memainkan audio tanpa kehilangan. Sesetengah lagu mungkin tidak tersedia.</string>
     <string name="audio_sources_local_permission">Benarkan akses</string>
     <string name="audio_sources_muzo_not_configured">Konfigurasikan kunci untuk membolehkan</string>
     <string name="audio_sources_muzo_connected_off">Bersambung · Mati</string>
@@ -624,9 +624,9 @@
     <string name="audio_sources_no_usable">Tiada sumber tersedia untuk main balik. Dayakan sumber atau benarkan akses dalam fail Setempat.</string>
     <string name="audio_sources_order_auto_fast">Dengan permulaan automatik dan pantas, muat turun dan fail setempat diutamakan.</string>
     <string name="audio_sources_order_high">Tinggi mengikut susunan yang dipilih dan mencari audio terbaik yang boleh ditawarkan oleh setiap sumber.</string>
-    <string name="audio_sources_order_lossless_fallback">Lossless lebih suka sumber tanpa kerugian; versi termampat boleh dimainkan sebagai sandaran.</string>
-    <string name="audio_sources_order_lossless_strict">Ketat Lossless melangkau versi termampat; trek mungkin tidak tersedia tanpa sumber tanpa kehilangan.</string>
-    <string name="audio_sources_order_lossless_wifi">Di luar Wi-Fi, sumber jauh tidak menyampaikan audio tanpa kehilangan.</string>
+    <string name="audio_sources_order_lossless_fallback">Lossless mencari audio tanpa kehilangan dalam semua sumber dahulu; versi termampat boleh menyusul.</string>
+    <string name="audio_sources_order_lossless_strict">Lossless ketat melangkau versi termampat; lagu mungkin tidak tersedia tanpa audio tanpa kehilangan.</string>
+    <string name="audio_sources_order_lossless_wifi">Di luar Wi-Fi, audio tanpa kehilangan terhad kepada fail pada peranti ini.</string>
     <string name="audio_sources_muzo_credits_off">Kredit tidak dibenarkan</string>
     <string name="settings_quality_sources_none">%1$s · Tiada sumber didayakan</string>
     <string name="settings_sound_effects_disabled">Kesan dimatikan</string>
@@ -646,4 +646,11 @@
     <string name="muzo_state_disabled">kurang upaya</string>
     <string name="muzo_state_credits_allowed">diberi kuasa</string>
     <string name="muzo_state_credits_blocked">disekat</string>
+    <string name="muzo_lossless_consent_title">Benarkan carian Lossless berbayar</string>
+    <string name="muzo_lossless_consent_desc">Dalam Lossless, Wave boleh bertanya kepada Muzo sebelum YouTube Music, termasuk pertukaran lagu automatik. Ini boleh menggunakan kredit walaupun tanpa menemui FLAC. Benarkan perbelanjaan kredit dahulu.</string>
+    <string name="muzo_lossless_consent_locked">Benarkan perbelanjaan kredit dahulu.</string>
+    <string name="muzo_status_lossless">Carian Lossless</string>
+    <string name="audio_info_reason">Sebab</string>
+    <string name="audio_reason_no_lossless">Tiada versi tanpa kehilangan ditemui dalam sumber yang dirujuk.</string>
+    <string name="audio_reason_provider">Sumber gagal atau mengembalikan ralat akses.</string>
 </resources>

@@ -569,7 +569,7 @@
     <string name="muzo_disconnect">Ngắt kết nối</string>
     <string name="muzo_credits">Tín dụng có sẵn</string>
     <string name="muzo_credits_value">%1$d trong số %2$d còn lại hôm nay</string>
-    <string name="muzo_cost_note">Tra cứu luồng tốn 1 tín dụng. Truyền phát âm thanh được trả về không tiêu tốn tín dụng. Wave không tìm nạp trước các nguồn trả phí.</string>
+    <string name="muzo_cost_note">Một lần tra luồng tốn 1 tín dụng. Phát âm thanh trả về không tốn tín dụng. Ở chế độ Lossless, một lần tra được cho phép có thể xảy ra trước nguồn miễn phí ưu tiên trước đó và có thể tốn tín dụng ngay cả khi không tìm thấy FLAC. Nguồn trả phí không bao giờ được tải trước.</string>
     <string name="muzo_invalid_key">Khóa API không hợp lệ.</string>
     <string name="muzo_network_error">Không thể truy cập dữ liệu Muzo.</string>
     <string name="muzo_quota_error">Tín dụng Muzo ngày nay đã cạn.</string>
@@ -581,11 +581,11 @@
     <string name="audio_sources_muzo_desc">FLAC · AAC · Lossless</string>
     <string name="audio_sources_manage_muzo">Định cấu hình dữ liệu Muzo</string>
     <string name="audio_sources_status_configure">Cấu hình</string>
-    <string name="audio_sources_order_help">Kéo để thay đổi mức độ ưu tiên.</string>
+    <string name="audio_sources_order_help">Trong từng mức chất lượng, Wave tuân theo thứ tự nguồn.</string>
     <string name="audio_sources_quality_note_auto">Sử dụng thứ tự nguồn và khi bật khởi động nhanh, ưu tiên tải xuống và tệp cục bộ.</string>
     <string name="audio_sources_quality_note_high">Ưu tiên chất lượng cao hơn trong mỗi nguồn và tuân theo thứ tự đã chọn.</string>
-    <string name="audio_sources_quality_note_lossless">Thích âm thanh lossless khi có sẵn.</string>
-    <string name="audio_sources_quality_note_lossless_no_fallback">Thích âm thanh lossless; khi tính năng dự phòng bị tắt, bản nhạc có thể không khả dụng nếu không có nguồn lossless nào phù hợp.</string>
+    <string name="audio_sources_quality_note_lossless">Wave tìm âm thanh không mất dữ liệu trước. Nếu không có, ứng dụng có thể phát phiên bản nén.</string>
+    <string name="audio_sources_quality_note_lossless_no_fallback">Chỉ phát âm thanh không mất dữ liệu. Một số bài hát có thể không khả dụng.</string>
     <string name="audio_sources_local_permission">Cho phép truy cập</string>
     <string name="audio_sources_muzo_not_configured">Cấu hình phím để kích hoạt</string>
     <string name="audio_sources_muzo_connected_off">Đã kết nối · Tắt</string>
@@ -624,9 +624,9 @@
     <string name="audio_sources_no_usable">Không có nguồn nào để phát lại. Kích hoạt nguồn hoặc cho phép truy cập vào các tệp cục bộ.</string>
     <string name="audio_sources_order_auto_fast">Với tính năng Tự động và khởi động nhanh, các lượt tải xuống và tệp cục bộ được ưu tiên.</string>
     <string name="audio_sources_order_high">High tuân theo thứ tự đã chọn và tìm kiếm âm thanh tốt nhất mà mỗi nguồn có thể cung cấp.</string>
-    <string name="audio_sources_order_lossless_fallback">Lossless thích các nguồn không mất dữ liệu hơn; phiên bản nén có thể phát dưới dạng dự phòng.</string>
-    <string name="audio_sources_order_lossless_strict">Strict Lossless bỏ qua các phiên bản nén; một bản nhạc có thể không có sẵn nếu không có nguồn lossless.</string>
-    <string name="audio_sources_order_lossless_wifi">Bên ngoài Wi-Fi, các nguồn từ xa không cung cấp âm thanh không bị mất.</string>
+    <string name="audio_sources_order_lossless_fallback">Lossless tìm âm thanh không mất dữ liệu ở mọi nguồn trước; sau đó có thể dùng phiên bản nén.</string>
+    <string name="audio_sources_order_lossless_strict">Lossless nghiêm ngặt bỏ qua phiên bản nén; một bài hát có thể không khả dụng nếu không có âm thanh không mất dữ liệu.</string>
+    <string name="audio_sources_order_lossless_wifi">Ngoài Wi-Fi, âm thanh không mất dữ liệu chỉ giới hạn ở tệp trên thiết bị này.</string>
     <string name="audio_sources_muzo_credits_off">Tín dụng không được phép</string>
     <string name="settings_quality_sources_none">%1$s · Chưa bật nguồn nào</string>
     <string name="settings_sound_effects_disabled">Tắt hiệu ứng</string>
@@ -646,4 +646,11 @@
     <string name="muzo_state_disabled">tàn tật</string>
     <string name="muzo_state_credits_allowed">được ủy quyền</string>
     <string name="muzo_state_credits_blocked">bị chặn</string>
+    <string name="muzo_lossless_consent_title">Cho phép tra Lossless trả phí</string>
+    <string name="muzo_lossless_consent_desc">Ở chế độ Lossless, Wave có thể truy vấn Muzo trước YouTube Music, kể cả khi tự động chuyển bài. Việc này có thể tốn tín dụng ngay cả khi không tìm thấy FLAC. Hãy cho phép chi tiêu tín dụng trước.</string>
+    <string name="muzo_lossless_consent_locked">Hãy cho phép chi tiêu tín dụng trước.</string>
+    <string name="muzo_status_lossless">Tra Lossless</string>
+    <string name="audio_info_reason">Lý do</string>
+    <string name="audio_reason_no_lossless">Không tìm thấy phiên bản không mất dữ liệu trong các nguồn đã kiểm tra.</string>
+    <string name="audio_reason_provider">Một nguồn đã thất bại hoặc trả về lỗi truy cập.</string>
 </resources>

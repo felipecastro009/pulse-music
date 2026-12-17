@@ -587,7 +587,7 @@
     <string name="muzo_disconnect">Odpojit</string>
     <string name="muzo_credits">Dostupné kredity</string>
     <string name="muzo_credits_value">Dnes zbývá %1$d z %2$d</string>
-    <string name="muzo_cost_note">Vyhledání streamu stojí 1 kredit. Streamování vráceného zvuku nespotřebovává kredity. Wave nenačítá placené zdroje předem.</string>
+    <string name="muzo_cost_note">Vyhledávání streamu stojí 1 kredit. Přehrávání vráceného zvuku nespotřebovává kredity. V režimu Lossless může dojít k autorizovanému vyhledávání před dřívějším bezplatným zdrojem a může spotřebovávat kredity, i když není nalezen žádný soubor FLAC. Placené zdroje se nikdy nepřednačítají.</string>
     <string name="muzo_invalid_key">Klíč API je neplatný.</string>
     <string name="muzo_network_error">Nelze se spojit s daty Muzo.</string>
     <string name="muzo_quota_error">Dnešní kredity Muzo jsou vyčerpány.</string>
@@ -599,11 +599,11 @@
     <string name="audio_sources_muzo_desc">FLAC · AAC · Lossless</string>
     <string name="audio_sources_manage_muzo">Konfigurace dat Muzo</string>
     <string name="audio_sources_status_configure">Konfigurovat</string>
-    <string name="audio_sources_order_help">Přetažením změníte prioritu.</string>
+    <string name="audio_sources_order_help">V rámci každé kvality Wave dodržuje pořadí zdrojů.</string>
     <string name="audio_sources_quality_note_auto">Použije zdrojové pořadí a se zapnutým rychlým startem upřednostňuje stahování a místní soubory.</string>
     <string name="audio_sources_quality_note_high">Upřednostňuje vyšší kvalitu v rámci každého zdroje a dodržuje zvolené pořadí.</string>
-    <string name="audio_sources_quality_note_lossless">Preferuje bezztrátový zvuk, pokud je k dispozici.</string>
-    <string name="audio_sources_quality_note_lossless_no_fallback">Preferuje bezztrátový zvuk; s vypnutou rezervou může být stopa nedostupná, pokud neodpovídá žádný bezztrátový zdroj.</string>
+    <string name="audio_sources_quality_note_lossless">Wave nejprve vyhledává zvuk ve formátu bez ztráty kvality. Pokud žádnou nenajde, může přehrát komprimovanou verzi.</string>
+    <string name="audio_sources_quality_note_lossless_no_fallback">Přehrává pouze zvuk beze ztráty kvality. Některé skladby nemusí být k dispozici.</string>
     <string name="audio_sources_local_permission">Povolit přístup</string>
     <string name="audio_sources_muzo_not_configured">Nakonfigurujte klíč pro povolení</string>
     <string name="audio_sources_muzo_connected_off">Připojeno · Vypnuto</string>
@@ -648,9 +648,9 @@
     <string name="audio_sources_no_usable">Není k dispozici žádný zdroj pro přehrávání. Povolte zdroj nebo povolte přístup v místních souborech.</string>
     <string name="audio_sources_order_auto_fast">Díky automatickému a rychlému startu mají stahování a místní soubory prioritu.</string>
     <string name="audio_sources_order_high">High sleduje zvolené pořadí a hledá nejlepší zvuk, který může každý zdroj nabídnout.</string>
-    <string name="audio_sources_order_lossless_fallback">Lossless preferuje bezztrátové zdroje; komprimovaná verze může hrát jako záložní.</string>
-    <string name="audio_sources_order_lossless_strict">Strict Lossless přeskočí komprimované verze; stopa může být nedostupná bez bezztrátového zdroje.</string>
-    <string name="audio_sources_order_lossless_wifi">Mimo Wi-Fi vzdálené zdroje neposkytují bezeztrátový zvuk.</string>
+    <string name="audio_sources_order_lossless_fallback">Režim Bezztrátové nejprve prohledává všechny zdroje pro bezztrátový zvuk; následně může následovat komprimovaná verze.</string>
+    <string name="audio_sources_order_lossless_strict">Přísný režim bezztrátového zvuku přeskočí komprimované verze. Skladba nemusí být k dispozici bez bezztrátového zvuku.</string>
+    <string name="audio_sources_order_lossless_wifi">Mimo Wi-Fi je zvuk bez ztráty kvality omezen na soubory v tomto zařízení.</string>
     <string name="audio_sources_muzo_credits_off">Kredity nejsou autorizovány</string>
     <string name="settings_quality_sources_none">%1$s · Nejsou povoleny žádné zdroje</string>
     <string name="settings_sound_effects_disabled">Efekty vypnuty</string>
@@ -670,4 +670,11 @@
     <string name="muzo_state_disabled">zakázáno</string>
     <string name="muzo_state_credits_allowed">autorizovaný</string>
     <string name="muzo_state_credits_blocked">zablokováno</string>
+    <string name="muzo_lossless_consent_title">Povolit placené vyhledávání bezztrátového zvuku</string>
+    <string name="muzo_lossless_consent_desc">V režimu bezztrátového zvuku může Wave odeslat dotaz do služby Muzo dříve než do služby YouTube Music, včetně automatických změn skladeb. Tímto způsobem mohou být kredity spotřebovány, i když se nepodaří najít FLAC. Nejprve povolte utrácení kreditů.</string>
+    <string name="muzo_lossless_consent_locked">Nejprve povolit útratu kreditu.</string>
+    <string name="muzo_status_lossless">Vyhledávání bez ztráty kvality</string>
+    <string name="audio_info_reason">Důvod</string>
+    <string name="audio_reason_no_lossless">V prostudovaných zdrojích nebyla nalezena žádná verze bez ztráty kvality.</string>
+    <string name="audio_reason_provider">Zdroj selhal nebo vrátil chybu přístupu.</string>
 </resources>

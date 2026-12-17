@@ -581,7 +581,7 @@
     <string name="muzo_disconnect">לְנַתֵק</string>
     <string name="muzo_credits">קרדיטים זמינים</string>
     <string name="muzo_credits_value">נותרו %1$d מתוך %2$d היום</string>
-    <string name="muzo_cost_note">בדיקת זרם עולה זיכוי אחד. הזרמת האודיו המוחזר אינה צורכת קרדיטים. Wave לא מביאה מראש מקורות בתשלום.</string>
+    <string name="muzo_cost_note">חיפוש סטרימינג עולה 1 קרדיט. השמעת האודיו שהוחזר אינה צורכת קרדיטים. ב-Lossless, חיפוש מורשה עשוי להתרחש לפני מקור חינמי קודם ויכול לצרוך נקודות זיכוי גם אם לא נמצא FLAC. מקורות בתשלום לעולם לא נטענים מראש.</string>
     <string name="muzo_invalid_key">מפתח ה-API לא חוקי.</string>
     <string name="muzo_network_error">לא ניתן היה להגיע אל Muzo Data.</string>
     <string name="muzo_quota_error">קרדיט המוזו של היום מוצו.</string>
@@ -593,11 +593,11 @@
     <string name="audio_sources_muzo_desc">FLAC · AAC · Lossless</string>
     <string name="audio_sources_manage_muzo">הגדר את Muzo Data</string>
     <string name="audio_sources_status_configure">הגדר</string>
-    <string name="audio_sources_order_help">גרור כדי לשנות עדיפות.</string>
+    <string name="audio_sources_order_help">בתוך כל איכות, Wave פועל לפי סדר המקור.</string>
     <string name="audio_sources_quality_note_auto">משתמש בסדר המקור, וכאשר הפעלה מהירה מופעלת, מעדיף הורדות וקבצים מקומיים.</string>
     <string name="audio_sources_quality_note_high">נותן עדיפות לאיכות גבוהה יותר בתוך כל מקור ועוקב אחר הסדר הנבחר.</string>
-    <string name="audio_sources_quality_note_lossless">מעדיף אודיו ללא אובדן כאשר זמין.</string>
-    <string name="audio_sources_quality_note_lossless_no_fallback">מעדיף אודיו ללא אובדן; עם fallback off, רצועה עשויה להיות לא זמינה אם שום מקור ללא אובדן תואם.</string>
+    <string name="audio_sources_quality_note_lossless">Wave מחפש תחילה אודיו ללא אובדן איכות. אם לא נמצאה גרסה כזו, היא יכולה להשמיע גרסה דחוסה.</string>
+    <string name="audio_sources_quality_note_lossless_no_fallback">מנגן רק אודיו ללא אובדן איכות. ייתכן שחלק מהשירים לא יהיו זמינים.</string>
     <string name="audio_sources_local_permission">אפשר גישה</string>
     <string name="audio_sources_muzo_not_configured">הגדר את המפתח כדי להפעיל</string>
     <string name="audio_sources_muzo_connected_off">מחובר · כבוי</string>
@@ -639,9 +639,9 @@
     <string name="audio_sources_no_usable">אין מקור זמין להשמעה. אפשר מקור או אפשר גישה בקבצים מקומיים.</string>
     <string name="audio_sources_order_auto_fast">עם התחלה אוטומטית ומהירה, הורדות וקבצים מקומיים מקבלים עדיפות.</string>
     <string name="audio_sources_order_high">High עוקב אחר הסדר הנבחר ומחפש את האודיו הטוב ביותר שכל מקור יכול להציע.</string>
-    <string name="audio_sources_order_lossless_fallback">Lossless מעדיף מקורות ללא אובדן; גרסה דחוסה עשויה לפעול כ-fallback.</string>
-    <string name="audio_sources_order_lossless_strict">Strict Lossless מדלג על גרסאות דחוסות; ייתכן שרצועה לא תהיה זמינה ללא מקור ללא אובדן.</string>
-    <string name="audio_sources_order_lossless_wifi">מחוץ ל-Wi-Fi, מקורות מרוחקים אינם מספקים אודיו ללא אובדן.</string>
+    <string name="audio_sources_order_lossless_fallback">Lossless מחפש תחילה בכל המקורות אחר אודיו ללא אובדן איכות; לאחר מכן עשויה להופיע גרסה דחוסה.</string>
+    <string name="audio_sources_order_lossless_strict">\'ללא אובדן איכות מחמיר\' מדלג על גרסאות דחוסות; ייתכן ששיר לא יהיה זמין ללא אודיו ללא אובדן איכות.</string>
+    <string name="audio_sources_order_lossless_wifi">מחוץ לטווח ה-Wi-Fi, האודיו ללא אובדן איכות מוגבל לקבצים במכשיר זה.</string>
     <string name="audio_sources_muzo_credits_off">קרדיטים לא מאושרים</string>
     <string name="settings_quality_sources_none">%1$s · אין מקורות מופעלים</string>
     <string name="settings_sound_effects_disabled">אפקטים כבויים</string>
@@ -661,4 +661,11 @@
     <string name="muzo_state_disabled">נָכֶה</string>
     <string name="muzo_state_credits_allowed">מוּסמָך</string>
     <string name="muzo_state_credits_blocked">חָסוּם</string>
+    <string name="muzo_lossless_consent_title">אפשר חיפוש Lossless בתשלום</string>
+    <string name="muzo_lossless_consent_desc">במצב Lossless, Wave עשוי לבצע שאילתה ב-Muzo לפני YouTube Music, כולל החלפות רצועות אוטומטיות. פעולה זו עלולה לצרוך נקודות זיכוי גם אם לא נמצא קובץ FLAC. יש לאפשר תחילה ניצול נקודות זיכוי.</string>
+    <string name="muzo_lossless_consent_locked">לאפשר הוצאה של נקודות זיכוי תחילה.</string>
+    <string name="muzo_status_lossless">חיפוש ללא אובדן נתונים</string>
+    <string name="audio_info_reason">סיבת</string>
+    <string name="audio_reason_no_lossless">לא נמצאה גרסה ללא אובדן נתונים במקורות שנבדקו.</string>
+    <string name="audio_reason_provider">מקור נכשל או החזיר שגיאת גישה.</string>
 </resources>

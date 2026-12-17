@@ -575,7 +575,7 @@
     <string name="muzo_disconnect">Koppla från</string>
     <string name="muzo_credits">Krediter tillgängliga</string>
     <string name="muzo_credits_value">%1$d av %2$d kvar idag</string>
-    <string name="muzo_cost_note">En strömsökning kostar 1 kredit. Streaming av det returnerade ljudet förbrukar inte krediter. Wave förhämtar inte betalda källor.</string>
+    <string name="muzo_cost_note">En streamsökning kostar 1 kredit. Uppspelning av det returnerade ljudet förbrukar inga krediter. I Lossless kan en auktoriserad sökning ske före en tidigare gratis källa och förbruka krediter även om ingen FLAC hittas. Betalkällor förhämtas aldrig.</string>
     <string name="muzo_invalid_key">API-nyckeln är ogiltig.</string>
     <string name="muzo_network_error">Det gick inte att nå Muzo Data.</string>
     <string name="muzo_quota_error">Dagens Muzo-krediter är slut.</string>
@@ -587,11 +587,11 @@
     <string name="audio_sources_muzo_desc">FLAC · AAC · Lossless</string>
     <string name="audio_sources_manage_muzo">Konfigurera Muzo Data</string>
     <string name="audio_sources_status_configure">Konfigurera</string>
-    <string name="audio_sources_order_help">Dra för att ändra prioritet.</string>
+    <string name="audio_sources_order_help">Inom varje kvalitet följer Wave källordningen.</string>
     <string name="audio_sources_quality_note_auto">Använder källordningen och, med snabbstart aktiverad, föredrar nedladdningar och lokala filer.</string>
     <string name="audio_sources_quality_note_high">Prioriterar högre kvalitet inom varje källa och följer vald ordning.</string>
-    <string name="audio_sources_quality_note_lossless">Föredrar förlustfritt ljud när det är tillgängligt.</string>
-    <string name="audio_sources_quality_note_lossless_no_fallback">Föredrar förlustfritt ljud; med fallback off kan ett spår vara otillgängligt om ingen förlustfri källa matchar.</string>
+    <string name="audio_sources_quality_note_lossless">Wave söker efter förlustfritt ljud först. Om inget hittas kan en komprimerad version spelas upp.</string>
+    <string name="audio_sources_quality_note_lossless_no_fallback">Spelar endast förlustfritt ljud. Vissa låtar kan vara otillgängliga.</string>
     <string name="audio_sources_local_permission">Tillåt åtkomst</string>
     <string name="audio_sources_muzo_not_configured">Konfigurera nyckeln för att aktivera</string>
     <string name="audio_sources_muzo_connected_off">Ansluten · Av</string>
@@ -630,9 +630,9 @@
     <string name="audio_sources_no_usable">Ingen källa tillgänglig för uppspelning. Aktivera en källa eller tillåt åtkomst i lokala filer.</string>
     <string name="audio_sources_order_auto_fast">Med Automatisk och snabb start prioriteras nedladdningar och lokala filer.</string>
     <string name="audio_sources_order_high">Hög följer den valda ordningen och letar efter det bästa ljudet varje källa kan erbjuda.</string>
-    <string name="audio_sources_order_lossless_fallback">Lossless föredrar förlustfria källor; en komprimerad version kan spela som reserv.</string>
-    <string name="audio_sources_order_lossless_strict">Strict Lossless hoppar över komprimerade versioner; ett spår kan vara otillgängligt utan en förlustfri källa.</string>
-    <string name="audio_sources_order_lossless_wifi">Utanför Wi-Fi levererar fjärrkällor inte förlustfritt ljud.</string>
+    <string name="audio_sources_order_lossless_fallback">Lossless söker igenom alla källor efter förlustfritt ljud först; en komprimerad version kan följa.</string>
+    <string name="audio_sources_order_lossless_strict">Strikt Lossless hoppar över komprimerade versioner; en låt kan vara otillgänglig utan förlustfritt ljud.</string>
+    <string name="audio_sources_order_lossless_wifi">Utanför Wi-Fi är förlustfritt ljud begränsat till filer på den här enheten.</string>
     <string name="audio_sources_muzo_credits_off">Krediter ej godkända</string>
     <string name="settings_quality_sources_none">%1$s · Inga källor aktiverade</string>
     <string name="settings_sound_effects_disabled">Effekter av</string>
@@ -652,4 +652,11 @@
     <string name="muzo_state_disabled">funktionshindrade</string>
     <string name="muzo_state_credits_allowed">auktoriserad</string>
     <string name="muzo_state_credits_blocked">blockerad</string>
+    <string name="muzo_lossless_consent_title">Tillåt betald Lossless-sökning</string>
+    <string name="muzo_lossless_consent_desc">I Lossless kan Wave fråga Muzo före YouTube Music, även vid automatiska låtbyten. Detta kan förbruka krediter även utan att FLAC hittas. Tillåt kreditförbrukning först.</string>
+    <string name="muzo_lossless_consent_locked">Tillåt kreditförbrukning först.</string>
+    <string name="muzo_status_lossless">Lossless-sökning</string>
+    <string name="audio_info_reason">Orsak</string>
+    <string name="audio_reason_no_lossless">Ingen förlustfri version hittades i de undersökta källorna.</string>
+    <string name="audio_reason_provider">En källa misslyckades eller returnerade ett åtkomstfel.</string>
 </resources>

@@ -575,7 +575,7 @@
     <string name="muzo_disconnect">Bağlantıyı kes</string>
     <string name="muzo_credits">Mevcut krediler</string>
     <string name="muzo_credits_value">Bugün %2$d sayıdan %1$d tanesi kaldı</string>
-    <string name="muzo_cost_note">Bir akış aramasının maliyeti 1 kredidir. Döndürülen sesin yayınlanması kredi tüketmez. Wave ücretli kaynakları önceden getirmez.</string>
+    <string name="muzo_cost_note">Bir akış araması 1 kredi harcar. Dönen sesi çalmak kredi harcamaz. Lossless\'ta yetkili bir arama önceki ücretsiz bir kaynaktan önce yapılabilir ve FLAC bulunmasa bile kredi harcayabilir. Ücretli kaynaklar asla önceden yüklenmez.</string>
     <string name="muzo_invalid_key">API anahtarı geçersiz.</string>
     <string name="muzo_network_error">Muzo Verilerine ulaşılamadı.</string>
     <string name="muzo_quota_error">Bugünün Muzo kredileri tükendi.</string>
@@ -587,11 +587,11 @@
     <string name="audio_sources_muzo_desc">FLAC · AAC · Lossless</string>
     <string name="audio_sources_manage_muzo">Muzo Verilerini Yapılandırma</string>
     <string name="audio_sources_status_configure">Yapılandır</string>
-    <string name="audio_sources_order_help">Önceliği değiştirmek için sürükleyin.</string>
+    <string name="audio_sources_order_help">Wave her kalite içinde kaynak sırasını izler.</string>
     <string name="audio_sources_quality_note_auto">Kaynak sırasını kullanır ve hızlı başlatma etkinken indirmeleri ve yerel dosyaları tercih eder.</string>
     <string name="audio_sources_quality_note_high">Her kaynakta daha yüksek kaliteye öncelik verir ve seçilen sırayı takip eder.</string>
-    <string name="audio_sources_quality_note_lossless">Mevcut olduğunda kayıpsız sesi tercih eder.</string>
-    <string name="audio_sources_quality_note_lossless_no_fallback">Kayıpsız sesi tercih eder; geri dönüş kapalıyken, kayıpsız bir kaynak eşleşmediği takdirde parça kullanılamayabilir.</string>
+    <string name="audio_sources_quality_note_lossless">Wave önce kayıpsız ses arar. Bulamazsa sıkıştırılmış bir sürüm çalabilir.</string>
+    <string name="audio_sources_quality_note_lossless_no_fallback">Yalnızca kayıpsız ses çalar. Bazı şarkılar kullanılamayabilir.</string>
     <string name="audio_sources_local_permission">Erişime izin ver</string>
     <string name="audio_sources_muzo_not_configured">Etkinleştirmek için anahtarı yapılandırın</string>
     <string name="audio_sources_muzo_connected_off">Bağlı · Kapalı</string>
@@ -630,9 +630,9 @@
     <string name="audio_sources_no_usable">Oynatma için kullanılabilir kaynak yok. Bir kaynağı etkinleştirin veya Yerel dosyalarda erişime izin verin.</string>
     <string name="audio_sources_order_auto_fast">Otomatik ve hızlı başlatma ile indirmelere ve yerel dosyalara öncelik verilir.</string>
     <string name="audio_sources_order_high">Yüksek, seçilen sırayı takip eder ve her kaynağın sunabileceği en iyi sesi arar.</string>
-    <string name="audio_sources_order_lossless_fallback">Lossless kayıpsız kaynakları tercih eder; sıkıştırılmış bir sürüm geri dönüş olarak oynatılabilir.</string>
-    <string name="audio_sources_order_lossless_strict">Katı [[KAYIPSIZ]] sıkıştırılmış sürümleri atlar; kayıpsız bir kaynak olmadan bir parça kullanılamayabilir.</string>
-    <string name="audio_sources_order_lossless_wifi">Wi-Fi dışında, uzak kaynaklar kayıpsız ses sağlamaz.</string>
+    <string name="audio_sources_order_lossless_fallback">Lossless önce tüm kaynaklarda kayıpsız ses arar; ardından sıkıştırılmış bir sürüm gelebilir.</string>
+    <string name="audio_sources_order_lossless_strict">Katı Lossless sıkıştırılmış sürümleri atlar; kayıpsız ses yoksa şarkı kullanılamayabilir.</string>
+    <string name="audio_sources_order_lossless_wifi">Wi-Fi dışında kayıpsız ses bu cihazdaki dosyalarla sınırlıdır.</string>
     <string name="audio_sources_muzo_credits_off">Kredilere izin verilmedi</string>
     <string name="settings_quality_sources_none">%1$s · Etkin kaynak yok</string>
     <string name="settings_sound_effects_disabled">Efektler kapalı</string>
@@ -652,4 +652,11 @@
     <string name="muzo_state_disabled">engelli</string>
     <string name="muzo_state_credits_allowed">yetkili</string>
     <string name="muzo_state_credits_blocked">engellendi</string>
+    <string name="muzo_lossless_consent_title">Ücretli Lossless aramasına izin ver</string>
+    <string name="muzo_lossless_consent_desc">Lossless\'ta Wave, otomatik şarkı değişimleri dahil YouTube Music\'ten önce Muzo\'yu sorgulayabilir. Bu, FLAC bulunmasa bile kredi harcayabilir. Önce kredi harcamasına izin verin.</string>
+    <string name="muzo_lossless_consent_locked">Önce kredi harcamasına izin verin.</string>
+    <string name="muzo_status_lossless">Lossless araması</string>
+    <string name="audio_info_reason">Neden</string>
+    <string name="audio_reason_no_lossless">Sorgulanan kaynaklarda kayıpsız sürüm bulunamadı.</string>
+    <string name="audio_reason_provider">Bir kaynak başarısız oldu veya erişim hatası döndürdü.</string>
 </resources>

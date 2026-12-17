@@ -575,7 +575,7 @@
     <string name="muzo_disconnect">Idiskonekta</string>
     <string name="muzo_credits">Available ang mga credit</string>
     <string name="muzo_credits_value">%1$d ng %2$d ang natitira ngayon</string>
-    <string name="muzo_cost_note">Ang isang stream lookup ay nagkakahalaga ng 1 credit. Ang pag-stream ng ibinalik na audio ay hindi kumukonsumo ng mga kredito. Hindi prefetch ng Wave ang mga bayad na source.</string>
+    <string name="muzo_cost_note">Nagkakahalaga ng 1 credit ang isang paghahanap sa stream. Hindi gumagamit ng mga credit ang pag-play sa na-return na audio. Sa Lossless, maaaring mangyari ang isang awtorisadong paghahanap bago ang isang naunang libreng source at puwedeng gumamit ng mga credit kahit na walang mahanap na FLAC. Hindi kailanman na-prefetch ang mga bayad na source.</string>
     <string name="muzo_invalid_key">Ang API key ay hindi wasto.</string>
     <string name="muzo_network_error">Hindi maabot ang Muzo Data.</string>
     <string name="muzo_quota_error">Ubos na ang Muzo credits ngayon.</string>
@@ -587,11 +587,11 @@
     <string name="audio_sources_muzo_desc">FLAC · AAC · Lossless</string>
     <string name="audio_sources_manage_muzo">I-configure ang Muzo Data</string>
     <string name="audio_sources_status_configure">I-configure</string>
-    <string name="audio_sources_order_help">I-drag upang baguhin ang priyoridad.</string>
+    <string name="audio_sources_order_help">Sa loob ng bawat quality, sinusunod ng Wave ang pagkakasunod-sunod ng source.</string>
     <string name="audio_sources_quality_note_auto">Gumagamit ng source order at, na may mabilis na pagsisimula na pinagana, mas pinipili ang mga download at lokal na file.</string>
     <string name="audio_sources_quality_note_high">Inuuna ang mas mataas na kalidad sa loob ng bawat pinagmulan at sinusunod ang napiling pagkakasunud-sunod.</string>
-    <string name="audio_sources_quality_note_lossless">Mas pinipili ang lossless na audio kapag available.</string>
-    <string name="audio_sources_quality_note_lossless_no_fallback">Mas pinipili ang lossless na audio; na may fallback off, maaaring hindi available ang isang track kung walang lossless na source ang tumutugma.</string>
+    <string name="audio_sources_quality_note_lossless">Unang hinahanap ng Wave ang lossless audio. Kung walang mahanap, puwede itong mag-play ng naka-compress na bersyon.</string>
+    <string name="audio_sources_quality_note_lossless_no_fallback">Nagpe-play lang ng lossless audio. Posibleng hindi available ang ilang kanta.</string>
     <string name="audio_sources_local_permission">Payagan ang pag-access</string>
     <string name="audio_sources_muzo_not_configured">I-configure ang key para paganahin</string>
     <string name="audio_sources_muzo_connected_off">Nakakonekta · Naka-off</string>
@@ -630,9 +630,9 @@
     <string name="audio_sources_no_usable">Walang available na mapagkukunan para sa pag-playback. Paganahin ang isang pinagmulan o payagan ang pag-access sa mga Lokal na file.</string>
     <string name="audio_sources_order_auto_fast">Sa Awtomatiko at mabilis na pagsisimula, ang mga pag-download at mga lokal na file ay inuuna.</string>
     <string name="audio_sources_order_high">Sinusunod ng High ang napiling pagkakasunud-sunod at naghahanap ng pinakamahusay na audio na maiaalok ng bawat source.</string>
-    <string name="audio_sources_order_lossless_fallback">Mas pinipili ng Lossless ang walang pagkawalang mapagkukunan; maaaring maglaro ang isang naka-compress na bersyon bilang fallback.</string>
-    <string name="audio_sources_order_lossless_strict">Ang mahigpit na Lossless ay lumalaktaw sa mga naka-compress na bersyon; maaaring hindi available ang isang track nang walang walang pagkawalang pinagmulan.</string>
-    <string name="audio_sources_order_lossless_wifi">Sa labas ng Wi-Fi, hindi naghahatid ng lossless na audio ang mga malalayong source.</string>
+    <string name="audio_sources_order_lossless_fallback">Hahanapin muna ng Lossless ang lossless audio sa lahat ng source; maaaring sundan ito ng naka-compress na bersyon.</string>
+    <string name="audio_sources_order_lossless_strict">Nilalaktawan ng Strict Lossless ang mga naka-compress na bersyon; maaaring hindi available ang isang kanta nang walang lossless audio.</string>
+    <string name="audio_sources_order_lossless_wifi">Kapag wala sa Wi‑Fi, limitado ang lossless audio sa mga file sa device na ito.</string>
     <string name="audio_sources_muzo_credits_off">Hindi awtorisado ang mga kredito</string>
     <string name="settings_quality_sources_none">%1$s · Walang pinaganang source</string>
     <string name="settings_sound_effects_disabled">Naka-off ang mga epekto</string>
@@ -652,4 +652,11 @@
     <string name="muzo_state_disabled">may kapansanan</string>
     <string name="muzo_state_credits_allowed">pinahintulutan</string>
     <string name="muzo_state_credits_blocked">hinarangan</string>
+    <string name="muzo_lossless_consent_title">Payagan ang bayad na Lossless lookup</string>
+    <string name="muzo_lossless_consent_desc">Sa Lossless, maaaring mag-query ang Wave sa Muzo bago sa YouTube Music, kabilang ang mga awtomatikong pagpapalit ng track. Puwede itong gumamit ng mga credit kahit na hindi makahanap ng FLAC. Payagan muna ang paggamit ng credit.</string>
+    <string name="muzo_lossless_consent_locked">Payagan munang gamitin ang credit.</string>
+    <string name="muzo_status_lossless">Paghahanap ng Lossless</string>
+    <string name="audio_info_reason">Rason</string>
+    <string name="audio_reason_no_lossless">Walang lossless na bersyon na natagpuan sa mga pinagkunan na kinonsulta.</string>
+    <string name="audio_reason_provider">Nagkaproblema sa isang source o nagbalik ito ng error sa pag-access.</string>
 </resources>

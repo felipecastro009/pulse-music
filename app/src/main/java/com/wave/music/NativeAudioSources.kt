@@ -9,8 +9,11 @@ internal class DownloadsAudioSource(private val downloads: OfflineDownloadManage
     override val capabilities: AudioSourceCapabilities = AudioSourceCapabilities(
         streaming = true,
         downloadAllowed = false,
-        formats = setOf(AudioFileFormat.AAC, AudioFileFormat.MP4),
-        supportsLossless = false
+        // A downloaded FLAC/WAV file is playable through the same Media3 local-file
+        // transport as the other downloads. Classify the actual record instead of
+        // hiding lossless downloads behind a generic capability constant.
+        formats = setOf(AudioFileFormat.FLAC, AudioFileFormat.WAV, AudioFileFormat.AAC, AudioFileFormat.MP4),
+        supportsLossless = true
     )
 
     override suspend fun resolve(request: AudioSourceRequest): ResolvedAudioSource? {
@@ -170,6 +173,7 @@ internal class MuzoDataAudioSource(private val manager: MuzoDataManager) : Audio
 
     override suspend fun resolve(request: AudioSourceRequest): ResolvedAudioSource? {
         if (!manager.isConfigured() || !manager.isConnected() || !manager.isCreditConsentGranted() || !request.allowNetwork) return null
+        if (request.requiresPaidLosslessPromotion && !manager.isLosslessPromotionConsentGranted()) return null
         if (!request.track.id.startsWith(YTM_PREFIX)) return null
         // Lossless-capable Muzo is a mixed source. Outside Wi-Fi, when lossless is restricted,
         // ask for its compressed representation instead of requesting FLAC and discarding it.
@@ -180,7 +184,8 @@ internal class MuzoDataAudioSource(private val manager: MuzoDataManager) : Audio
             preferLossless = preferLossless,
             allowFallback = request.allowFallback,
             excludeUri = request.excludeUri,
-            allowNetwork = request.allowNetwork && request.allowPaidNetworkCall
+            allowNetwork = request.allowNetwork && request.allowPaidNetworkCall,
+            requireLosslessPromotionConsent = request.requiresPaidLosslessPromotion
         )) {
             is MuzoResult.Success -> {
                 val selected = result.value
@@ -201,6 +206,7 @@ internal class MuzoDataAudioSource(private val manager: MuzoDataManager) : Audio
                 // Prefetch and transport recovery must not turn a cache miss into a paid call
                 // or a health penalty. They simply have no Muzo candidate.
                 if (!request.allowPaidNetworkCall) return null
+                if (result.reason == MuzoFailureReason.Unavailable) return null
                 throw MuzoApiException(result.reason, result.retryAfterMs)
             }
         }

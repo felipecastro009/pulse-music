@@ -7,7 +7,9 @@ import kotlinx.coroutines.CompletableDeferred
 
 internal enum class AudioFileFormat(val label: String, val lossless: Boolean) {
     FLAC("FLAC", true),
-    WAV("WAV", true),
+    // WAV is a container; a .wav name alone does not prove PCM. Losslessness is confirmed
+    // by a codec reported as PCM/FLAC/ALAC, not by the container or file extension.
+    WAV("WAV", false),
     ALAC("ALAC", true),
     AAC("AAC", false),
     OPUS("OPUS", false),
@@ -57,7 +59,9 @@ internal data class AudioSourceRequest(
     val losslessOnlyOnWifi: Boolean,
     val excludeUri: String? = null,
     /** True only for a real track start; prefetch, transport recovery and URL rotation must be false. */
-    val allowPaidNetworkCall: Boolean = false
+    val allowPaidNetworkCall: Boolean = false,
+    /** This paid lookup promotes Muzo over an earlier free source in the user's order. */
+    val requiresPaidLosslessPromotion: Boolean = false
 )
 
 internal data class ResolvedAudioSource(
@@ -76,7 +80,11 @@ internal data class ResolvedAudioSource(
     val seekable: Boolean = true,
     val matchKind: String? = null,
     val recordingId: String? = null,
-    val catalogProvider: String = "youtube_music"
+    val catalogProvider: String = "youtube_music",
+    /** Quality preference that produced this selection. */
+    val qualityPreference: PlaybackQualityPreference = PlaybackQualityPreference.Automatic,
+    /** Why a compressed source was used in Lossless mode; null for a lossless or normal selection. */
+    val fallbackReason: AudioResolutionReason? = null
 )
 
 internal interface AudioSource {
@@ -106,7 +114,25 @@ internal data class AudioSourceResolveContext(
     /** Paid sources may only be considered when the caller is resolving real playback. */
     val allowPaidSources: Boolean = false,
     /** Even on real playback, recovery/rotation must not create a new paid network resolution. */
-    val allowPaidNetworkCalls: Boolean = false
+    val allowPaidNetworkCalls: Boolean = false,
+    /** Explicit credit-spending consent for paid sources. */
+    val allowPaidCredits: Boolean = true,
+    /** Separate contextual permission to promote a paid lossless lookup over an earlier free source. */
+    val allowPaidLosslessPromotion: Boolean = false
+)
+
+internal enum class AudioResolutionReason {
+    NoLosslessSource,
+    NoCompatibleSource,
+    NetworkRestriction,
+    Offline,
+    CreditsNotAuthorized,
+    ProviderError
+}
+
+internal data class AudioResolution(
+    val source: ResolvedAudioSource?,
+    val issue: AudioResolutionReason? = null
 )
 
 internal data class AudioSourceCacheStats(
@@ -179,7 +205,7 @@ internal enum class AudioQualityClass { HiRes, Lossless, High, Standard, Unknown
 internal object AudioQualityVerifier {
     fun classify(source: ResolvedAudioSource): AudioQualityClass {
         val format = source.format
-        val lossless = source.codec?.uppercase(Locale.ROOT) in setOf("FLAC", "ALAC", "WAV", "PCM") ||
+        val lossless = source.codec?.uppercase(Locale.ROOT) in setOf("FLAC", "ALAC", "PCM") ||
             format?.lossless == true
         if (lossless) {
             return if (source.sampleRateHz > 48_000 || source.bitDepth > 16) {
@@ -198,8 +224,8 @@ internal object AudioQualityVerifier {
     fun classify(info: AudioStreamInfo): AudioQualityClass {
         val codec = info.codec.uppercase(Locale.ROOT)
         val format = info.format?.uppercase(Locale.ROOT)
-        val lossless = codec in setOf("FLAC", "ALAC", "WAV", "PCM") ||
-            format in setOf("FLAC", "ALAC", "WAV", "PCM")
+        val lossless = codec in setOf("FLAC", "ALAC", "PCM") ||
+            format in setOf("FLAC", "ALAC", "PCM")
         if (lossless) {
             return if (info.sampleRateHz > 48_000 || info.bitDepth > 16) {
                 AudioQualityClass.HiRes
@@ -241,42 +267,70 @@ internal class AudioSourceResolver(
     private val health: AudioSourceHealth = AudioSourceHealth(),
     private val now: () -> Long = { System.currentTimeMillis() }
 ) {
-    private val inFlight = ConcurrentHashMap<String, CompletableDeferred<ResolvedAudioSource?>>()
+    private val inFlight = ConcurrentHashMap<String, CompletableDeferred<AudioResolution>>()
+    private val failureEntries = object : LinkedHashMap<String, Pair<AudioResolutionReason?, Long>>(64, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Pair<AudioResolutionReason?, Long>>?) = size > 64
+    }
 
     suspend fun resolve(
         track: Track,
         context: AudioSourceResolveContext,
-        excludeUri: String? = null
-    ): ResolvedAudioSource? {
+        excludeUri: String? = null,
+        prefetched: ResolvedAudioSource? = null
+    ): ResolvedAudioSource? = resolveDetailed(track, context, excludeUri, prefetched).source
+
+    internal suspend fun resolveDetailed(
+        track: Track,
+        context: AudioSourceResolveContext,
+        excludeUri: String? = null,
+        prefetched: ResolvedAudioSource? = null
+    ): AudioResolution {
         val nowMs = now()
         val key = cacheKey(track, context)
-        if (excludeUri == null) {
+        // A prefetched candidate must be re-evaluated against the current ordered/lossless policy.
+        // Do not let an unrelated cached negative or compressed result hide it.
+        if (excludeUri == null && prefetched == null) {
             val cached = cache.lookup(key, nowMs)
             if (cached.hit) {
                 val value = cached.value
-                if (value == null || value.expiresAtMs == null || value.expiresAtMs > nowMs) return value
+                if (value != null) {
+                    if (value.expiresAtMs == null || value.expiresAtMs > nowMs) return AudioResolution(value, null)
+                } else {
+                    val reason = synchronized(failureEntries) {
+                        failureEntries[key]?.takeIf { it.second > nowMs }?.first
+                    }
+                    return AudioResolution(null, reason ?: AudioResolutionReason.NoCompatibleSource)
+                }
             }
         }
         val flightKey = if (excludeUri == null) key else "$key|e:${excludeUri.hashCode()}"
         val existing = inFlight[flightKey]
         if (existing != null) return existing.await()
-        val deferred = CompletableDeferred<ResolvedAudioSource?>()
+        val deferred = CompletableDeferred<AudioResolution>()
         val previous = inFlight.putIfAbsent(flightKey, deferred)
         if (previous != null) return previous.await()
         return try {
-            val result = resolveUncached(track, context, excludeUri)
+            val resolution = resolveUncached(track, context, excludeUri, prefetched)
+            val result = resolution.source
             val expiresAt = when {
                 result == null -> nowMs + NEGATIVE_TTL_MS
                 result.isLocal -> nowMs + LOCAL_TTL_MS
                 else -> {
-                    val urlExpiry = result.expiresAtMs?.minus(30_000L)
-                    val cap = nowMs + REMOTE_TTL_MS
-                    (urlExpiry?.takeIf { it > nowMs } ?: cap).coerceAtMost(cap)
+                    val byMedia = result.expiresAtMs?.let { expiry ->
+                        val withMargin = expiry - 30_000L
+                        if (withMargin > nowMs) withMargin else expiry
+                    } ?: (nowMs + REMOTE_TTL_MS)
+                    minOf(nowMs + REMOTE_TTL_MS, byMedia)
                 }
             }
             cache.put(key, result, expiresAt)
-            deferred.complete(result)
-            result
+            if (result == null) {
+                synchronized(failureEntries) { failureEntries[key] = resolution.issue to expiresAt }
+            } else {
+                synchronized(failureEntries) { failureEntries.remove(key) }
+            }
+            deferred.complete(resolution)
+            resolution
         } catch (e: Throwable) {
             deferred.completeExceptionally(e)
             throw e
@@ -288,6 +342,7 @@ internal class AudioSourceResolver(
     fun invalidate() {
         cache.clear()
         health.clear()
+        synchronized(failureEntries) { failureEntries.clear() }
     }
 
     fun cacheStats(): AudioSourceCacheStats = cache.stats()
@@ -295,8 +350,9 @@ internal class AudioSourceResolver(
     private suspend fun resolveUncached(
         track: Track,
         context: AudioSourceResolveContext,
-        excludeUri: String?
-    ): ResolvedAudioSource? {
+        excludeUri: String?,
+        prefetched: ResolvedAudioSource?
+    ): AudioResolution {
         val settings = context.settings
         var order = settings.order.filter { it in settings.enabled && registry.source(it) != null }
         if (order.isEmpty()) {
@@ -307,57 +363,334 @@ internal class AudioSourceResolver(
             // network sources (including paid Muzo and free YouTube Music) is preserved.
             order = order.sortedBy { id -> if (registry.source(id)?.requiresNetwork == true) 1 else 0 }
         }
-        // Manual priority is the contract for High and Lossless. Never silently reorder a
-        // paid source ahead of a free source; only Automatic fast start may move local sources up.
         val allowLosslessStream = !(settings.losslessOnlyOnWifi && !context.onWifi)
-        for (id in order) {
-            val source = registry.source(id) ?: continue
-            val losslessOnly = settings.quality == PlaybackQualityPreference.Lossless
-            if (source.requiresNetwork && context.offlineOnly) continue
-            if (losslessOnly && !settings.allowFallback && !source.capabilities.supportsLossless) continue
-            if (losslessOnly && !settings.allowFallback && source.requiresNetwork && !allowLosslessStream) continue
-            if (source.costsCredits && !context.allowPaidSources) continue
-            val nowMs = now()
-            if (!health.isAvailable(id, nowMs)) continue
-            val request = AudioSourceRequest(
-                track = track,
-                qualityPreference = settings.quality,
-                youtubeQuality = context.youtubeQuality,
-                allowNetwork = !context.offlineOnly,
-                onWifi = context.onWifi,
-                allowFallback = settings.allowFallback,
-                losslessOnlyOnWifi = settings.losslessOnlyOnWifi,
-                excludeUri = excludeUri,
-                allowPaidNetworkCall = context.allowPaidNetworkCalls
-            )
-            val result = try {
-                source.resolve(request)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                val retryAfter = (e as? SyncHttpException)?.retryAfterMs ?: (e as? MuzoApiException)?.retryAfterMs
-                health.recordFailure(id, nowMs, retryAfter)
-                if (!settings.allowFallback) return null
-                continue
-            } ?: continue
-            if (result.trackId != track.id || result.provider != id) continue
-            if (result.uri.isBlank() || result.uri == excludeUri) continue
-            if (result.expiresAtMs != null && result.expiresAtMs <= now()) continue
-            if (!AudioQualityVerifier.valid(result)) continue
-            if (source.requiresNetwork && !allowLosslessStream) {
-                val tier = AudioQualityVerifier.classify(result)
-                if (tier == AudioQualityClass.Lossless || tier == AudioQualityClass.HiRes) continue
-            }
-            if (!AudioQualityVerifier.acceptable(result, settings.quality, settings.allowFallback)) continue
-            health.recordSuccess(id)
-            return result
+        val stats = ResolutionStats()
+        val validatedSeed = prefetched?.takeIf {
+            validSeed(it, track, context, settings, order, excludeUri, allowLosslessStream, now())
         }
-        return null
+        val losslessMode = settings.quality == PlaybackQualityPreference.Lossless
+        if (!losslessMode) {
+            for (id in order) {
+                val source = registry.source(id) ?: continue
+                if (!networkEligible(source, context)) {
+                    if (source.requiresNetwork && context.offlineOnly) stats.offlineBlocked = true
+                    continue
+                }
+                if (!paidAllowed(source, context)) {
+                    stats.creditsBlocked = true
+                    continue
+                }
+                val seed = validatedSeed?.takeIf { it.provider == id }
+                if (seed != null && validResult(seed, source, track, excludeUri, now())) {
+                    health.recordSuccess(id)
+                    return AudioResolution(
+                        seed.copy(qualityPreference = settings.quality, fallbackReason = null),
+                        null
+                    )
+                }
+                if (!health.isAvailable(id, now())) continue
+                val result = attempt(
+                    source,
+                    request(track, context, settings.quality, excludeUri, settings.allowFallback, false),
+                    track,
+                    excludeUri,
+                    stats
+                )
+                if (result != null) {
+                    return AudioResolution(
+                        result.copy(qualityPreference = settings.quality, fallbackReason = null),
+                        null
+                    )
+                }
+            }
+            return AudioResolution(null, resolutionIssue(stats, context, losslessMode = false))
+        }
+
+        // Lossless, pass 1: only confirmed lossless results, in the user's manual order. Sources
+        // that cannot produce lossless (currently YouTube Music) are skipped without a network
+        // call; compressed results are kept only as candidates for pass 2.
+        val compressed = LinkedHashMap<AudioSourceId, ResolvedAudioSource>()
+        val attempted = HashSet<AudioSourceId>()
+        for ((index, id) in order.withIndex()) {
+            val source = registry.source(id) ?: continue
+            if (!networkEligible(source, context)) {
+                if (source.requiresNetwork && context.offlineOnly) stats.offlineBlocked = true
+                continue
+            }
+            if (!paidAllowed(source, context)) {
+                if (source.costsCredits) stats.creditsBlocked = true
+                continue
+            }
+            val seed = validatedSeed?.takeIf { it.provider == id }
+            if (source.requiresNetwork && !allowLosslessStream) {
+                stats.networkRestricted = true
+                if (seed != null && !isLossless(seed) && settings.allowFallback) compressed[id] = seed
+                continue
+            }
+            // Sources that cannot produce lossless are skipped in pass 1. Downloads declares
+            // support because a real downloaded FLAC is playable, and mixed sources declare
+            // it as well; their actual result is still confirmed by AudioQualityVerifier.
+            if (!source.capabilities.supportsLossless) {
+                if (seed != null && !isLossless(seed)) compressed[id] = seed
+                continue
+            }
+            val promotionRequired = paidLosslessPromotionRequired(order, index, context)
+            if (source.costsCredits && promotionRequired && !context.allowPaidLosslessPromotion) {
+                stats.creditsBlocked = true
+                continue
+            }
+            if (seed != null) {
+                attempted += id
+                if (isLossless(seed)) {
+                    health.recordSuccess(id)
+                    return AudioResolution(
+                        seed.copy(qualityPreference = PlaybackQualityPreference.Lossless, fallbackReason = null),
+                        null
+                    )
+                }
+                compressed[id] = seed
+                continue
+            }
+            if (!health.isAvailable(id, now())) continue
+            attempted += id
+            val result = attempt(
+                source,
+                request(
+                    track, context, PlaybackQualityPreference.Lossless, excludeUri,
+                    settings.allowFallback, promotionRequired
+                ),
+                track,
+                excludeUri,
+                stats
+            )
+            if (result == null) continue
+            if (isLossless(result)) {
+                return AudioResolution(
+                    result.copy(qualityPreference = PlaybackQualityPreference.Lossless, fallbackReason = null),
+                    null
+                )
+            }
+            compressed[id] = result
+        }
+
+        if (!settings.allowFallback) {
+            return AudioResolution(null, resolutionIssue(stats, context, losslessMode = true))
+        }
+
+        // Lossless, pass 2: walk the same manual order and use the first valid compressed
+        // candidate. Never create a fresh paid lookup just to fill a compressed fallback.
+        for ((index, id) in order.withIndex()) {
+            val source = registry.source(id) ?: continue
+            if (!networkEligible(source, context)) {
+                if (source.requiresNetwork && context.offlineOnly) stats.offlineBlocked = true
+                continue
+            }
+            if (source.costsCredits && (!context.allowPaidSources || !context.allowPaidCredits)) {
+                stats.creditsBlocked = true
+                continue
+            }
+            val candidate = compressed[id]
+            if (candidate != null) {
+                if (!validResult(candidate, source, track, excludeUri, now())) {
+                    compressed.remove(id)
+                    continue
+                }
+                if (source.costsCredits && paidLosslessPromotionRequired(order, index, context) &&
+                    !context.allowPaidLosslessPromotion
+                ) {
+                    stats.creditsBlocked = true
+                    continue
+                }
+                return AudioResolution(
+                    candidate.copy(
+                        qualityPreference = PlaybackQualityPreference.Lossless,
+                        fallbackReason = fallbackReason(stats, context)
+                    ),
+                    null
+                )
+            }
+            if (id in attempted) continue
+            // A paid source that was not consulted in pass 1 must not be charged again merely
+            // to obtain a compressed fallback in Lossless mode.
+            if (source.costsCredits) continue
+            if (!health.isAvailable(id, now())) continue
+            attempted += id
+            val result = attempt(
+                source,
+                request(
+                    track, context, PlaybackQualityPreference.Lossless, excludeUri,
+                    allowFallback = true, requiresPaidLosslessPromotion = false
+                ),
+                track,
+                excludeUri,
+                stats
+            )
+            if (result == null) continue
+            if (isLossless(result)) {
+                return AudioResolution(
+                    result.copy(qualityPreference = PlaybackQualityPreference.Lossless, fallbackReason = null),
+                    null
+                )
+            }
+            return AudioResolution(
+                result.copy(
+                    qualityPreference = PlaybackQualityPreference.Lossless,
+                    fallbackReason = fallbackReason(stats, context)
+                ),
+                null
+            )
+        }
+        return AudioResolution(null, resolutionIssue(stats, context, losslessMode = true))
     }
+
+    private data class ResolutionStats(
+        var providerError: Boolean = false,
+        var creditsBlocked: Boolean = false,
+        var networkRestricted: Boolean = false,
+        var offlineBlocked: Boolean = false
+    )
+
+    private fun networkEligible(source: AudioSource, context: AudioSourceResolveContext): Boolean =
+        !(source.requiresNetwork && context.offlineOnly)
+
+    private fun paidAllowed(source: AudioSource, context: AudioSourceResolveContext): Boolean =
+        !source.costsCredits || (context.allowPaidSources && context.allowPaidCredits)
+
+    /**
+     * A paid lossless lookup later in the order can spend credits even while an earlier free
+     * source could provide a compressed fallback. That promotion needs the contextual consent.
+     */
+    private fun paidLosslessPromotionRequired(
+        order: List<AudioSourceId>,
+        index: Int,
+        context: AudioSourceResolveContext
+    ): Boolean {
+        if (!context.settings.allowFallback) return false
+        return order.take(index).any { earlierId ->
+            val earlier = registry.source(earlierId) ?: return@any false
+            !earlier.costsCredits && networkEligible(earlier, context)
+        }
+    }
+
+    private fun request(
+        track: Track,
+        context: AudioSourceResolveContext,
+        quality: PlaybackQualityPreference,
+        excludeUri: String?,
+        allowFallback: Boolean,
+        requiresPaidLosslessPromotion: Boolean
+    ) = AudioSourceRequest(
+        track = track,
+        qualityPreference = quality,
+        youtubeQuality = context.youtubeQuality,
+        allowNetwork = !context.offlineOnly,
+        onWifi = context.onWifi,
+        allowFallback = allowFallback,
+        losslessOnlyOnWifi = context.settings.losslessOnlyOnWifi,
+        excludeUri = excludeUri,
+        allowPaidNetworkCall = context.allowPaidNetworkCalls,
+        requiresPaidLosslessPromotion = requiresPaidLosslessPromotion
+    )
+
+    private suspend fun attempt(
+        source: AudioSource,
+        request: AudioSourceRequest,
+        track: Track,
+        excludeUri: String?,
+        stats: ResolutionStats
+    ): ResolvedAudioSource? {
+        val nowMs = now()
+        val result = try {
+            source.resolve(request)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            val retryAfter = (e as? SyncHttpException)?.retryAfterMs ?: (e as? MuzoApiException)?.retryAfterMs
+            health.recordFailure(source.id, nowMs, retryAfter)
+            when (e) {
+                is MuzoApiException -> when (e.reason) {
+                    MuzoFailureReason.ConsentRequired,
+                    MuzoFailureReason.InvalidKey,
+                    MuzoFailureReason.PlanRequired,
+                    MuzoFailureReason.QuotaExhausted -> stats.creditsBlocked = true
+                    else -> stats.providerError = true
+                }
+                else -> stats.providerError = true
+            }
+            return null
+        } ?: return null
+        if (!validResult(result, source, track, excludeUri, now())) return null
+        health.recordSuccess(source.id)
+        return result
+    }
+
+    private fun validResult(
+        result: ResolvedAudioSource,
+        source: AudioSource,
+        track: Track,
+        excludeUri: String?,
+        nowMs: Long
+    ): Boolean {
+        if (result.trackId != track.id || result.provider != source.id) return false
+        if (result.uri.isBlank() || result.uri == excludeUri) return false
+        if (result.expiresAtMs != null && result.expiresAtMs <= nowMs) return false
+        return AudioQualityVerifier.valid(result)
+    }
+
+    private fun validSeed(
+        seed: ResolvedAudioSource,
+        track: Track,
+        context: AudioSourceResolveContext,
+        settings: AudioSourceSettings,
+        order: List<AudioSourceId>,
+        excludeUri: String?,
+        allowLosslessStream: Boolean,
+        nowMs: Long
+    ): Boolean {
+        if (seed.trackId != track.id) return false
+        val source = registry.source(seed.provider) ?: return false
+        if (seed.provider !in settings.enabled || seed.provider !in order) return false
+        if (seed.uri == excludeUri) return false
+        if (seed.expiresAtMs != null && seed.expiresAtMs <= nowMs) return false
+        if (!AudioQualityVerifier.valid(seed)) return false
+        if (!networkEligible(source, context)) return false
+        if (!paidAllowed(source, context)) return false
+        if (settings.quality == PlaybackQualityPreference.Lossless) {
+            val lossless = isLossless(seed)
+            if (!lossless && !settings.allowFallback) return false
+            if (lossless && source.requiresNetwork && !allowLosslessStream) return false
+        }
+        return true
+    }
+
+    private fun isLossless(source: ResolvedAudioSource): Boolean =
+        AudioQualityVerifier.classify(source).let {
+            it == AudioQualityClass.Lossless || it == AudioQualityClass.HiRes
+        }
+
+    private fun resolutionIssue(
+        stats: ResolutionStats,
+        context: AudioSourceResolveContext,
+        losslessMode: Boolean
+    ): AudioResolutionReason = when {
+        context.offlineOnly && stats.offlineBlocked -> AudioResolutionReason.Offline
+        stats.networkRestricted -> AudioResolutionReason.NetworkRestriction
+        stats.creditsBlocked -> AudioResolutionReason.CreditsNotAuthorized
+        stats.providerError -> AudioResolutionReason.ProviderError
+        losslessMode -> AudioResolutionReason.NoLosslessSource
+        else -> AudioResolutionReason.NoCompatibleSource
+    }
+
+    private fun fallbackReason(
+        stats: ResolutionStats,
+        context: AudioSourceResolveContext
+    ): AudioResolutionReason = resolutionIssue(stats, context, losslessMode = true)
+        .let { if (it == AudioResolutionReason.NoCompatibleSource) AudioResolutionReason.NoLosslessSource else it }
 
     private fun cacheKey(track: Track, context: AudioSourceResolveContext): String =
         "${context.cacheScope}|${track.id}|${track.seconds}|${context.settings.cacheIdentity()}|" +
-            "${context.offlineOnly}|${context.onWifi}|${context.allowPaidSources}|${context.allowPaidNetworkCalls}"
+            "${context.offlineOnly}|${context.onWifi}|${context.allowPaidSources}|${context.allowPaidNetworkCalls}|" +
+            "${context.allowPaidCredits}|${context.allowPaidLosslessPromotion}"
 
     private companion object {
         const val LOCAL_TTL_MS = 30L * 60L * 1_000L

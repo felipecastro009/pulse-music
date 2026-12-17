@@ -581,7 +581,7 @@
     <string name="muzo_disconnect">Déconnecter</string>
     <string name="muzo_credits">Crédits disponibles</string>
     <string name="muzo_credits_value">%1$d sur %2$d restants aujourd\'hui</string>
-    <string name="muzo_cost_note">Une recherche de flux coûte 1 crédit. La diffusion de l\'audio renvoyé ne consomme pas de crédits. Wave ne pré-extrait pas les sources payantes.</string>
+    <string name="muzo_cost_note">Une recherche de flux coûte 1 crédit. La lecture de l’audio renvoyé ne consomme pas de crédits. En mode Lossless, une recherche autorisée peut se produire avant une source gratuite antérieure et peut consommer des crédits même si aucun fichier FLAC n’est trouvé. Les sources payantes ne sont jamais préchargées.</string>
     <string name="muzo_invalid_key">La clé API n\'est pas valide.</string>
     <string name="muzo_network_error">Impossible d\'atteindre Muzo Data.</string>
     <string name="muzo_quota_error">Les crédits Muzo d\'aujourd\'hui sont épuisés.</string>
@@ -593,11 +593,11 @@
     <string name="audio_sources_muzo_desc">FLAC · AAC · Lossless</string>
     <string name="audio_sources_manage_muzo">Configurer les données Muzo</string>
     <string name="audio_sources_status_configure">Configurer</string>
-    <string name="audio_sources_order_help">Faites glisser pour modifier la priorité.</string>
+    <string name="audio_sources_order_help">Au sein de chaque qualité, Wave suit l’ordre des sources.</string>
     <string name="audio_sources_quality_note_auto">Utilise l\'ordre des sources et, avec le démarrage rapide activé, préfère les téléchargements et les fichiers locaux.</string>
     <string name="audio_sources_quality_note_high">Donne la priorité à une qualité supérieure au sein de chaque source et suit l’ordre choisi.</string>
-    <string name="audio_sources_quality_note_lossless">Préfère l’audio sans perte lorsqu’il est disponible.</string>
-    <string name="audio_sources_quality_note_lossless_no_fallback">Préfère l\'audio sans perte ; avec le repli désactivé, une piste peut être indisponible si aucune source sans perte ne correspond.</string>
+    <string name="audio_sources_quality_note_lossless">Wave recherche d’abord l’audio sans perte. Si aucun n’est trouvé, il peut lire une version compressée.</string>
+    <string name="audio_sources_quality_note_lossless_no_fallback">Lit uniquement l’audio sans perte. Certains morceaux peuvent ne pas être disponibles.</string>
     <string name="audio_sources_local_permission">Autoriser l\'accès</string>
     <string name="audio_sources_muzo_not_configured">Configurez la clé pour activer</string>
     <string name="audio_sources_muzo_connected_off">Connecté · Désactivé</string>
@@ -636,9 +636,9 @@
     <string name="audio_sources_no_usable">Aucune source disponible pour la lecture. Activez une source ou autorisez l’accès aux fichiers locaux.</string>
     <string name="audio_sources_order_auto_fast">Avec un démarrage automatique et rapide, les téléchargements et les fichiers locaux sont prioritaires.</string>
     <string name="audio_sources_order_high">High suit l\'ordre choisi et recherche le meilleur son que chaque source peut offrir.</string>
-    <string name="audio_sources_order_lossless_fallback">Lossless préfère les sources sans perte ; une version compressée peut être jouée comme solution de secours.</string>
-    <string name="audio_sources_order_lossless_strict">Strict Lossless ignore les versions compressées ; une piste peut être indisponible sans source sans perte.</string>
-    <string name="audio_sources_order_lossless_wifi">En dehors de Wi-Fi, les sources distantes ne fournissent pas de son sans perte.</string>
+    <string name="audio_sources_order_lossless_fallback">Lossless recherche d’abord l’audio sans perte dans toutes les sources ; une version compressée peut suivre.</string>
+    <string name="audio_sources_order_lossless_strict">L’option « Strictement sans perte » ignore les versions compressées ; il se peut qu’un morceau ne soit pas disponible sans audio sans perte.</string>
+    <string name="audio_sources_order_lossless_wifi">En dehors du Wi-Fi, l’audio sans perte est limité aux fichiers présents sur cet appareil.</string>
     <string name="audio_sources_muzo_credits_off">Crédits non autorisés</string>
     <string name="settings_quality_sources_none">%1$s · Aucune source activée</string>
     <string name="settings_sound_effects_disabled">Effets désactivés</string>
@@ -658,4 +658,11 @@
     <string name="muzo_state_disabled">désactivé</string>
     <string name="muzo_state_credits_allowed">autorisé</string>
     <string name="muzo_state_credits_blocked">bloqué</string>
+    <string name="muzo_lossless_consent_title">Autoriser la recherche Lossless payante</string>
+    <string name="muzo_lossless_consent_desc">En mode Lossless, Wave peut interroger Muzo avant YouTube Music, y compris pour les changements de morceau automatiques. Cela peut consommer des crédits même si aucun fichier FLAC n’est trouvé. Autoriser d’abord l’utilisation des crédits.</string>
+    <string name="muzo_lossless_consent_locked">Autoriser d\'abord les dépenses de crédit.</string>
+    <string name="muzo_status_lossless">Recherche sans perte</string>
+    <string name="audio_info_reason">Raison</string>
+    <string name="audio_reason_no_lossless">Aucune version sans perte n’a été trouvée dans les sources consultées.</string>
+    <string name="audio_reason_provider">Une source a échoué ou a renvoyé une erreur d\'accès.</string>
 </resources>

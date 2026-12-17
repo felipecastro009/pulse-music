@@ -785,6 +785,10 @@ class MusicModel @JvmOverloads constructor(
     private val resolvedAudioByTrack = object : LinkedHashMap<String, ResolvedAudioSource>(16, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, ResolvedAudioSource>?): Boolean = size > 32
     }
+    private data class PrefetchSeed(val source: ResolvedAudioSource, val identity: String)
+    private val prefetchedAudioByTrack = object : LinkedHashMap<String, PrefetchSeed>(8, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, PrefetchSeed>?): Boolean = size > 8
+    }
     // Real Media3 engine only when the debug flag is on; it plays downloaded local files first,
     // then "ytm:" tracks from the provider, and other tracks from filesDir/audio/<track id>.
     private val transport = if (!simulatedFixture && BuildConfig.REAL_PLAYBACK) Media3Transport(application) else null
@@ -797,6 +801,31 @@ class MusicModel @JvmOverloads constructor(
         synchronized(resolvedAudioByTrack) {
             resolvedAudioByTrack[trackId]?.takeIf { uri == null || it.uri == uri }
         }
+
+    private fun clearPrefetchedAudio() {
+        synchronized(prefetchedAudioByTrack) { prefetchedAudioByTrack.clear() }
+    }
+
+    private fun rememberPrefetchedAudio(trackId: String, resolved: ResolvedAudioSource) {
+        synchronized(prefetchedAudioByTrack) {
+            prefetchedAudioByTrack[trackId] = PrefetchSeed(resolved, prefetchContextIdentity())
+        }
+    }
+
+    private fun takePrefetchedAudio(trackId: String): ResolvedAudioSource? {
+        val currentIdentity = prefetchContextIdentity()
+        val seed = synchronized(prefetchedAudioByTrack) { prefetchedAudioByTrack.remove(trackId) } ?: return null
+        return seed.source.takeIf { seed.identity == currentIdentity }
+    }
+
+    private fun prefetchedAudioExpiry(trackId: String): Long? =
+        synchronized(prefetchedAudioByTrack) { prefetchedAudioByTrack[trackId]?.source?.expiresAtMs }
+
+    /** Everything that changes the meaning of a prefetched candidate; network policy is rechecked at use. */
+    private fun prefetchContextIdentity(): String =
+        "${audioSourceSettings.settings.value.cacheIdentity()}|${localAudioIndex.lastIndexedAtMs.value}|" +
+            "${offlineDownloads.downloadedIds.value.hashCode()}|${muzoData.cacheTag()}|${_audioQuality.value.name}|" +
+            "${remoteSessionScope.value}|${_market.value}|${_offlineOnlyMode.value}"
 
     private fun isOnWifi(): Boolean = runCatching {
         val manager = getApplication<Application>().getSystemService(ConnectivityManager::class.java)
@@ -815,7 +844,9 @@ class MusicModel @JvmOverloads constructor(
         youtubeQuality = _audioQuality.value,
         cacheScope = "${currentRemoteScope()}|${if (ytmSession?.signedIn?.value == true) "signed" else "anon"}|${muzoData.cacheTag()}",
         allowPaidSources = allowPaidSources,
-        allowPaidNetworkCalls = allowPaidNetworkCalls
+        allowPaidNetworkCalls = allowPaidNetworkCalls,
+        allowPaidCredits = muzoData.isCreditConsentGranted(),
+        allowPaidLosslessPromotion = muzoData.isLosslessPromotionConsentGranted()
     )
 
     private fun publishResolvedAudioInfo(track: Track, resolved: ResolvedAudioSource) {
@@ -828,18 +859,34 @@ class MusicModel @JvmOverloads constructor(
             format = resolved.format?.label ?: resolved.mimeType,
             sampleRateHz = resolved.sampleRateHz,
             bitDepth = resolved.bitDepth,
-            matchKind = resolved.matchKind
+            matchKind = resolved.matchKind,
+            qualityPreference = resolved.qualityPreference,
+            fallbackReason = resolved.fallbackReason
         )
     }
 
-    private suspend fun resolvePlaybackSource(track: Track, allowPaidSources: Boolean = false): ResolvedAudioSource? {
-        val resolved = audioSourceResolver.resolve(track, audioResolveContext(allowPaidSources, allowPaidSources))
-        if (resolved != null) rememberResolvedAudio(track.id, resolved)
-        return resolved
+    private suspend fun resolvePlaybackSource(
+        track: Track,
+        allowPaidSources: Boolean = false
+    ): AudioResolution {
+        val seed = if (allowPaidSources) takePrefetchedAudio(track.id) else null
+        val resolution = audioSourceResolver.resolveDetailed(
+            track,
+            audioResolveContext(allowPaidSources, allowPaidSources),
+            prefetched = seed
+        )
+        if (resolution.source != null) {
+            rememberResolvedAudio(track.id, resolution.source)
+        } else {
+            synchronized(resolvedAudioByTrack) { resolvedAudioByTrack.remove(track.id) }
+        }
+        return resolution
     }
 
     private suspend fun resolvePlaybackUri(track: Track, publishInfo: Boolean, forPrefetch: Boolean = false): String? {
-        val resolved = resolvePlaybackSource(track, allowPaidSources = !forPrefetch)
+        val resolution = resolvePlaybackSource(track, allowPaidSources = !forPrefetch)
+        val resolved = resolution.source
+        if (forPrefetch && resolved != null) rememberPrefetchedAudio(track.id, resolved)
         if (resolved != null) {
             if (publishInfo) publishResolvedAudioInfo(track, resolved)
             return resolved.uri
@@ -860,18 +907,29 @@ class MusicModel @JvmOverloads constructor(
                 return fallback
             }
         }
-        if (publishInfo) _currentAudioInfo.value = null
+        if (publishInfo) publishAudioResolutionFailure(track, resolution.issue)
         return null
     }
 
+    private fun publishAudioResolutionFailure(track: Track, issue: AudioResolutionReason?) {
+        _currentAudioInfo.value = AudioStreamInfo(
+            codec = "",
+            bitrateKbps = 0,
+            trackId = track.id,
+            qualityPreference = audioSourceSettings.settings.value.quality,
+            resolutionIssue = issue ?: AudioResolutionReason.NoCompatibleSource
+        )
+    }
+
     private fun providerForUri(uri: String): AudioSourceId? = when {
-        uri.startsWith("https://", ignoreCase = true) -> AudioSourceId.YouTubeMusic
         uri.startsWith("content://", ignoreCase = true) -> AudioSourceId.LocalFiles
         uri.startsWith("file://", ignoreCase = true) -> if (uri.contains("/audio/dl_")) {
             AudioSourceId.Downloads
         } else {
             AudioSourceId.LocalFiles
         }
+        // An HTTPS URL alone does not identify the provider: Muzo, YouTube and future
+        // sources all use HTTPS. The resolved source map is the authority.
         else -> null
     }
 
@@ -885,10 +943,12 @@ class MusicModel @JvmOverloads constructor(
         }
         listeningSession.onAudioProvider(track.id, provider == AudioSourceId.YouTubeMusic, System.currentTimeMillis())
         if (resolved != null) publishResolvedAudioInfo(track, resolved)
+        else if (_currentAudioInfo.value?.trackId != track.id) _currentAudioInfo.value = null
     }
 
     private fun audioResolutionChanged() {
         audioSourceResolver.invalidate()
+        clearPrefetchedAudio()
         prefetchInvalidator?.invoke()
     }
 
@@ -896,6 +956,12 @@ class MusicModel @JvmOverloads constructor(
 
     internal suspend fun setMuzoCreditConsent(granted: Boolean): Boolean {
         val changed = muzoData.setCreditConsent(granted)
+        if (changed) onMuzoConnectionChanged()
+        return changed
+    }
+
+    internal suspend fun setMuzoLosslessPromotionConsent(granted: Boolean): Boolean {
+        val changed = muzoData.setLosslessPromotionConsent(granted)
         if (changed) onMuzoConnectionChanged()
         return changed
     }
@@ -966,18 +1032,21 @@ class MusicModel @JvmOverloads constructor(
                         format = live.format?.takeIf { it.isNotBlank() } ?: prev?.format,
                         sampleRateHz = if (live.sampleRateHz > 0) live.sampleRateHz else (prev?.sampleRateHz ?: 0),
                         bitDepth = if (live.bitDepth > 0) live.bitDepth else (prev?.bitDepth ?: 0),
-                        matchKind = prev?.matchKind
+                        matchKind = prev?.matchKind,
+                        qualityPreference = prev?.qualityPreference ?: audioSourceSettings.settings.value.quality,
+                        fallbackReason = prev?.fallbackReason,
+                        resolutionIssue = null
                     )
                 }
             }
             TransportPlaybackEngine(viewModelScope, queue, t) { track -> resolvePlaybackUri(track, publishInfo = true) }.also { engine ->
                 engine.crossfadeSeconds = _crossfadeSeconds.value
                 engine.prefetchUriFor = { track -> resolvePlaybackUri(track, publishInfo = false, forPrefetch = true) }
-                engine.prefetchIdentity = {
-                    "${audioSourceSettings.settings.value.cacheIdentity()}|${localAudioIndex.lastIndexedAtMs.value}|" +
-                        "${muzoData.cacheTag()}|${_audioQuality.value.name}|${remoteSessionScope.value}|${_market.value}|${_offlineOnlyMode.value}"
-                }
-                engine.canReusePrefetched = { true }
+                engine.prefetchIdentity = { prefetchContextIdentity() }
+                engine.prefetchExpiryFor = { track -> prefetchedAudioExpiry(track.id) }
+                // Always let the active resolver validate the current network/quality/order policy.
+                // The prefetched candidate is handed to it as a seed (see resolvePlaybackSource).
+                engine.canReusePrefetched = { false }
                 engine.onCurrentUriLoaded = { track, uri -> onCurrentAudioUriLoaded(track, uri) }
                 // 403/410 on a remote stream (e.g. a seek rejected by the client that issued the URL): re-resolve once,
                 // skipping that client, so the ladder falls through to the seek-safe anonymous visionOS / ANDROID_VR path.
@@ -1003,7 +1072,10 @@ class MusicModel @JvmOverloads constructor(
                         null
                     }
                 }
-                prefetchInvalidator = { engine.invalidatePrefetch() }
+                prefetchInvalidator = {
+                    clearPrefetchedAudio()
+                    engine.invalidatePrefetch()
+                }
             }
         } ?: queue
     }

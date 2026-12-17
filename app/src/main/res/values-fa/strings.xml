@@ -575,7 +575,7 @@
     <string name="muzo_disconnect">قطع کن</string>
     <string name="muzo_credits">اعتبارات موجود</string>
     <string name="muzo_credits_value">%1$d از %2$d امروز باقی مانده است</string>
-    <string name="muzo_cost_note">جستجوی جریان 1 اعتبار هزینه دارد. پخش جریانی صدای برگشتی اعتبار مصرف نمی کند. Wave منابع پولی را از قبل واکشی نمی کند.</string>
+    <string name="muzo_cost_note">جستجوی استریم ۱ اعتبار هزینه دارد. پخش صدای بازگشتی، واحد مصرف نمی‌کند. در حالت Lossless، ممکن است یک جستجوی مجاز قبل از یک منبع رایگان قبلی انجام شود و حتی اگر هیچ FLACی یافت نشود، می‌تواند اعتبار مصرف کند. منابع پولی هرگز از قبل واکشی نمی‌شوند.</string>
     <string name="muzo_invalid_key">کلید API نامعتبر است.</string>
     <string name="muzo_network_error">نمی‌توان به Muzo Data دسترسی پیدا کرد.</string>
     <string name="muzo_quota_error">اعتبارات موزو امروز تمام شده است.</string>
@@ -587,11 +587,11 @@
     <string name="audio_sources_muzo_desc">FLAC · AAC · Lossless</string>
     <string name="audio_sources_manage_muzo">داده های Muzo را پیکربندی کنید</string>
     <string name="audio_sources_status_configure">پیکربندی کنید</string>
-    <string name="audio_sources_order_help">برای تغییر اولویت بکشید.</string>
+    <string name="audio_sources_order_help">در هر کیفیت، Wave از ترتیب منبع پیروی می‌کند.</string>
     <string name="audio_sources_quality_note_auto">از ترتیب منبع استفاده می کند و با فعال کردن شروع سریع، دانلودها و فایل های محلی را ترجیح می دهد.</string>
     <string name="audio_sources_quality_note_high">کیفیت بالاتر را در هر منبع اولویت بندی می کند و از ترتیب انتخابی پیروی می کند.</string>
-    <string name="audio_sources_quality_note_lossless">در صورت موجود بودن، صدای بدون افت را ترجیح می دهد.</string>
-    <string name="audio_sources_quality_note_lossless_no_fallback">صدای بدون افت را ترجیح می دهد. اگر منبع بدون اتلاف منطبق نباشد، ممکن است یک آهنگ در دسترس نباشد.</string>
+    <string name="audio_sources_quality_note_lossless">Wave ابتدا به دنبال صدای بدون افت کیفیت می‌گردد. اگر هیچ موردی پیدا نشود، می‌تواند نسخه فشرده را پخش کند.</string>
+    <string name="audio_sources_quality_note_lossless_no_fallback">فقط صدای بدون افت کیفیت را پخش می‌کند. ممکن است برخی از آهنگ‌ها در دسترس نباشند.</string>
     <string name="audio_sources_local_permission">اجازه دسترسی</string>
     <string name="audio_sources_muzo_not_configured">کلید را برای فعال کردن پیکربندی کنید</string>
     <string name="audio_sources_muzo_connected_off">متصل · خاموش</string>
@@ -630,9 +630,9 @@
     <string name="audio_sources_no_usable">منبعی برای پخش در دسترس نیست. یک منبع را فعال کنید یا اجازه دسترسی به فایل‌های محلی را بدهید.</string>
     <string name="audio_sources_order_auto_fast">با شروع خودکار و سریع، دانلودها و فایل های محلی در اولویت هستند.</string>
     <string name="audio_sources_order_high">High از ترتیب انتخاب شده پیروی می کند و به دنبال بهترین صدایی است که هر منبع می تواند ارائه دهد.</string>
-    <string name="audio_sources_order_lossless_fallback">Lossless منابع بدون ضرر را ترجیح می دهد. یک نسخه فشرده ممکن است به عنوان بازگشتی پخش شود.</string>
-    <string name="audio_sources_order_lossless_strict">سخت‌گیرانه [[از دست دادن]] نسخه‌های فشرده‌شده را رد می‌کند. یک آهنگ ممکن است بدون منبع بدون تلفات در دسترس نباشد.</string>
-    <string name="audio_sources_order_lossless_wifi">در خارج از Wi-Fi، منابع راه دور صدای بدون تلفات را ارائه نمی دهند.</string>
+    <string name="audio_sources_order_lossless_fallback">Lossless ابتدا تمام منابع را برای صدای بدون افت کیفیت جستجو می‌کند؛ ممکن است یک نسخه فشرده نیز در ادامه ارائه شود.</string>
+    <string name="audio_sources_order_lossless_strict">«بدون افت کیفیت دقیق» نسخه‌های فشرده را نادیده می‌گیرد؛ ممکن است یک آهنگ بدون صدای بدون افت کیفیت در دسترس نباشد.</string>
+    <string name="audio_sources_order_lossless_wifi">خارج از محدوده Wi-Fi، صدای بدون افت کیفیت محدود به فایل‌های موجود در این دستگاه است.</string>
     <string name="audio_sources_muzo_credits_off">اعتبارات مجاز نیست</string>
     <string name="settings_quality_sources_none">%1$s · هیچ منبعی فعال نیست</string>
     <string name="settings_sound_effects_disabled">اثرات خاموش</string>
@@ -652,4 +652,11 @@
     <string name="muzo_state_disabled">از کار افتاده است</string>
     <string name="muzo_state_credits_allowed">مجاز است</string>
     <string name="muzo_state_credits_blocked">مسدود شده است</string>
+    <string name="muzo_lossless_consent_title">اجازه جستجوی Lossless پولی</string>
+    <string name="muzo_lossless_consent_desc">در حالت Lossless، Wave ممکن است قبل از YouTube Music از Muzo درخواست کند، از جمله تغییر خودکار تراک‌ها. این کار می‌تواند حتی بدون یافتن FLAC، باعث مصرف اعتبار شود. ابتدا اجازه خرج کردن اعتبار را بدهید.</string>
+    <string name="muzo_lossless_consent_locked">ابتدا اجازه خرج کردن کردیت را بدهید.</string>
+    <string name="muzo_status_lossless">جستجوی بدون افت کیفیت</string>
+    <string name="audio_info_reason">دلایل</string>
+    <string name="audio_reason_no_lossless">هیچ نسخه بدون افت کیفیتی در منابع مورد بررسی یافت نشد.</string>
+    <string name="audio_reason_provider">یک منبع دچار نقص شد یا خطای دسترسی را نشان داد.</string>
 </resources>

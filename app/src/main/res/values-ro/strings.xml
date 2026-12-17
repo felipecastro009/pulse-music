@@ -581,7 +581,7 @@
     <string name="muzo_disconnect">Deconecta</string>
     <string name="muzo_credits">Credite disponibile</string>
     <string name="muzo_credits_value">%1$d din %2$d rămas astăzi</string>
-    <string name="muzo_cost_note">O căutare a fluxului costă 1 credit. Redarea în flux a sunetului returnat nu consumă credite. Wave nu preface sursele plătite.</string>
+    <string name="muzo_cost_note">O căutare de stream costă 1 credit. Redarea audio-ului returnat nu consumă credite. În Lossless, o căutare autorizată poate avea loc înaintea unei surse gratuite anterioare și poate consuma credite chiar dacă nu găsește FLAC. Sursele plătite nu sunt niciodată preîncărcate.</string>
     <string name="muzo_invalid_key">Cheia API este nevalidă.</string>
     <string name="muzo_network_error">Nu s-a putut accesa Muzo Data.</string>
     <string name="muzo_quota_error">Creditele Muzo de astăzi sunt epuizate.</string>
@@ -593,11 +593,11 @@
     <string name="audio_sources_muzo_desc">FLAC · AAC · Lossless</string>
     <string name="audio_sources_manage_muzo">Configurați Muzo Data</string>
     <string name="audio_sources_status_configure">Configurați</string>
-    <string name="audio_sources_order_help">Trageți pentru a schimba prioritatea.</string>
+    <string name="audio_sources_order_help">În cadrul fiecărei calități, Wave respectă ordinea surselor.</string>
     <string name="audio_sources_quality_note_auto">Utilizează ordinea surselor și, cu pornirea rapidă activată, preferă descărcările și fișierele locale.</string>
     <string name="audio_sources_quality_note_high">Prioritizează calitatea superioară în cadrul fiecărei surse și urmează ordinea aleasă.</string>
-    <string name="audio_sources_quality_note_lossless">Preferă sunetul fără pierderi atunci când este disponibil.</string>
-    <string name="audio_sources_quality_note_lossless_no_fallback">Preferă sunet fără pierderi; cu opțiunea de rezervă, o piesă poate fi indisponibilă dacă nu se potrivește nicio sursă fără pierderi.</string>
+    <string name="audio_sources_quality_note_lossless">Wave caută mai întâi audio fără pierderi. Dacă nu găsește, poate reda o versiune comprimată.</string>
+    <string name="audio_sources_quality_note_lossless_no_fallback">Redă doar audio fără pierderi. Unele melodii pot fi indisponibile.</string>
     <string name="audio_sources_local_permission">Permite accesul</string>
     <string name="audio_sources_muzo_not_configured">Configurați cheia pentru activare</string>
     <string name="audio_sources_muzo_connected_off">Conectat · Oprit</string>
@@ -639,9 +639,9 @@
     <string name="audio_sources_no_usable">Nicio sursă disponibilă pentru redare. Activați o sursă sau permiteți accesul în fișierele locale.</string>
     <string name="audio_sources_order_auto_fast">Cu pornire automată și rapidă, descărcările și fișierele locale au prioritate.</string>
     <string name="audio_sources_order_high">High urmează ordinea aleasă și caută cel mai bun sunet pe care îl poate oferi fiecare sursă.</string>
-    <string name="audio_sources_order_lossless_fallback">[[LOSLESS]] preferă sursele fără pierderi; o versiune comprimată poate juca ca alternativă.</string>
-    <string name="audio_sources_order_lossless_strict">Strict [[LOSLESS]] omite versiunile comprimate; o piesă poate fi indisponibilă fără o sursă fără pierderi.</string>
-    <string name="audio_sources_order_lossless_wifi">În afara Wi-Fi, sursele de la distanță nu oferă sunet fără pierderi.</string>
+    <string name="audio_sources_order_lossless_fallback">Lossless caută mai întâi audio fără pierderi în toate sursele; poate urma o versiune comprimată.</string>
+    <string name="audio_sources_order_lossless_strict">Lossless strict omite versiunile comprimate; o melodie poate fi indisponibilă fără audio fără pierderi.</string>
+    <string name="audio_sources_order_lossless_wifi">În afara Wi-Fi, audio fără pierderi se limitează la fișierele de pe acest dispozitiv.</string>
     <string name="audio_sources_muzo_credits_off">Credite neautorizate</string>
     <string name="settings_quality_sources_none">%1$s · Nicio sursă activată</string>
     <string name="settings_sound_effects_disabled">Efecte oprite</string>
@@ -661,4 +661,11 @@
     <string name="muzo_state_disabled">dezactivat</string>
     <string name="muzo_state_credits_allowed">autorizat</string>
     <string name="muzo_state_credits_blocked">blocat</string>
+    <string name="muzo_lossless_consent_title">Permite căutarea Lossless plătită</string>
+    <string name="muzo_lossless_consent_desc">În Lossless, Wave poate interoga Muzo înaintea YouTube Music, inclusiv la schimbarea automată a melodiei. Acest lucru poate consuma credite chiar fără a găsi FLAC. Permite mai întâi cheltuirea creditelor.</string>
+    <string name="muzo_lossless_consent_locked">Permite mai întâi cheltuirea creditelor.</string>
+    <string name="muzo_status_lossless">Căutare Lossless</string>
+    <string name="audio_info_reason">Motiv</string>
+    <string name="audio_reason_no_lossless">Nu a fost găsită nicio versiune fără pierderi în sursele consultate.</string>
+    <string name="audio_reason_provider">O sursă a eșuat sau a returnat o eroare de acces.</string>
 </resources>

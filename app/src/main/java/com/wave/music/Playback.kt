@@ -311,6 +311,8 @@ internal class TransportPlaybackEngine(
     var prefetchUriFor: (suspend (Track) -> String?)? = null
     // Quality/session identity; a cached URL from another identity is never reused.
     var prefetchIdentity: () -> String = { "" }
+    // Optional media deadline so the prefetched entry never outlives the stream URL itself.
+    var prefetchExpiryFor: (Track) -> Long? = { null }
     // Local-first/offline policy is checked at use time, not only when the URL was resolved.
     var canReusePrefetched: (Track) -> Boolean = { true }
     fun invalidatePrefetch() {
@@ -586,10 +588,12 @@ internal class TransportPlaybackEngine(
             if (identity != prefetchIdentity()) return@launch
             val resolved = runCatching { (prefetchUriFor ?: uriFor)(nextTrack) }.getOrNull() ?: return@launch
             if (identity != prefetchIdentity()) return@launch
+            val nowMs = System.currentTimeMillis()
+            val mediaExpiry = prefetchExpiryFor(nextTrack)?.takeIf { it > nowMs }
             synchronized(prefetchedUris) {
                 prefetchedUris[nextTrack.id] = PrefetchEntry(
                     resolved,
-                    System.currentTimeMillis() + PREFETCH_URI_TTL_MS,
+                    minOf(nowMs + PREFETCH_URI_TTL_MS, mediaExpiry ?: Long.MAX_VALUE),
                     identity
                 )
             }

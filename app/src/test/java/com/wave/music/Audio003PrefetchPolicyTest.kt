@@ -128,4 +128,19 @@ class Audio003PrefetchPolicyTest {
         assertTrue(b.id in activeCalls)
         assertEquals("active:${b.id}", transport.loads.last())
     }
+    @Test fun prefetchEntryNeverOutlivesTheMediaDeadline() = runBlocking {
+        val transport = FakeTransport()
+        val activeCalls = mutableListOf<String>()
+        val prefetched = CompletableDeferred<Unit>()
+        val prefetchCalls = mutableListOf<String>()
+        val engine = engine(transport, activeCalls, prefetchCalls, prefetched)
+        engine.prefetchExpiryFor = { System.currentTimeMillis() + 20L }
+        engine.play(listOf(a, b))
+        withTimeout(3_000) { prefetched.await() }
+        delay(80)
+        engine.next()
+        assertEquals("active:${b.id}", transport.loads.last())
+        assertTrue(b.id in activeCalls)
+    }
+
 }

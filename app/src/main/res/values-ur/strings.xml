@@ -575,7 +575,7 @@
     <string name="muzo_disconnect">منقطع کرنا</string>
     <string name="muzo_credits">کریڈٹ دستیاب ہیں۔</string>
     <string name="muzo_credits_value">آج %2$d میں سے %1$d باقی ہے۔</string>
-    <string name="muzo_cost_note">اسٹریم تلاش کرنے کی قیمت 1 کریڈٹ ہے۔ واپس کردہ آڈیو کو سٹریم کرنے سے کریڈٹ استعمال نہیں ہوتا ہے۔ Wave ادا شدہ ذرائع کو پیشگی بازیافت نہیں کرتا ہے۔</string>
+    <string name="muzo_cost_note">ایک اسٹریم تلاش 1 کریڈٹ خرچ کرتی ہے۔ واپس آنے والا آڈیو چلانا کریڈٹ خرچ نہیں کرتا۔ Lossless میں مجاز تلاش پہلے کے مفت ذریعے سے پہلے ہو سکتی ہے اور FLAC نہ ملنے پر بھی کریڈٹ خرچ کر سکتی ہے۔ ادا شدہ ذرائع کبھی پیشگی لوڈ نہیں ہوتے۔</string>
     <string name="muzo_invalid_key">API کلید غلط ہے۔</string>
     <string name="muzo_network_error">موزو ڈیٹا تک نہیں پہنچ سکا۔</string>
     <string name="muzo_quota_error">آج کے موزو کریڈٹ ختم ہو چکے ہیں۔</string>
@@ -587,11 +587,11 @@
     <string name="audio_sources_muzo_desc">FLAC · AAC · Lossless</string>
     <string name="audio_sources_manage_muzo">موزو ڈیٹا کو ترتیب دیں۔</string>
     <string name="audio_sources_status_configure">ترتیب دیں۔</string>
-    <string name="audio_sources_order_help">ترجیح تبدیل کرنے کے لیے گھسیٹیں۔</string>
+    <string name="audio_sources_order_help">ہر کوالٹی کے اندر Wave ذرائع کی ترتیب کی پیروی کرتا ہے۔</string>
     <string name="audio_sources_quality_note_auto">سورس آرڈر کا استعمال کرتا ہے اور تیز شروعات کے ساتھ، ڈاؤن لوڈز اور مقامی فائلوں کو ترجیح دیتا ہے۔</string>
     <string name="audio_sources_quality_note_high">ہر ذریعہ کے اندر اعلیٰ معیار کو ترجیح دیتا ہے اور منتخب کردہ ترتیب کی پیروی کرتا ہے۔</string>
-    <string name="audio_sources_quality_note_lossless">دستیاب ہونے پر بے عیب آڈیو کو ترجیح دیتا ہے۔</string>
-    <string name="audio_sources_quality_note_lossless_no_fallback">بے عیب آڈیو کو ترجیح دیتا ہے۔ فال بیک آف کے ساتھ، ایک ٹریک دستیاب نہیں ہو سکتا ہے اگر کوئی لاز لیس سورس میچ نہ ہو۔</string>
+    <string name="audio_sources_quality_note_lossless">Wave پہلے بغیر نقصان والا آڈیو تلاش کرتا ہے۔ نہ ملنے پر یہ کمپریسڈ ورژن چلا سکتا ہے۔</string>
+    <string name="audio_sources_quality_note_lossless_no_fallback">صرف بغیر نقصان والا آڈیو چلاتا ہے۔ کچھ گانے دستیاب نہ ہوں۔</string>
     <string name="audio_sources_local_permission">رسائی کی اجازت دیں۔</string>
     <string name="audio_sources_muzo_not_configured">چالو کرنے کے لیے کلید کو کنفیگر کریں۔</string>
     <string name="audio_sources_muzo_connected_off">منسلک · بند</string>
@@ -630,9 +630,9 @@
     <string name="audio_sources_no_usable">پلے بیک کے لیے کوئی ذریعہ دستیاب نہیں ہے۔ ایک ذریعہ کو فعال کریں یا مقامی فائلوں میں رسائی کی اجازت دیں۔</string>
     <string name="audio_sources_order_auto_fast">خودکار اور تیز آغاز کے ساتھ، ڈاؤن لوڈز اور مقامی فائلوں کو ترجیح دی جاتی ہے۔</string>
     <string name="audio_sources_order_high">اعلی منتخب کردہ ترتیب کی پیروی کرتا ہے اور ہر ذریعہ پیش کر سکتا ہے بہترین آڈیو تلاش کرتا ہے۔</string>
-    <string name="audio_sources_order_lossless_fallback">[[غلط]] بے نقصان ذرائع کو ترجیح دیتا ہے۔ ایک کمپریسڈ ورژن فال بیک کے طور پر چل سکتا ہے۔</string>
-    <string name="audio_sources_order_lossless_strict">سخت [[لوسلیس]] کمپریسڈ ورژن کو چھوڑ دیتا ہے۔ ایک ٹریک بغیر کسی نقصان کے ذریعہ دستیاب نہیں ہوسکتا ہے۔</string>
-    <string name="audio_sources_order_lossless_wifi">[[وائی فائی]] کے باہر، دور دراز کے ذرائع نقصان کے بغیر آڈیو فراہم نہیں کرتے ہیں۔</string>
+    <string name="audio_sources_order_lossless_fallback">Lossless پہلے تمام ذرائع میں بغیر نقصان والا آڈیو تلاش کرتا ہے؛ پھر کمپریسڈ ورژن آ سکتا ہے۔</string>
+    <string name="audio_sources_order_lossless_strict">سخت Lossless کمپریسڈ ورژن چھوڑ دیتا ہے؛ بغیر نقصان والا آڈیو نہ ہو تو گانا دستیاب نہ ہو۔</string>
+    <string name="audio_sources_order_lossless_wifi">Wi-Fi سے باہر بغیر نقصان والا آڈیو صرف اس ڈیوائس کی فائلوں تک محدود ہے۔</string>
     <string name="audio_sources_muzo_credits_off">کریڈٹس کی اجازت نہیں ہے۔</string>
     <string name="settings_quality_sources_none">%1$s · کوئی ذرائع فعال نہیں ہیں۔</string>
     <string name="settings_sound_effects_disabled">اثرات بند</string>
@@ -652,4 +652,11 @@
     <string name="muzo_state_disabled">معذور</string>
     <string name="muzo_state_credits_allowed">مجاز</string>
     <string name="muzo_state_credits_blocked">مسدود</string>
+    <string name="muzo_lossless_consent_title">ادا شدہ Lossless تلاش کی اجازت دیں</string>
+    <string name="muzo_lossless_consent_desc">Lossless میں Wave خودکار ٹریک تبدیلی سمیت YouTube Music سے پہلے Muzo سے پوچھ سکتا ہے۔ یہ FLAC نہ ملنے پر بھی کریڈٹ خرچ کر سکتا ہے۔ پہلے کریڈٹ خرچ کرنے کی اجازت دیں۔</string>
+    <string name="muzo_lossless_consent_locked">پہلے کریڈٹ خرچ کرنے کی اجازت دیں۔</string>
+    <string name="muzo_status_lossless">Lossless تلاش</string>
+    <string name="audio_info_reason">وجہ</string>
+    <string name="audio_reason_no_lossless">جانچے گئے ذرائع میں بغیر نقصان والا ورژن نہیں ملا۔</string>
+    <string name="audio_reason_provider">کوئی ذریعہ ناکام ہوا یا رسائی کی خرابی دی۔</string>
 </resources>

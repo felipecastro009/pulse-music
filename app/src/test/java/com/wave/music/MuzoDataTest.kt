@@ -4,6 +4,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.yield
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -20,14 +21,26 @@ class MuzoDataTest {
         }
     }
 
-    private class MemoryCredentialStore(var value: String? = null, var consent: Boolean = false) : MuzoCredentialStore {
+    private class MemoryCredentialStore(
+        var value: String? = null,
+        var consent: Boolean = false,
+        var promotion: Boolean = false
+    ) : MuzoCredentialStore {
         var writes = 0
         override suspend fun read(): String? = value
         override suspend fun readCreditConsent(key: String): Boolean = value == key && consent
-        override suspend fun write(key: String, creditConsent: Boolean): Boolean {
-            writes++; value = key; consent = creditConsent; return true
+        override suspend fun readLosslessPromotionConsent(key: String): Boolean =
+            value == key && consent && promotion
+        override suspend fun write(
+            key: String,
+            creditConsent: Boolean,
+            losslessPromotionConsent: Boolean
+        ): Boolean {
+            writes++; value = key; consent = creditConsent
+            promotion = creditConsent && losslessPromotionConsent
+            return true
         }
-        override suspend fun clear() { value = null; consent = false }
+        override suspend fun clear() { value = null; consent = false; promotion = false }
     }
 
     private val key = "test-api-key-123456"
@@ -179,7 +192,7 @@ class MuzoDataTest {
     }
 
     @Test fun replacingTheKeyRevokesConsentAndPersistsBlockedState() = runBlocking {
-        val store = MemoryCredentialStore(key, consent = true)
+        val store = MemoryCredentialStore(key, consent = true, promotion = true)
         val transport = FakeTransport { url, _ ->
             if (url.contains("/api/v1/stream")) MuzoHttpResponse(200, streamBody) else MuzoHttpResponse(200, usageBody)
         }
@@ -190,7 +203,9 @@ class MuzoDataTest {
         assertTrue(manager.validateAndSave(replacement) is MuzoResult.Success)
         assertEquals(replacement, store.value)
         assertFalse(manager.state.value.creditConsent)
+        assertFalse(manager.state.value.losslessPromotionConsent)
         assertFalse(store.consent)
+        assertFalse(store.promotion)
         assertTrue(manager.isConfigured())
         assertEquals(
             MuzoResult.Failure(MuzoFailureReason.ConsentRequired),
@@ -241,7 +256,7 @@ class MuzoDataTest {
         assertEquals(2, transport.requests.size)
     }
 
-    @Test fun streamCacheSeparatesQualityPreferenceKeys() = runBlocking {
+    @Test fun streamCacheReusesOnePaidResponseAcrossQualityPreferencePasses() = runBlocking {
         val store = MemoryCredentialStore(key, consent = true)
         val both = """{"id":"dQw4w9WgXcQ","losslessUrl":"https://cdn-a.example.test/muzo/cdn/flac/lossless/dQw4w9WgXcQ","m4aUrl":"https://cdn-a.example.test/muzo/cdn/m4a/stream/dQw4w9WgXcQ","cdnInstances":["https://cdn-a.example.test"]}"""
         val transport = FakeTransport { _, _ -> MuzoHttpResponse(200, both) }
@@ -251,10 +266,10 @@ class MuzoDataTest {
         assertEquals(AudioFileFormat.FLAC, lossless.value.format)
         val compressed = manager.resolveStream("ytm:dQw4w9WgXcQ", false, true, null, allowNetwork = true) as MuzoResult.Success
         assertEquals(AudioFileFormat.AAC, compressed.value.format)
-        assertEquals(2, transport.requests.size)
+        assertEquals(1, transport.requests.size)
         assertTrue(manager.resolveStream("ytm:dQw4w9WgXcQ", true, true, null, allowNetwork = true) is MuzoResult.Success)
         assertTrue(manager.resolveStream("ytm:dQw4w9WgXcQ", false, true, null, allowNetwork = true) is MuzoResult.Success)
-        assertEquals(2, transport.requests.size)
+        assertEquals(1, transport.requests.size)
     }
 
     @Test fun recoveryAndPrefetchCannotCreatePaidNetworkCall() = runBlocking {
@@ -318,9 +333,298 @@ class MuzoDataTest {
         assertEquals(1, transport.requests.size)
         val wifi = source.resolve(request(PlaybackQualityPreference.High, wifi = true, paidNetwork = true))
         assertEquals(AudioFileFormat.FLAC, wifi?.format)
-        assertEquals(2, transport.requests.size)
+        assertEquals(1, transport.requests.size)
         manager.setCreditConsent(false)
         assertNull(source.resolve(request(PlaybackQualityPreference.High, wifi = true, paidNetwork = true)))
-        assertEquals(2, transport.requests.size)
+        assertEquals(1, transport.requests.size)
     }
+    private class CountingYoutube : AudioSource {
+        override val id = AudioSourceId.YouTubeMusic
+        override val requiresNetwork = true
+        override val capabilities = AudioSourceCapabilities(
+            streaming = true,
+            downloadAllowed = true,
+            formats = setOf(AudioFileFormat.OPUS),
+            supportsLossless = false
+        )
+        var calls = 0
+        override suspend fun resolve(request: AudioSourceRequest): ResolvedAudioSource? {
+            calls++
+            return ResolvedAudioSource(
+                trackId = request.track.id,
+                uri = "https://example.test/opus",
+                provider = AudioSourceId.YouTubeMusic,
+                format = AudioFileFormat.OPUS,
+                codec = "OPUS",
+                isLocal = false
+            )
+        }
+    }
+
+    private fun losslessContext(
+        allowPaidSources: Boolean = true,
+        allowPaidNetworkCalls: Boolean = allowPaidSources
+    ) = AudioSourceResolveContext(
+        settings = AudioSourceSettings(
+            order = listOf(AudioSourceId.YouTubeMusic, AudioSourceId.MuzoData),
+            enabled = setOf(AudioSourceId.YouTubeMusic, AudioSourceId.MuzoData),
+            quality = PlaybackQualityPreference.Lossless,
+            allowFallback = true,
+            losslessOnlyOnWifi = true
+        ),
+        offlineOnly = false,
+        onWifi = true,
+        youtubeQuality = AudioQuality.High,
+        cacheScope = "account|BR|pt-BR|muzo:1111",
+        allowPaidSources = allowPaidSources,
+        allowPaidNetworkCalls = allowPaidNetworkCalls,
+        allowPaidCredits = true,
+        allowPaidLosslessPromotion = true
+    )
+
+    @Test fun losslessPromotionConsentIsSeparateAndLegacyConsentDoesNotCoverIt() = runBlocking {
+        val store = MemoryCredentialStore(key, consent = true, promotion = false)
+        val both = """{"id":"dQw4w9WgXcQ","losslessUrl":"https://cdn-a.example.test/muzo/cdn/flac/lossless/dQw4w9WgXcQ","m4aUrl":"https://cdn-a.example.test/muzo/cdn/m4a/stream/dQw4w9WgXcQ","cdnInstances":["https://cdn-a.example.test"]}"""
+        val transport = FakeTransport { _, _ -> MuzoHttpResponse(200, both) }
+        val manager = MuzoDataManager(store, MuzoClient(transport = transport))
+        manager.initialize()
+        assertTrue(manager.isCreditConsentGranted())
+        assertFalse(manager.isLosslessPromotionConsentGranted())
+        assertEquals(
+            MuzoResult.Failure(MuzoFailureReason.ConsentRequired),
+            manager.resolveStream(
+                "ytm:dQw4w9WgXcQ", true, true, null,
+                allowNetwork = true, requireLosslessPromotionConsent = true
+            )
+        )
+        assertEquals(0, transport.requests.size)
+
+        assertTrue(manager.setLosslessPromotionConsent(true))
+        assertTrue(manager.isLosslessPromotionConsentGranted())
+        val saved = MuzoDataManager(store, MuzoClient(transport = transport))
+        saved.initialize()
+        assertTrue(saved.isLosslessPromotionConsentGranted())
+        val first = manager.resolveStream(
+            "ytm:dQw4w9WgXcQ", true, true, null,
+            allowNetwork = true, requireLosslessPromotionConsent = true
+        )
+        assertTrue(first is MuzoResult.Success)
+        assertEquals(1, transport.requests.size)
+
+        // Revoking the general permission invalidates the contextual promotion permission.
+        assertTrue(manager.setCreditConsent(false))
+        assertFalse(manager.isLosslessPromotionConsentGranted())
+        assertTrue(manager.setCreditConsent(true))
+        assertFalse(manager.isLosslessPromotionConsentGranted())
+        assertEquals(
+            MuzoResult.Failure(MuzoFailureReason.ConsentRequired),
+            manager.resolveStream(
+                "ytm:dQw4w9WgXcQ", true, true, null,
+                allowNetwork = true, requireLosslessPromotionConsent = true
+            )
+        )
+        assertEquals(1, transport.requests.size)
+    }
+
+    @Test fun promotionConsentRevokedMidFlightIsDiscardedBeforeCaching() = runBlocking {
+        val store = MemoryCredentialStore(key, consent = true, promotion = true)
+        val started = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        val transport = FakeTransport { url, _ ->
+            if (url.contains("/api/v1/stream")) {
+                started.complete(Unit)
+                release.await()
+                MuzoHttpResponse(200, streamBody)
+            } else {
+                MuzoHttpResponse(200, usageBody)
+            }
+        }
+        val manager = MuzoDataManager(store, MuzoClient(transport = transport))
+        manager.initialize()
+        val job = async(Dispatchers.Default) {
+            manager.resolveStream(
+                "ytm:dQw4w9WgXcQ", true, true, null,
+                allowNetwork = true, requireLosslessPromotionConsent = true
+            )
+        }
+        started.await()
+        assertTrue(manager.setLosslessPromotionConsent(false))
+        release.complete(Unit)
+        assertEquals(MuzoResult.Failure(MuzoFailureReason.ConsentRequired), job.await())
+        assertEquals(1, transport.requests.size)
+    }
+
+    @Test fun concurrentPaidVariantsShareOneHttpRequest() = runBlocking {
+        val store = MemoryCredentialStore(key, consent = true, promotion = true)
+        val both = """{"id":"dQw4w9WgXcQ","losslessUrl":"https://cdn-a.example.test/muzo/cdn/flac/lossless/dQw4w9WgXcQ","m4aUrl":"https://cdn-a.example.test/muzo/cdn/m4a/stream/dQw4w9WgXcQ","cdnInstances":["https://cdn-a.example.test"]}"""
+        val started = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        val transport = FakeTransport { _, _ ->
+            started.complete(Unit)
+            release.await()
+            MuzoHttpResponse(200, both)
+        }
+        val manager = MuzoDataManager(store, MuzoClient(transport = transport))
+        manager.initialize()
+        val first = async(Dispatchers.Default) {
+            manager.resolveStream(
+                "ytm:dQw4w9WgXcQ", true, true, null,
+                allowNetwork = true, requireLosslessPromotionConsent = true
+            )
+        }
+        started.await()
+        val second = async(Dispatchers.Default) {
+            manager.resolveStream(
+                "ytm:dQw4w9WgXcQ", false, true, null,
+                allowNetwork = true, requireLosslessPromotionConsent = true
+            )
+        }
+        yield()
+        release.complete(Unit)
+        assertTrue(first.await() is MuzoResult.Success)
+        assertTrue(second.await() is MuzoResult.Success)
+        assertEquals(1, transport.requests.size)
+    }
+
+    @Test fun serverFailureIsClassifiedAsTechnicalAndNotAsMissingFlac() = runBlocking {
+        val store = MemoryCredentialStore(key, consent = true, promotion = true)
+        val transport = FakeTransport { _, _ -> MuzoHttpResponse(503, "unavailable") }
+        val manager = MuzoDataManager(store, MuzoClient(transport = transport))
+        manager.initialize()
+        assertEquals(
+            MuzoResult.Failure(MuzoFailureReason.ServiceUnavailable),
+            manager.resolveStream(
+                "ytm:dQw4w9WgXcQ", true, true, null,
+                allowNetwork = true, requireLosslessPromotionConsent = true
+            )
+        )
+        assertEquals(1, transport.requests.size)
+    }
+
+    @Test fun effectiveHttpClientIsChargedOnceAcrossPrefetchAndActiveLossless() = runBlocking {
+        val store = MemoryCredentialStore(key, consent = true, promotion = true)
+        val both = """{"id":"dQw4w9WgXcQ","losslessUrl":"https://cdn-a.example.test/muzo/cdn/flac/lossless/dQw4w9WgXcQ","m4aUrl":"https://cdn-a.example.test/muzo/cdn/m4a/stream/dQw4w9WgXcQ","cdnInstances":["https://cdn-a.example.test"]}"""
+        var streamRequests = 0
+        val transport = FakeTransport { url, _ ->
+            if (url.contains("/api/v1/stream")) {
+                streamRequests++
+                MuzoHttpResponse(200, both)
+            } else {
+                MuzoHttpResponse(200, usageBody)
+            }
+        }
+        val manager = MuzoDataManager(store, MuzoClient(transport = transport))
+        manager.initialize()
+        assertTrue(manager.setCreditConsent(true))
+        assertTrue(manager.setLosslessPromotionConsent(true))
+        val youtube = CountingYoutube()
+        val resolver = AudioSourceResolver(
+            AudioSourceRegistry(listOf(youtube, MuzoDataAudioSource(manager)))
+        )
+        val track = Track(
+            id = "ytm:dQw4w9WgXcQ",
+            title = "Test",
+            record = Record("r", "Album", "Artist", "Pop", ArtKey.Night),
+            seconds = 180,
+            artists = listOf("Artist")
+        )
+        val prefetched = resolver.resolve(track, losslessContext(allowPaidSources = false))
+        assertEquals(AudioSourceId.YouTubeMusic, prefetched?.provider)
+        assertEquals(0, streamRequests)
+        assertEquals(1, youtube.calls)
+
+        val active = resolver.resolve(track, losslessContext(), prefetched = prefetched)
+        assertEquals(AudioSourceId.MuzoData, active?.provider)
+        assertEquals(AudioFileFormat.FLAC, active?.format)
+        assertEquals(1, streamRequests)
+        assertEquals(1, youtube.calls)
+
+        val cached = resolver.resolve(track, losslessContext())
+        assertEquals(AudioSourceId.MuzoData, cached?.provider)
+        assertEquals(1, streamRequests)
+    }
+
+    @Test fun effectiveHttpTimeoutDoesNotRetryPaidAndFallsBackToYoutube() = runBlocking {
+        val store = MemoryCredentialStore(key, consent = true, promotion = true)
+        var streamRequests = 0
+        val transport = FakeTransport { url, _ ->
+            if (url.contains("/api/v1/stream")) {
+                streamRequests++
+                MuzoHttpResponse(0, "", error = java.io.IOException("timeout"))
+            } else {
+                MuzoHttpResponse(200, usageBody)
+            }
+        }
+        val manager = MuzoDataManager(store, MuzoClient(transport = transport))
+        manager.initialize()
+        val youtube = CountingYoutube()
+        val resolver = AudioSourceResolver(
+            AudioSourceRegistry(listOf(youtube, MuzoDataAudioSource(manager)))
+        )
+        val track = Track(
+            id = "ytm:dQw4w9WgXcQ",
+            title = "Test",
+            record = Record("r", "Album", "Artist", "Pop", ArtKey.Night),
+            seconds = 180,
+            artists = listOf("Artist")
+        )
+        val context = losslessContext().copy(
+            settings = losslessContext().settings.copy(enabled = setOf(AudioSourceId.YouTubeMusic, AudioSourceId.MuzoData))
+        )
+        val first = resolver.resolve(track, context)
+        assertEquals(AudioSourceId.YouTubeMusic, first?.provider)
+        assertEquals(AudioResolutionReason.ProviderError, first?.fallbackReason)
+        assertEquals(1, streamRequests)
+        val second = resolver.resolve(track, context)
+        assertEquals(AudioSourceId.YouTubeMusic, second?.provider)
+        assertEquals(1, streamRequests)
+    }
+
+    @Test fun disconnectedMuzoMakesNoStreamRequestAndYoutubeWins() = runBlocking {
+        val store = MemoryCredentialStore()
+        var streamRequests = 0
+        val transport = FakeTransport { url, _ ->
+            if (url.contains("/api/v1/stream")) {
+                streamRequests++
+                MuzoHttpResponse(200, streamBody)
+            } else {
+                MuzoHttpResponse(200, usageBody)
+            }
+        }
+        val manager = MuzoDataManager(store, MuzoClient(transport = transport))
+        manager.initialize()
+        assertFalse(manager.isConnected())
+        val youtube = CountingYoutube()
+        val resolver = AudioSourceResolver(
+            AudioSourceRegistry(listOf(youtube, MuzoDataAudioSource(manager)))
+        )
+        val track = Track(
+            id = "ytm:dQw4w9WgXcQ",
+            title = "Test",
+            record = Record("r", "Album", "Artist", "Pop", ArtKey.Night),
+            seconds = 180,
+            artists = listOf("Artist")
+        )
+        val resolved = resolver.resolve(track, losslessContext())
+        assertEquals(AudioSourceId.YouTubeMusic, resolved?.provider)
+        assertEquals(1, youtube.calls)
+        assertEquals(0, streamRequests)
+        assertEquals(0, transport.requests.size)
+    }
+
+    @Test fun httpErrorsAreClassifiedWithoutAutomaticRetry() = runBlocking {
+        for ((code, expected) in listOf(
+            401 to MuzoFailureReason.InvalidKey,
+            402 to MuzoFailureReason.PlanRequired,
+            429 to MuzoFailureReason.RateLimited,
+            500 to MuzoFailureReason.ServiceUnavailable
+        )) {
+            val transport = FakeTransport { _, _ -> MuzoHttpResponse(code, "synthetic-error", retryAfterMs = 1_000) }
+            val client = MuzoClient(transport = transport)
+            val result = client.resolveStream("dQw4w9WgXcQ", true, true)
+            assertTrue("HTTP $code -> $result", result is MuzoResult.Failure && result.reason == expected)
+            assertEquals(1, transport.requests.size)
+        }
+    }
+
 }

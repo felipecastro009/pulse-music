@@ -569,7 +569,7 @@
     <string name="muzo_disconnect">切断する</string>
     <string name="muzo_credits">利用可能なクレジット</string>
     <string name="muzo_credits_value">今日は %2$d 中 %1$d が残っています</string>
-    <string name="muzo_cost_note">ストリーム ルックアップには 1 クレジットがかかります。返された音声をストリーミングしてもクレジットは消費されません。 Wave は有料ソースをプリフェッチしません。</string>
+    <string name="muzo_cost_note">ストリーム検索には 1 クレジットが消費されます。返された音声を再生してもクレジットは消費されません。Lossless では、許可された検索が以前の無料ソースより先に実行され、FLAC が見つからない場合でもクレジットを消費することがあります。有料ソースが事前取得されることはありません。</string>
     <string name="muzo_invalid_key">APIキーが無効です。</string>
     <string name="muzo_network_error">Muzo データに到達できませんでした。</string>
     <string name="muzo_quota_error">今日の Muzo クレジットはなくなりました。</string>
@@ -581,11 +581,11 @@
     <string name="audio_sources_muzo_desc">FLAC · AAC · Lossless</string>
     <string name="audio_sources_manage_muzo">Muzo データの構成</string>
     <string name="audio_sources_status_configure">設定する</string>
-    <string name="audio_sources_order_help">ドラッグして優先度を変更します。</string>
+    <string name="audio_sources_order_help">各品質において、Waveはソースの順序に従います。</string>
     <string name="audio_sources_quality_note_auto">ソースの順序を使用し、高速スタートが有効になっている場合は、ダウンロードとローカル ファイルを優先します。</string>
     <string name="audio_sources_quality_note_high">各ソース内でより高い品質を優先し、選択された順序に従います。</string>
-    <string name="audio_sources_quality_note_lossless">可能な場合はロスレスオーディオを優先します。</string>
-    <string name="audio_sources_quality_note_lossless_no_fallback">ロスレスオーディオを好みます。フォールバックをオフにすると、一致するロスレス ソースがない場合、トラックが利用できなくなる可能性があります。</string>
+    <string name="audio_sources_quality_note_lossless">Waveはまずロスレスオーディオを検索します。見つからない場合は、圧縮されたバージョンを再生できます。</string>
+    <string name="audio_sources_quality_note_lossless_no_fallback">ロスレスオーディオのみを再生します。一部の楽曲はご利用いただけない場合があります。</string>
     <string name="audio_sources_local_permission">アクセスを許可する</string>
     <string name="audio_sources_muzo_not_configured">有効にするキーを設定します</string>
     <string name="audio_sources_muzo_connected_off">接続済み・オフ</string>
@@ -624,9 +624,9 @@
     <string name="audio_sources_no_usable">再生できるソースがありません。ソースを有効にするか、ローカル ファイルへのアクセスを許可します。</string>
     <string name="audio_sources_order_auto_fast">自動および高速起動では、ダウンロードとローカル ファイルが優先されます。</string>
     <string name="audio_sources_order_high">「高」は選択された順序に従い、各ソースが提供できる最高のオーディオを探します。</string>
-    <string name="audio_sources_order_lossless_fallback">Lossless はロスレス ソースを好みます。圧縮バージョンはフォールバックとして再生される場合があります。</string>
-    <string name="audio_sources_order_lossless_strict">Strict Lossless は圧縮バージョンをスキップします。ロスレスソースがないとトラックは利用できない場合があります。</string>
-    <string name="audio_sources_order_lossless_wifi">Wi-Fi の外では、リモート ソースはロスレス オーディオを配信しません。</string>
+    <string name="audio_sources_order_lossless_fallback">ロスレスは、まずすべてのソースからロスレスオーディオを検索します。次に圧縮バージョンが続く場合があります。</string>
+    <string name="audio_sources_order_lossless_strict">「Strict Lossless」では圧縮されたバージョンがスキップされます。ロスレス音声がない場合、楽曲が利用できないことがあります。</string>
+    <string name="audio_sources_order_lossless_wifi">Wi-Fi接続以外では、ロスレスオーディオは本デバイス上のファイルに制限されます。</string>
     <string name="audio_sources_muzo_credits_off">クレジットが承認されていません</string>
     <string name="settings_quality_sources_none">%1$s · 有効なソースがありません</string>
     <string name="settings_sound_effects_disabled">エフェクトオフ</string>
@@ -646,4 +646,11 @@
     <string name="muzo_state_disabled">無効</string>
     <string name="muzo_state_credits_allowed">認可された</string>
     <string name="muzo_state_credits_blocked">ブロックされました</string>
+    <string name="muzo_lossless_consent_title">有料の Lossless 検索を許可</string>
+    <string name="muzo_lossless_consent_desc">Lossless では、自動トラック切り替えを含め、Wave が YouTube Music より先に Muzo に問い合わせることがあります。FLAC が見つからない場合でもクレジットを消費することがあります。先にクレジットの使用を許可してください。</string>
+    <string name="muzo_lossless_consent_locked">先にクレジットの使用を許可してください。</string>
+    <string name="muzo_status_lossless">Lossless 検索</string>
+    <string name="audio_info_reason">理由</string>
+    <string name="audio_reason_no_lossless">確認したソースにロスレス版が見つかりませんでした。</string>
+    <string name="audio_reason_provider">ソースが失敗したか、アクセスエラーを返しました。</string>
 </resources>
