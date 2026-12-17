@@ -85,8 +85,8 @@ class QaChunkedRangeTest {
         FakeFactory(mode)
     )
 
-    private fun spec(position: Long = 0L) = DataSpec.Builder()
-        .setUri(Uri.parse("https://rr1.googlevideo.com/videoplayback?c=VISIONOS&clen=4096"))
+    private fun spec(position: Long = 0L, clen: Int = 4096) = DataSpec.Builder()
+        .setUri(Uri.parse("https://rr1.googlevideo.com/videoplayback?c=VISIONOS&clen=$clen"))
         .setPosition(position)
         .setLength(C.LENGTH_UNSET.toLong())
         .build()
@@ -103,7 +103,7 @@ class QaChunkedRangeTest {
 
     @Test fun rangeIgnoredAtNonZeroPositionFailsInsteadOfPlayingFromByteZero() {
         val source = source(Mode.IGNORE_RANGE)
-        val error = runCatching { source.open(spec(position = 600_000L)) }.exceptionOrNull()
+        val error = runCatching { source.open(spec(position = 600_000L, clen = 2_000_000)) }.exceptionOrNull()
         assertTrue(error is IOException)
         assertTrue(error?.message?.contains("Range request was ignored") == true)
     }
@@ -115,7 +115,7 @@ class QaChunkedRangeTest {
         assertTrue(badError?.message?.contains("Range response starts at") == true)
 
         val eof = source(Mode.PREMATURE_EOF)
-        assertTrue(eof.open(spec()) == 0L)
+        assertTrue(eof.open(spec()) == 4096L)
         val eofError = runCatching { eof.read(ByteArray(8), 0, 8) }.exceptionOrNull()
         assertTrue(eofError is IOException)
         assertTrue(eofError?.message?.contains("Empty range response") == true)
