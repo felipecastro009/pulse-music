@@ -8,9 +8,55 @@ Felipe quer uma experiência premium, com "acabamento próximo a aplicativos de 
 
 ## Estado atual
 
+- Correção Lossless implementada localmente na branch `fix/lossless-two-pass` (sem nova versão/publicação; validação física e stream pago real aguardam autorização separada): ver seção específica abaixo.
 - Versão publicada: `1.0.0-beta.8` (versionCode 17), integrando as melhorias dos ciclos Wave Sync e Wave Motion na `main`. A release pública de pré-release está em https://github.com/felipecastro009/wave/releases/tag/v1.0.0-beta.8, tag anotada `v1.0.0-beta.8` no commit `be01895dff6eabd0df2d792e6d7f997642dcd513`. O APK assinado tem SHA-256 `630b8022e7eb2adf387e25469dd3ddae5fa189d16a844bdba87d8c9baa6cd2a5` (7.086.738 bytes) e certificado `d3923fb27b74a31087dc45cc452ec20b562464f25d1e83b1b056a3596f32932d`, o mesmo da beta.7. A beta.7 (`1.0.0-beta.7`, versionCode 16) permanece como release anterior; a mesma identidade de distribuição permite atualização.
 - Branches: `feat/wave-sync` contém a integração dos ciclos e é integrada à `main`; `fix/googlevideo-403` e `feat/wave-next` permanecem como histórico. As variantes isoladas `com.wave.music.synctest` e `com.wave.music.motiontest` são somente de QA e nunca são publicadas.
 - Stack: Kotlin, Compose, Material 3 Expressive, Media3 (ExoPlayer e MediaSessionService), Room, Coil, InnerTube próprio (`InnerTube.kt`), minSdk 26, targetSdk 36, retrato fixo no manifesto. Catálogo e busca via YouTube Music; MusicBrainz para lançamentos regionais; Gemini opcional (chave do próprio usuário). Sem WebView na interface; a única WebView é o login Google. A resolução de stream usa uma escada de clientes InnerTube (`VisionOs.kt`), só no caminho anônimo.
+
+### Correção da seleção Lossless em duas passagens (2026-12-17, branch `fix/lossless-two-pass`)
+
+- **Estado:** implementação local, sem push, tag, release ou mudança de versão/assinatura/workflow. A versão permanece `1.0.0-beta.8` (versionCode 17); a validação física no OPPO e qualquer stream pago real ficam para autorização separada. Nenhum crédito Muzo foi consultado.
+- **Causa reproduzida:** `AudioSourceResolver.resolveUncached` fazia uma única passagem. Em Lossless com “permitir fonte alternativa” ligado, a primeira fonte que devolvesse um formato `acceptable` (mesmo Opus/AAC) encerrava a busca; com YouTube antes de Muzo, o FLAC pago nunca era consultado. O prefetch excluía Muzo, mas `Playback.restart()` consumia a URI preparada antes de `uriFor()`; o `MuzoDataManager` separava cache por `preferLossless`/`allowFallback`, podendo gerar uma segunda chamada paga ao trocar de passagem. O consentimento genérico de crédito não descrevia a promoção do Muzo sobre uma fonte gratuita anterior.
+
+- **Contrato implementado:**
+  - **Somente Lossless** usa duas passagens; Automática e Alta preservam ordem manual, fast start e seleção em passagem única, e a qualidade YouTube continua vindo de `AudioQuality`.
+  - **Passagem 1 (sem perdas):** percorre a ordem manual; exige fonte habilitada/elegível, conectividade, política offline/Wi-Fi, credencial, consentimento e saúde; ignora YouTube Music enquanto `supportsLossless=false`; chama Downloads/arquivos locais/Muzo conforme a ordem e classifica o resultado pelo `AudioQualityVerifier`. Só FLAC/ALAC/PCM confirmados (ou Hi-Res com sample rate/bit depth medidos) são aceitos; o primeiro vence. Compressos válidos ficam reservados em memória para a passagem 2. `WAV` e `MP4` são contêineres e não comprovam codec; bitrate e nome de arquivo não são usados como prova.
+  - **Downloads:** `DownloadsAudioSource` passou a declarar suporte real a FLAC/WAV e continua lendo o formato do registro; um FLAC baixado não é excluído pela constante antiga. O transporte local Media3 reproduz o arquivo; nenhum formato não suportado foi anunciado.
+  - **Passagem 2 (comprimido):** só roda sem perdas encontradas e com alternativa ligada; recomeça na ordem manual, reaproveita resultados da passagem 1 e não chama de novo fontes já consultadas. Muzo pago não é chamado pela primeira vez apenas para obter comprimido; uma resposta Muzo já obtida (inclusive AAC) é reaproveitada. YouTube só é consultado nesta passagem se ainda não foi preparado. Sem alternativa, retorna indisponível com motivo, sem tocar comprimido.
+  - **Restrições de rede/offline:** fora do Wi-Fi com restrição ativa, a passagem 1 não solicita FLAC remoto; arquivos locais e downloads sem perdas continuam elegíveis; a passagem 2 só aceita comprimido se permitido. Offline não faz chamadas de rede.
+  - **Muzo e créditos:** nova autorização contextual `losslessPromotionConsent`, separada do consentimento genérico de crédito, persistida no formato criptografado `v3`; payloads `v2` legados preservam a chave e o consentimento genérico, mas deixam a promoção desligada. A promoção só é solicitada quando uma fonte paga é consultada para Lossless após uma fonte gratuita anterior na ordem; é mostrada em Configurações → Muzo → “Allow paid Lossless lookup”, incluindo o aviso de que a consulta pode ocorrer antes do YouTube Music, inclusive em troca automática, e consumir créditos mesmo sem FLAC. Revogar o consentimento genérico também revoga a promoção; trocar a chave/desconectar limpa cache e gerações. O resolvedor, a fonte e o manager conferem a permissão antes da chamada; respostas de gerações antigas são descartadas.
+  - **Cache e chamadas:** o manager guarda uma única resposta Muzo por vídeo com as URLs FLAC e AAC; a passagem, a qualidade e a rotação de CDN escolhem a variante sem nova cobrança. Há single-flight no resolvedor e no manager, cache negativo breve, coerção de identidade de conta/credencial/consentimento e rotação de URL. Timeout/falha de rede/5xx não geram retry automático no resolvedor; a saúde do provedor aplica cooldown. `5xx` é classificado como falha técnica, distinto de ausência de FLAC.
+  - **Pré-carregamento:** continua sem fontes pagas. O resultado preparado guarda o `ResolvedAudioSource` completo, a identidade de contexto e a validade, e é entregue ao resolvedor ativo como seed; `canReusePrefetched` não reutiliza URI cegamente. A passagem 1 reavalia fontes prioritárias anteriores, aceita o seed apenas se ainda for válido e não o deixa vencer um FLAC superior; a passagem 2 reutiliza o Opus preparado sem nova chamada gratuita. A entrada do prefetch é limitada pela validade real da URL e por `prefetchExpiryFor`; o cache negativo do prefetch não bloqueia a resolução autorizada.
+  - **Metadados/histórico:** a fonte efetivamente carregada vem do mapa de resoluções, inclusive em cache hit; URLs HTTPS isoladas não são mais classificadas como YouTube. Informação de áudio é limpa/atualizada ao trocar de faixa para não exibir metadados anteriores, e áudio de terceiros não é enviado ao histórico do YouTube.
+
+- **Configurações e detalhes da faixa:** “Qualidade e fontes” agora explica a busca em duas passagens, o modo estrito, a ordem manual e a restrição fora do Wi-Fi; o cartão do Muzo mostra conexão, fonte, créditos e a consulta Lossless separadamente. O diálogo de qualidade da faixa (nos detalhes/ações da faixa) mostra fonte real, formato, codec, bit depth/sample rate quando medidos, bitrate conhecido, preferência e motivo da alternativa ou indisponibilidade. Os motivos são: ausência de versão sem perdas nas fontes consultadas, restrição de rede, offline, créditos não autorizados ou falha de acesso de fonte; nunca afirma que FLAC inexiste quando a consulta falhou ou foi bloqueada. Textos novos/atualizados estão nos 32 idiomas de `res/values*`; revisão humana de qualidade de tradução continua separada dos testes automatizados.
+
+- **Arquivos principais:** `AudioSourceArchitecture.kt`, `NativeAudioSources.kt`, `MuzoData.kt`, `MusicModel.kt`, `Playback.kt`, `AudioEffectsController.kt`, `AudioSourcesScreen.kt`, `MuzoDataScreen.kt`, `NowPlaying.kt`, recursos `values*/strings.xml` e testes `LosslessSelectionRegressionTest`, `AudioSourceResolverTest`, `MuzoDataTest`, `Audio003PrefetchPolicyTest`, `MuzoCredentialStoreTest`.
+
+- **Matriz de aceitação (Wi-Fi, Lossless, alternativa ligada, consentimento válido; ordem padrão Downloads → Local → YouTube → Muzo):**
+
+| Cenário | Obtido | Chamadas pagas / gratuitas |
+|---|---|---|
+| FLAC local correspondente e YouTube disponível | Local FLAC | 0 pagas / 0 YouTube |
+| Download AAC e Muzo FLAC | Muzo FLAC | 1 paga / 0 YouTube |
+| YouTube Opus e Muzo FLAC | Muzo FLAC | 1 paga / 0 YouTube |
+| YouTube preparado no prefetch | candidato YouTube provisório | 0 pagas / 1 YouTube no prefetch |
+| Entrada efetiva com Opus preparado e Muzo FLAC | Muzo FLAC | 1 paga / 0 novas gratuitas |
+| Muzo só retorna AAC e YouTube já preparado | YouTube Opus | 1 paga / 0 novas gratuitas |
+| Muzo sem autorização/desligado/desconectado | YouTube | 0 pagas |
+| Dados móveis, restrição ativa, sem arquivo local | YouTube comprimido | 0 pagas |
+| Dados móveis, restrição ativa, FLAC local | Local FLAC | 0 pagas / 0 rede |
+| Offline com FLAC local | Local FLAC | 0 chamadas de rede |
+| Alternativa desligada, sem FLAC e sem autorização | Indisponível com motivo | 0 pagas |
+| Alternativa desligada, Muzo só AAC | Indisponível, sem AAC/Opus | 1 paga no máximo |
+| Timeout ambíguo com alternativa | YouTube, sem retry pago | 1 paga no máximo |
+| Duas solicitações simultâneas | uma resolução compartilhada | 1 paga no máximo |
+| Seek após resolução paga válida | cache/rotação segura | 0 adicionais |
+| Mudança de Wi-Fi/revogação entre prefetch e play | política atual; bloqueio sem cobrança | 0 se bloqueado |
+
+- **Cobertura adicional:** ordem personalizada Muzo antes de local (permitida com consentimento, bloqueada sem ele), download FLAC, cache expirado, troca de conta/credencial, resposta tardia/revogação, migração v2→v3, 401/402/429/5xx, single-flight HTTP efetivo, contagem de requisições ao endpoint `/api/v1/stream` via `MuzoClient`/`MuzoTransport` sintético (sem rede real), regressões de Automática/Alta e classificação WAV/MP4/PCM.
+
+- **Validação executada:** `WAVE_REAL_PLAYBACK=1 WAVE_YTM_PILOT=1 ./gradlew --no-daemon --console=plain -PwaveSyncTest=true :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest :app:lintRelease :app:assembleRelease` — **604 testes, 0 falhas/erros/ignorados**; `lintDebug` e `lintRelease` com **0 erros, 247 avisos, 3 hints**; builds debug, androidTest e release concluídos. Nenhum teste foi removido/silenciado e nenhum aviso foi suprimido. A suíte instrumentada/Compose não foi executada em aparelho ou emulador, por falta de emulador descartável explicitamente selecionado e pela restrição de não acessar o OPPO; apenas compilada. A revisão humana de textos nos 32 idiomas, a validação física de atualização/reprodução e o único stream Muzo pago real permanecem pendentes de autorização separada.
 
 ### Integração final v1.0.0-beta.8 (2026-12-16)
 
