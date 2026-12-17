@@ -71,9 +71,11 @@ import androidx.compose.ui.input.pointer.util.VelocityTracker
 import kotlin.math.roundToInt
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.Brush
@@ -275,9 +277,10 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
         LaunchedEffect(Unit) { RecomposeCounter.report() }
     }
     WarmCatalogArtwork(model.catalog.records)
+    val playback by model.playback.collectAsStateWithLifecycle()
+    WarmPlaybackArtwork(playback)
     val forwardDirection = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1 else 1
     val nav = rememberNavController()
-    val playback by model.playback.collectAsStateWithLifecycle()
     val saved by model.saved.collectAsStateWithLifecycle()
     SyncPreviewHost(model)
     val entry by nav.currentBackStackEntryAsState()
@@ -425,33 +428,35 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
             if (route == "queue" || route == "lyrics") back()
         }
     }
-    val p = if (mediaLoaded && belongsHere && browseVisible && !imeVisible) progress else 0f
-    PredictiveBackHandler(enabled = p > 0f) { backFlow ->
-        val start = progress
-        settle?.cancel()
-        settle = null
-        try {
-            backFlow.collect { event ->
-                progress = (start * (1f - event.progress * .35f)).coerceIn(0f, 1f)
-            }
-            moveTo(false)
-        } catch (_: CancellationException) {
-            moveTo(true)
-        }
+    // Continuous player progress is kept in state objects and read only inside layer/layout/draw
+    // lambdas or in the isolated player overlay. Reading it here made every frame invalidate the
+    // navigation root (and therefore Home, with all its cards and artwork).
+    val pState = remember(mediaLoaded, belongsHere, browseVisible, imeVisible) {
+        derivedStateOf { if (mediaLoaded && belongsHere && browseVisible && !imeVisible) progress else 0f }
     }
-    val artistBarsMix = ((p - .94f) / .06f).coerceIn(0f, 1f)
-    val topColor = when {
-        // The queue paints its own full-screen gradient; the system-bar area must match its top,
-        // not the player frame that is still behind the queue transition. The player's internal
-        // queue overlay is covered by the same rule through queueOverlayVisible.
-        route == "queue" || queueOverlayVisible -> playerTones.container
-        artistHero -> artistBarTopColor(
-            photoVisible = editorialPhotoVisible,
-            editorialSurface = editorialTones?.surface ?: Color(0xFF474747),
-            playerMix = artistBarsMix
-        )
-        route == "lyrics" -> frame.container
-        else -> lerp(frame.surface, NeutralDark.surface, p)
+    val playerContentHidden by remember(pState) { derivedStateOf { pState.value >= .90f } }
+    val artistBarsMixState = remember(pState) {
+        derivedStateOf { ((pState.value - .94f) / .06f).coerceIn(0f, 1f) }
+    }
+    val topColorState = remember(
+        pState, route, queueOverlayVisible, playerTones, artistHero, editorialPhotoVisible,
+        editorialTones, frame, artistBarsMixState
+    ) {
+        derivedStateOf {
+            val p = pState.value
+            when {
+                // The queue paints its own full-screen gradient; the system-bar area must match its top,
+                // not the player frame that is still behind the queue transition.
+                route == "queue" || queueOverlayVisible -> playerTones.container
+                artistHero -> artistBarTopColor(
+                    photoVisible = editorialPhotoVisible,
+                    editorialSurface = editorialTones?.surface ?: Color(0xFF474747),
+                    playerMix = artistBarsMixState.value
+                )
+                route == "lyrics" -> frame.container
+                else -> lerp(frame.surface, NeutralDark.surface, p)
+            }
+        }
     }
     val lifted = browseVisible || route == "settings" || route == "onboarding" ||
         route == "listening-insights" || route == "local-files" || route == "audio-sources" || route == "muzo-data" || route == "sound-transitions" || route == "youtube-music-source" || route == "scrobbling"
@@ -459,7 +464,10 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
     val (statusInset, navigationInset) = continuityInsets(systemInsets, lifted)
     var footerHeight by remember { mutableIntStateOf(0) }
     val lowerTint = contextualEdge(frame.surface, playerTones.container, mediaLoaded && !hasDetailContext)
-    val request = FloatingVisibilityRequest(selected, mediaLoaded, imeVisible, p)
+    val bottomColorState = remember(pState, lowerTint, playerTones) {
+        derivedStateOf { lerp(lowerTint, playerTones.surface, pState.value) }
+    }
+    val request = FloatingVisibilityRequest(selected, mediaLoaded, imeVisible, pState)
     // Scrolling down collapses the mini player into a bubble; reversing the direction reopens it.
     var miniCollapsed by remember { mutableStateOf(false) }
     var miniReopenInstant by remember { mutableStateOf(false) }
@@ -468,23 +476,24 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
     val miniHeightPx = remember { mutableIntStateOf(with(density) { (FloatingTokens.miniInset + FloatingTokens.miniArtworkSize + 34.dp).roundToPx() }) }
     val navigationHeightPx = remember { mutableIntStateOf(0) }
     val navigationWidthPx = remember { mutableIntStateOf(0) }
-    val latestP by rememberUpdatedState(p)
+    val latestP by rememberUpdatedState(pState)
     LaunchedEffect(miniCollapsed) {
         val target = if (miniCollapsed) 1f else 0f
-        if (MotionSystem.reducedMotion() || miniReopenInstant || latestP > 0f) miniProgress.snapTo(target)
+        if (MotionSystem.reducedMotion() || miniReopenInstant || latestP.value > 0f) miniProgress.snapTo(target)
         else if (miniCollapsed) miniProgress.animateTo(1f, tween((MiniMorphDurationMs * (1f - miniProgress.value)).toInt().coerceAtLeast(1), easing = LinearEasing))
         else miniProgress.animateTo(0f, tween((MiniReopenDurationMs * miniProgress.value).toInt().coerceAtLeast(1), easing = MiniReopenEasing))
     }
     val touchExploration = rememberTouchExploration()
-    val collapseEnabled = mediaLoaded && p == 0f && !imeVisible && !touchExploration
-    val latestCollapseEnabled by rememberUpdatedState(collapseEnabled)
+    val collapseEnabledProvider = rememberUpdatedState {
+        mediaLoaded && pState.value <= 0f && !imeVisible && !touchExploration
+    }
     val miniScrollTracker = remember { object { var state = MiniScrollState() } }
     val miniCollapseAfterPx = with(density) { 24.dp.toPx() }
     val miniExpandAfterPx = with(density) { 12.dp.toPx() }
     val miniScrollConnection = remember(miniCollapseAfterPx, miniExpandAfterPx) {
         object : NestedScrollConnection {
             override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
-                if (latestCollapseEnabled && consumed.y != 0f) {
+                if (collapseEnabledProvider.value() && consumed.y != 0f) {
                     val next = miniScrollStep(miniScrollTracker.state, -consumed.y, miniCollapseAfterPx, miniExpandAfterPx)
                     miniScrollTracker.state = next
                     if (next.collapsed != miniCollapsed) {
@@ -496,11 +505,11 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
             }
         }
     }
-    LaunchedEffect(route, selected, collapseEnabled) {
+    LaunchedEffect(route, selected) {
         miniScrollTracker.state = MiniScrollState()
         miniCollapsed = false
     }
-    AppScaffold(window, topColor, lerp(lowerTint, playerTones.surface, p), liftVertical = lifted, request = request) { floating ->
+    AppScaffold(window, topColorState, bottomColorState, liftVertical = lifted, request = request) { floating ->
         val footerExpected = floating.hasFooter
         val collapsedFooterHeight = if (navigationHeightPx.intValue > 0) {
             with(density) { navigationHeightPx.intValue.toDp() } + navigationInset
@@ -517,10 +526,17 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
             animationSpec = if (MotionSystem.reducedMotion()) snap() else tween(220, easing = MotionSystem.easeOut),
             label = "footer-padding"
         )
-        val floatingProtection = rememberUpdatedState(floating.navigationOpacity)
-        val protectionProvider = remember(floatingProtection) { { floatingProtection.value } }
+        val protectionProvider = remember(floating.navigationOpacity) {
+            { floating.navigationOpacity.value }
+        }
+        val continuityModeForFrame by remember(pState, continuityMode) {
+            derivedStateOf { if (pState.value >= .96f) ContinuityMode.Off else continuityMode }
+        }
+        val decorativeMotionAllowed by remember(pState, route) {
+            derivedStateOf { pState.value < .96f || route == "queue" || route == "lyrics" }
+        }
         val continuity = SurfaceContinuity(
-            if (p >= .96f) ContinuityMode.Off else continuityMode, statusInset, navigationInset,
+            continuityModeForFrame, statusInset, navigationInset,
             footerPadding, frame.surface, lowerTint, hero = artistHero, keyboard = imeVisible,
             miniPlayer = floating.miniPlayer,
             floatingProtection = 1f, glassSupported = supportsFloatingGlass(),
@@ -528,7 +544,7 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
         )
         CompositionLocalProvider(
             LocalSurfaceContinuity provides continuity,
-            LocalDecorativeMotionAllowed provides (p < .96f || route == "queue" || route == "lyrics")
+            LocalDecorativeMotionAllowed provides decorativeMotionAllowed
         ) {
         BoxWithConstraints(Modifier.fillMaxSize().clipToBounds().nestedScroll(miniScrollConnection)) {
             val viewport = with(density) { Size(maxWidth.toPx(), maxHeight.toPx()) }
@@ -559,6 +575,8 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                 val target = playerSettleTarget(progress, fractionVelocity, dragOrigin, cancelled)
                 moveTo(target, if (cancelled) 0f else fractionVelocity)
             })
+            val playerHaptics = LocalHapticFeedback.current
+            val playerHapticView = LocalView.current
             val gesture = Modifier.pointerInput(Unit) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
@@ -573,12 +591,23 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                     } ?: return@awaitEachGesture
 
                     beginDrag()
+                    var thresholdArmed = false
+                    fun updateThreshold() {
+                        val threshold = if (dragOrigin) 1f - PlayerCloseCommitFraction else PlayerOpenCommitFraction
+                        val armed = if (dragOrigin) progress <= threshold else progress >= threshold
+                        if (armed != thresholdArmed) {
+                            thresholdArmed = armed
+                            if (armed) playerHaptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
+                            else performSwipeDeactivateHaptic(playerHapticView, playerHaptics)
+                        }
+                    }
                     velocity.addPosition(start.uptimeMillis, Offset.Zero)
                     fun update(change: PointerInputChange, delta: Float) {
                         distance += delta
                         lastMove = change.uptimeMillis
                         velocity.addPosition(lastMove, Offset(0f, distance))
                         dragBy(delta)
+                        updateThreshold()
                     }
                     if (initialDelta != 0f) update(start, initialDelta)
                     val completed = verticalDrag(start.id) { change ->
@@ -587,10 +616,17 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                         update(change, delta)
                     }
                     val speed = if (SystemClock.uptimeMillis() - lastMove < 100L) velocity.calculateVelocity().y else 0f
-                    releaseDrag(speed, !completed || (interrupted && distance == 0f))
+                    val cancelled = !completed || (interrupted && distance == 0f)
+                    val target = playerSettleTarget(progress, -speed / travel, dragOrigin, cancelled)
+                    if (!cancelled && target != dragOrigin) {
+                        playerHaptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                    }
+                    releaseDrag(speed, cancelled)
                 }
             }
-            val artworkShared = p > 0f && p < 1f && miniCover != null && fullCover != null
+            val artworkSharedState = remember(pState) {
+                derivedStateOf { pState.value > 0f && pState.value < 1f && miniCover != null && fullCover != null }
+            }
             val sharedControl = false
             val emphasizedEnter = remember { CubicBezierEasing(0.23f, 1f, 0.32f, 1f) }
             val emphasizedExit = remember { CubicBezierEasing(0.23f, 1f, 0.32f, 1f) }
@@ -598,7 +634,7 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
             val screenAccentColor by animateColorAsState(targetAccent, MotionSystem.tweenSpec(MotionSystem.color), label = "acento da tela")
             Box(Modifier.fillMaxSize().onGloballyPositioned { rootOffset = it.positionInRoot() }) {
                 Box(Modifier.fillMaxSize().then(
-                    if (p >= .90f) Modifier.clearAndSetSemantics { hideFromAccessibility() } else Modifier
+                    if (playerContentHidden) Modifier.clearAndSetSemantics { hideFromAccessibility() } else Modifier
                 )) {
                     CompositionLocalProvider(
                         LocalScreenAccent provides screenAccentColor,
@@ -1264,15 +1300,16 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                         layout(placeable.width, height) {}
                     })
                     val visibleTab = floating.tab ?: lastVisibleTab
-                    val semantics = if (floating.controlsInteractive && floating.tab != null) Modifier else
+                    ControlsInteractiveHost(floating.controlsInteractive) { interactive ->
+                    val semantics = if (interactive && floating.tab != null) Modifier else
                         Modifier.clearAndSetSemantics { hideFromAccessibility() }
                     val reducedFooterMotion = MotionSystem.reducedMotion()
                     Row(
                         Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp)
                             .graphicsLayer {
-                                alpha = floating.navigationOpacity
+                                alpha = floating.navigationOpacity.value
                                 if (!reducedFooterMotion) {
-                                    val navEased = MotionSystem.easeOut.transform(p.coerceIn(0f, 1f))
+                                    val navEased = MotionSystem.easeOut.transform(pState.value.coerceIn(0f, 1f))
                                     translationY = navEased * 40.dp.toPx()
                                 }
                             }
@@ -1298,16 +1335,17 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                             visibleTab, Neutral,
                             playerTones,
                             mediaLoaded,
-                            enabled = floating.controlsInteractive && floating.tab != null,
+                            enabled = interactive && floating.tab != null,
                             activeLabelCollapse = { if (floating.miniPlayer && bubbleBeside) miniLabelHidden(miniProgress.value) else 0f },
                             modifier = Modifier.onSizeChanged { navigationWidthPx.intValue = it.width }
                         ) { tab ->
-                            if (floating.controlsInteractive && floating.tab != null) {
+                            if (interactive && floating.tab != null) {
                                 if (tab != visibleTab) selectTab(tab)
                                 else nav.popBackStack("tab/$tab", inclusive = false)
                             }
                         }
                         }
+                    }
                     }
                     }
                     if (floating.miniPlayer) {
@@ -1325,7 +1363,7 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                             ring = { MiniProgressRing(playerTones, ringFraction) },
                             mini = { coverHidden ->
                                 MiniPlayer(model, playback, playerTones,
-                                    { moveTo(true) }, gesture, p, artworkShared || coverHidden,
+                                    { moveTo(true) }, gesture, pState, artworkSharedState.value || coverHidden,
                                     { miniBounds = it }, { miniCover = it }, { miniTitle = it },
                                     { miniPrimary = it }, sharedControl)
                             }
@@ -1335,35 +1373,88 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                     }
                     }
                 }
-                if (p > 0f) {
-                    if (PlaybackProbe.enabled) SideEffect { PlaybackProbe.recordComposition("player") }
-                    val panel = miniBounds?.let { compact ->
-                        interpolateBounds(compact, Rect(rootOffset, viewport), p).translate(-rootOffset)
+                PlayerOverlayGate(pState) {
+                    // Progress is consumed only in layout/draw/layer lambdas here. The overlay subtree
+                    // composes once when mounted and does not restart on every animation frame.
+                    PredictiveBackHandler(enabled = true) { backFlow ->
+                        val start = progress
+                        settle?.cancel()
+                        settle = null
+                        try {
+                            backFlow.collect { event ->
+                                progress = (start * (1f - event.progress * .35f)).coerceIn(0f, 1f)
+                            }
+                            moveTo(false)
+                        } catch (_: CancellationException) {
+                            moveTo(true)
+                        }
                     }
-                    val radius = FloatingTokens.miniRadius * (1f - p)
-                    if (panel != null) {
-                        Box(
-                            Modifier.placeAt(panel)
-                                .clip(RoundedCornerShape(radius))
-                                .background(Brush.verticalGradient(listOf(
+                    val artworkShared by artworkSharedState
+                    val panelClipModifier = remember {
+                        Modifier.graphicsLayer {
+                            val p = pState.value
+                            val compact = miniBounds
+                            if (compact != null && p < 1f) {
+                                val panel = interpolateBounds(compact, Rect(rootOffset, viewport), p).translate(-rootOffset)
+                                val corner = (FloatingTokens.miniRadius * (1f - p)).toPx()
+                                shape = GenericShape { _, _ -> addRoundRect(RoundRect(panel, CornerRadius(corner))) }
+                                clip = true
+                            } else {
+                                clip = false
+                            }
+                        }
+                    }
+                    val sharedArtLayout = remember {
+                        Modifier.layout { measurable, constraints ->
+                            val p = pState.value
+                            val from = miniCover
+                            val to = fullCover
+                            if (from != null && to != null) {
+                                val artwork = interpolateBounds(from, to, p)
+                                val w = artwork.width.roundToInt().coerceAtLeast(1)
+                                val h = artwork.height.roundToInt().coerceAtLeast(1)
+                                val placeable = measurable.measure(Constraints.fixed(w, h))
+                                layout(constraints.maxWidth, constraints.maxHeight) {
+                                    placeable.place(
+                                        artwork.left.roundToInt() - rootOffset.x.roundToInt(),
+                                        artwork.top.roundToInt() - rootOffset.y.roundToInt()
+                                    )
+                                }
+                            } else {
+                                val placeable = measurable.measure(constraints)
+                                layout(constraints.maxWidth, constraints.maxHeight) { placeable.place(0, 0) }
+                            }
+                        }
+                    }
+                    Box(Modifier.fillMaxSize().drawBehind {
+                        val p = pState.value
+                        val panel = miniBounds?.let { compact ->
+                            interpolateBounds(compact, Rect(rootOffset, viewport), p).translate(-rootOffset)
+                        }
+                        if (panel != null) {
+                            val radius = FloatingTokens.miniRadius * (1f - p)
+                            drawRoundRect(
+                                brush = Brush.verticalGradient(listOf(
                                     lerp(FloatingTokens.miniTop(playerTones), playerTones.surface, p),
                                     lerp(miniPlayerBase(playerTones), playerTones.surface, p)
-                                )))
-                        )
-                    }
-                    val from = miniCover
-                    val to = fullCover
-                    val artwork = if (from != null && to != null) interpolateBounds(from, to, p) else null
-                    val panelClipModifier = if (panel != null && p < 1f) {
-                        val corner = CornerRadius(with(density) { radius.toPx() })
-                        Modifier.clip(GenericShape { _, _ -> addRoundRect(RoundRect(panel, corner)) })
-                    } else Modifier
-                    if (artworkShared && artwork != null) {
+                                )),
+                                topLeft = panel.topLeft,
+                                size = panel.size,
+                                cornerRadius = CornerRadius(radius.toPx())
+                            )
+                        }
+                    }) {
+                    if (PlaybackProbe.enabled) SideEffect { PlaybackProbe.recordComposition("player") }
+                    if (artworkShared) {
                         Box(Modifier.fillMaxSize().then(panelClipModifier)) {
-                            // One clip for the moving art container; the scrim shares these local bounds.
+                            // One reusable clip/layout for the moving art container, driven in draw/layout
+                            // so the artwork and its image keep the same cache identity across the morph.
                             Box(
-                                Modifier.placeAt(artwork.translate(-rootOffset))
-                                    .clip(RoundedCornerShape(FloatingTokens.miniArtworkRadius * (1f - p)))
+                                sharedArtLayout
+                                    .graphicsLayer {
+                                        clip = true
+                                        shape = RoundedCornerShape(FloatingTokens.miniArtworkRadius * (1f - pState.value))
+                                    }
                                     .then(gesture)
                                     .testTag("player-shared-cover")
                             ) {
@@ -1381,7 +1472,7 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                                     Modifier.fillMaxWidth()
                                         .fillMaxHeight(0.54f)
                                         .align(Alignment.BottomCenter)
-                                        .graphicsLayer { alpha = p }
+                                        .graphicsLayer { alpha = pState.value }
                                         .background(
                                             Brush.verticalGradient(
                                                 0f to Color.Transparent,
@@ -1401,14 +1492,14 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                             model, playback, saved, { moveTo(false) }, open, playerTones,
                             modifier = gesture,
                             panelClip = panelClipModifier,
-                            progress = p, sharedArtwork = artworkShared, drawBehindTop = lifted,
+                            progress = pState, sharedArtwork = artworkShared, drawBehindTop = lifted,
                             coverBounds = { fullCover = it }, titleBounds = { fullTitle = it },
-                            compactTitle = miniTitle, expandedTitle = fullTitle, movingCover = artwork,
                             primaryBounds = { expandedPrimary = it }, sharedPrimary = sharedControl,
                             openEpisodeSummary = { showPlayerEpisodeSummary = true },
                             openEpisodeSearch = { showPlayerExcerptSearch = true },
                             onQueueVisibilityChanged = { queueOverlayVisible = it }
                         )
+                    }
                     }
                 }
                 if (artistHero && editorialPhotoVisible) {
@@ -1416,7 +1507,7 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
                     val inset = with(density) { safeDrawing.getTop(density).toDp() }
                     if (inset > 0.dp) {
                         val scrimHeight = inset + 22.dp
-                        val alpha = 1f - artistBarsMix
+                        val alpha = 1f - artistBarsMixState.value
                         val scrimBase = Color.Black
                         Box(Modifier.fillMaxWidth().height(scrimHeight).background(
                             Brush.verticalGradient(
@@ -1448,6 +1539,17 @@ internal fun interpolateBounds(start: Rect, end: Rect, p: Float): Rect = Rect(
 )
 
 @Composable
+private fun PlayerOverlayGate(progress: State<Float>, content: @Composable () -> Unit) {
+    val active by remember(progress) { derivedStateOf { progress.value > 0f } }
+    if (active) content()
+}
+
+@Composable
+private fun ControlsInteractiveHost(controlsInteractive: State<Boolean>, content: @Composable (Boolean) -> Unit) {
+    content(controlsInteractive.value)
+}
+
+@Composable
 private fun Modifier.placeAt(rect: Rect): Modifier {
     val density = LocalDensity.current
     return absoluteOffset { IntOffset(rect.left.roundToInt(), rect.top.roundToInt()) }
@@ -1456,13 +1558,17 @@ private fun Modifier.placeAt(rect: Rect): Modifier {
 
 @Composable
 private fun AppScaffold(
-    window: Window, top: Color, bottom: Color, liftVertical: Boolean,
+    window: Window, top: State<Color>, bottom: State<Color>, liftVertical: Boolean,
     request: FloatingVisibilityRequest,
     content: @Composable ColumnScope.(FloatingVisibility) -> Unit
 ) {
     val controller = remember(window) { WindowCompat.getInsetsController(window, window.decorView) }
-    val darkStatus = contrast(Color.Black, top) >= contrast(Color.White, top)
-    val darkNavigation = contrast(Color.Black, bottom) >= contrast(Color.White, bottom)
+    val darkStatus by remember(top) {
+        derivedStateOf { contrast(Color.Black, top.value) >= contrast(Color.White, top.value) }
+    }
+    val darkNavigation by remember(bottom) {
+        derivedStateOf { contrast(Color.Black, bottom.value) >= contrast(Color.White, bottom.value) }
+    }
     LaunchedEffect(controller, darkStatus, darkNavigation) {
         controller.isAppearanceLightStatusBars = darkStatus
         controller.isAppearanceLightNavigationBars = darkNavigation
@@ -1472,7 +1578,7 @@ private fun AppScaffold(
         else systemInsets
     Column(
         Modifier.fillMaxSize()
-            .background(Brush.verticalGradient(listOf(top, bottom)))
+            .drawBehind { drawRect(Brush.verticalGradient(listOf(top.value, bottom.value))) }
             .windowInsetsPadding(contentInsets)
             .imePadding()
     ) {

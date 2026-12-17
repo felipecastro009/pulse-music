@@ -141,7 +141,7 @@ internal fun titleOrigin(progress: Float, start: Rect, cover: Rect?, gap: Float)
 @Composable
 internal fun MiniPlayer(
     model: MusicModel, playback: Playback, colors: Tones, expand: () -> Unit,
-    modifier: Modifier, progress: Float, sharedArtwork: Boolean,
+    modifier: Modifier, progress: State<Float>, sharedArtwork: Boolean,
     panelBounds: (Rect) -> Unit, coverBounds: (Rect) -> Unit, titleBounds: (Rect) -> Unit,
     primaryBounds: (Rect) -> Unit, sharedPrimary: Boolean
 ) {
@@ -152,15 +152,20 @@ internal fun MiniPlayer(
     val continuity = LocalSurfaceContinuity.current
     val glass = continuity.floatingGlass && miniLabelsLegible(colors, continuity.miniOpacity)
     // M-Transicao: mini content fades out rapidly (~120ms / 520ms ≈ 0.24) so the expanding dark sheet stays clean.
-    val opacity = (1f - progress / .24f).coerceIn(0f, 1f)
+    val miniContentVisible by remember(progress) {
+        derivedStateOf { progress.value < .25f }
+    }
+    val atRest by remember(progress) { derivedStateOf { progress.value <= 0f } }
     val shape = RoundedCornerShape(FloatingTokens.miniRadius)
     Column(
         Modifier.fillMaxWidth().onGloballyPositioned { panelBounds(it.boundsInRoot()) }
-            .then(modifier).clip(shape).graphicsLayer { alpha = opacity }
+            .then(modifier).clip(shape).graphicsLayer {
+                alpha = (1f - progress.value / .24f).coerceIn(0f, 1f)
+            }
             .tonalTranslucency(FloatingTokens.miniTop(colors), miniPlayerBase(colors),
                 if (glass) continuity.miniOpacity else if (continuity.enabled) MiniTranslucency else 1f, tonalVeil = !glass)
             .border(1.dp, colors.ink.copy(alpha = .11f), shape)
-            .then(if (progress >= .25f) Modifier.clearAndSetSemantics { hideFromAccessibility() } else Modifier)
+            .then(if (miniContentVisible) Modifier else Modifier.clearAndSetSemantics { hideFromAccessibility() })
     ) {
         Row(Modifier.fillMaxWidth().padding(start = FloatingTokens.miniInset, end = FloatingTokens.miniInset,
             top = FloatingTokens.miniInset), verticalAlignment = Alignment.CenterVertically) {
@@ -308,18 +313,20 @@ internal fun MiniPlayer(
             }
         }
         Box(Modifier.fillMaxWidth().height(34.dp), contentAlignment = Alignment.Center) {
-            ExpressiveProgress(model, playback, colors, compact = true, motionVisible = progress == 0f)
+            ExpressiveProgress(model, playback, colors, compact = true, motionVisible = atRest)
         }
     }
 }
+
+private fun playerChromeAlpha(progress: Float): Float =
+    MotionSystem.easeOut.transform(((progress - .35f) / .65f).coerceIn(0f, 1f))
 
 @Composable
 internal fun Player(
     model: MusicModel, playback: Playback, saved: Set<String>,
     back: () -> Unit, open: (String) -> Unit, colors: Tones,
-    modifier: Modifier, panelClip: Modifier, progress: Float, sharedArtwork: Boolean, drawBehindTop: Boolean,
+    modifier: Modifier, panelClip: Modifier, progress: State<Float>, sharedArtwork: Boolean, drawBehindTop: Boolean,
     coverBounds: (Rect) -> Unit, titleBounds: (Rect) -> Unit,
-    compactTitle: Rect?, expandedTitle: Rect?, movingCover: Rect?,
     primaryBounds: (Rect) -> Unit, sharedPrimary: Boolean,
     openEpisodeSummary: () -> Unit, openEpisodeSearch: () -> Unit,
     onQueueVisibilityChanged: (Boolean) -> Unit = {}
@@ -329,16 +336,19 @@ internal fun Player(
     var showQueue by remember { mutableStateOf(false) }
     var scrubbing by remember { mutableStateOf(false) }
     val headerHaptics = LocalHapticFeedback.current
-    val collapsed = progress < .25f
+    val collapsed by remember(progress) { derivedStateOf { progress.value < .25f } }
     LaunchedEffect(collapsed) {
         if (collapsed && showQueue) showQueue = false
     }
     LaunchedEffect(showQueue) { onQueueVisibilityChanged(showQueue) }
     // M-Transicao choreography: player content enters after ~180ms/520ms (p = 0.35) with 24dp upward settle + fade.
-    val chromeProgress = ((progress - .35f) / .65f).coerceIn(0f, 1f)
-    val chrome = MotionSystem.easeOut.transform(chromeProgress)
-    val chromeLayer = Modifier.graphicsLayer { alpha = chrome }
+    // All progress reads stay in layer/derived scopes so composition does not restart on every frame.
+    val hideSemantics by remember(progress) { derivedStateOf { progress.value < .90f } }
+    val marqueeReady by remember(progress) { derivedStateOf { progress.value >= .95f } }
+    val playerMotionVisible by remember(progress) { derivedStateOf { progress.value > .28f } }
+    val chromeLayer = Modifier.graphicsLayer { alpha = playerChromeAlpha(progress.value) }
     val playerContentLayer = Modifier.graphicsLayer {
+        val chrome = playerChromeAlpha(progress.value)
         alpha = chrome
         if (!MotionSystem.reducedMotion()) {
             translationY = (1f - chrome) * 24.dp.toPx()
@@ -404,7 +414,7 @@ internal fun Player(
         Modifier.fillMaxSize()
             .then(panelClip)
             .background(if (sharedArtwork) Color.Transparent else surface)
-            .then(if (progress < .90f) Modifier.clearAndSetSemantics { hideFromAccessibility() } else Modifier)
+            .then(if (hideSemantics) Modifier.clearAndSetSemantics { hideFromAccessibility() } else Modifier)
     ) {
         val viewportHeight = maxHeight
         val coverHeight = (viewportHeight * 0.555f).coerceIn(260.dp, 490.dp)
@@ -450,7 +460,7 @@ internal fun Player(
                             val delta = swipeOffset.value
                             val vx = artVelocity.calculateVelocity().x
                             val fastFlick = swipeFlingCrosses(vx, density.density)
-                            val wantsCommit = latestProgress >= .95f && (abs(delta) > swipeThresholdPx || fastFlick)
+                            val wantsCommit = latestProgress.value >= .95f && (abs(delta) > swipeThresholdPx || fastFlick)
                             val goNext = if (fastFlick) vx < 0f else delta < 0f
                             val target = if (goNext) dragNextNeighbor else dragPreviousNeighbor
                             val targetEntryId = if (goNext) dragNextNeighborId else dragPreviousNeighborId
@@ -501,7 +511,7 @@ internal fun Player(
                             }
                         },
                         onHorizontalDrag = { change, dragAmount ->
-                            if (latestProgress < .95f) return@detectHorizontalDragGestures
+                            if (latestProgress.value < .95f) return@detectHorizontalDragGestures
                             change.consume()
                             artVelocity.addPosition(change.uptimeMillis, change.position)
                             val next = resistedSwipeOffset(
@@ -561,7 +571,7 @@ internal fun Player(
                 Modifier.fillMaxWidth()
                     .fillMaxHeight(0.26f)
                     .align(Alignment.TopCenter)
-                    .graphicsLayer { alpha = chrome }
+                    .graphicsLayer { alpha = playerChromeAlpha(progress.value) }
                     .background(
                         Brush.verticalGradient(
                             0f to Color.Black.copy(alpha = .36f),
@@ -576,7 +586,7 @@ internal fun Player(
                     Modifier.fillMaxWidth()
                         .fillMaxHeight(0.54f)
                         .align(Alignment.BottomCenter)
-                        .graphicsLayer { alpha = chrome }
+                        .graphicsLayer { alpha = playerChromeAlpha(progress.value) }
                         .background(
                             Brush.verticalGradient(
                                 0f to Color.Transparent,
@@ -673,7 +683,7 @@ internal fun Player(
                                 },
                                 label = "player-track-meta"
                             ) { (_, _, meta) ->
-                                val animateTitle = MotionSystem.decorative(progress >= .95f && !showQueue && !scrubbing)
+                                val animateTitle = MotionSystem.decorative(marqueeReady && !showQueue && !scrubbing)
                                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                     Text(
                                         meta.first,
@@ -790,7 +800,7 @@ internal fun Player(
                         model = model,
                         playback = playback,
                         colors = colors,
-                        motionVisible = progress > .28f && !showQueue,
+                        motionVisible = playerMotionVisible && !showQueue,
                         onScrubbing = { scrubbing = it }
                     )
                     Spacer(Modifier.height(10.dp))
@@ -1120,7 +1130,10 @@ internal fun PlaybackArtwork(
     } else modifier
     val clipped = shared.clip(RoundedCornerShape(radius))
     val unavailable = stringResource(R.string.artwork_unavailable)
-    if (art != null) CatalogArtwork(artDrawable(art), clipped, url, decodePx = decodePx, placeholder = colors, onLoaded = onLoaded)
+    if (art != null) CatalogArtwork(
+        artDrawable(art), clipped, url, decodePx = decodePx, placeholder = colors,
+        showPlaceholderIcon = false, onLoaded = onLoaded
+    )
     else Box(clipped.background(colors.container).semantics { contentDescription = unavailable },
         contentAlignment = Alignment.Center) {
         Icon(Icons.Default.MusicNote, null, Modifier.size(24.dp), colors.ink)
