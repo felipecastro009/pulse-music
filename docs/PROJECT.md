@@ -362,6 +362,48 @@ Metodologia física: `adb shell am start -W` no OPPO CPH2841, mesmo pacote e red
 
 **Apta para seguir para a próxima beta com o Muzo mantido atrás de consentimento explícito e o stream pago não anunciado como validado.** Não há falha de build/testes, regressão que quebre Home/player/mini player ou risco conhecido de cobrança sem consentimento nos caminhos exercitados; a beta pode incluir a UI e os testes de proteção, mas deve manter o consumo de créditos desligado por padrão e não prometer resolução paga real até haver autorização específica, tarifa/teto e validação com chave/uso controlados. Palv continua fora por autorização externa. Riscos residuais não bloqueadores: validação física de TalkBack/movimento reduzido, mídia descartável/Bluetooth/Auto, worker natural em conta isolada e revisão humana das traduções automáticas. Se a próxima beta exigir Muzo pago ativo em produção, o parecer é **bloqueado** até validação real autorizada com limite de chamadas e créditos.
 
+### Ciclo 06 — Fluidez do player, capas e barra flutuante (2026-12-16)
+
+#### Diagnóstico e correção principal
+
+A auditoria do trio já apontava Home com 44–51% de quadros atrasados, P95 de 48–57 ms, UI lenta 80–95 e GPU P95 de 6–10 ms; o álbum ficava em ~2–3% e P95 de 14–15 ms. A linha de base isolada deste checkout reproduziu o quadro: **49,72% (mediana de 5 séries) / P95 48 ms / 85 slow UI / GPU P95 9 ms** na Home. A causa reproduzida estava no custo de UI/composição: `p` (progresso contínuo 0→1) era lido no escopo raiz de `MusicApp` e alimentava `AppScaffold`, `FloatingVisibilityRequest`, `SurfaceContinuity`, `Player`/`MiniPlayer` e o overlay do player. Isso invalidava a Home e os parâmetros do player a cada quadro; a GPU não era o gargalo.
+
+Correções aplicadas:
+
+- `pState` virou estado derivado; `AppScaffold` recebe `State<Color>` e pinta o gradiente em `drawBehind`; `FloatingVisibility` passou a expor `State<Float>`/`State<Boolean>`; o player/mini recebem `State<Float>` e usam estados derivados apenas nos limiares, com alpha/translação em `graphicsLayer`.
+- O overlay do player foi isolado em `PlayerOverlayGate`; o frame inteiro não é recriado a cada quadro. O clip do painel e o layout da arte compartilhada são aplicados em `graphicsLayer`/`layout` lendo o estado, e não em parâmetros de composição. `PredictiveBackHandler` e os gates de interação/colapso foram movidos para escopos filhos.
+- Tentativas intermediárias: um wrapper de clip no overlay inteiro regrediu para 7–8,8% de jank e foi revertido; a versão com o clip anterior mas estado isolado já caía para ~7%, e os gates filhos levaram a 3,55%.
+- Capas: `WarmPlaybackArtwork` aquece a arte da faixa atual e vizinhas com `preferredArtworkUrl`/tamanho de decodificação; `PlaybackArtwork` não desenha mais o ícone de nota para arte disponível (fallback tonal), preservando a nota apenas para arte realmente ausente. `Crossfade` continua associado a `artwork + artworkUrl`.
+- Feedback: o arraste vertical do player ganhou haptic de limiar, reversão e confirmação no release que muda de estado; seek e swipe horizontal já tinham seus trackers; sem pulso por quadro.
+- A geometria RTL da bolha/navegação foi conferida em árabe 1,5× e hebraico 1×, sem sobreposição.
+
+#### Build de avaliação isolada
+
+`./gradlew -PwaveSyncTest=true :app:assembleMotion` gera **Wave Motion** em `com.wave.music.motiontest` (não depurável, R8/shrink de release, assinatura debug local, `profileable=true`, `MB_PILOT=false`, `REAL_PLAYBACK=true`, `YTM_PILOT=true`). APK final: `apks/candidate5-motion.apk`, SHA-256 `31df98330d6d412ebf84292b8ef4e42d6c51fbe5faa5a6a6d3dd399e398ab389`; referência: `apks/reference-baseline-motion.apk`, SHA-256 `752cd446cbfe9014ad9c5169f4ee2b97be679ac2d629e0a19a9a2ba1b8b6a2a8`. A beta principal `com.wave.music` não foi tocada; `synctest` não foi reinstalado/limpo nesta rodada.
+
+#### Medições no OPPO CPH2841 — 1080×2376, modo ativo 5, 120 Hz, tema escuro, fonte 1×
+
+Metodologia: 5 séries × 3 ciclos por tela; `dumpsys gfxinfo reset`; aquecimento idêntico; toque no mini player em (350,1960), espera 850 ms, fechamento `(535,195)→(535,1850)` em 430 ms, espera 850 ms; Home e álbum no mesmo processo, faixa pausada. O teste de capas usou fila YTM do pacote isolado após autorização específica, sem curtidas/edições/sync.
+
+| Tela | Referência: séries (frames/janky/%) / mediana / P95 / UI lenta | Candidata: séries / mediana / P95 / UI lenta |
+|---|---|---|
+| Home | 180/89/49,44 · 177/88/49,72 · 170/98/57,65 · 181/86/47,51 · 183/94/51,37 / **49,72%** / **48 ms** / 85 | 311/10/3,22 · 310/11/3,55 · 312/12/3,85 · 310/11/3,55 · 310/11/3,55 / **3,55%** / **14 ms** / 7 |
+| Álbum | 318/8/2,52 · 315/8/2,54 · 314/10/3,18 · 311/9/2,89 · 316/8/2,53 / 2,54% / 15 ms / 4 | 315/9/2,86 · 316/9/2,85 · 315/10/3,17 · 317/11/3,47 · 317/8/2,52 / 2,86% / 12 ms / 4 |
+
+- Home: ~92,9% menos jank na mediana, P95 48→14 ms, slow UI 85→7; total de frames 891→1553, GPU P95 mediano 9→7 ms. A meta (<5%, P95 ≤20 ms) foi cumprida.
+- Álbum: jank 2,54→2,86% (dentro da variação), P95 15→12 ms; sem regressão relevante.
+- Segmentos isolados da candidata (`candidate-segments.txt`): open 20–23% / P95 40 ms, close 6,1% / 27 ms, scroll 13,13% / 40 ms, return 12,20% / 38 ms. O peso restante está nos primeiros quadros de montagem/abertura; a rolagem não foi otimizada e permaneceu no patamar anterior (referência 12,36% / 36 ms). A próxima iteração deve tratar a rolagem separadamente.
+- 10 trocas de capa alternadas com retorno e sequência rápida (`cover-swaps.mp4`, 746 frames): avanço líquido +2 coerente com os gestos, sem nota musical/placeholder transitório entre artes disponíveis; capas e títulos acompanharam a fila. A mesma arte também ocorreu na sequência; ausência/capa lenta em rede não foi isolada.
+- Trace Perfetto capturado durante open/close: `wave-cycle06-motion.perfetto-trace` (SELinux exigiu `/data/misc/perfetto-traces`).
+- Evidência completa, CSV e vídeos lado a lado (normal e 0,25×): `outputs/wave-motion-ciclo-06/RELATORIO-CICLO-06.md`, `medicoes-ciclo06.csv` e `outputs/wave-motion-ciclo-06/`.
+
+#### Testes, limites e pendências
+
+- **572 testes JVM, 0 falhas**; **lint 0 erros / 248 avisos** (sem erro de cobrança/privacidade/segurança; sem supressão/baseline novo); `assembleDebug`, `assembleDebugAndroidTest` e `assembleMotion` passaram. Testes Compose de layout foram adaptados para `State<Float>` e compilados.
+- Não executados no aparelho nesta rodada: suíte instrumentada/Compose (para não acionar dados pessoais do pacote de QA), TalkBack, 60 Hz, movimento reduzido, microfone/seek/crossfade/letras, Bluetooth/Auto, reprodução paga Muzo e interruptibilidade completa do gesto de expansão. O teste de interrupção manual terminou com player aberto e não foi conclusivo; não houve estado fantasma observado.
+- O antes/depois numérico usa o APK baseline `motion`; o vídeo lado a lado normal/0,25× usa `outputs/trio/r-motion.mp4` (evidência original da auditoria) como referência e a gravação da candidata. A diferença de origem está explícita no relatório local.
+- Restaurações: locale do app para sistema (pt-BR), fonte 1,0×, tema Sistema, timeout de tela 120 s, arquivo WAV de teste removido; Wave Motion permanece instalado para avaliação. Nenhum crédito Muzo foi consumido/consultado.
+
 ### Limitações e pendências conhecidas
 
 - O worker de fila usa Room + WorkManager, mas a execução real após matar o processo por longo período não foi observada nesta rodada; o `WorkSpec` periódico (intervalo 900000 ms) e o one-shot foram registrados no banco do WorkManager e o drainer foi compilado/testado indiretamente. A execução em segundo plano de longa duração ainda precisa de observação no aparelho.
