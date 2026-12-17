@@ -36,7 +36,7 @@ Remember a phrase but forgot when the guest said it? Open an episode with a time
 
 ### The files you’ve kept for years
 
-Open **Settings → Integrations → Local files** to play music stored on your phone. Listening Insights shows your listening time, favorite artists, and busiest hours on the device. If you already keep a listening diary, you can connect Last.fm or ListenBrainz.
+Open **Settings → Downloads and storage → Local files** to play music stored on your phone. Listening Insights shows your listening time, favorite artists, and busiest hours on the device. If you already keep a listening diary, you can connect Last.fm or ListenBrainz.
 
 ## Install Wave
 

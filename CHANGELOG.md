@@ -5,6 +5,52 @@ This project adheres to [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
 ## [Unreleased]
 
+## [v1.0.0-beta.8] - 2026-12-16
+
+### What's New
+- **Automatic YouTube Music sync:** optionally keep your liked songs, playlists, and eligible listening history in sync with your YouTube Music account. Sync is opt-in, and existing accounts remain in control of their preference.
+- **More ways to listen:** Wave now supports a configurable audio-source system with local files, downloads, YouTube Music, and optional Muzo Data, with fallback and clear quality reporting.
+- **A clearer Settings experience:** playback, sound, podcast speed, sleep timer, downloads, storage, privacy, activity, integrations, and account sync are organized into focused sections with real availability and authentication states.
+
+### Playback and Audio
+- **Configurable audio sources:** choose your source order and use Automatic, High, or Lossless quality preferences where the source supports them. Network and Wi-Fi restrictions are respected, and playback falls back when a source is unavailable.
+- **Real quality and safer resolution:** Wave identifies the quality actually being used, caches resolutions, and avoids duplicate provider requests while a lookup is already running.
+- **Local music and downloads:** indexed local tracks are matched against your library and remain playable offline. Downloads continue to use the existing storage and recovery flow.
+- **Muzo Data is optional:** a personal Muzo key enables the integration only when you configure it. Muzo can consume credits, so Wave requires explicit consent before making a paid request and never enables credit use during an update.
+- **Palv remains unavailable:** Wave does not ship a Palv client until an official independent-client integration is authorized.
+
+### YouTube Music Sync
+- **Opt-in setup:** the global sync preference is available during onboarding and in Settings; it stays off until you explicitly enable it.
+- **Library sync:** likes and unlikes, playlists, and eligible listening history use an operation outbox, survive offline periods, and retry after reconnection.
+- **Account safety:** operations are isolated per account, conflicts are handled before applying changes, and private sessions are respected. Redundant manual publish actions were removed in favor of the sync status and retry controls.
+- **Cache-aware**: account library reads use the existing cache and invalidation rules instead of repeating unnecessary requests.
+
+### Motion and Performance
+- **Player motion refinements:** opening and closing the player no longer forces the Home navigation to do the same composition work on every animation frame, making the transition smoother and keeping the Home responsive.
+- **Cover continuity:** adjacent covers are prepared before track changes, and the player uses a tonal transition instead of a generic note icon while a real cover is loading.
+- **Stable gestures and navigation:** the mini player, floating navigation, play/pause controls, haptics, reduced-motion handling, and right-to-left layouts were refined together for more predictable interruptions and reversals.
+
+### Design and Usability
+- **Settings organization:** Playback compact, Quality and sources, Sound and transitions, Podcast speed, Sleep timer, Downloads and storage, Privacy, Activity and integrations, and account sync now live in clearly separated sections.
+- **Contextual states:** source availability, authentication, download state, and Muzo consent are shown as real states instead of generic switches or duplicate actions.
+- **32 languages and RTL:** the new interface text is localized across the supported languages, including right-to-left layouts.
+
+### Fixes
+- **Muzo credit safety:** explicit consent is required before a credit-consuming request; disabled sources are never queried, and fallback order preserves paid-source isolation.
+- **Library consistency:** liked state now stays consistent across the player, Home, and Library, and local history remains first when filling Listen again.
+- **Cache and request correctness:** global matching, source resolution, and account library reads share in-flight work and respect invalidation instead of launching duplicate calls.
+- **Playback recovery:** stream recovery and download state handling were tightened for interrupted or unavailable sources.
+
+### Known Limitations
+- Wave uses an unofficial YouTube Music integration. Changes to the service can affect sign-in, catalog access, or playback. Wave is independent of Google and YouTube.
+- Some catalog, playback, and sync features depend on your account, region, or the availability of the source. Lossless playback depends on the source providing it; Wave does not promise Hi-Res or bit-perfect output.
+- Muzo Data is optional and requires your own key. A request can consume credits only after your explicit authorization in the app.
+- Palv is not available in this release.
+- Optional episode summaries and lyric translation require your own Gemini API key; transcript search works without a key.
+
+### Installation
+Wave requires Android 8.0 or later. Download the APK from the Assets section of this release and install it on your phone. If you are updating over an existing build, Android requires the same signing certificate. Back up local data before switching builds; Wave does not migrate data from other apps or from a build signed with a different certificate.
+
 ## [v1.0.0-beta.7] - 2026-12-16
 
 ### Home and library
