@@ -3,7 +3,9 @@ package com.wave.music
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import java.io.File
+import java.io.IOException
 import java.security.KeyStore
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.TimeUnit
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -97,6 +99,24 @@ internal data class MuzoStreamVariants(
 
 internal class MuzoApiException(val reason: MuzoFailureReason, val retryAfterMs: Long? = null) : Exception(reason.name)
 
+/**
+ * Evaluation builds never contact Muzo. The production release compiles this guard away
+ * (`QA_BLOCK_MUZO=false`); debug and Motion isolate QA runs from accidental credit use.
+ */
+internal object QaMuzoGuard {
+    private val blocked = AtomicInteger()
+
+    val blockedCount: Int get() = blocked.get()
+
+    fun shouldBlock(channel: String): Boolean {
+        if (!BuildConfig.QA_BLOCK_MUZO) return false
+        val attempt = blocked.incrementAndGet()
+        // No key, URL, query or identifier is logged; only the blocked channel and count.
+        runCatching { android.util.Log.w("WaveQaMuzo", "blocked channel=$channel attempt=$attempt") }
+        return true
+    }
+}
+
 internal data class MuzoHttpResponse(val code: Int, val body: String, val retryAfterMs: Long? = null, val error: Throwable? = null)
 
 internal interface MuzoTransport {
@@ -115,6 +135,9 @@ internal class OkHttpMuzoTransport : MuzoTransport {
         .build()
 
     override suspend fun get(url: String, headers: Map<String, String>): MuzoHttpResponse = withContext(Dispatchers.IO) {
+        if (QaMuzoGuard.shouldBlock("api")) {
+            return@withContext MuzoHttpResponse(0, "", error = IOException("Muzo blocked in QA build"))
+        }
         val request = try {
             Request.Builder().url(url).apply { headers.forEach { (name, value) -> header(name, value) } }.get().build()
         } catch (e: Exception) {

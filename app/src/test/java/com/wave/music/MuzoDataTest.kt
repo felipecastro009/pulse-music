@@ -639,4 +639,13 @@ class MuzoDataTest {
         assertEquals(1, transport.requests.size)
     }
 
+    @Test fun qaBuildBlocksMuzoTransportBeforeAnyNetworkCall() = runBlocking {
+        if (!BuildConfig.QA_BLOCK_MUZO) return@runBlocking
+        val before = QaMuzoGuard.blockedCount
+        val response = OkHttpMuzoTransport().get("https://data.kouzu.in/api/v1/stream?id=qa", emptyMap())
+        assertEquals(0, response.code)
+        assertTrue(response.error is java.io.IOException)
+        assertEquals(before + 1, QaMuzoGuard.blockedCount)
+    }
+
 }

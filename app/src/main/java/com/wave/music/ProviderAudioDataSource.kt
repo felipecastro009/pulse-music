@@ -11,6 +11,7 @@ import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.HttpDataSource
 import androidx.media3.datasource.TransferListener
 import androidx.media3.datasource.okhttp.OkHttpDataSource
+import java.io.IOException
 import java.util.Locale
 import java.util.concurrent.TimeUnit
 import okhttp3.CookieJar
@@ -69,6 +70,7 @@ internal class ProviderAudioDataSource(context: Context) : DataSource {
             NewPipeUrlRegistry.contains(uri.toString()) -> newPipeSource
             isYouTubeMediaHost(uri) -> youtubeSource
             MuzoStreamAuth.isAllowedHost(uri) -> {
+                if (QaMuzoGuard.shouldBlock("cdn")) throw IOException("Muzo blocked in QA build")
                 val authorization = MuzoStreamAuth.authorizationFor(uri)
                 if (authorization != null) {
                     muzoHttp.setRequestProperty("Authorization", authorization)
