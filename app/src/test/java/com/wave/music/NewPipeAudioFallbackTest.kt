@@ -33,7 +33,7 @@ class NewPipeAudioFallbackTest {
         }
     }
 
-    private fun request(allowNewPipe: Boolean) = AudioSourceRequest(
+    private fun request(allowNewPipe: Boolean, forceNewPipe: Boolean = false) = AudioSourceRequest(
         track = track,
         qualityPreference = PlaybackQualityPreference.High,
         youtubeQuality = AudioQuality.High,
@@ -41,7 +41,8 @@ class NewPipeAudioFallbackTest {
         onWifi = true,
         allowFallback = true,
         losslessOnlyOnWifi = false,
-        allowNewPipeFallback = allowNewPipe
+        allowNewPipeFallback = allowNewPipe,
+        forceNewPipeFallback = forceNewPipe
     )
 
     private val newPipeStream = NewPipeAudioStream("https://np.example/audio", "audio/webm", "opus", 128_000)
@@ -77,6 +78,50 @@ class NewPipeAudioFallbackTest {
         // prefetch maps to allowNewPipeFallback=false; the native path is the only one consulted.
         assertNull(source.resolve(request(allowNewPipe = false)))
         assertEquals(0, fallback.calls)
+    }
+
+    @Test fun finalRecoveryAttemptCanForceNewPipeOverAHealthyNativeCandidate() = runBlocking {
+        val backend = FakeBackend(listOf(YtmFormat("https://native.example/audio", "audio/webm", 128_000, drm = false)))
+        val fallback = FakeNewPipe(listOf(newPipeStream))
+        val source = YouTubeMusicAudioSource(YouTubeMusicProvider(backend), NewPipeAudioFallback(fallback))
+        assertNull(source.resolve(request(allowNewPipe = false, forceNewPipe = true)))
+        assertEquals(0, fallback.calls)
+        val resolved = source.resolve(request(allowNewPipe = true, forceNewPipe = true))
+        assertEquals("https://np.example/audio", resolved?.uri)
+        assertEquals(AudioStreamOrigin.NewPipe, resolved?.streamOrigin)
+        assertEquals(0, backend.formatCalls)
+        assertEquals(1, fallback.calls)
+    }
+
+    @Test fun resolverPropagatesForcedNewPipeFromTheRecoveryContext() = runBlocking {
+        val backend = FakeBackend(listOf(YtmFormat("https://native.example/audio", "audio/webm", 128_000, drm = false)))
+        val fallback = FakeNewPipe(listOf(newPipeStream))
+        val resolver = AudioSourceResolver(AudioSourceRegistry(listOf(
+            YouTubeMusicAudioSource(YouTubeMusicProvider(backend), NewPipeAudioFallback(fallback))
+        )))
+        val settings = AudioSourceSettings(
+            order = listOf(AudioSourceId.YouTubeMusic),
+            enabled = setOf(AudioSourceId.YouTubeMusic),
+            quality = PlaybackQualityPreference.High
+        )
+        val resolved = resolver.resolve(
+            track,
+            AudioSourceResolveContext(
+                settings = settings,
+                offlineOnly = false,
+                onWifi = true,
+                youtubeQuality = AudioQuality.High,
+                cacheScope = "anonymous|BR|pt-BR",
+                allowPaidSources = true,
+                allowPaidNetworkCalls = false,
+                allowNewPipeFallback = true,
+                forceNewPipeFallback = true
+            )
+        )
+        assertEquals(AudioStreamOrigin.NewPipe, resolved?.streamOrigin)
+        assertEquals("https://np.example/audio", resolved?.uri)
+        assertEquals(0, backend.formatCalls)
+        assertEquals(1, fallback.calls)
     }
 
     @Test fun secondRecoveryAttemptCanResolveThroughNewPipeAfterNativeMiss() = runBlocking {

@@ -5,6 +5,14 @@ This project adheres to [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
 ## [Unreleased]
 
+## [v1.0.0-beta.9] - 2026-12-17
+
+### What's New
+- **A new Wave identity:** the adaptive/monochrome icons, notification mark, in-app WaveMark and cold-start opening now use the three-ribbon symbol and its cream, bright blue, cyan and navy palette.
+- **More reliable playback:** seek recovery keeps the last target and pause state, uses at most two app-coordinated attempts per incident, preserves Lossless and never creates an extra paid lookup.
+- **NewPipe as the final recovery attempt:** when a native YouTube seek fails with a media/range transport error, the last bounded app-level attempt uses NewPipe directly instead of rotating to another native client. HTTP status failures still rotate native clients first; everything remains inside the same two-attempt recovery budget.
+- **Settings without a Google account:** the Home header no longer turns into a login prompt for signed-out users. It opens Settings (theme, audio sources, downloads, privacy, EQ and more), while Google sign-in stays optional inside Settings.
+
 ### Design
 - **Three-ribbon identity:** the app icon, monochrome/adaptive icon, notification mark, and in-app WaveMark now use the folded three-ribbon master artwork with the sampled cream, bright blue, cyan, and navy palette.
 - **Synchronized cold start:** Android 12+ system splash and the Compose opening share one normalized vector geometry, so the first frame matches the native splash without a wordmark or a second splash. The ribbons expand into one wave and reveal the already-composed Home. Android 8–11 gets a matching static launch bridge that is removed after the first draw, and reduced motion skips the opening.
@@ -12,7 +20,10 @@ This project adheres to [Semantic Versioning](https://semver.org/lang/pt-BR/).
 ### Playback reliability
 - **Seek recovery:** playback now keeps the last seek target, preserves pause/queue state, handles transient HTTP/range/network failures with a bounded two-attempt app budget, and only renews that budget after stable playback or a deliberate retry. Rejected media URLs are evicted from recovery, normal cache and prefetch paths.
 - **No extra paid lookups:** recovery, retries, seeks and prefetch never request paid Muzo network calls; existing free/cached URLs and the two-pass Lossless policy are preserved.
-- **NewPipe fallback:** YouTube audio resolution can use the pinned NewPipeExtractor v0.27.1 as a last resort after native resolution fails, with a dedicated isolated transport, timeout, single-flight deduplication and offline tests. NewPipe is not a new source and never claims lossless quality.
+- **NewPipe fallback:** YouTube audio resolution can use the pinned NewPipeExtractor v0.27.1 as a last resort, with a dedicated isolated transport, timeout, single-flight deduplication and offline tests. After a non-HTTP native failure, the final recovery attempt prefers NewPipe directly. NewPipe is not a new source and never claims lossless quality.
+
+### Lossless and sources
+- **Two ordered Lossless passes:** with Lossless selected, Wave first searches eligible lossless sources in the user's order; compressed audio is considered only in a second pass when alternate sources are allowed. YouTube Music does not end the lossless search, prefetched compressed audio cannot bypass an earlier lossless candidate, and recovery/prefetch never create new paid requests.
 
 ## [v1.0.0-beta.8] - 2026-12-16
 

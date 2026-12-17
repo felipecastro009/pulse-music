@@ -196,6 +196,42 @@ class StreamRecoveryTest {
         assertEquals(PlaybackPhase.Playing, e.playback.value.phase)
     }
 
+    @Test fun failureAfterTransportLosesPositionResumesFromLastKnownPosition() {
+        val t = FakeTransport()
+        val scope = CoroutineScope(Dispatchers.Unconfined)
+        val e = TransportPlaybackEngine(scope, SimulatedPlaybackEngine(scope, Catalog, { 0L }, { false }), t) {
+            "https://a.googlevideo.com/v?c=IOS_MUSIC"
+        }.also { engine ->
+            engine.recoveryDelayMs = { _, _, _ -> 0L }
+            engine.recoverUri = { _, _, _ -> healthyReplacement }
+        }
+        e.playEntries(listOf(TrackEntry("e", track)))
+        t.positionMs = 50_000L
+        e.publishPosition()
+        t.fail(403, 0L)
+        assertEquals(50_000L, t.seeks.last())
+        assertEquals(PlaybackPhase.Playing, e.playback.value.phase)
+    }
+
+    @Test fun explicitRetryUsesLastKnownPositionAfterFailedSeekTargetWasCleared() {
+        val t = FakeTransport()
+        val scope = CoroutineScope(Dispatchers.Unconfined)
+        val e = TransportPlaybackEngine(scope, SimulatedPlaybackEngine(scope, Catalog, { 0L }, { false }), t) {
+            "https://a.googlevideo.com/v?c=IOS_MUSIC"
+        }.also { engine ->
+            engine.recoveryDelayMs = { _, _, _ -> 0L }
+            engine.recoverUri = { _, _, _ -> null }
+        }
+        e.playEntries(listOf(TrackEntry("e", track)))
+        t.positionMs = 50_000L
+        e.publishPosition()
+        t.fail(403, 0L)
+        assertEquals(PlaybackPhase.Failed, e.playback.value.phase)
+        e.toggle()
+        assertEquals(50_000L, t.seeks.last())
+        assertEquals(PlaybackPhase.Playing, e.playback.value.phase)
+    }
+
     @Test fun pauseDuringRecoveryIsPreserved() {
         val gate = CompletableDeferred<Unit>()
         val t = FakeTransport()

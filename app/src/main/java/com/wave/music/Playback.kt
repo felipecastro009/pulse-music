@@ -361,6 +361,8 @@ internal class TransportPlaybackEngine(
     private var operationCounter: Long = 0L
     private var pendingSeekTargetMs: Long? = null
     private var pendingSeekFraction: Float? = null
+    private var lastKnownPositionMs: Long = 0L
+    private var retryPositionMs: Long = 0L
     private var recoveryPendingStabilitySession: SessionKey? = null
     private var recoveryPendingStabilityTargetMs: Long = 0L
     private var recoveryNoticeJob: Job? = null
@@ -419,6 +421,7 @@ internal class TransportPlaybackEngine(
         queue.playback.value.track.id.removePrefix(YTM_PREFIX).let(RejectedStreamClients::rejected)
 
     private fun failNow() {
+        retryPositionMs = currentResumeMs()
         cancelFade()
         clearRecoveryNotice()
         recoveryPendingStabilitySession = null
@@ -434,6 +437,8 @@ internal class TransportPlaybackEngine(
         recoveryBudget.reset()
         pendingSeekTargetMs = null
         pendingSeekFraction = null
+        lastKnownPositionMs = 0L
+        retryPositionMs = 0L
         fadeInPending = crossfadeSeconds > 0
         queue.complete()
         restart()
@@ -451,6 +456,8 @@ internal class TransportPlaybackEngine(
         recoveryPendingStabilityTargetMs = 0L
         pendingSeekTargetMs = null
         pendingSeekFraction = null
+        lastKnownPositionMs = 0L
+        retryPositionMs = 0L
         recoveredVideo = null
         clearRecoveryNotice()
     }
@@ -481,7 +488,8 @@ internal class TransportPlaybackEngine(
     private fun SessionKey.key(): String = "$queueGeneration|$entryId|$trackId"
 
     private fun currentResumeMs(): Long =
-        pendingSeekTargetMs ?: transport.resumePositionMs.coerceAtLeast(0L)
+        pendingSeekTargetMs ?: transport.resumePositionMs.coerceAtLeast(0L).takeIf { it > 0L }
+            ?: lastKnownPositionMs
 
     // At most two coordinated app recoveries per incident. The loop only runs more than once when
     // resolving one failed URL produced no usable URL; a loaded URL returns to the transport and
@@ -714,6 +722,7 @@ internal class TransportPlaybackEngine(
         if (target != null) {
             pendingSeekTargetMs = target
             pendingSeekFraction = null
+            lastKnownPositionMs = target
             if (recoveryPendingStabilitySession != null) {
                 recoveryPendingStabilityTargetMs = target
             }
@@ -755,9 +764,10 @@ internal class TransportPlaybackEngine(
             if (!session.isCurrent()) return@launch
             val restore = pendingRestore?.takeIf { it.entryId == session.entryId }
             if (uri != null && uri == loaded && loaded != null) {
-                val target = pendingSeekTargetMs ?: 0L
+                val target = pendingSeekTargetMs ?: retryPositionMs.takeIf { it > 0L } ?: 0L
                 pendingSeekTargetMs = target
                 transport.seekTo(target)
+                retryPositionMs = 0L
             } else {
                 loaded = uri
                 if (uri == null) {
@@ -777,8 +787,9 @@ internal class TransportPlaybackEngine(
                 transport.seekTo(target)
                 pendingRestore = null
             } else if (restore == null) {
-                val target = pendingSeekTargetMs
+                val target = pendingSeekTargetMs ?: retryPositionMs.takeIf { it > 0L }
                 if (uri != null && target != null && target > 0L) transport.seekTo(target)
+                retryPositionMs = 0L
             }
             apply()
             if (uri != null) scheduleNextPrefetch(current)
@@ -882,6 +893,9 @@ internal class TransportPlaybackEngine(
         }
         val pending = pendingSeekTargetMs
         if (pending != null && seekTargetReached(pos, pending)) pendingSeekTargetMs = null
+        // A failed ExoPlayer can expose position 0 even after reaching the seek. Keep the last
+        // positive observed position as a resume fallback; an explicit seek to zero still sets it.
+        if (pos > 0L) lastKnownPositionMs = pos
         _progress.value = if (duration > 0) (pos / duration.toFloat()).coerceIn(0f, 1f) else 0f
         val stable = recoveryPendingStabilitySession
         if (stable != null && activeSession == stable && queue.playback.value.phase == PlaybackPhase.Playing) {

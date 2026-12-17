@@ -63,7 +63,9 @@ internal data class AudioSourceRequest(
     /** This paid lookup promotes Muzo over an earlier free source in the user's order. */
     val requiresPaidLosslessPromotion: Boolean = false,
     /** NewPipe is a last-resort YouTube strategy, never used by prefetch or successful native seeks. */
-    val allowNewPipeFallback: Boolean = false
+    val allowNewPipeFallback: Boolean = false,
+    /** Final recovery attempt: skip the native YouTube ladder and use NewPipe directly. */
+    val forceNewPipeFallback: Boolean = false
 )
 
 internal enum class AudioStreamOrigin { Native, NewPipe, Provider }
@@ -125,7 +127,8 @@ internal data class AudioSourceResolveContext(
     val allowPaidCredits: Boolean = true,
     /** Separate contextual permission to promote a paid lossless lookup over an earlier free source. */
     val allowPaidLosslessPromotion: Boolean = false,
-    val allowNewPipeFallback: Boolean = false
+    val allowNewPipeFallback: Boolean = false,
+    val forceNewPipeFallback: Boolean = false
 )
 
 internal enum class AudioResolutionReason {
@@ -616,7 +619,8 @@ internal class AudioSourceResolver(
         excludeUri = excludeUri,
         allowPaidNetworkCall = context.allowPaidNetworkCalls,
         requiresPaidLosslessPromotion = requiresPaidLosslessPromotion,
-        allowNewPipeFallback = context.allowNewPipeFallback
+        allowNewPipeFallback = context.allowNewPipeFallback,
+        forceNewPipeFallback = context.forceNewPipeFallback
     )
 
     private suspend fun attempt(

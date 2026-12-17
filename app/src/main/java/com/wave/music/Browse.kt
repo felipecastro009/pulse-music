@@ -226,37 +226,37 @@ internal fun Home(open: (String) -> Unit, play: (Record) -> Unit,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-                if (signedIn != null) {
-                    val avatarUrl = accountProfile?.avatarUrl?.takeIf { signedIn && it.startsWith("https://") }
-                    if (avatarUrl != null) {
-                        val avatarInteraction = remember { MutableInteractionSource() }
+                val avatarUrl = accountProfile?.avatarUrl?.takeIf { signedIn == true && it.startsWith("https://") }
+                if (avatarUrl != null) {
+                    val avatarInteraction = remember { MutableInteractionSource() }
+                    Box(
+                        Modifier.size(48.dp)
+                            .tactilePress(avatarInteraction, .94f)
+                            .clip(CircleShape)
+                            .clickable(
+                                interactionSource = avatarInteraction,
+                                indication = ripple(bounded = false),
+                                role = androidx.compose.ui.semantics.Role.Button,
+                                onClickLabel = stringResource(R.string.ytm_account)
+                            ) { open("settings") },
+                        contentAlignment = Alignment.Center
+                    ) {
                         Box(
-                            Modifier.size(48.dp)
-                                .tactilePress(avatarInteraction, .94f)
+                            Modifier.size(40.dp)
                                 .clip(CircleShape)
-                                .clickable(
-                                    interactionSource = avatarInteraction,
-                                    indication = ripple(bounded = false),
-                                    role = androidx.compose.ui.semantics.Role.Button,
-                                    onClickLabel = stringResource(R.string.ytm_account)
-                                ) { open("settings") },
-                            contentAlignment = Alignment.Center
+                                .border(1.dp, Neutral.ink.copy(alpha = .12f), CircleShape)
                         ) {
-                            Box(
-                                Modifier.size(40.dp)
-                                    .clip(CircleShape)
-                                    .border(1.dp, Neutral.ink.copy(alpha = .12f), CircleShape)
-                            ) {
-                                PlaybackArtwork(ArtKey.Night, Modifier.fillMaxSize(), 20.dp, FloatingTokens.missingArtwork, avatarUrl)
-                            }
+                            PlaybackArtwork(ArtKey.Night, Modifier.fillMaxSize(), 20.dp, FloatingTokens.missingArtwork, avatarUrl)
                         }
-                    } else {
-                        Glyph(
-                            if (signedIn) Icons.Default.AccountCircle else Icons.Default.PersonOutline,
-                            stringResource(if (signedIn) R.string.ytm_account else R.string.ytm_sign_in),
-                            Neutral.ink
-                        ) { open(if (signedIn) "settings" else "ytm-login") }
                     }
+                } else {
+                    // Settings, account, sync and sign-in all live inside Settings. Never turn the
+                    // header entry into a login wall when the user chose to stay signed out.
+                    Glyph(
+                        if (signedIn == true) Icons.Default.AccountCircle else Icons.Default.Settings,
+                        stringResource(if (signedIn == true) R.string.ytm_account else R.string.settings),
+                        Neutral.ink
+                    ) { open("settings") }
                 }
             }
         }

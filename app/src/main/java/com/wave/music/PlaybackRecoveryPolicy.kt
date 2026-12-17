@@ -42,6 +42,14 @@ internal fun seekTargetReached(positionMs: Long, targetMs: Long): Boolean =
     targetMs >= 0L && abs(positionMs - targetMs) <= RecoverySeekToleranceMs
 
 /**
+ * A range/media-protocol failure (no HTTP status from the player) is the last signal to stop
+ * rotating native URLs and let the final recovery attempt use NewPipe. HTTP status failures
+ * keep the native client-rotation path, which can still recover with another issuing client.
+ */
+internal fun forceNewPipeOnFinalAttempt(attempt: Int, httpStatus: Int, failedOrigin: AudioStreamOrigin?): Boolean =
+    attempt >= MaxAppRecoveries && httpStatus == 0 && failedOrigin != AudioStreamOrigin.NewPipe
+
+/**
  * At most two app-coordinated recoveries per audio incident. The budget survives recovery
  * preparation, internal READY/BUFFERING events, recovery seeks and a second failure; it is
  * renewed only by an intentional new selection/retry or by proven stable playback.
@@ -74,4 +82,3 @@ internal class RecoveryBudget(private val maxAttempts: Int = MaxAppRecoveries) {
         attempts = 0
     }
 }
-

@@ -843,7 +843,8 @@ class MusicModel @JvmOverloads constructor(
     private fun audioResolveContext(
         allowPaidSources: Boolean = false,
         allowPaidNetworkCalls: Boolean = allowPaidSources,
-        allowNewPipeFallback: Boolean = false
+        allowNewPipeFallback: Boolean = false,
+        forceNewPipeFallback: Boolean = false
     ): AudioSourceResolveContext = AudioSourceResolveContext(
         settings = audioSourceSettings.settings.value,
         offlineOnly = _offlineOnlyMode.value,
@@ -854,7 +855,8 @@ class MusicModel @JvmOverloads constructor(
         allowPaidNetworkCalls = allowPaidNetworkCalls,
         allowPaidCredits = muzoData.isCreditConsentGranted(),
         allowPaidLosslessPromotion = muzoData.isLosslessPromotionConsentGranted(),
-        allowNewPipeFallback = allowNewPipeFallback
+        allowNewPipeFallback = allowNewPipeFallback,
+        forceNewPipeFallback = forceNewPipeFallback
     )
 
     private fun publishResolvedAudioInfo(track: Track, resolved: ResolvedAudioSource) {
@@ -1103,13 +1105,19 @@ class MusicModel @JvmOverloads constructor(
                     }
                     // Recovery/URL rotation may use a cached Muzo URL, but must never create a new
                     // paid network lookup (seek, timeout, retry or transport URL swap). Attempt 1
-                    // is native-only; attempt 2 may let the YouTube source use NewPipe as last resort.
+                    // is native-only; attempt 2 uses NewPipe as the last resort instead of rotating
+                    // once more through a native client whose range behavior already failed.
                     val recovered = audioSourceResolver.resolve(
                         track,
                         audioResolveContext(
                             allowPaidSources = true,
                             allowPaidNetworkCalls = false,
-                            allowNewPipeFallback = attempt >= 2
+                            allowNewPipeFallback = attempt >= 2,
+                            forceNewPipeFallback = forceNewPipeOnFinalAttempt(
+                                attempt,
+                                t.failureHttpStatus,
+                                failedSource?.streamOrigin
+                            )
                         ),
                         excludeUri = failedUri
                     )

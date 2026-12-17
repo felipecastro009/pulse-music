@@ -51,6 +51,13 @@ class PlaybackRecoveryPolicyTest {
         assertFalse(seekTargetReached(200_000L, 42_000L))
     }
 
+    @Test fun newPipeIsForcedOnlyOnTheFinalNonHttpRecoveryAttempt() {
+        assertTrue(forceNewPipeOnFinalAttempt(2, 0, AudioStreamOrigin.Native))
+        assertFalse(forceNewPipeOnFinalAttempt(1, 0, AudioStreamOrigin.Native))
+        assertFalse(forceNewPipeOnFinalAttempt(2, 403, AudioStreamOrigin.Native))
+        assertFalse(forceNewPipeOnFinalAttempt(2, 0, AudioStreamOrigin.NewPipe))
+    }
+
     @Test fun contentRangeAndRetryAfterParsingAreDefensive() {
         assertEquals(ParsedContentRange(0L, 511_999L, 1_000_000L), parseContentRange("bytes 0-511999/1000000"))
         assertEquals(ParsedContentRange(null, null, 1_000_000L), parseContentRange("bytes */1000000"))
