@@ -98,6 +98,7 @@ Felipe quer uma experiência premium, com "acabamento próximo a aplicativos de 
 
 ### Problemas abertos
 
+- **Debug NewPipe/RecordTag (2026-12-17):** O AGP 9.2.0 gerava `Description`/`SubscriptionItem` (records Java 17 do NewPipeExtractor) estendendo `com.android.tools.r8.RecordTag` sem empacotar a classe global no dex de debug. O AGP foi atualizado para 9.2.1 — correção oficial da falha de `RecordTag` em builds debug — sem criar classe falsa, ignorar exceção ou desligar o fallback. O release/Motion já passava pelo R8.
 - O build release deixou de usar a chave debug como fallback: sem as variáveis `WAVE_RELEASE_STORE_FILE`, `WAVE_RELEASE_STORE_PASSWORD`, `WAVE_RELEASE_KEY_ALIAS` e `WAVE_RELEASE_KEY_PASSWORD` o APK sai **unsigned**; a variante `internal` usa a chave debug para QA local. No release, `REAL_PLAYBACK=true` e `YTM_PILOT=true`; a assinatura de distribuição ocorre no workflow com o ambiente `wave-release`. Em 2026-12-16 Felipe autorizou uma nova identidade de distribuição; os secrets e a variável do ambiente foram configurados. Instalações da beta.6 não atualizam por cima dessa nova assinatura; não há migração automática.
 - Lint zerado (`./gradlew :app:lintDebug` passa com 0 erros).
 - README, `UpdateChecker` e `ListenBrainzClient` apontam para `https://github.com/felipecastro009/wave`. O `UpdateChecker` mantém HTTPS e restringe host e caminho do verificador; o fallback é a página de releases do repositório.
