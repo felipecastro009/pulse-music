@@ -13,14 +13,13 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -43,7 +42,7 @@ internal object WaveSplashGate {
 internal enum class SplashLaunchKind { Full, Reduced, None }
 
 /**
- * Classifies the entrance without treating [android.os.Bundle] saves as the launch type.
+ * Classifies the entrance without treating saved state as the launch type.
  *
  * - A first Activity in a new process, opened normally from the launcher: full brand.
  * - A new Activity in an existing process (warm), a non-launcher intent (notification, widget,
@@ -73,68 +72,42 @@ internal const val ReducedWindowMs = 236
 private const val ColdSplashGraceMs = 500L
 private const val WarmSplashGraceMs = 64L
 
-/** S1 crest height factor: 1.06H at rest, 0.43H at the peak, back to 1.06H by the end. */
-internal fun splashCrestHeightFactor(t: Float): Float {
-    val time = t.coerceIn(0f, 1f)
-    return if (time <= .52f) {
-        val rise = MotionSystem.easeOut.transform((time / .52f).coerceIn(0f, 1f))
-        1.06f - .63f * rise
-    } else {
-        val fall = MotionSystem.easeOut.transform(((time - .52f) / .48f).coerceIn(0f, 1f))
-        1.06f - .63f * (1f - fall)
+internal fun splashGraceMs(waitForNativeSplash: Boolean): Long =
+    if (waitForNativeSplash) ColdSplashGraceMs else WarmSplashGraceMs
+
+/** Guards onFinished so cancellation and a late exit signal cannot deliver two completions. */
+internal class SplashCompletionGate {
+    private var finished = false
+    val isFinished: Boolean get() = finished
+
+    fun finish(): Boolean {
+        if (finished) return false
+        finished = true
+        return true
     }
 }
 
 /**
- * Full opening: the isolated symbol at t=0 becomes the full-width wave at the peak. The curve
- * starts gently (strong in-out) so the first 100 ms read as the waves waking before expansion.
- */
-internal fun splashExpansionProgress(t: Float): Float {
-    val time = t.coerceIn(0f, 1f)
-    if (time >= .52f) return 1f
-    return MotionSystem.easeInOut.transform((time / .52f).coerceIn(0f, 1f))
-}
-
-/** Vertical travel of the full-width wave after the peak: 0 at the peak, .63H by the end. */
-internal fun splashWaveFall(t: Float): Float {
-    val time = t.coerceIn(0f, 1f)
-    if (time <= .52f) return 0f
-    return splashCrestHeightFactor(time) - WaveStartGeometry.CrestPeak
-}
-
-/** S1 paper dissolve: opaque until the crest starts falling, transparent at the end of the window. */
-internal fun splashPaperAlpha(t: Float): Float {
-    val time = t.coerceIn(0f, 1f)
-    return 1f - MotionSystem.easeOut.transform(((time - .62f) / .38f).coerceIn(0f, 1f))
-}
-
-internal fun splashReducedPaperAlpha(t: Float): Float {
-    val time = t.coerceIn(0f, 1f)
-    return 1f - MotionSystem.easeOut.transform(((time - .22f) / .78f).coerceIn(0f, 1f))
-}
-
-internal fun splashReducedSymbolAlpha(t: Float): Float {
-    val time = t.coerceIn(0f, 1f)
-    return 1f - MotionSystem.easeOut.transform(((time - .05f) / .80f).coerceIn(0f, 1f))
-}
-
-/**
- * Splash B: the native isolated wave on the paper window hands over to the same symbol in Compose,
- * which expands to the full-width S1 wave and dissolves to the already-composed Home. The opening
- * carries no wordmark; the brand name lives in the app, not in this transition. Warm and
- * non-launcher starts use a short symbol fade only.
+ * Native three-ribbon opening. The platform splash and the Compose opening share one normalized
+ * geometry. After the system's static frame hands over, the ribbons expand with a top-to-bottom
+ * lag, fold into one full-width wave, and the paper gives way to the already-composed Home.
+ * No wordmark and no second splash are drawn.
  */
 @Composable
 internal fun WaveSplashOverlay(
     mode: WaveSplashMode,
     started: State<Boolean>,
     waitForNativeSplash: Boolean,
+    systemLight: Boolean,
     onFinished: () -> Unit
 ) {
     if (RecomposeCounter.enabled) SideEffect { RecomposeCounter.record("splash") }
     val latestFinished by rememberUpdatedState(onFinished)
+    val completion = remember { SplashCompletionGate() }
     if (MotionSystem.reducedMotion()) {
-        LaunchedEffect(Unit) { latestFinished() }
+        LaunchedEffect(Unit) {
+            if (completion.finish()) latestFinished()
+        }
         return
     }
 
@@ -142,41 +115,57 @@ internal fun WaveSplashOverlay(
     val renderer = remember { WaveStartRenderer() }
     val density = LocalDensity.current
     val symbolWidthPx = with(density) { WaveStartGeometry.SymbolWidthDp.dp.toPx() }
-    val light = isAppLightTheme
     val full = mode == WaveSplashMode.Full
-    // The palette is shared by day/night resource aliases and the Compose surface tokens.
-    val paper = colorResource(if (light) R.color.wave_start_paper_light else R.color.wave_start_paper_dark)
-    val crestColor = colorResource(R.color.wave_start_cyan)
-    val bodyColor = colorResource(R.color.wave_start_blue)
-    var finished by remember { mutableStateOf(false) }
+    // First frame equals the background actually shown by the platform splash. If the saved app
+    // theme differs from the system theme, the paper dissolves into the real Home in one pass.
+    val paper = colorResource(
+        if (systemLight) R.color.wave_start_paper_light else R.color.wave_start_paper_dark
+    )
+    val crestColor = colorResource(R.color.wave_ribbon_cyan)
+    val bodyColor = colorResource(R.color.wave_ribbon_blue)
+    val foldColor = colorResource(R.color.wave_ribbon_navy)
 
     LaunchedEffect(mode, waitForNativeSplash) {
-        // Android 12+ releases the native splash at the first app frame. The Compose layer is
-        // already behind it with the same symbol, so it may only start after that first frame.
-        // Warm starts have no system splash on the OPPO build; a short grace keeps them immediate.
+        // Android 12+ releases the native splash at the first app frame; older platforms signal
+        // the first draw of the bridge window. The Compose layer is already behind it with the
+        // same geometry, so it may only start after that handoff.
         var signaled = started.value
         if (!signaled) {
-            val grace = if (waitForNativeSplash) ColdSplashGraceMs else WarmSplashGraceMs
-            signaled = withTimeoutOrNull(grace) { snapshotFlow { started.value }.first { it } } ?: false
+            signaled = withTimeoutOrNull(splashGraceMs(waitForNativeSplash)) {
+                snapshotFlow { started.value }.first { it }
+            } ?: false
         }
         Log.d("WaveSplash", "overlay mode=$mode waitNative=$waitForNativeSplash signaled=$signaled graceDone")
         val duration = if (full) SplashWindowMs else ReducedWindowMs
-        progress.animateTo(1f, tween(duration, easing = LinearEasing))
-        if (!finished) {
-            finished = true
-            Log.d("WaveSplash", "overlay finished mode=$mode")
-            latestFinished()
+        try {
+            progress.animateTo(1f, tween(duration, easing = LinearEasing))
+        } finally {
+            if (completion.finish()) {
+                Log.d("WaveSplash", "overlay finished mode=$mode")
+                latestFinished()
+            }
         }
     }
 
-    // Hot reads stay in the layer/draw phases. Reading progress.value in composition recomposed
-    // this opening subtree every frame while the native/Compose handoff animated.
-    Box(Modifier.fillMaxSize()) {
+    // Hot reads stay in the layer/draw phases. Reading progress.value in composition would
+    // recompose this opening subtree every frame while the native/Compose handoff animated.
+    Box(
+        Modifier.fillMaxSize()
+            .pointerInput(Unit) {
+                awaitPointerEventScope {
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        event.changes.forEach { it.consume() }
+                    }
+                }
+            }
+            .clearAndSetSemantics { }
+    ) {
         Box(
             Modifier.fillMaxSize()
                 .graphicsLayer {
                     val t = progress.value
-                    alpha = if (full) splashPaperAlpha(t) else splashReducedPaperAlpha(t)
+                    alpha = if (full) WaveStartGeometry.paperAlpha(t) else splashReducedPaperAlpha(t)
                 }
                 .background(paper)
         )
@@ -190,10 +179,8 @@ internal fun WaveSplashOverlay(
                 .clearAndSetSemantics { }
         ) {
             val t = progress.value
-            val expansion = if (full) splashExpansionProgress(t) else 0f
-            val fall = if (full) splashWaveFall(t) else 0f
             renderer.ensure(size.width, size.height, symbolWidthPx)
-            renderer.draw(this, expansion, fall * size.height, crestColor, bodyColor)
+            renderer.draw(this, t, full, bodyColor, crestColor, foldColor)
         }
     }
 }

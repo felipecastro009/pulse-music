@@ -3,10 +3,13 @@
 package com.wave.music
 
 import android.content.Intent
+import android.content.res.Configuration
+import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
 import android.util.Log
 import android.os.SystemClock
 import android.os.Build
+import android.view.ViewTreeObserver
 import android.view.Window
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -153,9 +156,10 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Android 12+ holds the native splash over the first app frame. The Compose layer starts on
-        // the inherited isolated wave and only begins moving when this window is released. The
-        // native view is removed at once: its paper, symbol geometry and the first Compose frame match.
-        val splashExited = mutableStateOf(Build.VERSION.SDK_INT < Build.VERSION_CODES.S)
+        // the inherited isolated three-ribbon symbol and only begins moving when this window is
+        // released. The native view is removed at once: its paper, symbol geometry and the first
+        // Compose frame match.
+        val splashExited = mutableStateOf(false)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             splashScreen.setOnExitAnimationListener { splashView ->
                 if (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0) {
@@ -164,6 +168,31 @@ class MainActivity : ComponentActivity() {
                 splashView.remove()
                 splashExited.value = true
             }
+        } else {
+            // Android 8-11 has no system splash API. The launch theme paints the same static
+            // symbol over paper; the first real draw hands it to Compose and removes the bridge
+            // background so it can never sit behind or reappear over normal app content.
+            val decor = window.decorView
+            lateinit var firstDraw: ViewTreeObserver.OnDrawListener
+            firstDraw = object : ViewTreeObserver.OnDrawListener {
+                private var handled = false
+                override fun onDraw() {
+                    if (handled) return
+                    handled = true
+                    decor.post {
+                        if (!isFinishing && !isDestroyed) {
+                            window.setBackgroundDrawable(
+                                ColorDrawable(getColor(R.color.wave_start_paper))
+                            )
+                        }
+                        if (decor.viewTreeObserver.isAlive) {
+                            decor.viewTreeObserver.removeOnDrawListener(firstDraw)
+                        }
+                        splashExited.value = true
+                    }
+                }
+            }
+            decor.viewTreeObserver.addOnDrawListener(firstDraw)
         }
         if (Build.VERSION.SDK_INT >= 33 &&
             checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
@@ -213,7 +242,15 @@ class MainActivity : ComponentActivity() {
             SplashLaunchKind.Reduced -> WaveSplashMode.Reduced
             SplashLaunchKind.None -> null
         }
-        val waitForNativeSplash = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && firstActivityInProcess
+        val waitForNativeSplash = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            firstActivityInProcess
+        } else {
+            // The Android 8-11 bridge is handed over at the first real draw.
+            true
+        }
+        val systemLight =
+            (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) !=
+                Configuration.UI_MODE_NIGHT_YES
         if (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0) {
             Log.d("WaveSplash", "launch first=$firstActivityInProcess rec=${isChangingConfigurations} " +
                 "launcher=$launcherStart history=$launchedFromHistory action=${intent.action} " +
@@ -233,6 +270,7 @@ class MainActivity : ComponentActivity() {
                                         mode = entranceMode,
                                         started = splashExited,
                                         waitForNativeSplash = waitForNativeSplash,
+                                        systemLight = systemLight,
                                         onFinished = { showLaunchEntrance = false }
                                     )
                                 }

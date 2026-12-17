@@ -65,6 +65,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -1003,7 +1004,7 @@ internal fun WaveMark(
         modifier = modifier
             .size(size)
             .clip(RoundedCornerShape(percent = 24))
-            .background(Color(0xFFFFF6EC)),
+            .background(colorResource(R.color.wave_launcher_background)),
         contentAlignment = Alignment.Center
     ) {
         Image(

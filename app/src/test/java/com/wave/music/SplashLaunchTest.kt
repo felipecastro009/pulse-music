@@ -1,6 +1,9 @@
 package com.wave.music
 
+import kotlin.math.PI
+import kotlin.math.cos
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -41,23 +44,60 @@ class SplashLaunchTest {
         assertEquals(SplashLaunchKind.None, kind(probe = true))
     }
 
-    @Test fun timelineMatchesTheBOpening() {
-        assertEquals(0f, splashExpansionProgress(0f), .001f)
-        assertEquals(1f, splashExpansionProgress(.52f), .001f)
-        assertEquals(1f, splashExpansionProgress(1f), .001f)
-        assertEquals(0f, splashWaveFall(.52f), .001f)
-        assertEquals(.63f, splashWaveFall(1f), .001f)
+    @Test fun timelineMatchesTheRibbonOpening() {
+        assertEquals(0f, WaveStartGeometry.expansionProgress(0f), .001f)
+        assertEquals(1f, WaveStartGeometry.expansionProgress(WaveStartGeometry.ExpansionEnd), .001f)
+        assertEquals(1f, WaveStartGeometry.expansionProgress(1f), .001f)
+        assertEquals(0f, WaveStartGeometry.fusionProgress(WaveStartGeometry.ExpansionEnd), .001f)
+        assertEquals(1f, WaveStartGeometry.fusionProgress(WaveStartGeometry.FusionEnd), .001f)
+        assertEquals(0f, WaveStartGeometry.waveDescent(WaveStartGeometry.FusionEnd), .001f)
+        assertEquals(1f, WaveStartGeometry.waveDescent(1f), .001f)
+        assertEquals(1f, WaveStartGeometry.paperAlpha(0f), .001f)
+        assertEquals(1f, WaveStartGeometry.paperAlpha(WaveStartGeometry.FusionEnd), .001f)
+        assertEquals(0f, WaveStartGeometry.paperAlpha(WaveStartGeometry.RevealEnd), .001f)
+        assertEquals(0f, WaveStartGeometry.paperAlpha(1f), .001f)
         assertEquals(1f, splashReducedPaperAlpha(0f), .001f)
         assertEquals(0f, splashReducedPaperAlpha(1f), .001f)
         assertEquals(1f, splashReducedSymbolAlpha(0f), .001f)
         assertEquals(0f, splashReducedSymbolAlpha(1f), .001f)
-        assertTrue(SplashWindowMs in 700..1200)
+        assertTrue(SplashWindowMs == 900)
     }
 
     @Test fun isolatedSymbolFitsTheNativeSafeCircle() {
         assertTrue(
-            "The wave box must fit inside the 192 dp splash mask",
-            WaveStartGeometry.symbolDiagonalDp <= WaveStartGeometry.SafeCircleDp / 2f
+            "The visible three-ribbon symbol must fit inside the 192 dp splash mask",
+            WaveStartGeometry.symbolMaxRadiusDp <= WaveStartGeometry.SafeCircleDp / 2f
         )
+    }
+
+    @Test fun completionGateDeliversOneFinishOnly() {
+        val gate = SplashCompletionGate()
+        assertTrue(gate.finish())
+        assertFalse(gate.finish())
+        assertTrue(gate.isFinished)
+    }
+
+    @Test fun lateNativeSignalUsesBoundedGrace() {
+        assertTrue(splashGraceMs(waitForNativeSplash = true) == 500L)
+        assertTrue(splashGraceMs(waitForNativeSplash = false) == 64L)
+    }
+
+    @Test fun finalWaveLeavesTheScreenCompletely() {
+        assertTrue(WaveStartGeometry.finalWaveIsClear(2400f, 1080f))
+        assertTrue(WaveStartGeometry.finalWaveIsClear(800f, 1280f))
+        assertEquals(0f, WaveStartGeometry.paperAlpha(1f), .001f)
+    }
+
+    @Test fun waveTopKeepsTheReferenceProportionsAndMovesDown() {
+        val height = 2400f
+        val width = 1080f
+        val start = WaveStartGeometry.waveTop(height, width, width * .5f, WaveStartGeometry.FusionEnd)
+        val end = WaveStartGeometry.waveTop(height, width, width * .5f, 1f)
+        assertTrue(end > start)
+        assertTrue(WaveStartGeometry.waveBase(height, 1f) > height)
+        val amplitude = WaveStartGeometry.waveAmplitude(height, width)
+        val base = WaveStartGeometry.waveBase(height, WaveStartGeometry.FusionEnd)
+        val top = WaveStartGeometry.waveTop(height, width, width * .5f, WaveStartGeometry.FusionEnd)
+        assertEquals(base - amplitude * cos(2f * PI.toFloat() * (.5f - .5f)), top, .01f)
     }
 }
