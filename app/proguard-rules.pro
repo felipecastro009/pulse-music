@@ -33,3 +33,12 @@
 # Keep Media3 reflection classes
 -keep class androidx.media3.** { *; }
 -dontwarn androidx.media3.**
+
+# NewPipeExtractor uses Rhino for JavaScript signature solving; keep its classes for R8.
+-keep class org.mozilla.javascript.** { *; }
+-keep class org.mozilla.classfile.ClassFileWriter
+-dontwarn org.mozilla.javascript.tools.**
+# Rhino's optional JSR-223 engine references desktop-only APIs absent on Android.
+-dontwarn java.beans.**
+-dontwarn javax.script.**
+-dontwarn jdk.dynalink.**

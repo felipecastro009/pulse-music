@@ -143,6 +143,7 @@
     <string name="load_more_progress">Încarcă mai multe · %1$d din %2$d</string>
     <string name="unknown_artist">Artist necunoscut</string>
     <string name="track_unavailable">%1$s · Indisponibilă</string>
+    <string name="reconnecting">Reconectare…</string>
     <string name="state_unavailable">Indisponibilă</string>
     <string name="state_playing">În redare</string>
     <string name="state_paused">În pauză</string>

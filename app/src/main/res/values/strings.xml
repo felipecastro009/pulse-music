@@ -141,6 +141,7 @@
     <string name="load_more_progress">Load more · %1$d of %2$d</string>
     <string name="unknown_artist">Unknown artist</string>
     <string name="track_unavailable">%1$s · Unavailable</string>
+    <string name="reconnecting">Reconnecting…</string>
     <string name="state_unavailable">Unavailable</string>
     <string name="state_playing">Playing</string>
     <string name="state_paused">Paused</string>

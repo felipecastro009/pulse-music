@@ -56,7 +56,8 @@ class LosslessSelectionRegressionTest {
         allowPaidSources: Boolean = true,
         allowPaidNetworkCalls: Boolean = allowPaidSources,
         allowPaidCredits: Boolean = true,
-        allowPaidLosslessPromotion: Boolean = true
+        allowPaidLosslessPromotion: Boolean = true,
+        allowNewPipeFallback: Boolean = false
     ) = AudioSourceResolveContext(
         settings = AudioSourceSettings(
             order = order,
@@ -73,7 +74,8 @@ class LosslessSelectionRegressionTest {
         allowPaidSources = allowPaidSources,
         allowPaidNetworkCalls = allowPaidNetworkCalls,
         allowPaidCredits = allowPaidCredits,
-        allowPaidLosslessPromotion = allowPaidLosslessPromotion
+        allowPaidLosslessPromotion = allowPaidLosslessPromotion,
+        allowNewPipeFallback = allowNewPipeFallback
     )
 
     private class Fake(
@@ -514,6 +516,34 @@ class LosslessSelectionRegressionTest {
         assertEquals(0, muzo.calls)
         assertEquals(1, youtube.calls)
         assertEquals(AudioResolutionReason.NetworkRestriction, active?.fallbackReason)
+    }
+
+    @Test
+    fun recoveryResolutionDoesNotFallBackToCompressedInStrictLossless() = runBlocking {
+        val youtube = youtube()
+        val muzo = muzo { request ->
+            if (request.allowPaidNetworkCall) result(
+                AudioSourceId.MuzoData,
+                "https://cdn.example.test/flac",
+                AudioFileFormat.FLAC
+            ) else null
+        }
+        val resolver = AudioSourceResolver(AudioSourceRegistry(listOf(youtube, muzo)))
+        val resolved = resolver.resolve(
+            track,
+            context(
+                order = listOf(AudioSourceId.YouTubeMusic, AudioSourceId.MuzoData),
+                quality = PlaybackQualityPreference.Lossless,
+                allowFallback = false,
+                allowPaidSources = true,
+                allowPaidNetworkCalls = false,
+                allowNewPipeFallback = true
+            ),
+            excludeUri = "https://cdn.example.test/old"
+        )
+        assertNull(resolved)
+        assertEquals(0, youtube.calls)
+        assertEquals(1, muzo.calls)
     }
 
 }

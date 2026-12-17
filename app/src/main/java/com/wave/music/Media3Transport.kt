@@ -14,7 +14,6 @@ import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.HttpDataSource
-import androidx.media3.datasource.HttpUtil
 import androidx.media3.datasource.TransferListener
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
@@ -23,6 +22,35 @@ import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
+import java.io.IOException
+
+internal fun retryAfterMs(headerFields: Map<String, List<String>>?): Long? {
+    val raw = headerFields?.entries?.firstOrNull { it.key.equals("Retry-After", ignoreCase = true) }
+        ?.value?.firstOrNull()?.trim() ?: return null
+    raw.toLongOrNull()?.let { seconds -> return (seconds.coerceAtLeast(0L) * 1_000L) }
+    return runCatching {
+        val target = java.time.ZonedDateTime.parse(raw, java.time.format.DateTimeFormatter.RFC_1123_DATE_TIME)
+            .toInstant().toEpochMilli()
+        (target - System.currentTimeMillis()).coerceAtLeast(0L)
+    }.getOrNull()
+}
+
+internal data class ParsedContentRange(val start: Long?, val end: Long?, val total: Long?)
+
+internal fun parseContentRange(value: String?): ParsedContentRange? {
+    val raw = value?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+    val body = raw.removePrefix("bytes").trim()
+    val slash = body.lastIndexOf('/')
+    if (slash <= 0) return null
+    val total = body.substring(slash + 1).trim().toLongOrNull()
+    val range = body.substring(0, slash).trim()
+    if (range == "*") return ParsedContentRange(null, null, total)
+    val dash = range.indexOf('-')
+    if (dash <= 0) return ParsedContentRange(null, null, total)
+    val start = range.substring(0, dash).trim().toLongOrNull()
+    val end = range.substring(dash + 1).trim().toLongOrNull()
+    return ParsedContentRange(start, end, total)
+}
 
 /** Media3 output for [TransportPlaybackEngine] (DEC-RAES-015, debug only). Must be created on the main thread. */
 @OptIn(UnstableApi::class)
@@ -39,6 +67,16 @@ internal class Media3Transport(context: Context) : AudioTransport {
     override val resumePositionMs get() = pendingSeekMs ?: player.currentPosition.coerceAtLeast(0L)
     override var failureHttpStatus: Int = 0
         private set
+    override var failureWasRangeRequest: Boolean = false
+        private set
+    override var failureRetryAfterMs: Long? = null
+        private set
+    override var failureOperationId: Long = 0L
+        private set
+    override var onRecoveryRequested: ((Int) -> Unit)? = null
+    override var onEndedOperation: ((Long) -> Unit)? = null
+    @Volatile private var currentOperationId: Long = 0L
+    @Volatile private var currentLoadedUri: String? = null
     override val durationMs get() = player.duration.takeIf { it != C.TIME_UNSET } ?: 0L
 
     private val effects = AudioEffectsController()
@@ -54,14 +92,18 @@ internal class Media3Transport(context: Context) : AudioTransport {
         player = player,
         evictMediaConnectionPools = { ChunkedYouTubeDataSource.evictConnectionPool() },
         isOfflineUri = { lastLoadedOffline },
-        onReviveFailed = { onFailed() }
+        onRecoveryRequested = { status -> onRecoveryRequested?.invoke(status) }
     )
 
     private val listener = object : Player.Listener {
         override fun onPlaybackStateChanged(state: Int) {
-            if (state == Player.STATE_ENDED) onEnded()
+            if (state == Player.STATE_ENDED) {
+                onEndedOperation?.invoke(currentOperationId) ?: onEnded()
+            }
             if (state == Player.STATE_READY) {
-                pendingSeekMs = null
+                pendingSeekMs?.let { target ->
+                    if (seekTargetReached(player.currentPosition, target)) pendingSeekMs = null
+                }
                 applyEffectsNow()
                 publishAudioFormat()
             }
@@ -83,6 +125,14 @@ internal class Media3Transport(context: Context) : AudioTransport {
             android.util.Log.e("WavePlayer", "PlaybackException: ${error.errorCodeName} (${error.cause?.javaClass?.simpleName})")
             failureHttpStatus = generateSequence<Throwable>(error) { it.cause }
                 .filterIsInstance<HttpDataSource.InvalidResponseCodeException>().firstOrNull()?.responseCode ?: 0
+            val invalidResponse = generateSequence<Throwable>(error) { it.cause }
+                .filterIsInstance<HttpDataSource.InvalidResponseCodeException>().firstOrNull()
+            failureRetryAfterMs = invalidResponse?.let { retryAfterMs(it.headerFields) }
+            failureWasRangeRequest = failureHttpStatus == 400 && currentLoadedUri?.let { raw ->
+                val host = runCatching { Uri.parse(raw).host }.getOrNull()?.lowercase(java.util.Locale.ROOT)
+                host == "googlevideo.com" || host?.endsWith(".googlevideo.com") == true
+            } == true
+            failureOperationId = currentOperationId
             debugLog { "onPlayerError code=${error.errorCodeName} httpStatus=$failureHttpStatus" }
             if (stallReviver.onPlaybackError(failureHttpStatus)) return
             onFailed()
@@ -162,7 +212,7 @@ internal class Media3Transport(context: Context) : AudioTransport {
         }
     }
 
-    override fun load(uri: String) = load(uri, null)
+    override fun load(uri: String) = load(uri, null, 0L)
 
     private fun isAllowedPlaybackUri(raw: String): Boolean {
         val uri = runCatching { Uri.parse(raw) }.getOrNull() ?: return false
@@ -194,13 +244,21 @@ internal class Media3Transport(context: Context) : AudioTransport {
         }
     }.build()
 
-    override fun load(uri: String, track: Track?) {
+    override fun load(uri: String, track: Track?) = load(uri, track, 0L)
+
+    override fun load(uri: String, track: Track?, operationId: Long) {
         if (!isAllowedPlaybackUri(uri)) {
+            failureOperationId = operationId
             onFailed()
             return
         }
         pendingSeekMs = null
         failureHttpStatus = 0
+        failureWasRangeRequest = false
+        failureRetryAfterMs = null
+        failureOperationId = 0L
+        currentOperationId = operationId
+        currentLoadedUri = uri
         lastLoadedOffline = uri.startsWith("file://", ignoreCase = true)
         currentLoudnessDb = track?.id?.removePrefix(YTM_PREFIX)?.let { TrackLoudnessCache.get(it) }
         stallReviver.onMediaLoaded()
@@ -273,7 +331,7 @@ internal class ChunkedYouTubeDataSource(
     private var chunkRemaining = 0L
     private var httpOpen = false
     private var fallbackOpen = false
-    private var openedAtMs = 0L
+    private var emptyChunks = 0
 
     class Factory(private val context: Context) : DataSource.Factory {
         override fun createDataSource(): DataSource = ChunkedYouTubeDataSource(context)
@@ -298,9 +356,9 @@ internal class ChunkedYouTubeDataSource(
             return fallbackSource.open(dataSpec)
         }
         chunked = true
-        openedAtMs = android.os.SystemClock.elapsedRealtime()
         baseSpec = dataSpec
         currentPos = dataSpec.position
+        emptyChunks = 0
         val unset = C.LENGTH_UNSET.toLong()
         val clen = dataSpec.uri.getQueryParameter("clen")?.toLongOrNull()
         requestedEnd = when {
@@ -309,12 +367,12 @@ internal class ChunkedYouTubeDataSource(
             clen != null -> clen
             else -> unset
         }
-        if (!openNextChunk(initial = true)) return 0L
+        if (!openNextChunk()) return 0L
         // The first chunk's Content-Range may reveal the document size when `clen` was absent.
         return if (requestedEnd != unset) (requestedEnd - dataSpec.position).coerceAtLeast(0L) else unset
     }
 
-    private fun openNextChunk(initial: Boolean = false): Boolean {
+    private fun openNextChunk(): Boolean {
         val spec = baseSpec ?: return false
         val unset = C.LENGTH_UNSET.toLong()
         if (requestedEnd != unset && currentPos >= requestedEnd) return false
@@ -333,17 +391,47 @@ internal class ChunkedYouTubeDataSource(
             httpSource.open(chunkSpec)
         } catch (e: HttpDataSource.InvalidResponseCodeException) {
             httpOpen = false
-            // 416 past the end of the media is end of input, but only for continuation chunks; an initial one is a real error.
-            if (e.responseCode == 416 && !initial) return false
+            // A generic 416 is not proof of end of input. It is EOF only when the response itself
+            // confirms the document size and the requested position is at/past that size.
+            if (e.responseCode == 416) {
+                val range = parseContentRange(
+                    e.headerFields.entries.firstOrNull { it.key.equals("Content-Range", ignoreCase = true) }
+                        ?.value?.firstOrNull()
+                )
+                val total = range?.total
+                if (total != null && currentPos >= total) {
+                    requestedEnd = total
+                    return false
+                }
+            }
             throw e
+        } catch (t: Throwable) {
+            httpOpen = false
+            runCatching { httpSource.close() }
+            throw t
         }
         httpOpen = true
-        chunkRemaining = if (opened != unset) opened else chunkLen
-        if (requestedEnd == unset) {
-            val total = HttpUtil.getDocumentSize(httpSource.responseHeaders.entries.firstOrNull { it.key.equals("Content-Range", ignoreCase = true) }?.value?.firstOrNull())
-            if (total != unset) requestedEnd = total
-            else if (opened != unset && opened < chunkLen) requestedEnd = currentPos + opened
+        val headers = httpSource.responseHeaders
+        val contentRange = parseContentRange(
+            headers.entries.firstOrNull { it.key.equals("Content-Range", ignoreCase = true) }?.value?.firstOrNull()
+        )
+        if (contentRange?.start != null && contentRange.start != currentPos) {
+            closeHttpOnly()
+            throw IOException("Range response starts at ${contentRange.start}, expected $currentPos")
         }
+        if (contentRange?.start == null && currentPos > 0L) {
+            closeHttpOnly()
+            throw IOException("Range request was ignored at position $currentPos")
+        }
+        val total = contentRange?.total
+        if (total != null) {
+            requestedEnd = if (requestedEnd == unset) total else minOf(requestedEnd, total)
+        } else if (requestedEnd == unset && currentPos == 0L && opened != unset && opened < chunkLen) {
+            // A full (non-range) response at position zero is legitimate; its length is the
+            // document size. A short body at a non-zero position was rejected above.
+            requestedEnd = opened
+        }
+        chunkRemaining = if (opened != unset) minOf(opened, chunkLen) else chunkLen
         return true
     }
 
@@ -355,15 +443,25 @@ internal class ChunkedYouTubeDataSource(
                 closeHttpOnly()
                 if (!openNextChunk()) return C.RESULT_END_OF_INPUT
             }
-            val read = httpSource.read(buffer, offset, length)
+            val read = try {
+                httpSource.read(buffer, offset, length)
+            } catch (t: Throwable) {
+                closeHttpOnly()
+                throw t
+            }
             if (read == C.RESULT_END_OF_INPUT) {
                 closeHttpOnly()
                 if (requestedEnd != C.LENGTH_UNSET.toLong() && currentPos >= requestedEnd) {
                     return C.RESULT_END_OF_INPUT
                 }
+                emptyChunks++
+                if (emptyChunks > MAX_EMPTY_CHUNKS) {
+                    throw IOException("Empty range response at $currentPos")
+                }
                 if (!openNextChunk()) return C.RESULT_END_OF_INPUT
                 continue
             }
+            if (read > 0) emptyChunks = 0
             currentPos += read
             if (chunkRemaining != C.LENGTH_UNSET.toLong()) {
                 chunkRemaining = (chunkRemaining - read).coerceAtLeast(0L)
@@ -392,12 +490,14 @@ internal class ChunkedYouTubeDataSource(
         }
         baseSpec = null
         chunkRemaining = 0L
+        emptyChunks = 0
         requestedEnd = C.LENGTH_UNSET.toLong()
         chunked = false
     }
 
     internal companion object {
         const val CHUNK_SIZE = 512L * 1024L
+        private const val MAX_EMPTY_CHUNKS = 2
 
         // No factory-level User-Agent: it would override the per-request one chosen from the URL's client.
         // Same Dns as the InnerTube client so the connection family matches the `ip=` the URL was issued for.

@@ -23,6 +23,12 @@ android {
         buildConfigField("boolean", "YTM_PILOT", "true")
     }
     buildFeatures { buildConfig = true }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+        // NewPipeExtractor uses Java APIs that need desugaring on Wave's minSdk 26.
+        isCoreLibraryDesugaringEnabled = true
+    }
     // Publication credentials stay outside Git. Without all four variables the public release is
     // intentionally unsigned; the debug-signed internal variant remains available for local QA.
     val releaseStoreFile = providers.environmentVariable("WAVE_RELEASE_STORE_FILE").orNull
@@ -97,6 +103,7 @@ dependencies {
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.session)
     implementation(libs.media3.okhttp)
+    implementation("com.github.teamnewpipe:NewPipeExtractor:v0.27.1")
     implementation(libs.okhttp)
     implementation(libs.coil.compose)
     implementation(libs.coil.network.okhttp)
@@ -108,6 +115,7 @@ dependencies {
     implementation("androidx.compose.ui:ui-tooling-preview")
     debugImplementation("androidx.compose.ui:ui-tooling")
     testImplementation(libs.junit)
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs_nio:2.1.5")
     androidTestImplementation(platform(libs.bom))
     androidTestImplementation("androidx.compose.ui:ui-test-junit4")
     androidTestImplementation("androidx.test.espresso:espresso-core:3.7.0")

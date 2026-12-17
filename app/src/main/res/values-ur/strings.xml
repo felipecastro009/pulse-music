@@ -141,6 +141,7 @@
     <string name="load_more_progress">مزید لوڈ کریں · %2$d میں سے %1$d</string>
     <string name="unknown_artist">نامعلوم فنکار</string>
     <string name="track_unavailable">%1$s · دستیاب نہیں</string>
+    <string name="reconnecting">دوبارہ جڑ رہے ہیں…</string>
     <string name="state_unavailable">دستیاب نہیں</string>
     <string name="state_playing">چل رہا ہے</string>
     <string name="state_paused">رکا ہوا</string>

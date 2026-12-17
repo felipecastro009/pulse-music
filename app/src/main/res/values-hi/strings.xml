@@ -141,6 +141,7 @@
     <string name="load_more_progress">और लोड करें · %2$d में से %1$d</string>
     <string name="unknown_artist">अज्ञात कलाकार</string>
     <string name="track_unavailable">%1$s · उपलब्ध नहीं</string>
+    <string name="reconnecting">पुनः कनेक्ट किया जा रहा है…</string>
     <string name="state_unavailable">उपलब्ध नहीं</string>
     <string name="state_playing">चल रहा है</string>
     <string name="state_paused">रुका हुआ</string>

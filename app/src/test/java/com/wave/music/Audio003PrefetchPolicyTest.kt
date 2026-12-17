@@ -143,4 +143,19 @@ class Audio003PrefetchPolicyTest {
         assertTrue(b.id in activeCalls)
     }
 
+    @Test fun rejectedPrefetchedUriIsNotReusedForTheNextTrack() = runBlocking {
+        val transport = FakeTransport()
+        val activeCalls = mutableListOf<String>()
+        val prefetched = CompletableDeferred<Unit>()
+        val prefetchCalls = mutableListOf<String>()
+        val engine = engine(transport, activeCalls, prefetchCalls, prefetched)
+        engine.play(listOf(a, b))
+        withTimeout(3_000) { prefetched.await() }
+        delay(80)
+        engine.invalidatePrefetchedUri("prefetch:${b.id}")
+        engine.next()
+        assertTrue(b.id in activeCalls)
+        assertEquals("active:${b.id}", transport.loads.last())
+    }
+
 }

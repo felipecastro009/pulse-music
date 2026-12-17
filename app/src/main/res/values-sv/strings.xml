@@ -141,6 +141,7 @@
     <string name="load_more_progress">Läs in fler · %1$d av %2$d</string>
     <string name="unknown_artist">Okänd artist</string>
     <string name="track_unavailable">%1$s · Ej tillgänglig</string>
+    <string name="reconnecting">Återansluter…</string>
     <string name="state_unavailable">Ej tillgänglig</string>
     <string name="state_playing">Spelar</string>
     <string name="state_paused">Pausad</string>

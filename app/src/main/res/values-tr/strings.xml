@@ -141,6 +141,7 @@
     <string name="load_more_progress">Daha fazla yükle · %1$d / %2$d</string>
     <string name="unknown_artist">Bilinmeyen sanatçı</string>
     <string name="track_unavailable">%1$s · Kullanılamıyor</string>
+    <string name="reconnecting">Yeniden bağlanıyor…</string>
     <string name="state_unavailable">Kullanılamıyor</string>
     <string name="state_playing">Çalıyor</string>
     <string name="state_paused">Duraklatıldı</string>

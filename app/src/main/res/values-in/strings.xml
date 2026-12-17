@@ -139,6 +139,7 @@
     <string name="load_more_progress">Muat lainnya · %1$d dari %2$d</string>
     <string name="unknown_artist">Artis tidak dikenal</string>
     <string name="track_unavailable">%1$s · Tidak tersedia</string>
+    <string name="reconnecting">Menyambungkan kembali…</string>
     <string name="state_unavailable">Tidak tersedia</string>
     <string name="state_playing">Memutar</string>
     <string name="state_paused">Dijeda</string>

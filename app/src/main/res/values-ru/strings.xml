@@ -145,6 +145,7 @@
     <string name="load_more_progress">Загрузить ещё · %1$d из %2$d</string>
     <string name="unknown_artist">Неизвестный исполнитель</string>
     <string name="track_unavailable">%1$s · Недоступно</string>
+    <string name="reconnecting">Переподключение…</string>
     <string name="state_unavailable">Недоступно</string>
     <string name="state_playing">Воспроизводится</string>
     <string name="state_paused">На паузе</string>

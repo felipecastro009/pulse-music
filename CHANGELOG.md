@@ -9,6 +9,11 @@ This project adheres to [Semantic Versioning](https://semver.org/lang/pt-BR/).
 - **Three-ribbon identity:** the app icon, monochrome/adaptive icon, notification mark, and in-app WaveMark now use the folded three-ribbon master artwork with the sampled cream, bright blue, cyan, and navy palette.
 - **Synchronized cold start:** Android 12+ system splash and the Compose opening share one normalized vector geometry, so the first frame matches the native splash without a wordmark or a second splash. The ribbons expand into one wave and reveal the already-composed Home. Android 8–11 gets a matching static launch bridge that is removed after the first draw, and reduced motion skips the opening.
 
+### Playback reliability
+- **Seek recovery:** playback now keeps the last seek target, preserves pause/queue state, handles transient HTTP/range/network failures with a bounded two-attempt app budget, and only renews that budget after stable playback or a deliberate retry. Rejected media URLs are evicted from recovery, normal cache and prefetch paths.
+- **No extra paid lookups:** recovery, retries, seeks and prefetch never request paid Muzo network calls; existing free/cached URLs and the two-pass Lossless policy are preserved.
+- **NewPipe fallback:** YouTube audio resolution can use the pinned NewPipeExtractor v0.27.1 as a last resort after native resolution fails, with a dedicated isolated transport, timeout, single-flight deduplication and offline tests. NewPipe is not a new source and never claims lossless quality.
+
 ## [v1.0.0-beta.8] - 2026-12-16
 
 ### What's New

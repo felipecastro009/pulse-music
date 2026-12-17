@@ -145,6 +145,7 @@
     <string name="load_more_progress">Načíst další · %1$d z %2$d</string>
     <string name="unknown_artist">Neznámý interpret</string>
     <string name="track_unavailable">%1$s · Nedostupné</string>
+    <string name="reconnecting">Opětovné připojování…</string>
     <string name="state_unavailable">Nedostupné</string>
     <string name="state_playing">Přehrává se</string>
     <string name="state_paused">Pozastaveno</string>

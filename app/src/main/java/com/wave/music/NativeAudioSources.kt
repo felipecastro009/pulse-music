@@ -106,7 +106,10 @@ internal class LocalFilesAudioSource(private val index: LocalAudioIndexRepositor
     }
 }
 
-internal class YouTubeMusicAudioSource(private val provider: YouTubeMusicProvider?) : AudioSource {
+internal class YouTubeMusicAudioSource(
+    private val provider: YouTubeMusicProvider?,
+    private val newPipeFallback: NewPipeAudioFallback? = null
+) : AudioSource {
     override val id: AudioSourceId = AudioSourceId.YouTubeMusic
     override val requiresNetwork: Boolean = true
     override val capabilities: AudioSourceCapabilities = AudioSourceCapabilities(
@@ -123,32 +126,64 @@ internal class YouTubeMusicAudioSource(private val provider: YouTubeMusicProvide
     override suspend fun resolve(request: AudioSourceRequest): ResolvedAudioSource? {
         val source = provider ?: return null
         if (!request.track.id.startsWith(YTM_PREFIX)) return null
-        val format = source.streamFormat(request.track, request.youtubeQuality) ?: return null
-        val mime = format.mimeType.lowercase(Locale.ROOT)
+        val format = source.streamFormat(request.track, request.youtubeQuality)
+        if (format != null) {
+            val mime = format.mimeType.lowercase(Locale.ROOT)
+            val fileFormat = when {
+                "opus" in mime || "webm" in mime -> AudioFileFormat.OPUS
+                "mp4" in mime || "m4a" in mime || "aac" in mime -> AudioFileFormat.AAC
+                else -> AudioFileFormat.UNKNOWN
+            }
+            val codec = when (fileFormat) {
+                AudioFileFormat.OPUS -> "OPUS"
+                AudioFileFormat.AAC -> "AAC"
+                else -> "AUDIO"
+            }
+            val expires = format.url.toHttpUrlOrNull()?.queryParameter("expire")?.toLongOrNull()?.times(1_000L)
+            return ResolvedAudioSource(
+                trackId = request.track.id,
+                uri = format.url,
+                provider = AudioSourceId.YouTubeMusic,
+                format = fileFormat.takeIf { it != AudioFileFormat.UNKNOWN },
+                mimeType = format.mimeType,
+                codec = codec,
+                bitrateKbps = (format.bitrate / 1_000).coerceAtLeast(0),
+                expiresAtMs = expires,
+                isLocal = false,
+                downloadAllowed = true,
+                seekable = true,
+                matchKind = "CATALOG"
+            )
+        }
+        if (!request.allowNewPipeFallback) return null
+        val candidate = newPipeFallback?.resolve(
+            request.track.id.removePrefix(YTM_PREFIX),
+            request.youtubeQuality,
+            request.excludeUri
+        ) ?: return null
+        val mime = candidate.mimeType.lowercase(Locale.ROOT)
+        val codec = candidate.codec.lowercase(Locale.ROOT)
         val fileFormat = when {
-            "opus" in mime || "webm" in mime -> AudioFileFormat.OPUS
-            "mp4" in mime || "m4a" in mime || "aac" in mime -> AudioFileFormat.AAC
+            "opus" in codec || "opus" in mime || "webm" in mime -> AudioFileFormat.OPUS
+            "vorbis" in codec || "ogg" in mime -> AudioFileFormat.VORBIS
+            "aac" in codec || "mp4" in mime || "m4a" in mime -> AudioFileFormat.AAC
+            "mpeg" in mime || "mp3" in codec -> AudioFileFormat.MP3
             else -> AudioFileFormat.UNKNOWN
         }
-        val codec = when (fileFormat) {
-            AudioFileFormat.OPUS -> "OPUS"
-            AudioFileFormat.AAC -> "AAC"
-            else -> "AUDIO"
-        }
-        val expires = format.url.toHttpUrlOrNull()?.queryParameter("expire")?.toLongOrNull()?.times(1_000L)
         return ResolvedAudioSource(
             trackId = request.track.id,
-            uri = format.url,
+            uri = candidate.url,
             provider = AudioSourceId.YouTubeMusic,
             format = fileFormat.takeIf { it != AudioFileFormat.UNKNOWN },
-            mimeType = format.mimeType,
-            codec = codec,
-            bitrateKbps = (format.bitrate / 1_000).coerceAtLeast(0),
-            expiresAtMs = expires,
+            mimeType = candidate.mimeType,
+            codec = candidate.codec,
+            bitrateKbps = candidate.bitrateKbps,
+            expiresAtMs = candidate.expiresAtMs,
             isLocal = false,
             downloadAllowed = true,
             seekable = true,
-            matchKind = "CATALOG"
+            matchKind = "NEWPIPE",
+            streamOrigin = AudioStreamOrigin.NewPipe
         )
     }
 }

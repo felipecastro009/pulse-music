@@ -139,6 +139,7 @@
     <string name="load_more_progress">โหลดเพิ่มเติม · %1$d จาก %2$d</string>
     <string name="unknown_artist">ไม่ทราบศิลปิน</string>
     <string name="track_unavailable">%1$s · ไม่พร้อมใช้งาน</string>
+    <string name="reconnecting">กำลังเชื่อมต่อใหม่…</string>
     <string name="state_unavailable">ไม่พร้อมใช้งาน</string>
     <string name="state_playing">กำลังเล่น</string>
     <string name="state_paused">หยุดชั่วคราว</string>

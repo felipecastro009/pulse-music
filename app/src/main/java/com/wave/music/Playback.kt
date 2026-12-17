@@ -27,7 +27,9 @@ data class Playback(
     val history: List<Track> = emptyList(),
     val entryIds: List<String> = queue.indices.map { "queue:$it" },
     /** Changes only when a new queue/selection starts; entryIds alone can repeat across selections. */
-    val queueGeneration: Long = 0L
+    val queueGeneration: Long = 0L,
+    /** True only while a recovery has taken long enough to be noticeable; cleared on the final state. */
+    val reconnecting: Boolean = false
 ) {
     val playing get() = phase == PlaybackPhase.Playing
     val hasStarted get() = queue.isNotEmpty() && phase != PlaybackPhase.Idle && phase != PlaybackPhase.Ended
@@ -244,6 +246,9 @@ internal class SimulatedPlaybackEngine(
     // Hooks for TransportPlaybackEngine, which reuses this queue and replaces the simulated clock.
     internal fun complete() = _playback.update { it.advance(automatic = true) }
     internal fun fail() = _playback.update { it.copy(phase = PlaybackPhase.Failed) }
+    internal fun setReconnecting(value: Boolean) = _playback.update {
+        if (it.reconnecting == value) it else it.copy(reconnecting = value)
+    }
     internal fun syncPlaying(playing: Boolean) = _playback.update {
         if (it.queue.isEmpty() || it.phase == PlaybackPhase.Failed || it.phase == PlaybackPhase.Ended || it.phase == PlaybackPhase.Idle) it
         else {
@@ -266,8 +271,23 @@ interface AudioTransport {
     val resumePositionMs: Long get() = positionMs
     /** HTTP status behind the last [onFailed] when a remote stream was rejected (e.g. 403/410), else 0. */
     val failureHttpStatus: Int get() = 0
+    /** True when the failed request was a range/chunk request (evidence usable for a recoverable 400). */
+    val failureWasRangeRequest: Boolean get() = false
+    /** Retry-After hint in milliseconds when the server supplied one (429/503), else null. */
+    val failureRetryAfterMs: Long? get() = null
+    /** Operation that produced the last failure; 0 when the transport does not expose operation ids. */
+    val failureOperationId: Long get() = 0L
     fun load(uri: String)
     fun load(uri: String, track: Track?) = load(uri)
+    fun load(uri: String, track: Track?, operationId: Long) = load(uri, track)
+    /** Called when the network layer detects a stall or an offline wait has ended. The engine owns the retry. */
+    var onRecoveryRequested: ((httpStatus: Int) -> Unit)?
+        get() = null
+        set(_) {}
+    /** Optional operation-aware end callback; transports that do not provide one use [onEnded]. */
+    var onEndedOperation: ((operationId: Long) -> Unit)?
+        get() = null
+        set(_) {}
     /** Video+audio streams currently loaded, or null while an audio-only stream is loaded. */
     val videoStreams: YtmVideoStreams? get() = null
     /** Rebuilds the merged video+audio source at [positionMs]; false when the URLs are not playable. */
@@ -320,12 +340,38 @@ internal class TransportPlaybackEngine(
         prefetchJob = null
         synchronized(prefetchedUris) { prefetchedUris.clear() }
     }
-    // Set by the app to re-resolve a remote track's stream after the loaded one was rejected (HTTP 403/410):
-    // receives the track and the failed URL and returns a fresh URL that avoids the client behind the failed one.
-    var recoverUri: (suspend (Track, String) -> String?)? = null
+    internal fun invalidatePrefetchedUri(uri: String) {
+        synchronized(prefetchedUris) {
+            val iterator = prefetchedUris.entries.iterator()
+            while (iterator.hasNext()) {
+                if (iterator.next().value.uri == uri) iterator.remove()
+            }
+        }
+    }
+    // Set by the app to re-resolve a remote track's stream after the loaded one was rejected:
+    // receives the track, the failed URL and the 1-based app recovery attempt, and returns a fresh URL.
+    var recoverUri: (suspend (Track, String, Int) -> String?)? = null
+    // Called before a failed URL is replaced, so app-level caches/prefetch can discard it as well.
+    var onUriRejected: ((Track, String) -> Unit)? = null
     // Called whenever the active track actually loads a URI (including prefetched/recovered sources).
     var onCurrentUriLoaded: ((Track, String) -> Unit)? = null
-    private var recoveryUsed = false
+    private val recoveryBudget = RecoveryBudget()
+    private var activeSession: SessionKey? = null
+    private var activeOperationId: Long = 0L
+    private var operationCounter: Long = 0L
+    private var pendingSeekTargetMs: Long? = null
+    private var pendingSeekFraction: Float? = null
+    private var recoveryPendingStabilitySession: SessionKey? = null
+    private var recoveryPendingStabilityTargetMs: Long = 0L
+    private var recoveryNoticeJob: Job? = null
+    /** Short bounded backoff; tests can replace it with a controlled zero-delay function. */
+    internal var recoveryDelayMs: (attempt: Int, httpStatus: Int, retryAfterMs: Long?) -> Long =
+        { attempt, httpStatus, retryAfterMs ->
+            if (httpStatus == 429 && retryAfterMs != null) retryAfterMs
+            else if (httpStatus in 500..599 || httpStatus == 0) minOf(200L * attempt, 1_000L)
+            else 0L
+        }
+    private data class SessionKey(val queueGeneration: Long, val entryId: String, val trackId: String)
     // Video mode counterpart of [recoverUri]: receives the track and the failed streams, returns fresh video+audio streams.
     var recoverVideo: (suspend (Track, YtmVideoStreams) -> YtmVideoStreams?)? = null
     // Called when video playback was abandoned for audio-only after a failed recovery.
@@ -343,12 +389,23 @@ internal class TransportPlaybackEngine(
         }
 
     init {
-        transport.onEnded = {
-            fadeInPending = crossfadeSeconds > 0
-            queue.complete()
-            restart()
+        transport.onEnded = { handleEndOfStream() }
+        transport.onEndedOperation = { operationId ->
+            if (resolving?.isActive != true && (operationId == 0L || operationId == activeOperationId)) {
+                handleEndOfStream()
+            }
         }
-        transport.onFailed = { if (!recoverStream()) failNow() }
+        transport.onRecoveryRequested = { status ->
+            if (resolving?.isActive != true) {
+                if (!recoverStream(overrideStatus = status)) failNow()
+            }
+        }
+        transport.onFailed = {
+            val failureOp = transport.failureOperationId
+            if (failureOp == 0L || failureOp == activeOperationId) {
+                if (!recoverStream()) failNow()
+            }
+        }
         transport.onPlayingChanged = { playing ->
             if (resolving?.isActive != true) {
                 queue.syncPlaying(playing)
@@ -363,44 +420,154 @@ internal class TransportPlaybackEngine(
 
     private fun failNow() {
         cancelFade()
+        clearRecoveryNotice()
+        recoveryPendingStabilitySession = null
         synchronized(prefetchedUris) { prefetchedUris.remove(queue.playback.value.track.id) }
+        loaded = null
         queue.fail()
         apply()
     }
 
-    // One retry per track load: a rejected remote stream re-resolves once (including provider fallback),
-    // reloads it, restores the requested position and keeps the play/pause state. Never loops.
-    private fun recoverStream(): Boolean {
-        val status = transport.failureHttpStatus
+    private fun handleEndOfStream() {
+        clearRecoveryNotice()
+        recoveryPendingStabilitySession = null
+        recoveryBudget.reset()
+        pendingSeekTargetMs = null
+        pendingSeekFraction = null
+        fadeInPending = crossfadeSeconds > 0
+        queue.complete()
+        restart()
+    }
+
+    private fun clearRecoveryNotice() {
+        recoveryNoticeJob?.cancel()
+        recoveryNoticeJob = null
+        queue.setReconnecting(false)
+    }
+
+    private fun beginIntentionalSelection() {
+        recoveryBudget.reset()
+        recoveryPendingStabilitySession = null
+        recoveryPendingStabilityTargetMs = 0L
+        pendingSeekTargetMs = null
+        pendingSeekFraction = null
+        recoveredVideo = null
+        clearRecoveryNotice()
+    }
+
+    private fun scheduleRecoveryNotice(session: SessionKey) {
+        if (recoveryNoticeJob?.isActive == true) return
+        recoveryNoticeJob = scope.launch {
+            delay(RecoveryNoticeDelayMs)
+            val current = activeSession
+            if (current == session && resolving?.isActive == true) {
+                queue.setReconnecting(true)
+            }
+        }
+    }
+
+    private fun currentSessionKey(): SessionKey? {
+        val current = queue.playback.value
+        if (current.queue.isEmpty()) return null
+        return SessionKey(current.queueGeneration, current.entryId, current.track.id)
+    }
+
+    private fun SessionKey.isCurrent(): Boolean {
+        val current = queue.playback.value
+        return activeSession == this && current.queueGeneration == queueGeneration &&
+            current.entryId == entryId && current.track.id == trackId
+    }
+
+    private fun SessionKey.key(): String = "$queueGeneration|$entryId|$trackId"
+
+    private fun currentResumeMs(): Long =
+        pendingSeekTargetMs ?: transport.resumePositionMs.coerceAtLeast(0L)
+
+    // At most two coordinated app recoveries per incident. The loop only runs more than once when
+    // resolving one failed URL produced no usable URL; a loaded URL returns to the transport and
+    // the next playback failure starts the next (budgeted) attempt.
+    private fun recoverStream(overrideStatus: Int? = null): Boolean {
+        val current = queue.playback.value
+        if (current.queue.isEmpty() || current.phase == PlaybackPhase.Failed || current.phase == PlaybackPhase.Ended) {
+            return false
+        }
+        val status = overrideStatus ?: transport.failureHttpStatus
         transport.videoStreams?.let { return recoverVideoStream(it, status) }
         val recover = recoverUri ?: return false
-        val failedUri = loaded
-        debugLog { "recoverStream status=$status recoveryUsed=$recoveryUsed rejected=${rejectedClientsFor()} failedC=${failedUri?.let(::googleVideoClient)}" }
-        val current = queue.playback.value
-        if (!isRecoverableHttpStatus(status) || recoveryUsed) return false
-        if (failedUri == null || !failedUri.startsWith("https://", ignoreCase = true)) return false
-        if (current.queue.isEmpty() || current.phase == PlaybackPhase.Failed || current.phase == PlaybackPhase.Ended) return false
-        recoveryUsed = true
-        synchronized(prefetchedUris) { prefetchedUris.remove(current.track.id) }
-        val resumeMs = transport.resumePositionMs
-        resolving?.cancel()
+        val failedUri = loaded?.takeIf { it.startsWith("https://", ignoreCase = true) } ?: return false
+        val resumeMs = currentResumeMs()
+        val durationMs = transport.durationMs
+        val disposition = recoveryDisposition(
+            httpStatus = status,
+            failedWasRangeRequest = transport.failureWasRangeRequest,
+            resumePositionMs = resumeMs,
+            durationMs = durationMs
+        )
+        if (disposition == RecoveryDisposition.EndOfStream) {
+            handleEndOfStream()
+            return true
+        }
+        if (disposition != RecoveryDisposition.Recover) return false
+        if (resolving?.isActive == true) return true
+        val session = activeSession ?: currentSessionKey() ?: return false
+        val failedOp = transport.failureOperationId
+        if (overrideStatus == null && failedOp != 0L && failedOp != activeOperationId) return false
+        val retryAfter = transport.failureRetryAfterMs?.coerceAtLeast(0L)
+        if (status == 429 && retryAfter != null && retryAfter > RecoveryMaxRetryAfterMs) return false
+        val firstAttempt = recoveryBudget.nextAttempt(session.key()) ?: return false
+        debugLog {
+            "recoverStream op=$activeOperationId status=$status attempt=$firstAttempt " +
+                "failedC=${failedUri.let(::googleVideoClient)} rejected=${rejectedClientsFor()} target=$resumeMs"
+        }
+        clearRecoveryNotice()
+        recoveryPendingStabilitySession = null
+        onUriRejected?.invoke(current.track, failedUri)
+        synchronized(prefetchedUris) {
+            prefetchedUris.remove(current.track.id)
+        }
+        invalidatePrefetchedUri(failedUri)
+        scheduleRecoveryNotice(session)
         resolving = scope.launch {
-            val uri = recover(current.track, failedUri)
-            debugLog { "recoverStream recoveredC=${uri?.let(::googleVideoClient) ?: "null -> failNow"} rejectedNow=${rejectedClientsFor()}" }
-            if (uri == null) failNow() else {
-                loaded = uri
-                onCurrentUriLoaded?.invoke(current.track, uri)
-                transport.load(uri, current.track)
-                if (resumeMs > 0L) transport.seekTo(resumeMs)
-                apply()
+            var attempt = firstAttempt
+            var lastFailedUri: String = failedUri
+            try {
+                while (true) {
+                    if (!session.isCurrent()) return@launch
+                    val delayMs = recoveryDelayMs(attempt, status, retryAfter).coerceAtLeast(0L)
+                    if (delayMs > 0L) delay(delayMs)
+                    if (!session.isCurrent()) return@launch
+                    val uri = recover(current.track, lastFailedUri, attempt)
+                    if (!session.isCurrent()) return@launch
+                    debugLog {
+                        "recoverStream result op=$activeOperationId attempt=$attempt " +
+                            "recoveredC=${uri?.let(::googleVideoClient) ?: "null"} " +
+                            "rejectedNow=${rejectedClientsFor()}"
+                    }
+                    if (uri != null) {
+                        loaded = uri
+                        val operationId = ++operationCounter
+                        activeOperationId = operationId
+                        onCurrentUriLoaded?.invoke(current.track, uri)
+                        transport.load(uri, current.track, operationId)
+                        val target = currentResumeMs()
+                        if (target > 0L) transport.seekTo(target)
+                        recoveryPendingStabilitySession = session
+                        recoveryPendingStabilityTargetMs = target
+                        clearRecoveryNotice()
+                        apply()
+                        return@launch
+                    }
+                    val next = recoveryBudget.nextAttempt(session.key()) ?: break
+                    attempt = next
+                    lastFailedUri = loaded ?: lastFailedUri
+                }
+                if (session.isCurrent()) failNow()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             }
         }
         return true
     }
-
-    private fun isRecoverableHttpStatus(status: Int): Boolean =
-        status == 401 || status == 403 || status == 404 || status == 410 ||
-            status == 429 || status in 500..599
 
     // Video mode: a 403/410 re-resolves both URLs once and rebuilds the merged source at the user's target. When that
     // retry fails too (or nothing could be resolved), playback drops to audio-only at the same position if an audio URL
@@ -410,14 +577,17 @@ internal class TransportPlaybackEngine(
         if (current.queue.isEmpty() || current.phase == PlaybackPhase.Failed || current.phase == PlaybackPhase.Ended) return false
         val retryFailed = recoveredVideo == failed
         val recover = recoverVideo
-        debugLog { "recoverVideoStream status=$status recoveryUsed=$retryFailed rejected=${rejectedClientsFor()} failedC=${googleVideoClient(failed.videoUrl)}/${failed.audioUrl?.let(::googleVideoClient)}" }
+        debugLog { "recoverVideoStream status=$status retryFailed=$retryFailed rejected=${rejectedClientsFor()} failedC=${googleVideoClient(failed.videoUrl)}/${failed.audioUrl?.let(::googleVideoClient)}" }
         if (!retryFailed && (recover == null || (status != 403 && status != 410))) return false
-        val resumeMs = transport.resumePositionMs
+        val session = activeSession ?: currentSessionKey() ?: return false
+        if (!retryFailed && recoveryBudget.nextAttempt(session.key()) == null) return false
+        if (resolving?.isActive == true) return true
+        val resumeMs = currentResumeMs()
         val playing = current.phase == PlaybackPhase.Playing
-        resolving?.cancel()
         resolving = scope.launch {
             val fresh = if (retryFailed || recover == null) null else recover(current.track, failed)
             debugLog { "recoverVideoStream recoveredC=${fresh?.let { googleVideoClient(it.videoUrl) } ?: "null -> failNow or audio fallback"} rejectedNow=${rejectedClientsFor()}" }
+            if (!session.isCurrent()) return@launch
             if (fresh != null && transport.loadVideo(fresh, current.track, resumeMs, playing)) {
                 recoveredVideo = fresh
                 apply()
@@ -425,7 +595,9 @@ internal class TransportPlaybackEngine(
                 val audio = failed.audioUrl ?: loaded
                 if (audio == null) failNow() else {
                     loaded = audio
-                    transport.load(audio, current.track)
+                    val operationId = ++operationCounter
+                    activeOperationId = operationId
+                    transport.load(audio, current.track, operationId)
                     if (resumeMs > 0L) transport.seekTo(resumeMs)
                     onVideoFallback?.invoke()
                     apply()
@@ -449,6 +621,7 @@ internal class TransportPlaybackEngine(
     }
 
     override fun play(tracks: List<Track>, track: Track?) {
+        beginIntentionalSelection()
         pendingRestore = null
         cancelFade()
         _progress.value = 0f
@@ -457,6 +630,7 @@ internal class TransportPlaybackEngine(
     }
 
     override fun playEntries(entries: List<TrackEntry>, entryId: String?) {
+        beginIntentionalSelection()
         pendingRestore = null
         cancelFade()
         _progress.value = 0f
@@ -465,6 +639,7 @@ internal class TransportPlaybackEngine(
     }
 
     override fun playQueued(entryId: String) {
+        beginIntentionalSelection()
         pendingRestore = null
         cancelFade()
         _progress.value = 0f
@@ -473,6 +648,7 @@ internal class TransportPlaybackEngine(
     }
 
     override fun next() {
+        beginIntentionalSelection()
         pendingRestore = null
         cancelFade()
         _progress.value = 0f
@@ -481,6 +657,7 @@ internal class TransportPlaybackEngine(
     }
 
     override fun previous() {
+        beginIntentionalSelection()
         pendingRestore = null
         cancelFade()
         // The queue's own 3 s rule reads its simulated position, so it gets the real one first.
@@ -495,6 +672,7 @@ internal class TransportPlaybackEngine(
     private var pendingRestore: PendingRestore? = null
 
     fun restorePaused(tracks: List<Track>, index: Int, fraction: Float) {
+        beginIntentionalSelection()
         resolving?.cancel()
         loaded = null
         cancelFade()
@@ -507,6 +685,13 @@ internal class TransportPlaybackEngine(
     }
 
     override fun toggle() {
+        if (queue.playback.value.phase == PlaybackPhase.Failed) {
+            // Explicit retry is the only failed-state action that renews the budget; the failed
+            // target is intentionally kept so the user resumes from the same point.
+            recoveryBudget.reset()
+            recoveryPendingStabilitySession = null
+            clearRecoveryNotice()
+        }
         if (_progress.value >= 1f) transport.seekTo(0)
         val needsLoad = loaded == null || queue.playback.value.phase == PlaybackPhase.Failed
         queue.toggle()
@@ -520,8 +705,23 @@ internal class TransportPlaybackEngine(
         queue.seek(clamped)
         _progress.value = clamped
         val duration = transport.durationMs
-        if (duration > 0) transport.seekTo((clamped * duration).toLong())
-        else publishPosition()
+        val trackDuration = queue.playback.value.track.seconds.takeIf { it > 0 }?.times(1_000L)
+        val target = when {
+            duration > 0L -> (clamped * duration).toLong()
+            trackDuration != null -> (clamped * trackDuration).toLong()
+            else -> null
+        }
+        if (target != null) {
+            pendingSeekTargetMs = target
+            pendingSeekFraction = null
+            if (recoveryPendingStabilitySession != null) {
+                recoveryPendingStabilityTargetMs = target
+            }
+            transport.seekTo(target)
+        } else {
+            pendingSeekFraction = clamped
+            publishPosition()
+        }
     }
 
     // Loads the current track's URI (or rewinds it when it is already loaded) and applies the phase.
@@ -532,12 +732,14 @@ internal class TransportPlaybackEngine(
         prefetchJob?.cancel()
         fadeJob?.cancel()
         fadeJob = null
-        recoveryUsed = false
-        recoveredVideo = null
         val current = queue.playback.value
-        if (current.queue.isEmpty() || current.phase == PlaybackPhase.Ended) return apply()
+        if (current.queue.isEmpty() || current.phase == PlaybackPhase.Ended) {
+            activeSession = currentSessionKey()
+            return apply()
+        }
+        val session = SessionKey(current.queueGeneration, current.entryId, current.track.id)
+        activeSession = session
         if (pendingRestore?.entryId != current.entryId) pendingRestore = null
-        val expectedEntry = current.entryId
         transport.pause()
         resolving = scope.launch {
             val identity = prefetchIdentity()
@@ -550,21 +752,33 @@ internal class TransportPlaybackEngine(
             }
             val uri = cachedUri ?: uriFor(current.track)
             // Resolution may suspend; never let the restore target follow a newer entry.
-            if (queue.playback.value.entryId != expectedEntry) return@launch
-            val restore = pendingRestore?.takeIf { it.entryId == expectedEntry }
-            if (uri != null && uri == loaded) transport.seekTo(0) else {
+            if (!session.isCurrent()) return@launch
+            val restore = pendingRestore?.takeIf { it.entryId == session.entryId }
+            if (uri != null && uri == loaded && loaded != null) {
+                val target = pendingSeekTargetMs ?: 0L
+                pendingSeekTargetMs = target
+                transport.seekTo(target)
+            } else {
                 loaded = uri
                 if (uri == null) {
+                    activeOperationId = 0L
                     queue.fail()
                 } else {
+                    val operationId = ++operationCounter
+                    activeOperationId = operationId
                     onCurrentUriLoaded?.invoke(current.track, uri)
-                    transport.load(uri, current.track)
+                    transport.load(uri, current.track, operationId)
                 }
             }
             if (restore != null && uri != null) {
                 val estDurationMs = current.track.seconds.coerceAtLeast(1) * 1_000L
-                transport.seekTo((restore.fraction * estDurationMs).toLong())
+                val target = (restore.fraction * estDurationMs).toLong()
+                pendingSeekTargetMs = target
+                transport.seekTo(target)
                 pendingRestore = null
+            } else if (restore == null) {
+                val target = pendingSeekTargetMs
+                if (uri != null && target != null && target > 0L) transport.seekTo(target)
             }
             apply()
             if (uri != null) scheduleNextPrefetch(current)
@@ -654,11 +868,32 @@ internal class TransportPlaybackEngine(
         if (phase == PlaybackPhase.Ended) _progress.value = 1f else publishPosition()
     }
 
-    private fun publishPosition() {
+    internal fun publishPosition() {
         if (queue.playback.value.phase == PlaybackPhase.Ended) return
         val duration = transport.durationMs
         val pos = transport.positionMs
+        val pendingFraction = pendingSeekFraction
+        if (pendingFraction != null && duration > 0L) {
+            val target = (pendingFraction * duration).toLong()
+            pendingSeekFraction = null
+            pendingSeekTargetMs = target
+            if (recoveryPendingStabilitySession != null) recoveryPendingStabilityTargetMs = target
+            transport.seekTo(target)
+        }
+        val pending = pendingSeekTargetMs
+        if (pending != null && seekTargetReached(pos, pending)) pendingSeekTargetMs = null
         _progress.value = if (duration > 0) (pos / duration.toFloat()).coerceIn(0f, 1f) else 0f
+        val stable = recoveryPendingStabilitySession
+        if (stable != null && activeSession == stable && queue.playback.value.phase == PlaybackPhase.Playing) {
+            val target = recoveryPendingStabilityTargetMs
+            val reachedEndTarget = duration > 0L && target >= duration - RecoveryStabilityAdvanceMs
+            val advanced = pos >= target + RecoveryStabilityAdvanceMs
+            if (advanced || (reachedEndTarget && pos >= target - RecoverySeekToleranceMs)) {
+                recoveryPendingStabilitySession = null
+                recoveryBudget.markStable(stable.key())
+                recoveredVideo = null
+            }
+        }
         applyCrossfadeEnvelope(pos, duration)
     }
 

@@ -141,6 +141,7 @@
     <string name="load_more_progress">Meer laden · %1$d van %2$d</string>
     <string name="unknown_artist">Onbekende artiest</string>
     <string name="track_unavailable">%1$s · Niet beschikbaar</string>
+    <string name="reconnecting">Opnieuw verbinden…</string>
     <string name="state_unavailable">Niet beschikbaar</string>
     <string name="state_playing">Speelt af</string>
     <string name="state_paused">Gepauzeerd</string>

@@ -627,4 +627,16 @@ class MuzoDataTest {
         }
     }
 
+    @Test fun recoveryAfterAmbiguousTimeoutCannotCreateAnotherPaidLookup() = runBlocking {
+        val store = MemoryCredentialStore(key, consent = true)
+        val transport = FakeTransport { _, _ -> MuzoHttpResponse(0, "", error = java.io.IOException("timeout")) }
+        val manager = MuzoDataManager(store, MuzoClient(transport = transport))
+        manager.initialize()
+        assertTrue(manager.resolveStream("ytm:dQw4w9WgXcQ", true, true, null, allowNetwork = true) is MuzoResult.Failure)
+        assertEquals(1, transport.requests.size)
+        val recovery = manager.resolveStream("ytm:dQw4w9WgXcQ", true, true, null, allowNetwork = false)
+        assertTrue(recovery is MuzoResult.Failure)
+        assertEquals(1, transport.requests.size)
+    }
+
 }
