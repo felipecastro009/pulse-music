@@ -542,6 +542,36 @@ internal fun preferredArtworkUrl(url: String, pixels: Int): String {
 }
 
 /**
+ * Warms only the artwork-cache entries for the current and adjacent queue items. It never resolves
+ * audio streams and uses the same preferred URL/size as [CatalogArtwork], so a track change can
+ * crossfade from an image already in memory instead of flashing its placeholder.
+ */
+@Composable
+internal fun WarmPlaybackArtwork(playback: Playback) {
+    val context = LocalContext.current
+    val trackIds = listOf(
+        playback.queue.getOrNull(playback.index - 1),
+        playback.queue.getOrNull(playback.index),
+        playback.queue.getOrNull(playback.index + 1)
+    ).mapNotNull { track -> track?.let { it.id to it.record.artworkUrl } }
+    LaunchedEffect(context, trackIds) {
+        val urls = trackIds.mapNotNull { it.second }.distinct()
+        if (urls.isEmpty()) return@LaunchedEffect
+        val requestSize = 1080
+        withContext(Dispatchers.IO) {
+            for (url in urls) {
+                val request = ImageRequest.Builder(context)
+                    .data(preferredArtworkUrl(url, requestSize))
+                    .size(requestSize)
+                    .allowHardware(true)
+                    .build()
+                runCatching { context.imageLoader.enqueue(request) }
+            }
+        }
+    }
+}
+
+/**
  * Hardware-friendly vertical edge fade using conditional [CompositingStrategy.Offscreen]
  * and cached [BlendMode.DstIn] gradient so scrolling content dissolves transparently into
  * any dynamic artwork gradient or Warm Obsidian backdrop without color banding.
@@ -581,6 +611,7 @@ internal fun CatalogArtwork(
     url: String? = null,
     decodePx: Int? = null,
     placeholder: Tones? = null,
+    showPlaceholderIcon: Boolean = true,
     onLoaded: (() -> Unit)? = null
 ) {
     val bitmap = artworkCache[drawable]
@@ -606,7 +637,7 @@ internal fun CatalogArtwork(
                     Modifier.matchParentSize().background(fallback.container),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(
+                    if (showPlaceholderIcon) Icon(
                         Icons.Default.MusicNote,
                         null,
                         Modifier.size(20.dp),
@@ -642,7 +673,7 @@ internal fun CatalogArtwork(
                     Modifier.matchParentSize().background(fallback.container),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(
+                    if (showPlaceholderIcon) Icon(
                         Icons.Default.MusicNote,
                         null,
                         Modifier.size(iconSize),
