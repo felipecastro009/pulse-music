@@ -44,6 +44,7 @@ internal object SponsorBlockClient {
         .readTimeout(4, TimeUnit.SECONDS)
         .followRedirects(false)
         .followSslRedirects(false)
+        .qaAudit()
         .build()
 
     private data class CachedSegments(val segments: List<SponsorSegment>, val expiresAtMs: Long)

@@ -142,6 +142,7 @@ class MainActivity : ComponentActivity() {
     override fun attachBaseContext(newBase: android.content.Context) = super.attachBaseContext(AppLanguages.wrap(newBase))
 
     private var homeReadyReported = false
+    private var qaAuditReceiver: android.content.BroadcastReceiver? = null
 
     internal fun reportHomeReadyOnce() {
         if (homeReadyReported) return
@@ -155,6 +156,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        qaAuditReceiver = QaAudit.registerReceiver(this)
         // Android 12+ holds the native splash over the first app frame. The Compose layer starts on
         // the inherited isolated three-ribbon symbol and only begins moving when this window is
         // released. The native view is removed at once: its paper, symbol geometry and the first
@@ -291,6 +293,12 @@ class MainActivity : ComponentActivity() {
         music.foreground(false)
         super.onPause()
     }
+
+    override fun onDestroy() {
+        qaAuditReceiver?.let { runCatching { unregisterReceiver(it) } }
+        qaAuditReceiver = null
+        super.onDestroy()
+    }
 }
 
 /** Destinations that live inside the selected tab's catalog navigation graph. */
@@ -328,6 +336,7 @@ private fun MusicApp(model: MusicModel, window: Window, fixture: String?, contin
     }
     val rawRoute = entry?.destination?.route
     val route = if (selected != null) rawRoute?.removePrefix("catalog/${selected}/") else rawRoute
+    LaunchedEffect(entry?.id) { QaAudit.markScreen(entry?.destination?.route) }
     fun selectTab(tab: Int) {
         val route = "catalog/$tab"
         nav.navigate(route) {

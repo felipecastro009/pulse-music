@@ -2022,7 +2022,9 @@ internal fun Search(model: MusicModel, playback: Playback, saved: Set<String>, o
             return@LaunchedEffect
         }
         val cached = model.searchCache[query]
+        QaAudit.cache("search", "memory", cached != null)
         val missing = cached?.missing ?: MusicModel.SearchSection.entries.toSet()
+        if (missing.isNotEmpty()) QaAudit.logical("search")
         if (cached != null) {
             ytmTracks = if (MusicModel.SearchSection.Tracks in missing) emptyList() else cached.tracks
             ytmAlbums = if (MusicModel.SearchSection.Albums in missing) emptyList() else cached.albums
@@ -3747,7 +3749,12 @@ internal fun RemoteDetail(id: String, artist: Boolean, model: MusicModel, back: 
     var state by remember(cacheKey) { mutableStateOf(model.remoteDetails[cacheKey]) }
     var request by remember(cacheKey) { mutableIntStateOf(0) }
     LaunchedEffect(cacheKey, request) {
-        if (state != null) return@LaunchedEffect
+        if (state != null) {
+            QaAudit.cache("detail", "memory", true)
+            return@LaunchedEffect
+        }
+        QaAudit.cache("detail", "memory", false)
+        QaAudit.logical("detail")
         val source = model.remote
         val result = when {
             source == null -> CatalogResult.NotConfigured

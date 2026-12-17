@@ -22,6 +22,7 @@ android {
         buildConfigField("boolean", "REAL_PLAYBACK", "true")
         buildConfigField("boolean", "YTM_PILOT", "true")
         buildConfigField("boolean", "QA_BLOCK_MUZO", "false")
+        buildConfigField("boolean", "QA_AUDIT", "false")
     }
     buildFeatures { buildConfig = true }
     compileOptions {
@@ -79,6 +80,7 @@ android {
         // MusicBrainz pilot (DEC-RAES-007) only in debug; the value is embedded in the debug APK and never printed.
         debug {
             buildConfigField("boolean", "QA_BLOCK_MUZO", "true")
+            buildConfigField("boolean", "QA_AUDIT", "true")
             if (providers.gradleProperty("waveSyncTest").orNull == "true") {
                 applicationIdSuffix = ".synctest"
                 manifestPlaceholders["waveLabel"] = "Wave Sync"

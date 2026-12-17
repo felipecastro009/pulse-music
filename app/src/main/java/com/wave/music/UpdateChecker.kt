@@ -23,6 +23,7 @@ internal object UpdateChecker {
         .readTimeout(12, TimeUnit.SECONDS)
         .followRedirects(false)
         .followSslRedirects(false)
+        .qaAudit()
         .build()
 
     internal fun safeReleaseUrl(raw: String): String {

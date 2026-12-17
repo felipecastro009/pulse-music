@@ -49,6 +49,7 @@ internal class OfflineDownloadManager(context: Context) {
         .readTimeout(30, TimeUnit.SECONDS)
         .followRedirects(true)
         .followSslRedirects(false)
+        .qaAudit()
         .build()
 
     private val MAX_DOWNLOAD_BYTES = 250L * 1024L * 1024L

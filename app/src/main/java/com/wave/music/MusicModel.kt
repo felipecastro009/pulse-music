@@ -570,13 +570,22 @@ class MusicModel @JvmOverloads constructor(
 
     private suspend fun restoreAccountLibraryCache(generation: Long): Boolean {
         if (!realPlayback || ytmSession?.signedIn?.value != true) return false
-        val entry = accountLibraryCache.read(currentRemoteScope()) ?: return false
+        val entry = accountLibraryCache.read(currentRemoteScope())
+        if (entry == null) {
+            QaAudit.cache("account_library", "disk", false)
+            return false
+        }
         if (generation != remoteGeneration) return false
         entry.playlists?.let { rows -> _accountPlaylists.value = rows.map { it.toRecord() } }
         entry.albums?.let { rows -> _accountAlbums.value = rows.map { it.toRecord() } }
         entry.artists?.let { rows -> _accountArtists.value = rows.map { it.toRecord() } }
         lastAccountLibraryNetworkAtMs = maxOf(lastAccountLibraryNetworkAtMs, entry.savedAtMs)
-        if (!accountLibraryCache.isFresh(entry)) return false
+        if (!accountLibraryCache.isFresh(entry)) {
+            QaAudit.cache("account_library", "disk", false)
+            QaAudit.revalidate("account_library")
+            return false
+        }
+        QaAudit.cache("account_library", "disk", true)
         val sections = buildSet {
             if (entry.playlists != null) add(AccountLibrarySection.Playlists)
             if (entry.albums != null) add(AccountLibrarySection.Albums)

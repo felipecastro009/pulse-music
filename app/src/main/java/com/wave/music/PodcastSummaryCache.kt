@@ -40,7 +40,13 @@ internal class PodcastSummaryCache(private val cacheDir: File) {
     ): AiPodcastSummary? {
         val file = entry(episodeId, languageTag)
         if (!force) {
-            withContext(Dispatchers.IO) { readFile(file) }?.let { return it }
+            withContext(Dispatchers.IO) { readFile(file) }?.let {
+                QaAudit.cache("podcast_summary", "disk", true)
+                return it
+            }
+            QaAudit.cache("podcast_summary", "disk", false)
+        } else {
+            QaAudit.revalidate("podcast_summary")
         }
         val directory = state
         val fileKey = file.absolutePath
@@ -48,13 +54,17 @@ internal class PodcastSummaryCache(private val cacheDir: File) {
             val epoch = directory.epoch.get()
             val current = directory.inflight[fileKey]
             if (current != null) {
-                if (current.epoch == epoch) return current.result.await()
+                if (current.epoch == epoch) {
+                    QaAudit.shared("podcast_summary")
+                    return current.result.await()
+                }
                 continue
             }
             val result = CompletableDeferred<AiPodcastSummary?>()
             val candidate = Inflight(epoch, result)
             if (directory.inflight.putIfAbsent(fileKey, candidate) != null) continue
             try {
+                QaAudit.logical("podcast_summary")
                 // Paid generations are bounded globally, but different episodes no longer wait
                 // behind an unrelated episode's generation. File publication is the only lock.
                 val summary = generationGate.withPermit { generate() }

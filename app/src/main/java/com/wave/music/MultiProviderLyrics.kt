@@ -54,6 +54,7 @@ internal object MultiProviderLyrics {
         .readTimeout(6, TimeUnit.SECONDS)
         .followRedirects(false)
         .followSslRedirects(false)
+        .qaAudit()
         .build()
 
     private val elrcWordRegex = Regex("""<(\d{1,2}):(\d{2})(?:\.(\d{1,3}))?>([^<]+)""")
@@ -116,10 +117,20 @@ internal object MultiProviderLyrics {
         providers: List<suspend () -> MultiProviderLyricsResult?>,
         ytmPlainFallback: suspend () -> String?
     ): MultiProviderLyricsResult {
-        synchronized(resultCache) { resultCache[key]?.let { return it } }
+        synchronized(resultCache) {
+            resultCache[key]?.let {
+                QaAudit.cache("lyrics", "memory", true)
+                return it
+            }
+        }
+        QaAudit.cache("lyrics", "memory", false)
         val deferred = CompletableDeferred<MultiProviderLyricsResult>()
         val existing = inFlight.putIfAbsent(key, deferred)
-        if (existing != null) return existing.await()
+        if (existing != null) {
+            QaAudit.shared("lyrics")
+            return existing.await()
+        }
+        QaAudit.logical("lyrics")
         fetchScope.launch {
             val result = try {
                 raceProviders(providers, ytmPlainFallback)

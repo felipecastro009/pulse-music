@@ -106,6 +106,7 @@ internal class ProviderAudioDataSource(context: Context) : DataSource {
             .followRedirects(false)
             .followSslRedirects(false)
             .cookieJar(CookieJar.NO_COOKIES)
+            .qaAudit()
             .build()
     }
 
@@ -116,6 +117,7 @@ internal class ProviderAudioDataSource(context: Context) : DataSource {
             .followRedirects(true)
             .followSslRedirects(true)
             .cookieJar(CookieJar.NO_COOKIES)
+            .qaAudit()
             .build()
     }
 
@@ -126,6 +128,7 @@ internal class ProviderAudioDataSource(context: Context) : DataSource {
             .followRedirects(true)
             .followSslRedirects(true)
             .cookieJar(CookieJar.NO_COOKIES)
+            .qaAudit()
             .build()
     }
 }

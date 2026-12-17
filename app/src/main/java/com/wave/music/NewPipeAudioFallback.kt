@@ -199,6 +199,7 @@ internal class NewPipeExtractorProvider(
             .followRedirects(true)
             .followSslRedirects(true)
             .cookieJar(CookieJar.NO_COOKIES)
+            .qaAudit()
             .build()
     }
 }

@@ -87,6 +87,7 @@ internal object SpotifyPlaylistImporter {
         .readTimeout(18, TimeUnit.SECONDS)
         .followRedirects(true)
         .followSslRedirects(false)
+        .qaAudit()
         .build()
 
     private val URL_REGEX = Regex("""(?:spotify\.com/(?:embed/|intl-[a-z-]+/)?playlist/|spotify:playlist:)([A-Za-z0-9]{16,32})""")

@@ -136,7 +136,12 @@ class YouTubeMusicProvider(
 
     override suspend fun artistPage(browseId: String): CatalogResult<RemoteArtistPage> = catalogCall {
         val cleanId = if (browseId.startsWith("MPLAUC")) browseId.removePrefix("MPLA") else browseId
-        artistPageCache[cleanId]?.let { return@catalogCall CatalogResult.Success(listOf(it), null) }
+        artistPageCache[cleanId]?.let {
+            QaAudit.cache("artist_page", "memory", true)
+            return@catalogCall CatalogResult.Success(listOf(it), null)
+        }
+        QaAudit.cache("artist_page", "memory", false)
+        QaAudit.logical("artist_page")
         val cookie = session()?.takeIf(::hasYtmSession)
         val raw = backend.artistPage(cleanId, cookie) ?: return@catalogCall CatalogResult.Empty
         val needsChannelMeta = raw.artworkUrl == null || raw.description.isBlank()
@@ -215,12 +220,20 @@ class YouTubeMusicProvider(
         val cookie = session()?.takeIf(::hasYtmSession)
         val cacheKey = "${currentScope()}:${params.orEmpty()}"
         if (!forceRefresh) {
-            cachedHomeFeeds[cacheKey]
+            val cached = cachedHomeFeeds[cacheKey]
                 ?.takeIf { nowMs() - it.fetchedAtMs < HOME_CACHE_TTL_MS }
-                ?.let { return it.feed }
+            if (cached != null) {
+                QaAudit.cache("home_feed", "memory", true)
+                return cached.feed
+            }
+            QaAudit.cache("home_feed", "memory", false)
             val existing = inFlightHomeFeeds[cacheKey]
-            if (existing != null) return existing.await()
+            if (existing != null) {
+                QaAudit.shared("home_feed")
+                return existing.await()
+            }
         } else {
+            QaAudit.revalidate("home_feed")
             // Explicit refresh is independent of an in-flight non-force request and supersedes
             // any older completion writing the same key.
             cacheEpoch.incrementAndGet()
@@ -229,9 +242,13 @@ class YouTubeMusicProvider(
         val result = CompletableDeferred<RemoteHomeFeed>()
         if (!forceRefresh) {
             val existing = inFlightHomeFeeds.putIfAbsent(cacheKey, result)
-            if (existing != null) return existing.await()
+            if (existing != null) {
+                QaAudit.shared("home_feed")
+                return existing.await()
+            }
         }
         requestScope.launch {
+            QaAudit.logical("home_feed")
             try {
                 val feed = backend.homeFeed(params, cookie)
                 if (requestEpoch == cacheEpoch.get() &&
@@ -1292,6 +1309,7 @@ private val SAFE_VIDEO_ID = Regex("^[A-Za-z0-9_-]{6,32}$")
 private val HTTP = okhttp3.OkHttpClient.Builder()
     .dns(Ipv4FirstDns)
     .readTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
+    .qaAudit()
     .build()
 
 // Dedicated client for authenticated YouTube/InnerTube calls: blocks redirects so Cookie headers never leak cross-host.

@@ -23,6 +23,7 @@ internal object LastFmScrobbler {
         .readTimeout(6, TimeUnit.SECONDS)
         .followRedirects(false)
         .followSslRedirects(false)
+        .qaAudit()
         .build()
 
     internal fun shouldScrobble(playedMs: Long, durationMs: Long): Boolean {

@@ -132,6 +132,7 @@ internal class OkHttpMuzoTransport : MuzoTransport {
         .followRedirects(false)
         .followSslRedirects(false)
         .cookieJar(CookieJar.NO_COOKIES)
+        .qaAudit()
         .build()
 
     override suspend fun get(url: String, headers: Map<String, String>): MuzoHttpResponse = withContext(Dispatchers.IO) {

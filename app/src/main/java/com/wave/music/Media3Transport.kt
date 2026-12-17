@@ -502,7 +502,7 @@ internal class ChunkedYouTubeDataSource(
         // No factory-level User-Agent: it would override the per-request one chosen from the URL's client.
         // Same Dns as the InnerTube client so the connection family matches the `ip=` the URL was issued for.
         private val YOUTUBE_HTTP_CLIENT: okhttp3.OkHttpClient =
-            okhttp3.OkHttpClient.Builder().dns(Ipv4FirstDns).followSslRedirects(false).debugConnectionListener().build()
+            okhttp3.OkHttpClient.Builder().dns(Ipv4FirstDns).followSslRedirects(false).debugConnectionListener().qaAudit().build()
 
         val YOUTUBE_HTTP_FACTORY: HttpDataSource.Factory = OkHttpDataSource.Factory(YOUTUBE_HTTP_CLIENT)
 

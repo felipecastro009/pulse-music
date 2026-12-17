@@ -178,6 +178,7 @@ internal object GeminiClient {
         .connectTimeout(10, TimeUnit.SECONDS)
         .followRedirects(false)
         .followSslRedirects(false)
+        .qaAudit()
         .build()
 
     private val SAFE_KEY = Regex("^[\\x21-\\x7E]{16,128}$")

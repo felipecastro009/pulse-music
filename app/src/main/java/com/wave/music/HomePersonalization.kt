@@ -353,7 +353,7 @@ internal class HomeFeedDiskCache(context: Context) {
             artists = all.filterIsInstance<RemoteHomeItem.Artist>().map { it.record }.distinctBy(Record::id).take(10),
             quickPicks = all.filterIsInstance<RemoteHomeItem.Song>().map { it.track }.distinctBy(Track::id).take(10)
         )
-    }.getOrNull()
+    }.getOrNull().also { QaAudit.cache("home_feed", "disk", it != null) }
 
     fun save(scope: String, feed: RemoteHomeFeed) {
         if (feed.shelves.isEmpty() && feed.chips.isEmpty()) return

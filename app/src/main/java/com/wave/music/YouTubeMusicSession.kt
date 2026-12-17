@@ -43,6 +43,7 @@ private val LOGOUT_HTTP = okhttp3.OkHttpClient.Builder()
     .callTimeout(8, java.util.concurrent.TimeUnit.SECONDS)
     .followRedirects(false)
     .followSslRedirects(false)
+    .qaAudit()
     .build()
 
 /**

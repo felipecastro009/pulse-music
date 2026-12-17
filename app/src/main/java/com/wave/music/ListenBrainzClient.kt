@@ -36,6 +36,7 @@ internal object ListenBrainzClient {
         .readTimeout(8, TimeUnit.SECONDS)
         .followRedirects(false)
         .followSslRedirects(false)
+        .qaAudit()
         .build()
 
     suspend fun fetchLbRadio(

@@ -168,9 +168,11 @@ internal class AudioSourceCache(private val maxEntries: Int = 64) {
         if (entry == null || entry.expiresAtMs <= nowMs) {
             if (entry != null) entries.remove(key)
             misses++
+            QaAudit.cache("audio_resolution", "memory", false)
             return AudioSourceCacheLookup(false, null)
         }
         hits++
+        QaAudit.cache("audio_resolution", "memory", true)
         return AudioSourceCacheLookup(true, entry.value)
     }
 
@@ -318,10 +320,17 @@ internal class AudioSourceResolver(
         }
         val flightKey = if (excludeUri == null) key else "$key|e:${excludeUri.hashCode()}"
         val existing = inFlight[flightKey]
-        if (existing != null) return existing.await()
+        if (existing != null) {
+            QaAudit.shared("audio_resolution")
+            return existing.await()
+        }
         val deferred = CompletableDeferred<AudioResolution>()
         val previous = inFlight.putIfAbsent(flightKey, deferred)
-        if (previous != null) return previous.await()
+        if (previous != null) {
+            QaAudit.shared("audio_resolution")
+            return previous.await()
+        }
+        QaAudit.logical("audio_resolution")
         return try {
             val resolution = resolveUncached(track, context, excludeUri, prefetched)
             val result = resolution.source
