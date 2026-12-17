@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import androidx.core.content.ContextCompat
 import android.os.Build
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
@@ -136,11 +137,7 @@ internal object QaAudit {
             addAction(ACTION_SNAPSHOT)
             addAction(ACTION_RESET)
         }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            activity.registerReceiver(receiver, filter, Context.RECEIVER_EXPORTED)
-        } else {
-            activity.registerReceiver(receiver, filter)
-        }
+        ContextCompat.registerReceiver(activity, receiver, filter, ContextCompat.RECEIVER_EXPORTED)
         return receiver
     }
 
