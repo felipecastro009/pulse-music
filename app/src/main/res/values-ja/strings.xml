@@ -139,6 +139,7 @@
     <string name="load_more_progress">さらに読み込む · %1$d / %2$d</string>
     <string name="unknown_artist">不明なアーティスト</string>
     <string name="track_unavailable">%1$s · 再生不可</string>
+    <string name="reconnecting">再接続中…</string>
     <string name="state_unavailable">再生不可</string>
     <string name="state_playing">再生中</string>
     <string name="state_paused">一時停止中</string>

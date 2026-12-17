@@ -558,4 +558,67 @@ class AudioSourceResolverTest {
         assertEquals(first.await(), second.await())
         assertEquals(1, paid.calls)
     }
+
+    @Test
+    fun rejectedUriIsSkippedByBothCachedAndPrefetchedResolution() = runBlocking {
+        var calls = 0
+        val source = FakeSource(AudioSourceId.YouTubeMusic, true, caps(false)) { _, _ ->
+            calls++
+            result(AudioSourceId.YouTubeMusic, "https://example.test/url-$calls")
+        }
+        val resolver = AudioSourceResolver(AudioSourceRegistry(listOf(source)))
+        val first = resolver.resolve(track, context())
+        assertEquals("https://example.test/url-1", first?.uri)
+        resolver.rejectUri(first!!.uri)
+        val second = resolver.resolve(track, context())
+        assertEquals("https://example.test/url-2", second?.uri)
+        assertEquals(2, calls)
+
+        // A prefetched seed carrying the rejected URL is also refused.
+        val rejectedSeed = result(AudioSourceId.YouTubeMusic, "https://example.test/url-2")
+        resolver.rejectUri(rejectedSeed.uri)
+        val third = resolver.resolve(track, context(), prefetched = rejectedSeed)
+        assertEquals("https://example.test/url-3", third?.uri)
+        assertEquals(3, calls)
+    }
+
+    @Test
+    fun failedRecoveryProbeDoesNotPoisonTheNormalResolutionCache() = runBlocking {
+        var calls = 0
+        val source = FakeSource(AudioSourceId.YouTubeMusic, true, caps(false)) { request, _ ->
+            calls++
+            if (request.excludeUri != null) null
+            else result(AudioSourceId.YouTubeMusic, "https://example.test/healthy")
+        }
+        val resolver = AudioSourceResolver(AudioSourceRegistry(listOf(source)))
+        assertNull(resolver.resolve(track, context(), excludeUri = "https://example.test/rejected"))
+        val normal = resolver.resolve(track, context())
+        assertEquals("https://example.test/healthy", normal?.uri)
+        assertEquals(2, calls)
+    }
+
+    @Test
+    fun recoveryContextNeverSetsThePaidNetworkFlag() = runBlocking {
+        val paid = FakeSource(
+            AudioSourceId.MuzoData,
+            true,
+            caps(true, setOf(AudioFileFormat.FLAC)),
+            costsCredits = true
+        ) { request, _ ->
+            assertTrue("recovery must not allow paid network calls", !request.allowPaidNetworkCall)
+            null
+        }
+        val resolver = AudioSourceResolver(AudioSourceRegistry(listOf(paid)))
+        assertNull(resolver.resolve(
+            track,
+            context(
+                order = listOf(AudioSourceId.MuzoData),
+                enabled = setOf(AudioSourceId.MuzoData),
+                quality = PlaybackQualityPreference.High,
+                allowPaidSources = true,
+                allowPaidNetworkCalls = false
+            )
+        ))
+        assertEquals(1, paid.calls)
+    }
 }

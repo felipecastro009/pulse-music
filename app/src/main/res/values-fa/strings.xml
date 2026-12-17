@@ -141,6 +141,7 @@
     <string name="load_more_progress">بارگذاری بیشتر · %1$d از %2$d</string>
     <string name="unknown_artist">هنرمند ناشناس</string>
     <string name="track_unavailable">%1$s · در دسترس نیست</string>
+    <string name="reconnecting">در حال اتصال مجدد…</string>
     <string name="state_unavailable">در دسترس نیست</string>
     <string name="state_playing">در حال پخش</string>
     <string name="state_paused">متوقف شده</string>

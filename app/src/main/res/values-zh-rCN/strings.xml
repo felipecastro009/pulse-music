@@ -139,6 +139,7 @@
     <string name="load_more_progress">加载更多 · %1$d / %2$d</string>
     <string name="unknown_artist">未知艺人</string>
     <string name="track_unavailable">%1$s · 暂不可用</string>
+    <string name="reconnecting">正在重新连接…</string>
     <string name="state_unavailable">暂不可用</string>
     <string name="state_playing">正在播放</string>
     <string name="state_paused">已暂停</string>

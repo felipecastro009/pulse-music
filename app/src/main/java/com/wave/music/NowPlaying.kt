@@ -282,6 +282,8 @@ internal fun MiniPlayer(
                     Text(
                         when {
                             playback.phase == PlaybackPhase.Failed -> stringResource(R.string.state_unavailable)
+                            playback.reconnecting && playback.phase != PlaybackPhase.Paused ->
+                                stringResource(R.string.reconnecting)
                             model.realPlayback -> displayArtist(track)
                             else -> stringResource(R.string.simulation_suffix, displayArtist(track))
                         }, color = lerp(colors.ink, colors.container, .12f),
@@ -1305,6 +1307,8 @@ internal fun ExpressiveProgress(
             val audioInfo by model.currentAudioInfo.collectAsStateWithLifecycle()
             val audioSourceSettings by model.audioSourceSettings.settings.collectAsStateWithLifecycle()
             val statusBadge = when {
+                playback.reconnecting && playback.phase != PlaybackPhase.Paused ->
+                    stringResource(R.string.reconnecting).uppercase()
                 playback.phase == PlaybackPhase.Failed -> stringResource(R.string.state_unavailable).uppercase()
                 !model.realPlayback -> stringResource(R.string.simulation).uppercase()
                 !audioSourceSettings.showQualityInfo -> null
@@ -2868,5 +2872,4 @@ internal fun rememberInterpolatedLyricsMs(
     }
     return state
 }
-
 

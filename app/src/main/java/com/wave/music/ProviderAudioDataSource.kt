@@ -28,6 +28,13 @@ import okhttp3.OkHttpClient
 internal class ProviderAudioDataSource(context: Context) : DataSource {
     private val appContext = context.applicationContext
     private val youtubeSource = ChunkedYouTubeDataSource(appContext)
+    private val newPipeHttp: HttpDataSource = OkHttpDataSource.Factory(NewPipeHttpClient.client).createDataSource().apply {
+        setRequestProperty(
+            "User-Agent",
+            "Mozilla/5.0 (Linux; Android 12; Wave) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"
+        )
+    }
+    private val newPipeSource = DefaultDataSource(appContext, newPipeHttp)
     private val muzoHttp: HttpDataSource = OkHttpDataSource.Factory(MuzoHttpClient.client).createDataSource()
     private val muzoSource = DefaultDataSource(appContext, muzoHttp)
     private val genericHttp: HttpDataSource = OkHttpDataSource.Factory(GenericHttpClient.client).createDataSource().apply {
@@ -48,6 +55,7 @@ internal class ProviderAudioDataSource(context: Context) : DataSource {
 
     override fun addTransferListener(transferListener: TransferListener) {
         youtubeSource.addTransferListener(transferListener)
+        newPipeSource.addTransferListener(transferListener)
         muzoSource.addTransferListener(transferListener)
         genericSource.addTransferListener(transferListener)
     }
@@ -56,6 +64,9 @@ internal class ProviderAudioDataSource(context: Context) : DataSource {
         runCatching { active?.close() }
         val uri = dataSpec.uri
         val delegate = when {
+            // NewPipe URLs use their own generic range-capable client and never enter the native
+            // chunked YouTube source (whose UA ladder would send the wrong client identity).
+            NewPipeUrlRegistry.contains(uri.toString()) -> newPipeSource
             isYouTubeMediaHost(uri) -> youtubeSource
             MuzoStreamAuth.isAllowedHost(uri) -> {
                 val authorization = MuzoStreamAuth.authorizationFor(uri)
@@ -92,6 +103,16 @@ internal class ProviderAudioDataSource(context: Context) : DataSource {
             .callTimeout(60, TimeUnit.SECONDS)
             .followRedirects(false)
             .followSslRedirects(false)
+            .cookieJar(CookieJar.NO_COOKIES)
+            .build()
+    }
+
+    private object NewPipeHttpClient {
+        val client: OkHttpClient = OkHttpClient.Builder()
+            .connectTimeout(15, TimeUnit.SECONDS)
+            .readTimeout(30, TimeUnit.SECONDS)
+            .followRedirects(true)
+            .followSslRedirects(true)
             .cookieJar(CookieJar.NO_COOKIES)
             .build()
     }

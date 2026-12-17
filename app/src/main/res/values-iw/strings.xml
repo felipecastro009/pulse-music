@@ -143,6 +143,7 @@
     <string name="load_more_progress">טען עוד · %1$d מתוך %2$d</string>
     <string name="unknown_artist">אמן לא ידוע</string>
     <string name="track_unavailable">%1$s · לא זמין</string>
+    <string name="reconnecting">התחברות מחדש…</string>
     <string name="state_unavailable">לא זמין</string>
     <string name="state_playing">מתנגן</string>
     <string name="state_paused">מושהה</string>

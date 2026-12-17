@@ -61,8 +61,12 @@ internal data class AudioSourceRequest(
     /** True only for a real track start; prefetch, transport recovery and URL rotation must be false. */
     val allowPaidNetworkCall: Boolean = false,
     /** This paid lookup promotes Muzo over an earlier free source in the user's order. */
-    val requiresPaidLosslessPromotion: Boolean = false
+    val requiresPaidLosslessPromotion: Boolean = false,
+    /** NewPipe is a last-resort YouTube strategy, never used by prefetch or successful native seeks. */
+    val allowNewPipeFallback: Boolean = false
 )
+
+internal enum class AudioStreamOrigin { Native, NewPipe, Provider }
 
 internal data class ResolvedAudioSource(
     val trackId: String,
@@ -84,7 +88,9 @@ internal data class ResolvedAudioSource(
     /** Quality preference that produced this selection. */
     val qualityPreference: PlaybackQualityPreference = PlaybackQualityPreference.Automatic,
     /** Why a compressed source was used in Lossless mode; null for a lossless or normal selection. */
-    val fallbackReason: AudioResolutionReason? = null
+    val fallbackReason: AudioResolutionReason? = null,
+    /** Internal transport strategy; NewPipe URLs bypass the native YouTube client-specific ladder. */
+    val streamOrigin: AudioStreamOrigin = AudioStreamOrigin.Native
 )
 
 internal interface AudioSource {
@@ -118,7 +124,8 @@ internal data class AudioSourceResolveContext(
     /** Explicit credit-spending consent for paid sources. */
     val allowPaidCredits: Boolean = true,
     /** Separate contextual permission to promote a paid lossless lookup over an earlier free source. */
-    val allowPaidLosslessPromotion: Boolean = false
+    val allowPaidLosslessPromotion: Boolean = false,
+    val allowNewPipeFallback: Boolean = false
 )
 
 internal enum class AudioResolutionReason {
@@ -268,6 +275,9 @@ internal class AudioSourceResolver(
     private val now: () -> Long = { System.currentTimeMillis() }
 ) {
     private val inFlight = ConcurrentHashMap<String, CompletableDeferred<AudioResolution>>()
+    private val rejectedUris = object : LinkedHashMap<String, Long>(32, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Long>?) = size > 64
+    }
     private val failureEntries = object : LinkedHashMap<String, Pair<AudioResolutionReason?, Long>>(64, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Pair<AudioResolutionReason?, Long>>?) = size > 64
     }
@@ -293,9 +303,9 @@ internal class AudioSourceResolver(
             val cached = cache.lookup(key, nowMs)
             if (cached.hit) {
                 val value = cached.value
-                if (value != null) {
+                if (value != null && !isUriRejected(value.uri, nowMs)) {
                     if (value.expiresAtMs == null || value.expiresAtMs > nowMs) return AudioResolution(value, null)
-                } else {
+                } else if (value == null) {
                     val reason = synchronized(failureEntries) {
                         failureEntries[key]?.takeIf { it.second > nowMs }?.first
                     }
@@ -323,10 +333,14 @@ internal class AudioSourceResolver(
                     minOf(nowMs + REMOTE_TTL_MS, byMedia)
                 }
             }
-            cache.put(key, result, expiresAt)
-            if (result == null) {
+            // Recovery/prefetched probes must not poison the normal resolution cache with a
+            // negative result; they only publish a positive replacement when one is found.
+            if (result != null || (excludeUri == null && prefetched == null)) {
+                cache.put(key, result, expiresAt)
+            }
+            if (result == null && excludeUri == null && prefetched == null) {
                 synchronized(failureEntries) { failureEntries[key] = resolution.issue to expiresAt }
-            } else {
+            } else if (result != null) {
                 synchronized(failureEntries) { failureEntries.remove(key) }
             }
             deferred.complete(resolution)
@@ -343,6 +357,18 @@ internal class AudioSourceResolver(
         cache.clear()
         health.clear()
         synchronized(failureEntries) { failureEntries.clear() }
+        synchronized(rejectedUris) { rejectedUris.clear() }
+    }
+
+    /**
+     * Remember a media URL rejected by playback so normal cache/prefetch reuse cannot hand it
+     * back. A positive recovery result replaces the old cached resolution for its normal key.
+     */
+    fun rejectUri(uri: String, nowMs: Long = now()) {
+        if (uri.isBlank()) return
+        synchronized(rejectedUris) {
+            rejectedUris[uri] = nowMs + REJECTED_URI_TTL_MS
+        }
     }
 
     fun cacheStats(): AudioSourceCacheStats = cache.stats()
@@ -589,7 +615,8 @@ internal class AudioSourceResolver(
         losslessOnlyOnWifi = context.settings.losslessOnlyOnWifi,
         excludeUri = excludeUri,
         allowPaidNetworkCall = context.allowPaidNetworkCalls,
-        requiresPaidLosslessPromotion = requiresPaidLosslessPromotion
+        requiresPaidLosslessPromotion = requiresPaidLosslessPromotion,
+        allowNewPipeFallback = context.allowNewPipeFallback
     )
 
     private suspend fun attempt(
@@ -632,7 +659,7 @@ internal class AudioSourceResolver(
         nowMs: Long
     ): Boolean {
         if (result.trackId != track.id || result.provider != source.id) return false
-        if (result.uri.isBlank() || result.uri == excludeUri) return false
+        if (result.uri.isBlank() || result.uri == excludeUri || isUriRejected(result.uri, nowMs)) return false
         if (result.expiresAtMs != null && result.expiresAtMs <= nowMs) return false
         return AudioQualityVerifier.valid(result)
     }
@@ -650,7 +677,7 @@ internal class AudioSourceResolver(
         if (seed.trackId != track.id) return false
         val source = registry.source(seed.provider) ?: return false
         if (seed.provider !in settings.enabled || seed.provider !in order) return false
-        if (seed.uri == excludeUri) return false
+        if (seed.uri == excludeUri || isUriRejected(seed.uri, nowMs)) return false
         if (seed.expiresAtMs != null && seed.expiresAtMs <= nowMs) return false
         if (!AudioQualityVerifier.valid(seed)) return false
         if (!networkEligible(source, context)) return false
@@ -690,11 +717,22 @@ internal class AudioSourceResolver(
     private fun cacheKey(track: Track, context: AudioSourceResolveContext): String =
         "${context.cacheScope}|${track.id}|${track.seconds}|${context.settings.cacheIdentity()}|" +
             "${context.offlineOnly}|${context.onWifi}|${context.allowPaidSources}|${context.allowPaidNetworkCalls}|" +
-            "${context.allowPaidCredits}|${context.allowPaidLosslessPromotion}"
+            "${context.allowPaidCredits}|${context.allowPaidLosslessPromotion}|${context.allowNewPipeFallback}"
+
+    private fun isUriRejected(uri: String, nowMs: Long): Boolean = synchronized(rejectedUris) {
+        val until = rejectedUris[uri] ?: return@synchronized false
+        if (until <= nowMs) {
+            rejectedUris.remove(uri)
+            false
+        } else {
+            true
+        }
+    }
 
     private companion object {
         const val LOCAL_TTL_MS = 30L * 60L * 1_000L
         const val REMOTE_TTL_MS = 10L * 60L * 1_000L
         const val NEGATIVE_TTL_MS = 60L * 1_000L
+        const val REJECTED_URI_TTL_MS = 10L * 60L * 1_000L
     }
 }

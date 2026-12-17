@@ -141,6 +141,7 @@
     <string name="load_more_progress">Mag-load pa · %1$d sa %2$d</string>
     <string name="unknown_artist">Hindi kilalang artista</string>
     <string name="track_unavailable">%1$s · Hindi available</string>
+    <string name="reconnecting">Kumokonekta muli…</string>
     <string name="state_unavailable">Hindi available</string>
     <string name="state_playing">Nagpe-play</string>
     <string name="state_paused">Naka-pause</string>

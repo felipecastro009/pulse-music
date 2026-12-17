@@ -141,6 +141,7 @@
     <string name="load_more_progress">Mehr laden · %1$d von %2$d</string>
     <string name="unknown_artist">Unbekannter Künstler</string>
     <string name="track_unavailable">%1$s · Nicht verfügbar</string>
+    <string name="reconnecting">Verbindung wird wiederhergestellt…</string>
     <string name="state_unavailable">Nicht verfügbar</string>
     <string name="state_playing">Wird wiedergegeben</string>
     <string name="state_paused">Pausiert</string>

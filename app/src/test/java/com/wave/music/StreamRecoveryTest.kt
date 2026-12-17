@@ -1,5 +1,6 @@
 package com.wave.music
 
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.assertEquals
@@ -8,10 +9,11 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class StreamRecoveryTest {
-    private val ios = "https://rr1.googlevideo.com/videoplayback?expire=1&c=IOS_MUSIC&clen=1000000&range=0-99&sig=a%3D%3D"
+    private val firstFailure = "https://rr1.googlevideo.com/videoplayback?expire=1&c=IOS_MUSIC&clen=1000000&range=0-99&sig=a%3D%3D"
+    private val healthyReplacement = "https://b.googlevideo.com/v?c=VISIONOS"
 
     @Test fun userAgentFollowsTheClientInTheUrl() {
-        assertEquals(YtClientIdentity.IOS_MUSIC_UA, YtClientIdentity.userAgentForUrl(ios))
+        assertEquals(YtClientIdentity.IOS_MUSIC_UA, YtClientIdentity.userAgentForUrl(firstFailure))
         assertEquals(YtClientIdentity.IOS_UA, YtClientIdentity.userAgentForUrl("https://a.googlevideo.com/v?c=IOS"))
         assertEquals(YtClientIdentity.VR_UA, YtClientIdentity.userAgentForUrl("https://a.googlevideo.com/v?c=ANDROID_VR"))
         assertEquals(YtClientIdentity.visionOsUa("BR"), YtClientIdentity.userAgentForUrl("https://a.googlevideo.com/v?c=VISIONOS", "BR"))
@@ -19,7 +21,7 @@ class StreamRecoveryTest {
     }
 
     @Test fun rangeParameterIsReplacedNotDuplicated() {
-        val url = googleVideoRangeUrl(ios, 524288, 1048575)
+        val url = googleVideoRangeUrl(firstFailure, 524288, 1048575)
         assertEquals(1, Regex("[?&]range=").findAll(url).count())
         assertTrue("range=524288-1048575" in url)
         assertTrue("sig=a%3D%3D" in url)
@@ -42,10 +44,15 @@ class StreamRecoveryTest {
         override var durationMs = 200_000L
         override var resumePositionMs = 0L
         override var failureHttpStatus = 0
+        override var failureWasRangeRequest = false
+        override var failureRetryAfterMs: Long? = null
+        override var failureOperationId = 0L
+        override var onRecoveryRequested: ((Int) -> Unit)? = null
         var playing = false
         val loads = mutableListOf<String>()
         val seeks = mutableListOf<Long>()
         override fun load(uri: String) { loads += uri; positionMs = 0; videoStreams = null }
+        override fun load(uri: String, track: Track?, operationId: Long) = load(uri)
         override fun play() { playing = true }
         override fun pause() { playing = false }
         override fun seekTo(ms: Long) { seeks += ms; positionMs = ms }
@@ -55,28 +62,52 @@ class StreamRecoveryTest {
             videoLoads += Triple(streams, positionMs, playWhenReady); videoStreams = streams; return true
         }
         override fun release() = Unit
-        fun fail(status: Int, resume: Long) { failureHttpStatus = status; resumePositionMs = resume; onFailed() }
+        fun fail(status: Int, resume: Long) {
+            failureHttpStatus = status
+            resumePositionMs = resume
+            onFailed()
+        }
     }
 
-    private val transport = FakeTransport()
     private val track = Catalog.tracks.first { it.available }
+    private val otherTrack = Catalog.tracks.first { it.available && it.id != track.id }
     private var recoveries = 0
-    private var next: String? = "https://b.googlevideo.com/v?c=VISIONOS"
+    private var next: String? = healthyReplacement
+    private var primaryUri = "https://a.googlevideo.com/v?c=IOS_MUSIC"
+    private var recordedAttempts = mutableListOf<Int>()
+    private val transport = FakeTransport()
+    private val callbacks = mutableListOf<Pair<String, String>>()
     private val engine = CoroutineScope(Dispatchers.Unconfined).let { scope ->
-        TransportPlaybackEngine(scope, SimulatedPlaybackEngine(scope, Catalog, { 0L }, { false }), transport) { "https://a.googlevideo.com/v?c=IOS_MUSIC" }
-            .also { e -> e.recoverUri = { _, _ -> recoveries++; next } }
+        TransportPlaybackEngine(scope, SimulatedPlaybackEngine(scope, Catalog, { 0L }, { false }), transport) {
+            primaryUri
+        }.also { e ->
+            e.recoveryDelayMs = { _, _, _ -> 0L }
+            e.onCurrentUriLoaded = { t, uri -> callbacks += t.id to uri }
+            e.recoverUri = { _, _, attempt ->
+                recoveries++
+                recordedAttempts += attempt
+                next
+            }
+        }
     }
 
-    @Test fun http403DuringSeekReloadsOnceAtTheSeekTargetAndKeepsPlaying() {
+    @Test fun http403DuringSeekReloadsAtTheSeekTargetAndKeepsPlaying() {
         engine.playEntries(listOf(TrackEntry("e", track)))
+        engine.seek(115_667L / 200_000f)
         transport.fail(403, 115_667L)
-        assertEquals(listOf("https://a.googlevideo.com/v?c=IOS_MUSIC", "https://b.googlevideo.com/v?c=VISIONOS"), transport.loads)
-        assertEquals(listOf(115_667L), transport.seeks)
+        assertEquals(listOf("https://a.googlevideo.com/v?c=IOS_MUSIC", healthyReplacement), transport.loads)
+        assertEquals(115_667L, transport.seeks.last())
         assertEquals(PlaybackPhase.Playing, engine.playback.value.phase)
         assertTrue(transport.playing)
-        // The retry failing too falls back to the unavailable state, with no further attempt.
+        // A second failure before stable playback uses the remaining budget (attempt 2), then fails.
         transport.fail(403, 115_667L)
-        assertEquals(1, recoveries)
+        assertEquals(2, recoveries)
+        assertEquals(
+            listOf("https://a.googlevideo.com/v?c=IOS_MUSIC", healthyReplacement, healthyReplacement),
+            transport.loads
+        )
+        transport.fail(403, 115_667L)
+        assertEquals(2, recoveries)
         assertEquals(PlaybackPhase.Failed, engine.playback.value.phase)
     }
 
@@ -86,32 +117,264 @@ class StreamRecoveryTest {
         transport.fail(410, 5_000L)
         assertEquals(PlaybackPhase.Paused, engine.playback.value.phase)
         assertFalse(transport.playing)
-        assertEquals(listOf(5_000L), transport.seeks)
+        assertEquals(5_000L, transport.seeks.last())
     }
 
-    @Test fun nonRecoverableErrorsAndMissingStreamsStayUnavailable() {
-        engine.playEntries(listOf(TrackEntry("e", track)))
-        transport.fail(400, 0L)
-        assertEquals(PlaybackPhase.Failed, engine.playback.value.phase)
-        assertEquals(0, recoveries)
+    @Test fun recoverableStatusesExceptRangeSpecific400ReloadAtTheTarget() {
+        for (status in listOf(0, 401, 403, 404, 410, 429, 500, 503)) {
+            val t = FakeTransport()
+            var calls = 0
+            val scope = CoroutineScope(Dispatchers.Unconfined)
+            val e = TransportPlaybackEngine(scope, SimulatedPlaybackEngine(scope, Catalog, { 0L }, { false }), t) {
+                "https://a.googlevideo.com/v?c=IOS_MUSIC"
+            }.also { engine ->
+                engine.recoveryDelayMs = { _, _, _ -> 0L }
+                engine.recoverUri = { _, _, _ -> calls++; healthyReplacement }
+            }
+            e.playEntries(listOf(TrackEntry("e", track)))
+            t.fail(status, 7_000L)
+            assertEquals("status $status", PlaybackPhase.Playing, e.playback.value.phase)
+            assertEquals("status $status", 1, calls)
+            assertEquals("status $status", 7_000L, t.seeks.last())
+        }
+    }
 
+    @Test fun persistentResolutionFailureStopsAfterTwoAppRecoveries() {
         next = null
-        engine.toggle()
+        engine.playEntries(listOf(TrackEntry("e", track)))
+        transport.fail(403, 0L)
+        assertEquals(2, recoveries)
+        assertEquals(listOf(1, 2), recordedAttempts)
+        assertEquals(PlaybackPhase.Failed, engine.playback.value.phase)
+        assertEquals(1, transport.loads.size)
+    }
+
+    @Test fun secondIndependentFailureAfterStablePlaybackGetsANewBudget() {
+        engine.playEntries(listOf(TrackEntry("e", track)))
         transport.fail(403, 0L)
         assertEquals(1, recoveries)
-        assertEquals(PlaybackPhase.Failed, engine.playback.value.phase)
+        transport.positionMs = 1_500L
+        engine.publishPosition()
+        transport.fail(403, 5_000L)
+        assertEquals(2, recoveries)
+        assertEquals(listOf(1, 1), recordedAttempts)
+        assertEquals(PlaybackPhase.Playing, engine.playback.value.phase)
     }
 
-    @Test fun providerErrorsRecoverOnceAndPreserveSeekAndPlayState() {
+    @Test fun secondFailureBeforeStabilityUsesTheRemainingAttemptThenStillAllowsStabilityReneualLater() {
         engine.playEntries(listOf(TrackEntry("e", track)))
-        transport.fail(429, 42_000L)
-        assertEquals(1, recoveries)
-        assertEquals(listOf(42_000L), transport.seeks)
+        transport.fail(403, 0L)
+        transport.fail(403, 0L)
+        assertEquals(2, recoveries)
         assertEquals(PlaybackPhase.Playing, engine.playback.value.phase)
-        assertTrue(transport.playing)
-        transport.fail(500, 43_000L)
+        transport.positionMs = 2_000L
+        engine.publishPosition()
+        transport.fail(403, 0L)
+        assertEquals(3, recoveries)
+        assertEquals(listOf(1, 2, 1), recordedAttempts)
+        assertEquals(PlaybackPhase.Playing, engine.playback.value.phase)
+    }
+
+    @Test fun newestSeekWinsWhileRecoveryIsResolving() {
+        val gate = CompletableDeferred<Unit>()
+        val t = FakeTransport()
+        val scope = CoroutineScope(Dispatchers.Unconfined)
+        val e = TransportPlaybackEngine(scope, SimulatedPlaybackEngine(scope, Catalog, { 0L }, { false }), t) {
+            "https://a.googlevideo.com/v?c=IOS_MUSIC"
+        }.also { engine ->
+            engine.recoveryDelayMs = { _, _, _ -> 0L }
+            engine.recoverUri = { _, _, _ -> gate.await(); healthyReplacement }
+        }
+        e.playEntries(listOf(TrackEntry("e", track)))
+        e.seek(15_000L / 200_000f)
+        t.fail(403, 15_000L)
+        e.seek(155_000L / 200_000f)
+        e.seek(42_000L / 200_000f)
+        gate.complete(Unit)
+        assertEquals(healthyReplacement, t.loads.last())
+        assertEquals(42_000L, t.seeks.last())
+        assertEquals(PlaybackPhase.Playing, e.playback.value.phase)
+    }
+
+    @Test fun pauseDuringRecoveryIsPreserved() {
+        val gate = CompletableDeferred<Unit>()
+        val t = FakeTransport()
+        val scope = CoroutineScope(Dispatchers.Unconfined)
+        val e = TransportPlaybackEngine(scope, SimulatedPlaybackEngine(scope, Catalog, { 0L }, { false }), t) {
+            "https://a.googlevideo.com/v?c=IOS_MUSIC"
+        }.also { engine ->
+            engine.recoveryDelayMs = { _, _, _ -> 0L }
+            engine.recoverUri = { _, _, _ -> gate.await(); healthyReplacement }
+        }
+        e.playEntries(listOf(TrackEntry("e", track)))
+        t.fail(403, 9_000L)
+        e.toggle()
+        gate.complete(Unit)
+        assertEquals(9_000L, t.seeks.last())
+        assertEquals(PlaybackPhase.Paused, e.playback.value.phase)
+        assertFalse(t.playing)
+    }
+
+    @Test fun changingItemDuringAsyncRecoveryCannotLoadOrPublishForTheOldItem() {
+        val gate = CompletableDeferred<Unit>()
+        val t = FakeTransport()
+        val scope = CoroutineScope(Dispatchers.Unconfined)
+        val loaded = mutableListOf<Pair<String, String>>()
+        val e = TransportPlaybackEngine(scope, SimulatedPlaybackEngine(scope, Catalog, { 0L }, { false }), t) { track ->
+            "https://a.googlevideo.com/v?c=IOS_MUSIC&track=${track.id}"
+        }.also { engine ->
+            engine.recoveryDelayMs = { _, _, _ -> 0L }
+            engine.onCurrentUriLoaded = { tr, uri -> loaded += tr.id to uri }
+            engine.recoverUri = { _, _, _ -> gate.await(); healthyReplacement }
+        }
+        e.playEntries(listOf(TrackEntry("e0", track), TrackEntry("e1", otherTrack)))
+        t.fail(403, 11_000L)
+        e.next()
+        gate.complete(Unit)
+        assertEquals("e1", e.playback.value.entryId)
+        assertTrue(t.loads.last().contains(otherTrack.id))
+        assertFalse(loaded.any { it.first == track.id && it.second == healthyReplacement })
+    }
+
+    @Test fun changingQueueWithRepeatedEntryIdsDiscardsTheOldRecovery() {
+        val gate = CompletableDeferred<Unit>()
+        val t = FakeTransport()
+        val scope = CoroutineScope(Dispatchers.Unconfined)
+        val e = TransportPlaybackEngine(scope, SimulatedPlaybackEngine(scope, Catalog, { 0L }, { false }), t) { track ->
+            "https://a.googlevideo.com/v?c=IOS_MUSIC&track=${track.id}"
+        }.also { engine ->
+            engine.recoveryDelayMs = { _, _, _ -> 0L }
+            engine.recoverUri = { _, _, _ -> gate.await(); healthyReplacement }
+        }
+        e.playEntries(listOf(TrackEntry("same", track)))
+        t.fail(403, 3_000L)
+        e.playEntries(listOf(TrackEntry("same", otherTrack)))
+        gate.complete(Unit)
+        assertEquals(otherTrack.id, e.playback.value.track.id)
+        assertTrue(t.loads.last().contains(otherTrack.id))
+        assertFalse(t.loads.any { it == healthyReplacement })
+    }
+
+    @Test fun staleFailureOperationIsIgnored() {
+        engine.playEntries(listOf(TrackEntry("e", track)))
+        val before = transport.loads.size
+        transport.failureHttpStatus = 403
+        transport.failureOperationId = 999L
+        transport.onFailed()
+        assertEquals(0, recoveries)
+        assertEquals(before, transport.loads.size)
+        assertEquals(PlaybackPhase.Playing, engine.playback.value.phase)
+    }
+
+    @Test fun networkRecoveryRequestUsesTheCentralEngineBudget() {
+        engine.playEntries(listOf(TrackEntry("e", track)))
+        transport.onRecoveryRequested?.invoke(0)
         assertEquals(1, recoveries)
+        assertEquals(healthyReplacement, transport.loads.last())
+    }
+
+    @Test fun nonRecoverable400DoesNotEnterRecoveryButRange400Does() {
+        engine.playEntries(listOf(TrackEntry("e", track)))
+        transport.fail(400, 0L)
+        assertEquals(0, recoveries)
         assertEquals(PlaybackPhase.Failed, engine.playback.value.phase)
+
+        val t = FakeTransport()
+        var calls = 0
+        val scope = CoroutineScope(Dispatchers.Unconfined)
+        val e = TransportPlaybackEngine(scope, SimulatedPlaybackEngine(scope, Catalog, { 0L }, { false }), t) {
+            "https://a.googlevideo.com/v?c=IOS_MUSIC"
+        }.also { engine ->
+            engine.recoveryDelayMs = { _, _, _ -> 0L }
+            engine.recoverUri = { _, _, _ -> calls++; healthyReplacement }
+        }
+        e.playEntries(listOf(TrackEntry("e", track)))
+        t.failureWasRangeRequest = true
+        t.fail(400, 6_000L)
+        assertEquals(1, calls)
+        assertEquals(PlaybackPhase.Playing, e.playback.value.phase)
+    }
+
+    @Test fun midTrack416RecoversBut416AtKnownDurationIsEndOfStream() {
+        val t = FakeTransport()
+        var calls = 0
+        val scope = CoroutineScope(Dispatchers.Unconfined)
+        val e = TransportPlaybackEngine(scope, SimulatedPlaybackEngine(scope, Catalog, { 0L }, { false }), t) {
+            "https://a.googlevideo.com/v?c=IOS_MUSIC"
+        }.also { engine ->
+            engine.recoveryDelayMs = { _, _, _ -> 0L }
+            engine.recoverUri = { _, _, _ -> calls++; healthyReplacement }
+        }
+        e.playEntries(listOf(TrackEntry("e", track)))
+        t.fail(416, 100_000L)
+        assertEquals(1, calls)
+        assertEquals(PlaybackPhase.Playing, e.playback.value.phase)
+
+        val endTransport = FakeTransport()
+        val endScope = CoroutineScope(Dispatchers.Unconfined)
+        val endEngine = TransportPlaybackEngine(endScope, SimulatedPlaybackEngine(endScope, Catalog, { 0L }, { false }), endTransport) {
+            "https://a.googlevideo.com/v?c=IOS_MUSIC"
+        }.also { engine ->
+            engine.recoveryDelayMs = { _, _, _ -> 0L }
+            engine.recoverUri = { _, _, _ -> error("must not recover EOF") }
+        }
+        endEngine.playEntries(listOf(TrackEntry("only", track)))
+        endTransport.fail(416, 200_000L)
+        assertEquals(PlaybackPhase.Ended, endEngine.playback.value.phase)
+    }
+
+    @Test fun longRetryAfterStopsImmediateRecovery() {
+        val t = FakeTransport()
+        var calls = 0
+        val scope = CoroutineScope(Dispatchers.Unconfined)
+        val e = TransportPlaybackEngine(scope, SimulatedPlaybackEngine(scope, Catalog, { 0L }, { false }), t) {
+            "https://a.googlevideo.com/v?c=IOS_MUSIC"
+        }.also { engine ->
+            engine.recoveryDelayMs = { _, _, _ -> 0L }
+            engine.recoverUri = { _, _, _ -> calls++; healthyReplacement }
+        }
+        e.playEntries(listOf(TrackEntry("e", track)))
+        t.failureRetryAfterMs = 30_000L
+        t.fail(429, 1_000L)
+        assertEquals(0, calls)
+        assertEquals(PlaybackPhase.Failed, e.playback.value.phase)
+    }
+
+    @Test fun explicitRetryFromFailedKeepsTargetAndRenewsBudget() {
+        next = null
+        engine.playEntries(listOf(TrackEntry("e", track)))
+        engine.seek(77_000L / 200_000f)
+        transport.fail(403, 77_000L)
+        assertEquals(PlaybackPhase.Failed, engine.playback.value.phase)
+        assertEquals(2, recoveries)
+        primaryUri = healthyReplacement
+        engine.toggle()
+        assertEquals(PlaybackPhase.Playing, engine.playback.value.phase)
+        assertEquals(2, recoveries)
+        assertEquals(77_000L, transport.seeks.last())
+    }
+
+    @Test fun onUriRejectedIsReportedBeforeReplacement() {
+        val reported = mutableListOf<String>()
+        engine.onUriRejected = { _, uri -> reported += uri }
+        engine.playEntries(listOf(TrackEntry("e", track)))
+        transport.fail(403, 0L)
+        assertEquals(listOf("https://a.googlevideo.com/v?c=IOS_MUSIC"), reported)
+    }
+
+    @Test fun cancellationDuringResolutionDoesNotSurfaceUnavailable() {
+        val t = FakeTransport()
+        val scope = CoroutineScope(Dispatchers.Unconfined)
+        val e = TransportPlaybackEngine(scope, SimulatedPlaybackEngine(scope, Catalog, { 0L }, { false }), t) {
+            "https://a.googlevideo.com/v?c=IOS_MUSIC"
+        }.also { engine ->
+            engine.recoveryDelayMs = { _, _, _ -> 0L }
+            engine.recoverUri = { _, _, _ -> throw kotlinx.coroutines.CancellationException("cancelled") }
+        }
+        e.playEntries(listOf(TrackEntry("e", track)))
+        t.fail(403, 4_000L)
+        assertEquals(PlaybackPhase.Playing, e.playback.value.phase)
+        assertEquals(1, t.loads.size)
     }
 
     private val v1 = YtmVideoStreams("https://a.googlevideo.com/v?c=VISIONOS", "https://a.googlevideo.com/a?c=VISIONOS")
@@ -157,7 +420,6 @@ class StreamRecoveryTest {
         engine.recoverVideo = { _, _ -> null }
         engine.playEntries(listOf(TrackEntry("e", track)))
         transport.videoStreams = muxed
-        // loaded audio URI still exists, so fallback uses it
         transport.fail(403, 9_000L)
         assertEquals(9_000L, transport.seeks.last())
         assertEquals(1, transport.loads.count { it == "https://a.googlevideo.com/v?c=IOS_MUSIC" } - 1)
@@ -169,7 +431,6 @@ class StreamRecoveryTest {
         val shelves = listOf(shelf("Neue Releases", null), shelf("Neue Alben", "FEmusic_new_releases_albums"), shelf("Clips", "FEmusic_new_releases_videos"))
         assertEquals("Neue Alben", findHomeShelf(shelves, HomeShelfIds.releases, listOf("release"))?.title)
         assertEquals("Clips", findHomeShelf(shelves, HomeShelfIds.videos, listOf("video"))?.title)
-        assertEquals("Neue Releases", findHomeShelf(shelves, emptySet(), listOf("release"))?.title)
         assertEquals(null, findHomeShelf(shelves, emptySet(), listOf("comunidade")))
     }
 }

@@ -141,6 +141,7 @@
     <string name="load_more_progress">Továbbiak betöltése · %1$d / %2$d</string>
     <string name="unknown_artist">Ismeretlen előadó</string>
     <string name="track_unavailable">%1$s · Nem érhető el</string>
+    <string name="reconnecting">Újracsatlakozás…</string>
     <string name="state_unavailable">Nem érhető el</string>
     <string name="state_playing">Lejátszás</string>
     <string name="state_paused">Szüneteltetve</string>

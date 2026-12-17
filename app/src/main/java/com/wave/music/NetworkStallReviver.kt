@@ -19,7 +19,7 @@ internal class NetworkStallReviver(
     private val player: Player,
     private val evictMediaConnectionPools: () -> Unit,
     private val isOfflineUri: () -> Boolean,
-    private val onReviveFailed: () -> Unit = {}
+    private val onRecoveryRequested: (Int) -> Unit = {}
 ) {
     private val appContext = context.applicationContext
     private val connectivityManager = appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
@@ -44,7 +44,8 @@ internal class NetworkStallReviver(
                 if (waitingForNetwork) {
                     waitingForNetwork = false
                     evictMediaConnectionPools()
-                    revivePlayback(autoPlay = true)
+                    // The transport/engine owns the retry budget and the pending seek target.
+                    onRecoveryRequested(0)
                     return@post
                 }
                 if (switched || wasOffline) {
@@ -76,7 +77,7 @@ internal class NetworkStallReviver(
                     hasNetwork = true
                     activeNetwork = network
                     evictMediaConnectionPools()
-                    revivePlayback(autoPlay = true)
+                    onRecoveryRequested(0)
                 }
             }
         }
@@ -123,6 +124,11 @@ internal class NetworkStallReviver(
         val task = Runnable {
             if (released || token != generation) return@Runnable
             if (isOfflineUri() || !player.playWhenReady) return@Runnable
+            if (!isNetworkCurrentlyAvailable()) {
+                hasNetwork = false
+                waitingForNetwork = true
+                return@Runnable
+            }
             val nowState = player.playbackState
             val nowPos = player.currentPosition.coerceAtLeast(0L)
             val stalled = nowState == Player.STATE_BUFFERING ||
@@ -130,24 +136,11 @@ internal class NetworkStallReviver(
             if (stalled) {
                 debugLog { "NetworkStallReviver: stalled after network switch (state=$nowState pos=$nowPos), reviving" }
                 evictMediaConnectionPools()
-                revivePlayback(autoPlay = true)
+                onRecoveryRequested(0)
             }
         }
         pendingWatchdog = task
         mainHandler.postDelayed(task, NETWORK_STALL_WINDOW_MS)
-    }
-
-    private fun revivePlayback(autoPlay: Boolean) {
-        if (released || isOfflineUri()) return
-        val resumePos = player.currentPosition.coerceAtLeast(0L)
-        runCatching {
-            player.stop()
-            player.prepare()
-            if (resumePos > 0L) player.seekTo(resumePos)
-            if (autoPlay) player.play()
-        }.onFailure {
-            onReviveFailed()
-        }
     }
 
     private fun cancelWatchdog() {

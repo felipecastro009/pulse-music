@@ -756,6 +756,9 @@ class MusicModel @JvmOverloads constructor(
     )
     private fun currentRemoteScope(): String =
         "${ytmSession?.cacheScope ?: "anonymous"}|${_market.value}|${java.util.Locale.getDefault().toLanguageTag()}"
+    private val newPipeAudioFallback by lazy {
+        if (ytm == null) null else NewPipeAudioFallback(NewPipeExtractorProvider())
+    }
     val remoteSessionScope = combine(
         ytmSession?.cacheScopeFlow ?: MutableStateFlow("anonymous"),
         _market
@@ -777,7 +780,7 @@ class MusicModel @JvmOverloads constructor(
         listOf(
             DownloadsAudioSource(offlineDownloads),
             LocalFilesAudioSource(localAudioIndex),
-            YouTubeMusicAudioSource(ytm),
+            YouTubeMusicAudioSource(ytm, newPipeAudioFallback),
             MuzoDataAudioSource(muzoData)
         )
     )
@@ -788,6 +791,9 @@ class MusicModel @JvmOverloads constructor(
     private data class PrefetchSeed(val source: ResolvedAudioSource, val identity: String)
     private val prefetchedAudioByTrack = object : LinkedHashMap<String, PrefetchSeed>(8, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, PrefetchSeed>?): Boolean = size > 8
+    }
+    private val pendingRecoveredAudio = object : LinkedHashMap<String, ResolvedAudioSource>(8, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, ResolvedAudioSource>?): Boolean = size > 8
     }
     // Real Media3 engine only when the debug flag is on; it plays downloaded local files first,
     // then "ytm:" tracks from the provider, and other tracks from filesDir/audio/<track id>.
@@ -836,7 +842,8 @@ class MusicModel @JvmOverloads constructor(
 
     private fun audioResolveContext(
         allowPaidSources: Boolean = false,
-        allowPaidNetworkCalls: Boolean = allowPaidSources
+        allowPaidNetworkCalls: Boolean = allowPaidSources,
+        allowNewPipeFallback: Boolean = false
     ): AudioSourceResolveContext = AudioSourceResolveContext(
         settings = audioSourceSettings.settings.value,
         offlineOnly = _offlineOnlyMode.value,
@@ -846,7 +853,8 @@ class MusicModel @JvmOverloads constructor(
         allowPaidSources = allowPaidSources,
         allowPaidNetworkCalls = allowPaidNetworkCalls,
         allowPaidCredits = muzoData.isCreditConsentGranted(),
-        allowPaidLosslessPromotion = muzoData.isLosslessPromotionConsentGranted()
+        allowPaidLosslessPromotion = muzoData.isLosslessPromotionConsentGranted(),
+        allowNewPipeFallback = allowNewPipeFallback
     )
 
     private fun publishResolvedAudioInfo(track: Track, resolved: ResolvedAudioSource) {
@@ -867,12 +875,13 @@ class MusicModel @JvmOverloads constructor(
 
     private suspend fun resolvePlaybackSource(
         track: Track,
-        allowPaidSources: Boolean = false
+        allowPaidSources: Boolean = false,
+        allowNewPipeFallback: Boolean = false
     ): AudioResolution {
         val seed = if (allowPaidSources) takePrefetchedAudio(track.id) else null
         val resolution = audioSourceResolver.resolveDetailed(
             track,
-            audioResolveContext(allowPaidSources, allowPaidSources),
+            audioResolveContext(allowPaidSources, allowPaidSources, allowNewPipeFallback),
             prefetched = seed
         )
         if (resolution.source != null) {
@@ -884,7 +893,11 @@ class MusicModel @JvmOverloads constructor(
     }
 
     private suspend fun resolvePlaybackUri(track: Track, publishInfo: Boolean, forPrefetch: Boolean = false): String? {
-        val resolution = resolvePlaybackSource(track, allowPaidSources = !forPrefetch)
+        val resolution = resolvePlaybackSource(
+            track,
+            allowPaidSources = !forPrefetch,
+            allowNewPipeFallback = !forPrefetch
+        )
         val resolved = resolution.source
         if (forPrefetch && resolved != null) rememberPrefetchedAudio(track.id, resolved)
         if (resolved != null) {
@@ -934,7 +947,9 @@ class MusicModel @JvmOverloads constructor(
     }
 
     private fun onCurrentAudioUriLoaded(track: Track, uri: String) {
-        val resolved = resolvedAudioFor(track.id, uri)
+        val recovered = synchronized(pendingRecoveredAudio) { pendingRecoveredAudio.remove(uri) }
+        val resolved = recovered ?: resolvedAudioFor(track.id, uri)
+        if (recovered != null) rememberResolvedAudio(track.id, recovered)
         val provider = resolved?.provider ?: providerForUri(uri)
         activeAudioTrackId = track.id
         activeAudioProvider = provider
@@ -949,7 +964,25 @@ class MusicModel @JvmOverloads constructor(
     private fun audioResolutionChanged() {
         audioSourceResolver.invalidate()
         clearPrefetchedAudio()
+        synchronized(pendingRecoveredAudio) { pendingRecoveredAudio.clear() }
         prefetchInvalidator?.invoke()
+    }
+
+    private fun invalidateRejectedUri(track: Track, uri: String) {
+        audioSourceResolver.rejectUri(uri)
+        synchronized(prefetchedAudioByTrack) {
+            val iterator = prefetchedAudioByTrack.entries.iterator()
+            while (iterator.hasNext()) {
+                val entry = iterator.next()
+                if (entry.key == track.id || entry.value.source.uri == uri) iterator.remove()
+            }
+        }
+        synchronized(resolvedAudioByTrack) {
+            if (resolvedAudioByTrack[track.id]?.uri == uri) resolvedAudioByTrack.remove(track.id)
+        }
+        synchronized(pendingRecoveredAudio) {
+            pendingRecoveredAudio.entries.removeAll { it.value.uri == uri }
+        }
     }
 
     internal fun onMuzoConnectionChanged() = audioResolutionChanged()
@@ -1048,27 +1081,50 @@ class MusicModel @JvmOverloads constructor(
                 // The prefetched candidate is handed to it as a seed (see resolvePlaybackSource).
                 engine.canReusePrefetched = { false }
                 engine.onCurrentUriLoaded = { track, uri -> onCurrentAudioUriLoaded(track, uri) }
+                engine.onUriRejected = { track, uri -> invalidateRejectedUri(track, uri) }
                 // 403/410 on a remote stream (e.g. a seek rejected by the client that issued the URL): re-resolve once,
                 // skipping that client, so the ladder falls through to the seek-safe anonymous visionOS / ANDROID_VR path.
                 // Re-check local/offline first: recovery must not become a remote path in offline mode.
-                engine.recoverUri = { track, failedUri ->
-                    if (failedUri.startsWith("https://", ignoreCase = true)) {
+                engine.recoverUri = { track, failedUri, attempt ->
+                    val failedSource = resolvedAudioFor(track.id, failedUri)
+                    debugLog {
+                        "recover request id=${track.id.hashCode()} attempt=$attempt " +
+                            "provider=${failedSource?.provider?.key} origin=${failedSource?.streamOrigin} " +
+                            "codec=${failedSource?.codec} cache=bypass"
+                    }
+                    val newPipeFailed = failedSource?.streamOrigin == AudioStreamOrigin.NewPipe ||
+                        NewPipeUrlRegistry.contains(failedUri)
+                    if (!newPipeFailed && failedSource?.provider != AudioSourceId.MuzoData &&
+                        failedUri.startsWith("https://", ignoreCase = true)
+                    ) {
                         googleVideoClient(failedUri)?.let { client ->
                             RejectedStreamClients.reject(track.id.removePrefix(YTM_PREFIX), client)
                         }
                     }
                     // Recovery/URL rotation may use a cached Muzo URL, but must never create a new
-                    // paid network lookup (seek, timeout, retry or transport URL swap).
+                    // paid network lookup (seek, timeout, retry or transport URL swap). Attempt 1
+                    // is native-only; attempt 2 may let the YouTube source use NewPipe as last resort.
                     val recovered = audioSourceResolver.resolve(
                         track,
-                        audioResolveContext(allowPaidSources = true, allowPaidNetworkCalls = false),
+                        audioResolveContext(
+                            allowPaidSources = true,
+                            allowPaidNetworkCalls = false,
+                            allowNewPipeFallback = attempt >= 2
+                        ),
                         excludeUri = failedUri
                     )
                     if (recovered != null) {
-                        rememberResolvedAudio(track.id, recovered)
-                        publishResolvedAudioInfo(track, recovered)
+                        debugLog {
+                            "recover resolution id=${track.id.hashCode()} attempt=$attempt " +
+                                "provider=${recovered.provider.key} origin=${recovered.streamOrigin} " +
+                                "codec=${recovered.codec} format=${recovered.format?.label} result=ok"
+                        }
+                        synchronized(pendingRecoveredAudio) { pendingRecoveredAudio[recovered.uri] = recovered }
                         recovered.uri
                     } else {
+                        debugLog {
+                            "recover resolution id=${track.id.hashCode()} attempt=$attempt result=none"
+                        }
                         null
                     }
                 }
