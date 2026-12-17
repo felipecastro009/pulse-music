@@ -5,6 +5,10 @@ This project adheres to [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
 ## [Unreleased]
 
+### Design
+- **Three-ribbon identity:** the app icon, monochrome/adaptive icon, notification mark, and in-app WaveMark now use the folded three-ribbon master artwork with the sampled cream, bright blue, cyan, and navy palette.
+- **Synchronized cold start:** Android 12+ system splash and the Compose opening share one normalized vector geometry, so the first frame matches the native splash without a wordmark or a second splash. The ribbons expand into one wave and reveal the already-composed Home. Android 8–11 gets a matching static launch bridge that is removed after the first draw, and reduced motion skips the opening.
+
 ## [v1.0.0-beta.8] - 2026-12-16
 
 ### What's New
