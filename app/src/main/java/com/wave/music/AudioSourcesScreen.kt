@@ -483,10 +483,27 @@ private fun AudioPreferenceRow(title: String, checked: Boolean, onCheckedChange:
     }
 }
 
+private fun audioPreferenceRes(preference: PlaybackQualityPreference): Int = when (preference) {
+    PlaybackQualityPreference.Automatic -> R.string.audio_sources_quality_auto
+    PlaybackQualityPreference.High -> R.string.audio_sources_quality_high
+    PlaybackQualityPreference.Lossless -> R.string.audio_sources_quality_lossless
+}
+
+private fun audioReasonRes(reason: AudioResolutionReason): Int = when (reason) {
+    AudioResolutionReason.NoLosslessSource -> R.string.audio_reason_no_lossless
+    AudioResolutionReason.NoCompatibleSource -> R.string.audio_sources_no_usable
+    AudioResolutionReason.NetworkRestriction -> R.string.audio_sources_order_lossless_wifi
+    AudioResolutionReason.Offline -> R.string.audio_sources_offline_note
+    AudioResolutionReason.CreditsNotAuthorized -> R.string.audio_sources_muzo_credits_off
+    AudioResolutionReason.ProviderError -> R.string.audio_reason_provider
+}
+
 @Composable
 internal fun AudioInfoDialog(info: AudioStreamInfo, onDismiss: () -> Unit) {
     val currentLocale = LocalConfiguration.current.locales[0]
-    val tierRes = when (AudioQualityVerifier.classify(info)) {
+    val tierRes = if (info.resolutionIssue != null) {
+        R.string.state_unavailable
+    } else when (AudioQualityVerifier.classify(info)) {
         AudioQualityClass.HiRes -> R.string.audio_quality_tier_hires
         AudioQualityClass.Lossless -> R.string.audio_quality_tier_lossless
         AudioQualityClass.High -> R.string.audio_quality_tier_high
@@ -516,6 +533,11 @@ internal fun AudioInfoDialog(info: AudioStreamInfo, onDismiss: () -> Unit) {
         String.format(Locale.US, "%.1f kHz", info.sampleRateHz / 1000f).replace(".0", "")
     if (info.bitrateKbps > 0) fields += stringResource(R.string.audio_info_bitrate) to "${info.bitrateKbps} kbps"
     matchRes?.let { fields += stringResource(R.string.audio_info_match) to stringResource(it) }
+    fields += stringResource(R.string.audio_sources_quality) to stringResource(audioPreferenceRes(info.qualityPreference))
+    val reason = info.fallbackReason ?: info.resolutionIssue
+    if (reason != null) {
+        fields += stringResource(R.string.audio_info_reason) to stringResource(audioReasonRes(reason))
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = Neutral.container,

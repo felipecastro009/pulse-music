@@ -2189,7 +2189,8 @@ internal fun TrackActionsSheet(
                         SheetActionRow(
                             icon = Icons.Default.HighQuality,
                             label = stringResource(R.string.settings_audio_quality),
-                            subtitle = info.label.takeIf(String::isNotBlank),
+                            subtitle = info.label.takeIf(String::isNotBlank)
+                                ?: stringResource(R.string.state_unavailable),
                             colors = colors
                         ) {
                             showAudioInfo = true
