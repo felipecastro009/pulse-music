@@ -110,6 +110,7 @@ internal class NewPipeAudioFallback(
         }
         selectNewPipeAudioStream(candidates, quality, excludeUri, now())?.also {
             NewPipeUrlRegistry.register(it.url)
+            if (BuildConfig.QA_FAULTS) runCatching { android.util.Log.i("WaveQa", "newpipe_selected") }
         }
     }
 }

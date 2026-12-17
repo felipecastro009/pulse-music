@@ -78,6 +78,8 @@ android {
             isProfileable = true
             buildConfigField("boolean", "QA_BLOCK_MUZO", "true")
             buildConfigField("boolean", "QA_FAULTS", "true")
+            val motionAudit = providers.environmentVariable("WAVE_QA_AUDIT").orElse("").get() == "1"
+            buildConfigField("boolean", "QA_AUDIT", motionAudit.toString())
         }
         // MusicBrainz pilot (DEC-RAES-007) only in debug; the value is embedded in the debug APK and never printed.
         debug {
