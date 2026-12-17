@@ -60,7 +60,7 @@ Implementação local, sem push, tag ou release. A versão continua `1.0.0-beta.
 - **Spotify:** a importação marca a origem e a playlist segue a preferência global de sincronização; o antigo switch “salvar também no YouTube Music” foi removido da importação. A atualização periódica automática e a atualização da cópia importada ainda não foram implementadas; o backend de atualização manual só adiciona correspondências novas e não tem mais botão na tela de playlist.
 - **Interface e idiomas:** card de sincronização em Configurações, etapa de sincronização no onboarding, menu compacto da playlist, prévia de migração e diálogos de conflito, com novas chaves traduzidas nos 32 arquivos de idioma. O pt-BR foi revisado manualmente para usar “Sincronização”, “histórico de reprodução” e “reproduções”.
 
-### Validação no OPPO (aparelho `3B164G00G8S00000`)
+### Validação no OPPO
 
 - `com.wave.music.synctest` foi instalado com `adb install -r`, preservando dados; a sessão foi feita manualmente por Felipe. A beta.7 original permaneceu com versionCode 16, versionName `1.0.0-beta.7` e assinatura original.
 - Diálogo de primeira conexão exibido e confirmado; Configurações mostrou “Sincronizado”, contagem de pendências, última sincronização e switch de histórico.
